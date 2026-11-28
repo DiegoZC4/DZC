@@ -1,89 +1,64 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Download one-piece, 10 mm deep jellychip casting masters for 100 squares or triangles, or design kerf-compensated laser outlines.">
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Design a one-piece casting master for 100 jellychips. Check its pattern and depth, rotate the print and download the current STL.">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" href="./icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./styles.css?v=2">
-<title>Jellychips · mold designer</title>
-</head>
-<body>
-<header><h1>Jellychips</h1>
-  <div class="pill" id="shape-pill" role="group" aria-label="Chip shape">
-    <span class="pill-thumb" aria-hidden="true"></span>
-    <button type="button" data-grid="square" aria-pressed="true">Squares</button><button type="button" data-grid="triangle" aria-pressed="false">Triangles</button>
-  </div>
-  <button type="button" id="theme" class="quiet" aria-label="Toggle light and dark theme">Dark</button>
-</header>
-<main>
-<section class="print-files" id="print-molds" aria-labelledby="print-title">
-  <div class="print-heading"><h2 id="print-title">3D-print molds · 10 mm deep</h2>
-    <a href="./downloads/print-10mm/jellychip-pour-boxes-10mm-deep.zip?v=f1a99dfc" download>Both molds + guide (ZIP)</a>
-  </div>
-  <div class="print-shapes">
-    <div><div class="print-row"><strong>100 squares · 5 mm sides</strong><span><a href="./downloads/print-10mm/square-100x5mm.3mf" download aria-label="Square mold 3MF">3MF</a> · <a href="./downloads/print-10mm/square-100x5mm.stl" download aria-label="Square mold STL">STL</a></span></div>
-      <p>38.5 g PETG · mix 50 mL silicone (44.0 mL net)</p></div>
-    <div><div class="print-row"><strong>100 triangles · 10 mm sides</strong><span><a href="./downloads/print-10mm/triangle-100x10mm.3mf" download aria-label="Triangle mold 3MF">3MF</a> · <a href="./downloads/print-10mm/triangle-100x10mm.stl" download aria-label="Triangle mold STL">STL</a></span></div>
-      <p>52.7 g PETG · mix 65 mL silicone (57.5 mL net)</p></div>
-  </div>
-  <details><summary>Preview &amp; print settings</summary>
-    <p>Print one file per shape, open side up. Estimates use 20% line infill, four walls, five top and bottom layers, 0.2 mm layers, 1.75 mm PETG at 1.27 g/mL, and no supports or brim. Silicone amounts are parts A+B combined, with extra for the mixing cup.</p>
-    <img src="./downloads/print-10mm/casting-boxes.png" width="920" height="477" loading="lazy" alt="The two one-piece casting boxes, each with a flat, raised chip pattern inside a circular wall.">
-    <p>Cast food-contact silicone in the printed box. Demold it, place it on a rigid tray and weigh 10 g of agar mixture into it; the extra depth is carrying room. These print files are fixed. The controls below customize the laser-cut SVG only.</p>
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f2"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#16201e">
+<link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./workbench.css">
+<title>Jellychips · Mold designer</title></head>
+<body><main>
+<header><div class="mark" aria-hidden="true"><i></i><i></i><i></i></div><h1>Jellychips</h1><span class="subhead">Mold designer</span></header>
+<div class="bench">
+  <section class="controls" aria-label="Chip settings">
+    <h2>Chip shape</h2>
+    <div class="shape-pick" aria-label="Chip shape" role="group">
+      <button type="button" data-shape="square" aria-pressed="true"><svg viewBox="0 0 28 26" aria-hidden="true"><rect x="5" y="4" width="18" height="18"/></svg>Square</button>
+      <button type="button" data-shape="triangle" aria-pressed="false"><svg viewBox="0 0 28 26" aria-hidden="true"><path d="M14 3 25 22H3Z"/></svg>Triangle</button>
+      <button type="button" data-shape="hex" aria-pressed="false"><svg viewBox="0 0 28 26" aria-hidden="true"><path d="m3 13 5.5-9.5h11L25 13l-5.5 9.5h-11Z"/></svg>Hexagon</button>
+    </div>
+    <div id="numbers"></div>
+  </section>
+  <section class="stage" aria-label="Master preview">
+    <div class="stage-head"><h2 id="view-title">Casting master</h2><button class="view-pick" id="view" type="button" aria-label="2D or 3D preview" aria-pressed="true"><span class="thumb"></span><span>2D</span><span>3D</span></button></div>
+    <div class="surface"><canvas id="model" tabindex="0" aria-label="Rotate the casting master. Use arrow keys to turn, plus or minus to zoom, Home to reset."></canvas>
+      <svg id="plan" role="img" aria-label="Top view of the mold and 100 chip outlines" hidden></svg>
+      <button type="button" id="home" aria-label="Reset 3D view" title="Reset 3D view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 .6 6M4 4v6h6"/></svg></button>
+    </div>
+    <div class="caption"><span id="gesture">Drag to rotate · scroll or pinch to zoom</span><span id="extent"></span></div>
+  </section>
+  <section class="results" aria-label="Pour and export">
+    <dl class="values"><div><dt>Gummy thickness</dt><dd id="thickness">—</dd></div><div><dt>Mold cavity</dt><dd id="depth">—</dd></div><div><dt>Pour for 100 chips</dt><dd id="batch">—</dd></div></dl>
+    <button id="save" type="button" class="save" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download STL</button>
+    <p class="note" id="status" role="status" aria-live="polite"></p>
+  </section>
+</div>
+<section class="below" aria-label="Making the mold">
+  <p id="cut-note" class="cut-note"></p>
+  <details id="how"><summary>Printing, casting &amp; cutting</summary>
+    <p id="materials"></p><p>Print open side up at 100% scale in millimetres. The raised positive is a solid in CAD; start with 4 walls, 5 top/bottom layers and 20% infill at a 0.2 mm layer height. Check your slicer’s bed fit and filament estimate. Don’t subtract a bead width.</p>
+    <p>Test a little of your food-contact silicone on the actual PETG first. Cast silicone over the positive up to the rim, demold, then follow the silicone manufacturer’s food-use instructions. Only the cured silicone touches the hot mixture. Weigh the pour on a level, rigid tray; the rim is not the fill line.</p>
+    <p>Score the set slab on a food cutting board before separating pieces. A printed web is useful for checking fit, but black PETG alone does not establish that a finished cutter is suitable for repeated food contact. For faster repeated hex cuts use a food-contact stainless cutter matched to the chip size.</p>
+    <p><a href="https://www.smooth-on.com/tb/files/FOOD_SAFE_SILICONES.pdf#page=1" target="_blank" rel="noopener">Food-contact silicone instructions ↗</a> · <a href="https://blog.prusa3d.com/how-to-make-food-grade-3d-printed-models_40666/#:~:text=gaps%20between%20the%20layers" target="_blank" rel="noopener">Prusa on printed food-contact surfaces ↗</a></p>
+  </details>
+  <details id="sizing"><summary>How depth is chosen</summary>
+    <p>Density changes the <strong>thickness</strong> of a weighed slab, not its average mass per piece. The designer uses <strong>0.95–1.55 g/mL</strong> as a planning range for unwhipped, water-based agar or gelatin mixtures. It is not a guarantee for your recipe; foam, inclusions, drying and uneven thickness can put it outside the estimate.</p>
+    <p>The same mass occupies more space at the low-density end. We use that <strong>tallest</strong> case, add <strong>2 mm</strong> of carrying room, then round <em>up</em> to the next multiple of <strong>5 mm</strong>. The calculation uses unrounded thicknesses. This is spill margin, not a spill-proof lid. For a tighter estimate, weigh a known volume of your actual mix at pouring temperature.</p>
+    <p id="calculation"></p>
+    <ul><li><a href="https://www.nist.gov/system/files/documents/srd/NISTIR5078-Tab1.pdf#page=2" target="_blank" rel="noopener">Hot water · NIST, Table 1, 100 °C row ↗</a> — 0.95835 g/mL, a reference for a hot, dilute pour.</li>
+    <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11942530/#gels-11-00159-t001" target="_blank" rel="noopener">Plain agar gels · Table 1 ↗</a> — two 2% agar gels measured about 1.09 g/mL.</li>
+    <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11521684/#fsn34389-tbl-0002" target="_blank" rel="noopener">Gelatin gummies · Table 2 ↗</a> — sample means for fruit-concentrate formulations ranged from 1.10 to 1.53 g/mL.</li></ul>
+  </details>
+  <details><summary>Laser cutting &amp; previous files</summary>
+    <p>A one-piece print integrates the base, positive and pour wall. Laser cutting still makes sense for quick multiples or smooth sheet faces if you already have a laser. Align and bond approved plywood or acrylic layers, provide a separate leak-tight box, and test the finished master for silicone cure compatibility.</p>
+    <p><a id="laser" href="./laser.html">Laser designer &amp; layout search →</a> <span class="muted">Kerf, stock thickness and outline SVGs stay there.</span></p>
+    <p><a href="./downloads/print-10mm/jellychip-pour-boxes-10mm-deep.zip?v=f1a99dfc" download>Original fixed 10 mm masters (STL, 3MF &amp; guide)</a></p>
   </details>
 </section>
-<section class="controls" aria-label="Mold settings">
-  <div id="primary-controls"></div>
-  <div class="actions"><button id="search" type="button">Search again</button><button id="stop" type="button" hidden>Stop</button></div>
-  <div id="search-status" class="small" role="status" aria-live="polite">100-chip examples ready.</div>
-  <label class="candidate-row" id="candidate-row" hidden>Layout <select id="candidate" aria-label="Choose verified layout"></select></label>
-  <div class="subsection" id="material-controls"></div>
-  <div class="small">Density is an editable planning assumption, not a measured agar recipe. Drag numbers vertically; click to type.</div>
-  <details id="search-options"><summary>Search options</summary><div id="advanced-controls"></div>
-    <p class="small">1–500 cells. Bounded, randomized search; not a global optimum. Some counts are impossible. A timeout only means “not found.” A filled central core speeds the search; set it to 0% to remove that heuristic.</p>
-  </details>
-</section>
-<section class="preview" aria-label="Mold preview">
-  <div class="metrics">
-    <div><span>Jelly height · estimated</span><strong id="height">—</strong></div>
-    <div><span>Master layers</span><strong id="layers">—</strong></div>
-    <div><span>Finished mixture</span><strong id="batch">—</strong></div>
-  </div>
-  <div id="preview-wrap"><svg id="preview" role="img" aria-label="Mold layout preview"></svg><p id="empty" hidden></p></div>
-  <div class="plot-bottom"><span id="dimensions" class="small"></span><label class="check"><input id="show-grid" type="checkbox" checked> Grid preview</label></div>
-  <div id="error" class="warning" role="alert" hidden></div>
-  <div class="export-row"><button id="download" class="primary" type="button">Download outline SVG</button><span id="copy-count" class="small"></span></div>
-  <p class="small" id="kerf-note">SVG: one closed outer cut only. No grid, text, or holes.</p>
-  <p class="small" id="depth-note"></p>
-</section>
-<details class="notes"><summary>Cutting, accuracy &amp; sources</summary>
-  <div class="notes-grid">
-  <section><h2>Laser settings</h2>
-    <p>Import the SVG at <b>1:1 in millimetres</b>. The red hairline is the only cut geometry. Kerf is the full measured cut width; the exported centerline is offset outward by half that value. Keep kerf at zero here if your laser software will compensate instead.</p>
-    <p>Kerf starts at zero because your machine has not been calibrated. Test a coupon in the actual sheet. Stock thickness, taper, corner rounding, sealing, silicone and cooling all affect the final result. This is not a dimensional-accuracy guarantee.</p>
-    <p>⅛ inch is 3.175 mm, but nominal sheets can differ: enter the measured thickness. Thinner stock is generally easier to cut; your machine and plywood must still be approved for laser use.</p>
-  </section>
-  <section><h2>Casting &amp; cutting</h2>
-    <p>Cut the indicated number of identical outlines, align and stack them into a positive master. The stack provides cavity depth, not the final jelly thickness. Pour the weighed batch into a level mold; do not fill to the rim unless that is your calibrated volume.</p>
-    <p>After demolding onto a normal food cutting board, score every grid direction before separating pieces. Squares use two directions; triangles use three. Use food-contact silicone following its maker’s instructions; this is not a food-contact specification for plywood or its sealer. Wood can inhibit silicone curing: test your finished, sealed master before making the full mold.</p>
-    <p>The idealized height uses mass ÷ density ÷ cell area. Equal mass also requires uniform thickness/density and negligible cutting or moisture losses. Triangle side length means the length of each of its three edges.</p>
-    <p>The default 1.080 g/mL is a rough planning proxy: the cited 20% sugar-in-water reference is 1.08093 g/mL at 20 °C. It is not a measured agar-gel density. Enter your own measured value for your recipe if precise height matters.</p>
-  </section>
-  <section><h2>Search &amp; privacy</h2><p>Search runs in a single Web Worker on this computer. No designs are uploaded. It checks exact cell count, one connected body, no holes, no point contacts, and a corner at every boundary grid point. Results are ranked by their actual smallest enclosing circle; compactness does not guarantee symmetry or a minimum neck width. Stop preserves completed candidates.</p><p>Settings and layouts are saved in this browser when storage is available. Side length, mass and kerf do not require a new layout search.</p></section>
-  <section><h2>References</h2><ul>
-    <li><a href="https://wiki.anton-paar.com/kr-kr/density-and-density-measurement/sucrose-density/#:~:text=1.08093" target="_blank" rel="noopener">Anton Paar: sucrose density, 20% row</a> — sugar-water reference only, not an agar-gel calibration.</li>
-    <li><a href="https://support.brmlasers.com/en/materials-and-parameters/materials/kerf-and-kerf-compensation#how-wide-is-it" target="_blank" rel="noopener">BRM Lasers: kerf and thickness</a></li>
-    <li><a href="https://www.smooth-on.com/support/faq/199/#:~:text=Platinum%20Cure%20Silicones" target="_blank" rel="noopener">Smooth-On: testing wood masters for silicone compatibility</a></li>
-    <li><a href="https://github.com/lovasoa/highs-js" target="_blank" rel="noopener">HiGHS browser solver</a> · <a href="./vendor/HIGHS-LICENSE.txt">MIT license</a></li>
-  </ul><p class="small">Source contents were checked, but browser passage highlights remain unverified: the vendor sites blocked or failed the automated browser check. The links retain the intended passage locators for manual use.</p></section>
-  </div>
-</details>
-</main>
+<noscript>This designer needs JavaScript to generate a custom STL. <a href="./downloads/print-10mm/jellychip-pour-boxes-10mm-deep.zip?v=f1a99dfc">Download the original fixed 10 mm prints</a>.</noscript>
 <script id="source-ledger" type="application/json">[
-{"title":"Anton Paar: Sucrose density","canonicalUrl":"https://wiki.anton-paar.com/kr-kr/density-and-density-measurement/sucrose-density/","passageLocator":"20% w/w row: 1.08093 g/cm3; table reference at 20 °C","locatorUrl":"https://wiki.anton-paar.com/kr-kr/density-and-density-measurement/sucrose-density/#:~:text=1.08093","browserLocatorCheck":"Blocked by vendor; source text independently read"},
-{"title":"BRM Lasers: Kerf and kerf compensation","canonicalUrl":"https://support.brmlasers.com/en/materials-and-parameters/materials/kerf-and-kerf-compensation","passageLocator":"How wide is it? section, including thickness and taper","locatorUrl":"https://support.brmlasers.com/en/materials-and-parameters/materials/kerf-and-kerf-compensation#how-wide-is-it","browserLocatorCheck":"Initial browser failed; native h2 ID verified in source HTML"},
-{"title":"Smooth-On: Will wood surfaces cause silicone cure inhibition?","canonicalUrl":"https://www.smooth-on.com/support/faq/199/","passageLocator":"Wood incompatibility tests and small-scale suitability test recommendation","locatorUrl":"https://www.smooth-on.com/support/faq/199/#:~:text=Platinum%20Cure%20Silicones","browserLocatorCheck":"Blocked by vendor; source text independently read"}
-]</script>
-<script type="module" src="./app.mjs?v=1"></script>
-</body></html>
+{"title":"NISTIR 5078: Saturated water, Table 1","canonicalUrl":"https://www.nist.gov/system/files/documents/srd/NISTIR5078-Tab1.pdf","passageLocator":"PDF page 2, 100 °C row, liquid density 958.35 kg/m³","locatorUrl":"https://www.nist.gov/system/files/documents/srd/NISTIR5078-Tab1.pdf#page=2"},
+{"title":"The Impact of Tween 20 on the Physical Properties and Structure of Agar Gel","canonicalUrl":"https://pmc.ncbi.nlm.nih.gov/articles/PMC11942530/","passageLocator":"Table 1, Density row, plain gels A and B","locatorUrl":"https://pmc.ncbi.nlm.nih.gov/articles/PMC11942530/#gels-11-00159-t001"},
+{"title":"Development of healthier gummy candy by substituting glucose syrup with various fruit juice concentrates","canonicalUrl":"https://pmc.ncbi.nlm.nih.gov/articles/PMC11521684/","passageLocator":"Table 2, Density (g/mL) column","locatorUrl":"https://pmc.ncbi.nlm.nih.gov/articles/PMC11521684/#fsn34389-tbl-0002"},
+{"title":"How to make food-grade 3D printed models","canonicalUrl":"https://blog.prusa3d.com/how-to-make-food-grade-3d-printed-models_40666/","passageLocator":"Discussion of gaps between printed layers","locatorUrl":"https://blog.prusa3d.com/how-to-make-food-grade-3d-printed-models_40666/#:~:text=gaps%20between%20the%20layers"},
+{"title":"Smooth-On: Food Safe Silicones","canonicalUrl":"https://www.smooth-on.com/tb/files/FOOD_SAFE_SILICONES.pdf","passageLocator":"PDF page 1, processing instructions","locatorUrl":"https://www.smooth-on.com/tb/files/FOOD_SAFE_SILICONES.pdf#page=1"}]</script>
+<script type="module" src="./designer.mjs"></script></main></body></html>

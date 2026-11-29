@@ -85,3 +85,9 @@ RewriteEngine On
 RewriteRule ^vowels$ vowel-lab/index.html [END]
 RewriteRule ^vowels?(?:/.*)?$ - [R=404,L]
 RewriteRule ^vowel-lab(?:/?|/+index\.html(?:/.*)?)$ - [R=404,L]
+
+# BEGIN Autumn-Seed B2 memory sheet
+RewriteEngine On
+RewriteCond %{QUERY_STRING} (^|&)condensed=B2(&|$)
+RewriteRule ^autumn-seed/?$ /autumn-seed-b2.html [R=302,L]
+# END Autumn-Seed B2 memory sheet

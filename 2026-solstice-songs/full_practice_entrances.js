@@ -45,18 +45,32 @@ function playingChart(sheet){
    return {part:p,state,spans,detail};
   });
  }
- return {parts,pass,isSkipped:i=>bounds[i].skip,entrances:i=>bounds[i].skip?[]:bounds[i].entrances,
+ // A handoff can matter even when everyone keeps playing. Only replace the
+ // tables if the opening full-band direction is all the reader would lose.
+ const opening=plan.cues[0],steady=parts.length>1&&bounds.length>0&&!bounds.some(b=>b.skip)
+  &&parts.every(p=>initial.has(p)&&!changes.get(p).length);
+ const throughout=steady&&(!opening||(plan.cues.length===1&&opening.measure===sheet.bars[0].number
+  &&opening.beat===bounds[0].first+1&&parts.every(p=>opening.parts.includes(p))))
+  ?opening?.text||'Full band throughout.':null;
+ return {parts,pass,throughout,isSkipped:i=>bounds[i].skip,entrances:i=>bounds[i].skip?[]:bounds[i].entrances,
   directions:indices=>indices.flatMap(i=>bounds[i].skip?[]:bounds[i].directions)};
 }
-function barEntrances(doc,chart,choices){
+function barEntrances(doc,chart,choices,groupPhrases=false){
  const frag=doc.createDocumentFragment();
- for(const {i,pass} of choices){
-  const entries=chart.entrances(i);if(!entries.length)continue;
+ const visits=choices.map(({i,pass})=>({pass,entries:chart.entrances(i)}));
+ const signature=entries=>JSON.stringify(entries.map(({part,beat,text})=>[part,beat,text]));
+ for(const visit of visits){
+  const {pass,entries}=visit;if(!entries.length)continue;
+  const peers=groupPhrases&&pass.short?visits.filter(v=>v.pass.short===pass.short):[];
+  const shared=peers.length>1&&peers.every(v=>signature(v.entries)===signature(entries));
+  if(shared&&visit!==peers[0])continue;
   const lane=doc.createElement('span');lane.className='lead-band-in';lane.dataset.measure=entries[0].measure;
-  const label=pass.display||pass.label||'',tag=label.replace(/^Verse (\d+)$/i,'V$1').replace(/^Chorus (\d+)$/i,'Ch$1').replace(/^Bridge$/i,'Br');
+  if(shared)lane.dataset.measures=peers.map(v=>v.entries[0].measure).join(' ');
+  const label=pass.display||pass.label||'',tag=shared?pass.short:label.replace(/^Verse (\d+)$/i,'V$1').replace(/^Chorus (\d+)$/i,'Ch$1').replace(/^Bridge$/i,'Br');
   if(choices.length>1){const s=doc.createElement('small');s.textContent=tag;lane.append(s);}
-  for(const e of entries){
-   const name=names[e.part]+' in, m'+e.measure+' beat '+e.beat+(label?' ('+label+')':'')+': '+e.text;
+  for(const [j,e] of entries.entries()){
+   const where=shared?peers.map(v=>'m'+v.entries[j].measure).join(', '):'m'+e.measure;
+   const name=names[e.part]+' in, '+where+' beat '+e.beat+(label?' ('+(shared?tag:label)+')':'')+': '+e.text;
    const mark=doc.createElement('span');mark.className='lead-band-entry';mark.dataset.beat=e.beat;
    mark.setAttribute('role','img');mark.setAttribute('aria-label',name);mark.title=name;
    mark.append(instrumentIcon(doc,e.part));if(e.beat!==1)mark.append(doc.createTextNode(String(e.beat)));lane.append(mark);
@@ -177,7 +191,7 @@ function bind({body,position,fit}){
    const b=doc.createElement('button'),label=row.parts.map(p=>names[p]).join(' + ')+' in';
    const bar=bars.get(row.measure),start=first(bar);
    b.type='button';b.className='lead-entrance';b.dataset.beat=row.beat-1;b.dataset.fraction=(row.beat-1-start)/(bar.beats-start);
-   b.title=label+', m'+row.measure+' beat '+row.beat;b.setAttribute('aria-label',b.title);
+   b.title=label+', m'+(bar.printNumber??row.measure)+' beat '+row.beat;b.setAttribute('aria-label',b.title);
    if(pass)b.append(doc.createTextNode(pass+' · '));
    if(row.beat!==first(bars.get(row.measure))+1)b.append(doc.createTextNode(row.beat+' '));
    const pen=button.querySelector('svg')?.cloneNode(true);
@@ -245,7 +259,7 @@ function bind({body,position,fit}){
  return {clear,redraw,mount(data,recording){
   clear();if(!data.bars?.length)return;
   sheet=data;key=recording;storeKey='melete.band.entrances.v1:'+key+':'+sheet.sourceVersion;
-  bars=new Map(sheet.bars.map(b=>[b.number,b]));measure.replaceChildren(...sheet.bars.map(b=>new Option(String(b.number),String(b.number))));
+  bars=new Map(sheet.bars.map(b=>[b.number,b]));measure.replaceChildren(...sheet.bars.map(b=>new Option(String(b.printNumber??b.number),String(b.number))));
   try{const s=localStorage.getItem(storeKey);if(s)cues=read(JSON.parse(s));}catch{status.value='Could not read the saved cues.';}
   redraw();button.disabled=false;
  }};

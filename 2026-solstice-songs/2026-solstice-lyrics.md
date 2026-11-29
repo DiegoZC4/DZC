@@ -78,6 +78,36 @@ Lights unborn, for you we keep
 will and hope, though dark the hour.  
 **Circle, circle, grow and grow.**
 
+# Old Devil Time
+<!-- Sing along throughout. -->
+
+Old devil time I'm gonna fool you now  
+Old devil time You'd like to bring me down
+
+When I'm feeling low My lovers gather round  
+And help me rise to fight you one more time.
+
+Old devil fear, you with your icy hand.  
+Old devil fear, you'd like to freeze me cold.
+
+But when I'm afraid, my lovers gather round  
+And help me rise to fight you one more time.
+
+Old devil hate, I knew you long ago  
+Then I found out the poison in your breath.
+
+Now when we hear your lies, my lovers gather round  
+And help me rise to fight you one more time.
+
+No storm or fire can ever beat us down  
+No wind that blows but carries us further on
+
+And you who fear, all lovers gather round  
+And we can rise and sing it one more time
+
+No storm or fire can ever beat us down.  
+No wind that blows but carries us further on.
+
 # Hymn to the Breaking Strain
 <!-- Sing along on bold lines. -->
 
@@ -149,6 +179,51 @@ In spite of being broken
 Or because of being broken  
 **Rise up and build anew**  
 **Rise up and build anew**
+
+# Losing It
+<!-- Solo throughout. -->
+
+The dancer slows her frantic pace  
+In pain and desperation  
+Her aching limbs and downcast face  
+Aglow with perspiration
+
+Stiff as wire, her lungs on fire  
+With just the briefest pause  
+The flooding through her memory  
+The echoes of old applause.
+
+She limps across the floor  
+And closes her bedroom door...
+
+The writer stare with glassy eyes  
+Defies the empty page  
+His beard is white, his face is lined  
+And streaked with tears of rage
+
+Thirty years ago, how the words would flow  
+With passion and precision  
+But now his mind is dark and dulled  
+By sickness and indecision
+
+And he stares out the kitchen door  
+Where the sun will rise no more
+
+Some are born to move the world  
+To live their fantasies  
+But most of us just dream about  
+The things we'd like to be
+
+Sadder still to watch it die  
+Than never to have known it
+
+For you, the blind who once could see  
+The bell tolls for thee  
+The bell tolls for
+
+For you the blind who once could see  
+The bell tolls for thee...  
+The bell tolls for thee...
 
 # Bold Orion
 <!-- Sing along on bold lines. -->
@@ -584,126 +659,3 @@ Oh...
 Oh...  
 Oh...  
 Brighter than today.
-
-# Song of the Artesian Water
-<!-- Sing along on bold lines. -->
-
-Now the stock have started dying,  
-for the Lord has sent a drought,  
-But we're sick of prayers and Providence --  
-we're going to do without,
-
-With the derricks up above us  
-and the solid earth below,  
-We are waiting at the lever  
-for the word to let her go.
-
-**Sinking down, deeper down,**  
-**Oh, we'll sink it deeper down:**
-
-As the drill is plugging downward  
-at a thousand feet of level,  
-If the Lord won't send us water,  
-oh, we'll get it from the devil;  
-Yes, we'll get it from the devil deeper down.
-
-Now, our engine's built in Glasgow  
-by a very canny Scot,  
-And he marked it twenty horse-power,  
-but he didn't know what’s what.
-
-When Canadian Bill is firing  
-with the sun-dried gidgee logs,  
-She can equal thirty horses  
-and a score or so of dogs.
-
-**Sinking down, deeper down**  
-**Oh, we're going deeper down:**
-
-If we fail to get the water,  
-then it's ruin to the squatter,  
-For the drought is on the station  
-and the weather's growing hotter,  
-But we're bound to get the water deeper down.
-
-But the shaft has started caving  
-and the sinking's very slow,  
-And the yellow rods are bending  
-in the water down below,
-
-And the tubes are always jamming,  
-and they can't be made to shift  
-Till we nearly burst the engine  
-with a forty horse-power lift,
-
-**Sinking down, deeper down,**  
-**Oh, we're going deeper down:**
-
-Though the shaft is always caving,  
-and the tubes are always jamming,  
-Yet we'll fight our way to water  
-while the stubborn drill is ramming-  
-While the stubborn drill is ramming deeper down.
-
-But there's no artesian water,  
-though we're passed three thousand feet,  
-And the contract price is growing,  
-and the boss is nearly beat.
-
-But it must be down beneath us,  
-and it's down we've got to go.  
-Though she's bumping on the solid rock  
-four thousand feet below,
-
-**Sinking down, deeper down,**  
-**Oh, we're going deeper down:**
-
-And it's time they heard us knocking  
-on the roof of Satan's dwellin',  
-But we'll get artesian water  
-if we cave the roof of hell in-  
-Oh we'll get artesian water deeper down.
-
-But it's hark! the whistle's blowing  
-with a wild, exultant blast,  
-And the boys are madly cheering,  
-for they've struck the flow at last:
-
-And it's rushing up the tubing  
-from four thousand feet below,  
-Till it spouts above the casing  
-in a million-gallon flow.
-
-**And it's down, deeper down-**  
-**Oh, it comes from deeper down:**
-
-It is flowing, ever flowing,  
-in a free, unstinted measure  
-From the silent hidden places  
-where the old earth hides her treasure-  
-Where the old earth hides her treasure  
-deeper down.
-
-And it's clear away the timber  
-and it's let the water run,  
-How it glimmers in the shadow,  
-how it flashes in the sun!
-
-By the silent belts of timber,  
-by the miles of blazing plain  
-It is bringing hope and comfort  
-to the thirsty land again.
-
-**Flowing down, further down:**  
-**It is flowing further down**
-
-To the tortured thirsty cattle,  
-bringing gladness in its going;  
-Through the droughty days of summer  
-it is flowing, ever flowing-  
-It is flowing, ever flowing, further down.
-
-# Losing It
-<!-- Section cues. -->
-
-[Official lyrics](https://www.rush.com/songs/losing-it/)

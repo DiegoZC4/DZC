@@ -14,6 +14,19 @@
         "evidence": "draft+stem"
       }
     },
+    "https://www.youtube.com/watch?v=TzawtPsz2qI": {
+      "vocalSha256": "7362be1380691b719e0c11dd6765268f82ec92378cca39977e4438c3dacc773d",
+      "low": {
+        "midi": 43,
+        "seconds": 120.685,
+        "evidence": "stem"
+      },
+      "high": {
+        "midi": 60,
+        "seconds": 134.665,
+        "evidence": "stem"
+      }
+    },
     "https://humanistculture.bandcamp.com/track/hymn-to-breaking-strain": {
       "vocalSha256": "7cae7bdc4ebc8876ebab204973fc32231de46e88d5e550be8a1eda38c6dd43d3",
       "low": {
@@ -38,6 +51,19 @@
         "midi": 65,
         "seconds": 40.754,
         "evidence": "score"
+      }
+    },
+    "https://www.youtube.com/watch?v=65Yvo46wqY0": {
+      "vocalSha256": "046ad2fb61f16efdde86e5b084bd5917b6e51741e4851d3dcbb44ed93e570d34",
+      "low": {
+        "midi": 49,
+        "seconds": 115.925,
+        "evidence": "stem"
+      },
+      "high": {
+        "midi": 65,
+        "seconds": 144.985,
+        "evidence": "stem"
       }
     },
     "https://humanistculture.bandcamp.com/track/bold-orion": {
@@ -216,29 +242,16 @@
         "evidence": "score+stem"
       }
     },
-    "https://secularsolstice.github.io/songs/Song_of_the_Artesian_Water/Song_of_the_Artesian_Water_v2.m4a": {
-      "vocalSha256": "40c3f1eca2e5cbd45d651d5721770fdfb163b609f887a06902a6f805017e3929",
+    "https://www.youtube.com/watch?v=BBASRIw7808": {
+      "vocalSha256": "8271223cbe9f1b9584332800b14e5344b7081fe45907b718d01a1171144f432d",
       "low": {
         "midi": 55,
-        "seconds": 189.045,
-        "evidence": "stem"
+        "seconds": 228.005,
+        "evidence": "stem+AnthemScore"
       },
       "high": {
-        "midi": 67,
-        "seconds": 189.765,
-        "evidence": "stem"
-      }
-    },
-    "https://www.youtube.com/watch?v=65Yvo46wqY0": {
-      "vocalSha256": "046ad2fb61f16efdde86e5b084bd5917b6e51741e4851d3dcbb44ed93e570d34",
-      "low": {
-        "midi": 49,
-        "seconds": 115.925,
-        "evidence": "stem"
-      },
-      "high": {
-        "midi": 65,
-        "seconds": 144.985,
+        "midi": 72,
+        "seconds": 226.585,
         "evidence": "stem"
       }
     }

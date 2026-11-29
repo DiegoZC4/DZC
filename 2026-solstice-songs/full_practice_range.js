@@ -6,6 +6,7 @@ const yt=id=>'https://www.youtube.com/watch?v='+id,bc=id=>'https://humanistcultu
 // The exact performance URL is intentional: a new recording must not inherit the previous singer's octave.
 const ranges=new Map([
  [yt('iYCkm3HdLzU'),['E','B2','C#4','Core tune','Excludes a possible short upper ornament.']],
+ [yt('TzawtPsz2qI'),['G','G2','C4','Stem estimate','Repeated low cadences and upper pitches in the Rainbow Race vocal.']],
  [bc('hymn-to-breaking-strain'),['Bm','G2','D4','Estimate','Recurring low and high pitches on the 2019 vocal stem; the lead changes register.']],
  [yt('pEwxguHUi_U'),['Bbm','Gb3','F4','Opening','Edited Fish opening, not the higher harmony.']],
  [bc('bold-orion'),['Em','D4','E5','Working','Maia holds the upper note in the refrain.']],
@@ -22,6 +23,7 @@ const ranges=new Map([
  [yt('zc8tCd4uAF0'),['Am','G3','B4','Working','Solar Sailors: the low recurs; the top is brief.']],
  [bc('brighter-than-today'),['D','A3','D5','Score guide','Soprano in the D score; not a verified 2014 solo line.']],
  [yt('RGVZdk5hIG0'),['D','B3','B4','Opening','Edited Bay 2024 audition opening, not the whole song.']],
+ [yt('BBASRIw7808'),['C','G3','C5','Estimate','Bay 2025 vocal stem; the upper endpoint may include harmony.']],
  [yt('65Yvo46wqY0'),['D#m','C#3','F4','Stem estimate','Sustained lead notes in the sung sections of the Signals recording; excludes the violin solo.']],
  ['https://secularsolstice.github.io/songs/Song_of_the_Artesian_Water/Song_of_the_Artesian_Water_v2.m4a',
   ['Am','G3','G4','Core tune','Both pitches recur in all six verses of the demo. Excludes occasional lower inflections.']]

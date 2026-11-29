@@ -25,6 +25,7 @@ let lanes=[],layerAudio=null,targetId=null,soloId=null,libraryReady=false,librar
 let pendingTrackEdits=0;
 let lyricRequest,referenceCueRequest,pendingLyric=null,lyricChart=null;
 const C=MeleteFullPracticeChart;
+const Program=MeleteFullPracticeProgram;
 const taylorShapes=()=>song?.id==='auld-lang-syne'&&song.referenceId==='james-taylor';
 const shapeFormatter=()=>taylorShapes()&&prefs.concertPitch===false?MeleteFullPracticeVoicings.taylorDisplaySymbol:undefined;
 const pitchDisplay=(key,concert=prefs.concertPitch!==false)=>C.pitchDisplay(song.id,key,shift(),concert,config().guitarCapos?.[song.url],song.referenceId);
@@ -38,6 +39,17 @@ const singerFollow=new MeleteFullPracticeLyricFollow.Follower(singerBody,$('sing
 let singerRequest,singerBook,singerEdition,singerRun=0;
 const entrances=MeleteFullPracticeEntrances.bind({body:$('leadBody'),position:()=>position(),fit:()=>MeleteFullPracticeLead.fit($('leadBody'))});
 let leadRequest,leadMaterial,leadRun=0;
+const melodyModule=globalThis.MeleteSingerMelodies;
+let melodies;
+if(melodyModule)document.body.classList.add('has-singer-edition');
+function showMelodies(){
+ melodies??=melodyModule.bind({body:$('melodyBody'),mode:$('melodyMode'),harmony:$('melodyHarmony'),part:$('melodyPart'),
+  prefs,save:persist,lyrics:lyricsFor,shift:()=>song?.pitchCue?0:shift(),jump:t=>lyricJump(t,revision,{preload:!reader.open}),
+  preview:p=>{if(p==null||!locked())void previewPitch(p==null?null:{pitch:p});}});
+ $('melodyChoirPlayer').hidden=!song?.pitchCue;
+ if(song?.pitchCue)$('melodyChoirPlayer').href='../#'+song.id;
+ void melodies.show(song);
+}
 function displayedChartKey(){
  return lyricView==='lead'?$('leadBody').dataset.key:lyricView==='tabs'?(tabPart?.recordingKeys?.[song?.referenceId||'playlist']||tabPart?.key):null;
 }
@@ -52,6 +64,7 @@ function syncCapo(){
 function transposeLyrics(){
  voicings.hide();
  transposeLead();syncCapo();if(lyricView==='tabs'&&tabPart)drawTab();
+ if(lyricView==='melodies')melodies?.transpose();
 }
 function transposeLead(){const body=$('leadBody');if(body.dataset.key){const d=pitchDisplay(body.dataset.key);C.sheetTranspose(body,d.shift,body.dataset.key,d.label,shapeFormatter());MeleteFullPracticeLead.fit(body);}}
 function syncLyricDisplay(){
@@ -74,7 +87,7 @@ function placeKeysLevel(){
  else if(keysLevelGroup.previousElementSibling!==$('keysPreview'))$('keysPreview').after(keysLevelGroup);
 }
 // The same controls and music move into the reader so their settings and listeners stay shared.
-const readerHomes=new Map(['lyricView','leadDisplay','tabDisplay','singerTools','leadBody','leadReturn','lyricBody','singerReturn','bassBody','guitarTab',
+const readerHomes=new Map(['lyricView','leadDisplay','tabDisplay','singerTools','melodyTools','melodyBody','leadBody','leadReturn','lyricBody','singerReturn','bassBody','guitarTab',
  'loopDock','countInControls','vocalEdges','chordPitchControls'].map(id=>{
  const home=document.createComment(id);$(id).before(home);return [id,home];
 }));
@@ -92,7 +105,7 @@ async function showSinger(selected,token){
   if(!edition)throw Error();
   singerBook=book;singerEdition=edition;
   const matched=edition.vocal===selected.tracks.find(t=>t.id==='vocals')?.playback?.sha256;
-  singerFollow.reset(Singer.render(singerBody,edition,t=>lyricJump(Math.max(0,t-.15),token,{preload:!reader.open}),matched));
+  singerFollow.reset(Singer.render(singerBody,edition,(t,exact=false)=>lyricJump(Math.max(0,exact?t:t-.15),token,{preload:!reader.open}),matched));
   $('audienceCue').textContent=Singer.audience[edition.mode];
   $('downloadAllLyrics').disabled=false;$('copySongLyrics').disabled=!!edition.externalLyrics;
   singerBody.setAttribute('aria-label',selected.title+' lyrics');
@@ -131,7 +144,7 @@ function leadReadingAnchor(){
  const row=MeleteFullPracticeLyricFollow.activeRow(leadFollow.rows,t);
  if(row&&row!==leadFollow.rows[0]&&visible(row.el))return {at:row.at,y:row.el.getBoundingClientRect().top,scroll};
  if(body.querySelector('.lead-overview').getBoundingClientRect().top>=top-1)return null;
- const cell=[...body.querySelectorAll('.lead-bar')].find(visible);
+ const cell=[...body.querySelectorAll('.lead-bar:has(.lead-number[data-time])')].find(visible);
  return cell?{at:Number(cell.querySelector('.lead-number').dataset.time),y:cell.getBoundingClientRect().top,scroll}:null;
 }
 function drawLead({sheet,entry,token},reflow=false){
@@ -157,6 +170,7 @@ async function showLead(selected,token){
  if(selected.pitchCue){
   const cue=selected.pitchCue,fragment=$('choirCueTemplate').content.cloneNode(true),button=fragment.querySelector('button');
   fragment.querySelector('h2').textContent=selected.title;
+  fragment.querySelector('.reference-duration').textContent='Ref '+Program.clock(Program.seconds(selected));
   fragment.querySelector('.cue-ink').innerHTML=cue.svg; // Local, pre-engraved choir score.
   fragment.querySelector('.cue-notes').textContent=cue.notes.join('  ');
   const label='Play starting pitches: '+cue.notes.join(', ');button.title=label;button.setAttribute('aria-label',label);
@@ -179,6 +193,7 @@ async function showLead(selected,token){
 }
 function resetChart(selected,token){
  pendingLyric=null;lyricChart=null;leadMaterial=null;
+ melodies?.clear();
  singerRun++;singerEdition=null;singerFollow.reset();singerBody.replaceChildren();delete singerBody.dataset.for;singerBody.removeAttribute('aria-busy');
  $('copySongLyrics').disabled=$('downloadAllLyrics').disabled=true;$('audienceCue').textContent='';
  const lead=$('leadBody');leadRun++;entrances.clear();leadFollow.reset();lead.replaceChildren();delete lead.dataset.for;delete lead.dataset.key;lead.removeAttribute('aria-busy');
@@ -187,15 +202,16 @@ function resetChart(selected,token){
  setLyricView(preferredView||prefs.lyricView||(prefs.tabSongs?.[selected.id]?'tabs':'lead'));
  if(token===1&&params.get('reader')==='1')openReader(false);
 }
-function viewOptions(){return song?.pitchCue?['lead']:['lead','lyrics',...(bassPart?['bass']:[]),...(tabPart?['tabs']:[])];}
+function viewOptions(){const base=['lead',...(melodyModule?['melodies']:[])];return song?.pitchCue?base:[...base,'lyrics',...(bassPart?['bass']:[]),...(tabPart?['tabs']:[])];}
 function setLyricView(view,remember=false){
  voicings.hide();
  const was=lyricView;
  lyricView=viewOptions().includes(view)?view:'lead';
- const tabs=lyricView==='tabs',lyrics=lyricView==='lyrics',bass=lyricView==='bass',name=tabs?'Tabs':lyrics?'Lyrics':bass?'Bass':'Lead sheet';
+ const tabs=lyricView==='tabs',lyrics=lyricView==='lyrics',bass=lyricView==='bass',music=lyricView==='melodies',name=tabs?'Tabs':lyrics?'Lyrics':bass?'Bass':music?'Melodies':'Lead sheet';
  $('lyricSheet').dataset.view=reader.dataset.view=lyricView;
  $('leadBody').hidden=lyricView!=='lead';$('leadDisplay').hidden=lyricView!=='lead'||!!song?.pitchCue;$('guitarTab').hidden=$('tabDisplay').hidden=!tabs;
- $('lyricView').hidden=!!song?.pitchCue;$('chordPitchControls').hidden=lyrics||bass||!!song?.pitchCue;singerBody.hidden=$('singerTools').hidden=!lyrics;
+ $('lyricView').hidden=viewOptions().length<2;$('chordPitchControls').hidden=lyrics||bass||music||!!song?.pitchCue;singerBody.hidden=$('singerTools').hidden=!lyrics;
+ $('melodyBody').hidden=$('melodyTools').hidden=!music;
  $('bassBody').hidden=!bass;
  if(was==='lead'&&was!==lyricView)leadFollow.update(0,false);
  if(was==='lyrics'&&!lyrics)singerFollow.update(0,false);
@@ -209,6 +225,7 @@ function setLyricView(view,remember=false){
  const jump=$('jumpLyrics'),label=[...jump.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());
  if(label)label.textContent=name;jump.title='Jump to '+name.toLowerCase();
  if(tabs)drawTab();
+ else if(music)showMelodies();
  else if(bass){if(pitchView.data?.kind==='bass')pitchView.move(presentationPosition(),playing,true);}
  else if(lyrics){if(song&&singerBody.dataset.for!==sheetKey(song))void showSinger(song,revision);else highlightLyrics(position());}
  else if(song&&$('leadBody').dataset.for!==sheetKey(song))void showLead(song,revision);
@@ -263,8 +280,8 @@ function openReader(native){
  if(reader.open||!song)return;
  rangeControl.cancel();
  if(native)history.pushState({...history.state,chartReaderEntry:true},'',location.href);
- $('readerViewTools').append($('lyricView'),$('leadDisplay'),$('tabDisplay'),$('singerTools'));
- $('readerContent').append($('leadBody'),$('leadReturn'),singerBody,$('singerReturn'),$('bassBody'),$('guitarTab'));
+ $('readerViewTools').append($('lyricView'),$('leadDisplay'),$('tabDisplay'),$('singerTools'),$('melodyTools'));
+ $('readerContent').append($('leadBody'),$('leadReturn'),singerBody,$('singerReturn'),$('melodyBody'),$('bassBody'),$('guitarTab'));
  $('readerTransport').append($('loopDock'),$('countInControls'),$('vocalEdges'));$('readerOptions').append($('chordPitchControls'));
  reader.showModal();placeKeysLevel();readerControls();syncViewPill();
  $('readerError').textContent=$('status').classList.contains('error')?$('status').textContent:'';
@@ -330,6 +347,7 @@ function lyricJump(t,token,{preload=true}={}){
  if(deferredAudio||loading){
   pendingLyric={token,t};
   if(lyricView==='lead')MeleteFullPracticeLead.markForm($('leadBody'),t);
+  if(lyricView==='melodies')melodies?.mark(t,false);
   if(lyricView==='bass'&&pitchView.wrapped){
    current=t;pitchView.move(t,false,true);
   }
@@ -339,6 +357,7 @@ function lyricJump(t,token,{preload=true}={}){
  if(duration())seek(t);
 }
 function highlightLyrics(t){
+ if(lyricView==='melodies'){melodies?.mark(pendingLyric?.token===revision?pendingLyric.t:t,playing);return;}
  if(lyricView==='lyrics'){singerFollow.update(t,playing,!recording);return;}
  if(lyricView==='lead'){
   MeleteFullPracticeLead.markForm($('leadBody'),pendingLyric?.token===revision?pendingLyric.t:t);
@@ -361,7 +380,7 @@ function lyricsFor(selected){
  }).catch(e=>{lyricRequest=null;throw e;});
  return lyricRequest.then(rows=>rows[selected.id]);
 }
-$('jumpLyrics').onclick=()=>{$('lyricSheet').scrollIntoView({block:'start'});$(lyricView==='tabs'?'tabBody':lyricView==='lyrics'?'lyricBody':'leadBody').focus({preventScroll:true});};
+$('jumpLyrics').onclick=()=>{$('lyricSheet').scrollIntoView({block:'start'});$(lyricView==='tabs'?'tabBody':lyricView==='lyrics'?'lyricBody':lyricView==='melodies'?'melodyBody':'leadBody').focus({preventScroll:true});};
 const localRows=new Map();
 const audibleStems=()=>soloId?mix.map(m=>({...m,on:soloId==='stem:'+m.id})):mix;
 const audibleLanes=()=>soloId?lanes.map(l=>({...l,on:soloId===l.id})):lanes;
@@ -413,7 +432,11 @@ function listeningEnd(region){
  return MeleteFullPracticeAudio.listenEnd(d,cut,region,whole,lastDub);
 }
 function syncEdges(disabled){
- const e=edgeSettings(),el=$('vocalEdges');el.hidden=!e;
+ const e=edgeSettings(),el=$('vocalEdges'),ref=Program.seconds(song||{});
+ el.hidden=!e&&ref==null;
+ $('includeIntro').hidden=$('includeOutro').hidden=!e;
+ $('referenceDuration').hidden=ref==null;
+ $('referenceDuration').textContent=ref==null?'':'Ref '+Program.clock(ref);
  const d=duration(),style=$('mixer').style;
  normalListeningEnd=d?listeningEnd(null):0;
  style.setProperty('--intro-mask',d&&e?.intro!=null?100*e.intro/d+'%':'0%');
@@ -750,28 +773,34 @@ function draw(){
 const rehearsalNames={
  'the-circle':'Circle','autumn':'Autumn','the-seed':'Seed','hymn-to-breaking-strain':'Strain','bold-orion':'Orion','who-by-fire':'Fire',
  'no-one-survives':'Survives','auld-lang-syne':'Auld','songs-stay-sung':'Stay','ballad-of-smallpox-gone':'Smallpox',
- 'here-comes-the-sun':'Sun','a-toast-for-unknown-heroes':'Heroes','brighter-than-today':'Brighter','song-of-the-artesian-water':'Artesian','losing-it':'Losing It'
+ 'here-comes-the-sun':'Sun','a-toast-for-unknown-heroes':'Heroes','brighter-than-today':'Brighter','old-devil-time':'Devil','losing-it':'Losing It'
 };
 // These follow a song in the live program; they are not playable catalog entries.
-const stageBreaks={
- 'the-circle':[['Spoken','The Roman Oration']],
- 'autumn':[['Spoken','Recessional']],
- 'hymn-to-breaking-strain':[['Spoken','My Decline Story']],
- 'who-by-fire':[['Spoken','How the Enlightenment Ends']],
- 'no-one-survives':[['Spoken','Mother’s Death Story'],['Silence','Moment of Silence']],
- 'songs-stay-sung':[['Spoken','Someone’s Birth Story']],
- 'the-seed':[['Spoken','Smallpox Eradication']],
- 'a-toast-for-unknown-heroes':[['Spoken','Someone’s Career Story']]
-};
+const stageBreaks=Program.breaks;
 function programCue(kind,title){
  const cue=document.createElement('span'),icon=document.createElement('i'),label=document.createElement('span');
  cue.className='program-cue';cue.dataset.kind=kind;cue.title=kind;
  icon.dataset.lucide={Spoken:'book-open',Silence:'pause','Next song':'arrow-right'}[kind];icon.setAttribute('aria-hidden','true');
  label.className='sr-only';label.textContent=kind+': ';cue.append(icon,label,document.createTextNode(title));return cue;
 }
-function showRunningOrder(item,next){
+// A third field proposes a reserve song after that cue; it does not schedule it.
+function proposedSlot(item){
+ if(item.season!=='Reserve')return null;
+ for(const [i,scheduled] of catalog.songs.entries()){
+  const cue=stageBreaks[scheduled.id]?.find(row=>row[2]===item.id);
+  if(!cue)continue;
+  const next=catalog.songs[i+1];
+  return {season:scheduled.season,after:cue[1],before:next&&next.season!=='Reserve'?next.title:null};
+ }
+ return null;
+}
+function showRunningOrder(item,next,slot){
  const strip=$('readerRunningOrder');
- strip.replaceChildren();strip.hidden=item.season==='Reserve';if(strip.hidden)return;
+ strip.replaceChildren();strip.hidden=item.season==='Reserve'&&!slot;if(strip.hidden)return;
+ if(slot){
+  const label=document.createElement('strong');label.textContent='If accepted:';
+  strip.append(label,document.createTextNode(slot.season+', after '+slot.after+(slot.before?', before '+slot.before:'')));return;
+ }
  const breaks=stageBreaks[item.id]||[];
  const label=document.createElement('strong');label.textContent=breaks.length?'After this song:':next?'Next song:':'End of program';
  strip.append(label,...breaks.map(([k,t])=>programCue(k,t)));
@@ -786,6 +815,18 @@ function songListTitle({id,title}){
 }
 function renderSongs(){
  let group,lastSeason;$('songList').replaceChildren();
+ const show=prefs.showRuntimes!==false,timing=Program.timing(catalog,prefs.songs);
+ const toggle=$('showRuntimes');toggle.disabled=false;setPressed('showRuntimes',show);
+ toggle.title=show?'Hide program runtimes':'Show program runtimes';toggle.setAttribute('aria-label',toggle.title);
+ $('programTotals').hidden=!show;
+ $('programMusic').textContent=Program.clock(timing.music);
+ $('programTimed').textContent='≈'+Program.clock(timing.total);
+ $('programTotals').title='Full selected references, scripted speeches at '+Program.wpm+' words per minute, and silence. Excludes untimed items, applause and changeovers.';
+ const pending=[[timing.unknownSpeeches,'speech','speeches'],[timing.unknownSongs,'song','songs']].filter(([n])=>n);
+ $('programUnknown').textContent=pending.length?'+ '+pending.map(([n,one,many])=>n+' untimed '+(n===1?one:many)).join(', '):'';
+ function stamp(text,hint){
+  const el=document.createElement('span');el.className='program-duration';el.textContent=text;el.title=hint;return el;
+ }
  for(const [i,item] of catalog.songs.entries()){
   const season=item.season||'Other';
   if(lastSeason!==season){
@@ -797,15 +838,28 @@ function renderSongs(){
   b.toggleAttribute('data-pitch-cue',!!item.pitchCue);
   b.classList.toggle('selected',item.id===song?.id);b.classList.toggle('pending',!item.pitchCue&&!item.tracks.length);
   b.setAttribute('aria-pressed',String(item.id===song?.id));b.setAttribute('aria-label',`${item.title} (${season})`);
-  b.append(songListTitle(item));b.onclick=()=>void choose(item.id);group.append(b);
-  for(const [kind,title] of stageBreaks[item.id]||[])group.append(programCue(kind,title));
+  const name=songListTitle(item),slot=proposedSlot(item);
+  if(slot){
+   const note=document.createElement('small');note.className='reserve-slot';note.id='reserve-slot-'+item.id;
+   note.textContent='If accepted: after '+slot.after;name.append(note);b.setAttribute('aria-describedby',note.id);
+  }
+  b.append(name);
+  if(show){const value=Program.clock(timing.songs.get(item.id));b.append(stamp(value,'Full reference recording'));
+   b.setAttribute('aria-label',item.title+' ('+season+'), reference '+value);}
+  b.onclick=()=>void choose(item.id);group.append(b);
+  for(const [kind,title,meta] of stageBreaks[item.id]||[]){
+   const cue=programCue(kind,title),d=Program.cueSeconds(meta);
+   if(show)cue.append(stamp((meta?.words?'≈':'')+Program.clock(d),meta?.words?meta.words+' spoken words at '+Program.wpm+' words per minute':d==null?'Script incomplete or not provided':'Scripted silence'));
+   group.append(cue);
+  }
   if(item.id===song?.id){
-   const next=catalog.songs[i+1];showRunningOrder(item,next?.season==='Reserve'?null:next);
+   const next=catalog.songs[i+1];showRunningOrder(item,next?.season==='Reserve'?null:next,slot);
   }
  }
 }
+bindToggle('showRuntimes',show=>{prefs.showRuntimes=show;persist();renderSongs();icons();});
 function selectRecording(base,requested){
- const group=catalog.references?.[base.id],alts=group?.alternatives||{},ref=requested??prefs.songs[base.id]?.referenceId;
+ const group=catalog.references?.[base.id],alts=group?.alternatives||{},ref=requested??prefs.songs[base.id]?.referenceId??group?.preferredReference;
  const alt=Object.hasOwn(alts,ref)?alts[ref]:null,select=$('referenceRecording');
  const selected=alt?{id:base.id,title:base.title,...alt,referenceId:ref}:base;
  const old=prefs.songs[base.id];
@@ -874,8 +928,8 @@ function showSongbook(id,title){
   const link=item=>{
    const a=document.createElement('a'),credit=item.credit||'Soloist uncredited';
    a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';
-   a.textContent=item.year+' · '+credit;
-   a.title=item.event+' Solstice '+item.year+': '+title+' · '+credit+(item.unindexed?' (full concert; song not indexed)':'');
+   a.textContent=(item.canonical?'Canonical: ':'')+item.year+' · '+credit;
+   a.title=(item.canonical?'Canonical rehearsal reference: ':'')+item.event+' Solstice '+item.year+': '+title+' · '+credit+(item.unindexed?' (full concert; song not indexed)':'');
    a.setAttribute('aria-label',a.title);return a;
   };
   history.append(link(items[0]));

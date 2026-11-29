@@ -24,16 +24,33 @@ function setMarkdown(book,choices={}){
 }
 function render(body,edition,seek,clockMatches){
  const doc=body.ownerDocument,fragment=doc.createDocumentFragment(),rows=[];
- if(edition.externalLyrics){
-  const link=doc.createElement('a');link.href=edition.externalLyrics;link.textContent='Official lyrics';
-  link.target='_blank';link.rel='noopener noreferrer';fragment.append(link);
+ function recordingCues(lyricsVisible){
+  const parent=lyricsVisible?doc.createElement('details'):fragment;
+  if(lyricsVisible){const summary=doc.createElement('summary');summary.textContent='Recording sections';
+   parent.className='singer-sections';parent.append(summary);}
+  const link=doc.createElement('a');link.href=edition.sourceLyrics||edition.externalLyrics;link.textContent='Official lyrics';
+  link.target='_blank';link.rel='noopener noreferrer';parent.append(link);
+  if(edition.vocalEntrances?.length&&clockMatches){
+   const details=doc.createElement('details'),summary=doc.createElement('summary'),list=doc.createElement('ol');
+   details.className='singer-entrances';summary.textContent='Vocal entrances';details.append(summary,list);
+   for(const c of edition.vocalEntrances){
+    const li=doc.createElement('li'),b=doc.createElement('button');b.type='button';b.dataset.time=c.time;
+    b.textContent=Math.floor(c.time/60)+':'+(c.time%60).toFixed(2).padStart(5,'0')+' · m'+c.measure+' beat '+Number(c.beat.toFixed(2))+' · '+c.meter;
+    b.title='Recording chord: '+c.chord;b.onclick=()=>seek(c.time,true);li.append(b);list.append(li);
+   }
+   fragment.append(details);
+  }
   for(const [title,t] of edition.sections){
    const p=doc.createElement('p'),b=doc.createElement('button');b.type='button';b.className='singer-line';
    b.textContent=Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')+'  '+title;
    b.disabled=!clockMatches;
-   if(clockMatches){b.dataset.time=t;b.onclick=()=>seek(t);rows.push({at:t,el:b});}
-   p.append(b);fragment.append(p);
+   if(clockMatches){b.dataset.time=t;b.onclick=()=>seek(t);if(!lyricsVisible)rows.push({at:t,el:b});}
+   p.append(b);parent.append(p);
   }
+  if(lyricsVisible)fragment.append(parent);
+ }
+ if(edition.externalLyrics){
+  recordingCues(false);
   body.replaceChildren(fragment);body.scrollTop=0;return rows;
  }
  if(clockMatches)for(const at of [0,...edition.gaps])rows.push({at,el:null});
@@ -56,6 +73,7 @@ function render(body,edition,seek,clockMatches){
   });
   fragment.append(p);
  }
+ if(edition.sourceLyrics)recordingCues(true);
  body.replaceChildren(fragment);body.scrollTop=0;
  return rows.sort((a,b)=>a.at-b.at);
 }

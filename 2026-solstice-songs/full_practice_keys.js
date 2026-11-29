@@ -1,9 +1,26 @@
 /* One split-patch bank for the browser keyboard and Logic's DLSMusicDevice. */
 (function(root){'use strict';
-const asset='vendor/solstice-keys/',logicName='Logic Pro Virtual In';
+const asset='vendor/solstice-keys/',logicName='Logic Pro Virtual In',focusBridge='Solstice Keys to Logic';
+const controlName='Solstice Keyboard Focus',sessionPrefix='Solstice Keyboard Session ';
 function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
  let book,bookTask,slug,program=0,mode='off',epoch=0,ctx,synth,synthTask,midi,accessTask,source,dest,portEpoch=0;
- let timers=[],cueNotes=null,previewRequest=0,keysGain;
+ let timers=[],cueNotes=null,previewRequest=0,keysGain,bridgePort=null,playedPort=null,bent=false;
+ const held=new Set(),pedals=new Set();
+ const foreground=()=>!document.hidden&&document.hasFocus();
+ let tab=0,control=null,session=null,coordinated=false,claimTimer=0;
+ const ownsKeys=()=>coordinated?session?.state==='connected':foreground();
+ function signal(op){control?.send([op|(tab>>14),(tab>>7)&127,tab&127]);}
+ function cancelClaim(){clearTimeout(claimTimer);claimTimer=0;}
+ function claim(){
+  if(!control||session||!foreground()||mode==='off'||claimTimer)return;
+  signal(0xa0);
+  // App activation and DOM focus arrive independently. Retry once only on a real focus claim.
+  claimTimer=setTimeout(()=>{claimTimer=0;if(control&&!session&&foreground()&&mode!=='off')signal(0xa0);},160);
+ }
+ const pref='melete:solstice:keyboard:';
+ function read(key){try{return localStorage.getItem(pref+key);}catch{return null;}}
+ function remember(key,value){try{localStorage.setItem(pref+key,value);}catch{}}
+ let lastInput=read('input')||'',manualRoute=false;
  const info=s=>{message.textContent=s;message.hidden=!s;};
  const noteName=n=>['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'][n%12]+(Math.floor(n/12)-1);
  function describe(p){
@@ -13,23 +30,51 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
  }
  function send(bytes){
   if(mode==='browser')synth?.sendMessage(bytes);
-  else if(mode==='logic'&&dest?.state==='connected')dest.send(bytes);
+  else if(mode==='logic'&&dest?.state==='connected'&&(!coordinated||ownsKeys()))dest.send(bytes);
  }
  function logicVolume(){
   // CC7 has no above-unity range: use the usual channel volume at 100% and its remaining headroom to 200%.
   send([0xb0,7,Math.round(level<=100?level:100+(level-100)*.27)]);
  }
- function setLevel(value){
-  level=value;
-  if(mode==='logic')logicVolume();
+ function keyboardGain(){
   if(keysGain){
    const g=keysGain.gain,now=ctx.currentTime,from=g.value;
-   g.cancelScheduledValues(now);g.setValueAtTime(from,now);g.linearRampToValueAtTime(level/50,now+.012);
+   g.cancelScheduledValues(now);
+   if(!ownsKeys()){g.setValueAtTime(0,now);return;}
+   g.setValueAtTime(from,now);g.linearRampToValueAtTime(level/50,now+.012);
   }
+ }
+ function setLevel(value){
+  level=value;if(mode==='logic')logicVolume();keyboardGain();
+ }
+ function liftExternal(){
+  if(playedPort?.state==='connected'){
+   for(const n of held)playedPort.send([128,n,0]);
+   for(const cc of pedals)playedPort.send([176,cc,0]);
+   if(bent)playedPort.send([224,0,64]);
+  }
+  held.clear();pedals.clear();bent=false;playedPort=null;
+ }
+ function play(bytes){
+  if(!ownsKeys())return;
+  if(mode==='browser'){synth?.sendMessage(bytes);return;}
+  if(mode!=='logic'||dest?.state!=='connected')return;
+  const port=bridgePort||dest,[k,a,b]=bytes;
+  if(playedPort!==port){liftExternal();playedPort=port;}
+  port.send(bytes);
+  if(k===144&&b)held.add(a);else if(k===128||k===144)held.delete(a);
+  if(k===176&&[64,66,69].includes(a)){if(b>=64)pedals.add(a);else pedals.delete(a);}
+  if(k===176&&(a===120||a===123))held.clear();
+  if(k===176&&a===121){pedals.clear();bent=false;}
+  if(k===224)bent=a!==0||b!==64;
  }
  function release(){
   timers.forEach(clearTimeout);timers=[];
-  send([0xb0,64,0]);send([0xb0,120,0]);
+  if(mode==='browser'){
+   for(const cc of [64,66,69,120])send([176,cc,0]);
+   send([224,0,64]);
+  }
+  liftExternal();
  }
  function apply(){
   release();
@@ -62,7 +107,7 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
     await engine.soundBankManager.addSoundBank(sf,'solstice');await engine.isReady;
     const gain=ctx.createGain(),guard=ctx.createDynamicsCompressor();
     // Quiet solo patches need makeup gain. Keep velocity layers and pedal expression intact.
-    gain.gain.value=level/50;guard.threshold.value=-3;guard.knee.value=1;
+    gain.gain.value=ownsKeys()?level/50:0;guard.threshold.value=-3;guard.knee.value=1;
     guard.ratio.value=20;guard.attack.value=.00025;guard.release.value=.09;
     engine.connect(gain);gain.connect(guard);guard.connect(ctx.destination);keysGain=gain;synth=engine;
    }
@@ -74,49 +119,107 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
   if(source){source.onmidimessage=null;void source.close().catch(()=>{});source=null;}
  }
  function attach(port){
-  if(source===port)return;release();detach();source=port;if(!source)return;
+  if(source===port)return;if(source)release();detach();source=port;if(!source)return;
   source.onmidimessage=e=>{
-   if(mode!=='browser'||!synth)return;
-   const [s,a,b]=e.data,k=s&240;
-   if([128,144,160,208,224].includes(k)||(k===176&&[1,7,11,64,66,67,120,123].includes(a)))send([k,...e.data.slice(1)]);
+   if(!ownsKeys()||source!==port)return;
+   const [s,a]=e.data,k=s&240;
+   if(![128,144,160,208,224].includes(k)&&!(k===176&&[1,7,11,64,66,67,69,120,121,123].includes(a)))return;
+   const bytes=[k,...e.data.slice(1)];
+   if(mode==='browser'||(mode==='logic'&&bridgePort?.state==='connected'))play(bytes);
   };
  }
- let lastInput='';
- async function ports(){
+ async function ports(wantClaim=false){
   if(!midi)return;
-  if(mode==='logic'){
-   const port=[...midi.outputs.values()].find(p=>p.name===logicName&&p.state==='connected');
-   if(!port){++portEpoch;dest=null;info('Logic MIDI input is offline');return;}
-   if(dest===port)return;
-   const token=++portEpoch;await port.open();if(token!==portEpoch||mode!=='logic')return;
-   dest=port;info('');apply();return;
+  const outputs=[...midi.outputs.values()];
+  const named=name=>outputs.find(p=>p.name===name&&p.state==='connected')||null;
+  const nextControl=named(controlName),changed=nextControl!==control,oldSession=session,hadCoordinator=coordinated;
+  if(changed){cancelClaim();control=nextControl;}
+  if(control&&!tab){
+   do{tab=1+(crypto.getRandomValues(new Uint32Array(1))[0]%262143);}while(named(sessionPrefix+tab));
   }
-  if(mode!=='browser')return;
+  if(control)coordinated=true;
+  session=control&&named(sessionPrefix+tab);
+  if(oldSession!==session||coordinated!==hadCoordinator){
+   if(oldSession||!session){++previewRequest;release();detach();}
+   if(session)cancelClaim();
+   if(mode==='browser')keyboardGain();
+  }
+  if(wantClaim||changed)claim();
+  bridgePort=coordinated?session:named(focusBridge);
+  if(mode==='logic'){
+   const logic=named(logicName),port=coordinated?session:logic;
+   if(!port||!logic){++portEpoch;release();dest=null;detach();if(!logic)info('Logic MIDI input is offline');return;}
+   if(dest!==port){
+    const token=++portEpoch;await port.open();if(token!==portEpoch||mode!=='logic')return;
+    dest=port;info('');apply();
+   }
+   // A Mac without the focus helper already delivers physical keys to Logic.
+   if(!bridgePort){if(source)release();detach();return;}
+  }
+  if(mode!=='browser'&&mode!=='logic')return;
   const available=[...midi.inputs.values()].filter(p=>p.state==='connected'&&!/^(Logic Pro Virtual Out|IAC Driver)/i.test(p.name));
-  const selected=available.find(p=>p.id===lastInput)||(!lastInput&&available.length===1?available[0]:null);
+  const selected=available.find(p=>p.id===lastInput)||(available.length===1?available[0]:null);
   input.replaceChildren(new Option('Choose MIDI input',''),...available.map(p=>new Option(p.name,p.id)));
   input.value=selected?.id||'';input.hidden=!available.length;connect.hidden=!!available.length;
-  attach(selected||null);if(selected){lastInput=selected.id;info('');}else if(!available.length)info('No MIDI keyboard connected');
+  attach(ownsKeys()?selected:null);
+  if(selected){lastInput=selected.id;remember('input',lastInput);info('');}else if(!available.length)info('No MIDI keyboard connected');
  }
  async function access(){
   if(!navigator.requestMIDIAccess)throw Error('Web MIDI is unavailable in this browser');
   if(!midi){accessTask??=navigator.requestMIDIAccess({sysex:false}).catch(e=>{accessTask=null;throw e;});
-   midi=await accessTask;midi.onstatechange=e=>{if(e.port?.state==='disconnected'||e.port?.connection==='closed'||e.port?.state==='connected')void ports().catch(e=>info(e.message));};}
-  await ports();
+   midi=await accessTask;midi.onstatechange=()=>{void ports().catch(e=>info(e.message));};}
+  await ports(true);
  }
- async function activate(next){
+ async function activate(next,withKeys=false){
   const token=++epoch;++portEpoch;release();detach();const old=dest;dest=null;if(old)void old.close().catch(()=>{});
+  if(next==='off'){cancelClaim();if(tab&&control&&mode!=='off')signal(0x80);}
   mode=route.value=next;info('');connect.hidden=mode!=='browser';input.hidden=true;
   if(mode!=='browser'&&ctx?.state==='running')void ctx.suspend().catch(()=>{});
   try{
-   if(mode==='browser'){info('Loading keyboard...');await browserSound();if(token!==epoch)return;info('');apply();if(midi)await ports();}
+   if(mode==='browser'){
+    info('Loading keyboard...');
+    const listening=withKeys?access().then(()=>{if(token===epoch)remember('browser','on');}).catch(e=>e):null;
+    const [,failure]=await Promise.all([browserSound(),listening]);if(token!==epoch)return;
+    info('');apply();if(midi)await ports();if(failure)info(failure.message);
+   }
    else if(mode==='logic')await access();
   }catch(e){if(token===epoch){info(e.message);if(mode==='logic'){mode=route.value='off';}}}
  }
- route.onchange=()=>void activate(route.value);
+ route.onchange=()=>{
+  manualRoute=true;
+  if(route.value!=='browser')remember('browser','off');
+  void activate(route.value,route.value==='browser');
+ };
  patch.onchange=()=>{program=Number(patch.value);save(slug,program);apply();};
- connect.onclick=()=>{void access().catch(e=>info(e.message));};
- input.onchange=()=>{lastInput=input.value;attach(midi?.inputs.get(lastInput)||null);};
+ connect.onclick=()=>{void access().then(()=>{if(mode==='browser')remember('browser','on');}).catch(e=>info(e.message));};
+ input.onchange=()=>{lastInput=input.value;remember('input',lastInput);attach(ownsKeys()?midi?.inputs.get(lastInput)||null:null);};
+ async function regain(){
+  if(!foreground())return;
+  if(mode!=='off'){
+   if(mode==='browser'){keyboardGain();if(ctx?.state==='suspended')void ctx.resume().catch(()=>{});}
+   if(midi)await ports(true);return;
+  }
+  if(manualRoute||read('browser')==='off'||!navigator.requestMIDIAccess)return;
+  let permission;
+  try{permission=await navigator.permissions.query({name:'midi',sysex:false});}catch{return;}
+  if(permission.state==='granted'&&foreground()&&!manualRoute&&mode==='off')await activate('browser',true);
+ }
+ function handoff(){
+  if(foreground()){void regain().catch(e=>info(e.message));return;}
+  cancelClaim();
+  if(coordinated)return; // A neutral window or tab leaves the last instrument playing.
+  ++previewRequest;
+  release();if(mode==='browser')keyboardGain();
+  detach();
+ }
+ window.addEventListener('blur',handoff);
+ window.addEventListener('focus',handoff);
+ document.addEventListener('visibilitychange',handoff);
+ // Browsers may defer an already-authorized instrument's audio until a gesture.
+ const resume=()=>{if(coordinated)claim();if(mode==='browser'&&ctx?.state==='suspended')void ctx.resume().catch(()=>{});};
+ window.addEventListener('pointerdown',resume,{capture:true});
+ window.addEventListener('keydown',resume,{capture:true});
+ void regain().catch(e=>info(e.message));
  async function audition(){
   const request=++previewRequest,n=book?program:null;
   try{await Promise.all([mode==='off'?activate('browser'):mode==='browser'?browserSound():null,bookTask]);}
@@ -126,12 +229,12 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
   release();
   if(cueNotes){
    const notes=cueNotes;
-   notes.forEach(key=>send([0x90,key,64]));
-   timers.push(setTimeout(()=>notes.forEach(key=>send([0x80,key,0])),1500));return;
+   notes.forEach(key=>play([0x90,key,64]));
+   timers.push(setTimeout(()=>notes.forEach(key=>play([0x80,key,0])),1500));return;
   }
   const selected=book.patches[program];
   const notes=selected.zones.map((z,i)=>Math.max(z.lo??0,Math.min(z.hi??127,selected.previewNote??(i?76:60))));
-  notes.forEach((key,i)=>{timers.push(setTimeout(()=>send([0x90,key,90]),i*420),setTimeout(()=>send([0x80,key,0]),i*420+340));});
+  notes.forEach((key,i)=>{timers.push(setTimeout(()=>play([0x90,key,90]),i*420),setTimeout(()=>play([0x80,key,0]),i*420+340));});
  }
  preview.onclick=audition;
  window.addEventListener('pagehide',()=>{void activate('off');});

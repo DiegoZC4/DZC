@@ -25,7 +25,7 @@ function displaySheet(source,compact){
  if(edition.firstBar!=null)view.bars=source.bars.filter(b=>b.number>=edition.firstBar);
  return view;
 }
-const barSeek=b=>b.seekAt??b.start+(b.pickupAt??0)/b.beats*(b.end-b.start);
+const barSeek=b=>b.liveOnly?null:b.seekAt??b.start+(b.pickupAt??0)/b.beats*(b.end-b.start);
 function numberList(ns){
  return ns.length>2&&ns.every((n,i)=>n===ns[0]+i)?ns[0]+'–'+ns.at(-1):ns.join(', ');
 }
@@ -98,7 +98,7 @@ function roadmapForm(sheet,sections,sigs,rulers){
    const label=spec.names?.[k]||(section.display||section.label)+(spec.wholeSectionGrid?' '+(k+1):'');
    const indices=Array.from({length:spec.length},(_,j)=>i+j);
    if(!spec.ending&&!spec.resume&&(!spec.wholeSectionGrid||k===0))stops.push({label:spec.wholeSectionGrid?section.label:label,indices});
-   return {label,indices,at:sheet.bars[start].start,short:spec.starts.length>1?String(k+1):null,...(spec.wholeSectionGrid?{verseLane:0}:{})};
+   return {label,indices,at:sheet.bars[start].start,short:spec.shorts?.[k]??(spec.starts.length>1?String(k+1):null),...(spec.wholeSectionGrid?{verseLane:0}:{})};
   });
   const columns=passes[0].indices.map((_,j)=>passes.map(p=>p.indices[j]));
   for(const [j,col] of columns.entries())for(const i of col){
@@ -116,17 +116,24 @@ function roadmapForm(sheet,sections,sigs,rulers){
    parent=passes;for(const p of passes)p.gridIndices=[...p.indices];
   }
   const gridSection=spec.wholeSectionGrid?sections.find(s=>s.indices[0]===passes[0].indices[0]):null;
-  blocks.push({label:spec.label||spec.ending,passes,columns,gridSection,phraseAt:spec.phraseAt,inheritPlayers:spec.inheritPlayers,volta:!!spec.ending,attached:!!(spec.ending||spec.resume)});
+  const gridPasses=spec.gridStarts?.map(n=>{
+   const section=sections.find(s=>s.indices[0]===byNumber.get(n));
+   if(!section)throw Error('No instrument section starts at '+n);
+   return section;
+  });
+  blocks.push({label:spec.label||spec.ending,passes,columns,gridSection,gridPasses,phraseAt:spec.phraseAt,inheritPlayers:spec.inheritPlayers,volta:!!spec.ending,attached:!!(spec.ending||spec.resume),newLine:!!spec.newLine,firstCue:spec.firstCue});
  }
  if(used.size!==sheet.bars.length)throw Error('Unprinted bars in roadmap');
- return {sections,blocks,stops:stops.sort((a,b)=>a.indices[0]-b.indices[0])};
+ return {sections,blocks,stops:sheet.sectionStops?sections.map(s=>({label:s.display||s.label,indices:s.indices})):stops.sort((a,b)=>a.indices[0]-b.indices[0])};
 }
 function printedForm(sheet,entry,compact=false){
  const sections=[],sigs=[],rulers=[];let meter='4/4',held=null;
  const voltas=compact&&sheet.bars.some(b=>b.cues?.includes('1.'));
  const names=new Map();
- if(!compact)for(const spec of sheet.printRoadmap||[])if(!spec.ending)
-  spec.names?.forEach((name,k)=>names.set(spec.starts[k],name));
+ if(!compact)for(const spec of sheet.printRoadmap||[]){
+  const headings=spec.expandedNames||(!spec.ending&&!spec.resume?spec.names:null);
+  headings?.forEach((name,k)=>{if(name)names.set(spec.starts[k],name);});
+ }
  for(const [i,b] of sheet.bars.entries()){
   meter=b.meter||meter;
   const label=names.get(b.number)||b.sections?.map(s=>sheet.songbook?.labels?.[s]??entry.sections[s].label).join(' / ')||b.label||'';
@@ -378,8 +385,12 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
   extraByMeasure.get(note.measure).push(note);
  }
  const el=(name,cls,text)=>{const n=doc.createElement(name);n.className=cls;if(text!=null)n.textContent=text;return n;};
+ const bindSeek=(b,t)=>{
+  b.disabled=!Number.isFinite(t);
+  if(b.disabled){delete b.dataset.time;b.onclick=null;}else{b.dataset.time=t;b.onclick=()=>seek(t);}
+ };
  const button=(text,cls,t,label)=>{
-  const b=el('button',cls,text);b.type='button';b.dataset.time=t;b.title=label;b.setAttribute('aria-label',label);b.onclick=()=>seek(t);return b;
+  const b=el('button',cls,text);b.type='button';b.title=label;b.setAttribute('aria-label',label);bindSeek(b,t);return b;
  };
  function addMusic(box,indices){
   const bar=sheet.bars[indices[0]],first=bar.pickupAt??0,duration=bar.beats-first;
@@ -417,14 +428,18 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
  overview.append(nav,key);frag.append(overview);
  const form=printedForm(sheet,entry,compact),boxes=[],headings=new Map();
  const stage=root.MeleteFullPracticeEntrances,playing=stage?.playingChart(sheet);
+ if(playing?.throughout){
+  const note=el('p','lead-band-throughout',playing.throughout);note.setAttribute('role','note');frag.append(note);
+ }
  for(const [i,bar] of sheet.bars.entries()){
   const first=bar.pickupAt??0,duration=bar.beats-first;
   if(bar.meter)den=Number(bar.meter.split('/')[1]);
   const quarters=duration*4/den;
-  const label=bar.pickupAt!=null?'Pickup':String(bar.number),m=el('div','lead-bar'),head=el('div','lead-meta'),num=button(bar.pickupAt!=null?'PU':label,'lead-number',barSeek(bar),'Jump to '+(bar.pickupAt!=null?'pickup':'measure '+label));
-  num.dataset.sourceTime=num.dataset.time;num.dataset.sourceLabel=num.title;
+  const label=bar.pickupAt!=null?'Pickup':String(bar.printNumber??bar.number),m=el('div','lead-bar'),head=el('div','lead-meta');
+  const title=bar.liveOnly?'Measure '+label+' (live only; not in the recording)':'Jump to '+(bar.pickupAt!=null?'pickup':'measure '+label);
+  const num=button(bar.pickupAt!=null?'PU':label,'lead-number',barSeek(bar),title);
   m.dataset.pickup=String(bar.pickupAt!=null);m.style.setProperty('--bar-quarters',quarters);
-  const box={bar:m,quarters,meter:bar.meter||meter||'4/4',words:[],chords:[],num,scoreTimed:Array.isArray(bar.bandLyricTimes)};boxes.push(box);
+  const box={bar:m,quarters,meter:bar.meter||meter||'4/4',words:[],chords:[],num,title,scoreTimed:Array.isArray(bar.bandLyricTimes)};boxes.push(box);
   m.dataset.measure=bar.number;m.setAttribute('role','group');m.setAttribute('aria-label',bar.pickupAt!=null?'Pickup':'Measure '+label);head.append(num);
   if(bar.meter&&bar.meter!==meter){head.append(el('span','lead-meter',bar.meter));meter=bar.meter;}
   const cueLane=el('div','lead-entrance-lane');box.cueItems=el('div','lead-entrance-items');
@@ -437,8 +452,8 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
    const detail=overrides?{...recorded,spans:overrides}:recorded;
    if(!text.slice(from,to).trim())continue;
    const lineTime=sheet.lineTimes?.[id]??entry.timing.lines[s][l];
-   const t=bar.bandLyricTimes?.[j]??(from===0&&!beatSeek.has(id)&&Number.isFinite(lineTime)?
-    lineTime:bar.start+beat/bar.beats*(bar.end-bar.start));
+   const t=bar.bandLyricTimes?.[j]??bar.lyricSeekTimes?.[j]??(from===0&&!beatSeek.has(id)&&Number.isFinite(lineTime)?
+    lineTime:bar.start+beat/(bar.referenceBeats??bar.beats)*(bar.end-bar.start));
    const b=button(null,'lead-words',Math.max(0,t-.15),text+'; jump to this phrase');
    b.dataset.beat=beat;
    const continuation=previous?.s===s&&previous.l===l&&previous.to===from&&partial(text,from);
@@ -462,7 +477,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
  }
  let endingRow=null,inlineRow=null,previousRow=null,printedMeter=null;
  for(const block of form.blocks){
-  const reuse=(block.attached&&previousRow)||(block.volta&&endingRow)||(block.inline&&inlineRow?.family===block.inline&&inlineRow);
+  const reuse=!block.newLine&&((block.attached&&previousRow)||(block.volta&&endingRow)||(block.inline&&inlineRow?.family===block.inline&&inlineRow));
   const grid=reuse?reuse.grid:el('div','lead-bars'),heading=reuse?reuse.heading:el('h3','lead-section',block.volta?'Endings':block.label);
   if(!reuse){
    if(block.label){heading.tabIndex=-1;frag.append(heading);}
@@ -472,11 +487,11 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
   endingRow=block.volta?{grid,heading}:null;
   previousRow={grid,heading};
   inlineRow=block.inline?{grid,heading,family:block.inline}:null;
-  const matrixPasses=block.gridSection?[block.gridSection]:block.inline?form.sections.filter(s=>s.family===block.inline):block.passes;
+  const matrixPasses=block.gridPasses??(block.gridSection?[block.gridSection]:block.inline?form.sections.filter(s=>s.family===block.inline):block.passes);
   const endingOnly=matrixPasses.length===1&&/^(?:(?:closing |ending )?tag|outro|ending)\b/i.test(block.label)&&
    !playing?.directions(matrixPasses[0].indices).length;
-  const ids=matrixPasses[0].indices,first=ids[0];
-  const showGrid=playing?.parts.length&&(compact
+  const ids=matrixPasses[0]?.indices||[],first=ids[0];
+  const showGrid=matrixPasses.length&&playing?.parts.length&&!playing.throughout&&(compact
    ?block.label&&!block.attached&&!block.volta&&!block.tail&&!endingOnly&&(!block.inline||!reuse)&&
      (!block.inheritPlayers||matrixPasses.some(p=>playing.directions(p.indices).length))
    :!first||playing.directions(ids).length||playing.isSkipped(first)!==playing.isSkipped(first-1));
@@ -491,11 +506,12 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
    addMusic(b,indices);
    if(printedMeter!==b.meter&&!m.querySelector('.lead-meter'))b.num.after(el('span','lead-meter',b.meter));
    printedMeter=b.meter;
-   if(playing)m.querySelector('.lead-meta').append(stage.barEntrances(doc,playing,choices));
-   const cueText=printedCues(sheet.bars,indices,!compact||!col&&block.volta);
+   if(playing)m.querySelector('.lead-meta').append(stage.barEntrances(doc,playing,choices,!!block.gridPasses?.length));
+   const cues=printedCues(sheet.bars,indices,!compact||!col&&block.volta);
+   const cueText=[!col&&block.firstCue,cues].filter(Boolean).join(' · ');
    if(cueText){
     const cue=el('span','lead-cue',cueText);cue.title=cueText;
-    if(sheet.printRoadmap&&indices.length>1&&cueText!==printedCues(sheet.bars,indices.slice(0,1)))cue.dataset.byPass='';
+    if(sheet.printRoadmap&&indices.length>1&&cues!==printedCues(sheet.bars,indices.slice(0,1)))cue.dataset.byPass='';
     m.querySelector('.lead-meta').append(cue);
    }
    if(block.tag){
@@ -514,10 +530,9 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
    b.under=under;b.lanes=[];layout.push(b);
    for(const i of indices){rows[i].el=m;headings.set(i,heading);}
    select(choices,({i})=>{
-    const n=boxes[i].num,number=sheet.bars[i].number,t=Number(n.dataset.sourceTime??n.dataset.time);
-    m.dataset.currentMeasure=number;b.num.dataset.time=t;
-    b.num.textContent=sheet.bars[i].pickupAt!=null?'PU':String(number);b.num.title=n.dataset.sourceLabel||('Jump to measure '+number);
-    b.num.setAttribute('aria-label',b.num.title);b.num.onclick=()=>seek(t);
+    const bar=sheet.bars[i];m.dataset.currentMeasure=bar.number;m.toggleAttribute('data-live-only',!!bar.liveOnly);
+    b.num.textContent=bar.pickupAt!=null?'PU':String(bar.printNumber??bar.number);b.num.title=boxes[i].title;
+    b.num.setAttribute('aria-label',b.num.title);bindSeek(b.num,barSeek(bar));
    });
    const variants=[],sung=choices.filter(({i})=>boxes[i].words.length);
    const signatures=new Map(sung.map(({i})=>[i,boxes[i].words.map(w=>JSON.stringify([
@@ -538,7 +553,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
     lane.words.forEach((w,j)=>{
      const targets=group.filter(c=>boxes[c.i].words[j]).map(c=>({...c,t:Number(boxes[c.i].words[j].el.dataset.time)})).sort((a,c)=>a.i-c.i);
      if(targets.length<group.length)w.el.title=targets.map(c=>c.pass.display||c.pass.label).join(' / ')+': '+w.el.title;
-     select(targets,c=>{w.el.dataset.time=c.t;w.el.dataset.performanceMeasure=sheet.bars[c.i].number;w.el.onclick=()=>seek(c.t);});
+     select(targets,c=>{w.el.dataset.performanceMeasure=sheet.bars[c.i].number;bindSeek(w.el,c.t);});
     });
     under.append(lane.line);b.lanes.push(lane);
    }
@@ -558,6 +573,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
  for(const section of form.stops||form.sections){
   if(!section.label)continue;
   const i=section.indices[0],bar=sheet.bars[i],heading=headings.get(i),at=barSeek(bar);
+  if(at==null)continue;
   const item=el('li',''),b=button(section.label,'lead-form-step',at,section.label+', measure '+bar.number);
   b.onclick=()=>{
    heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
@@ -571,7 +587,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
  nav.hidden=items.length===0;songForms.set(body,{items,bindings,starts});
  body.replaceChildren(frag);body.scrollTop=0;body.scrollLeft=0;
  if(rows.length)measurements.set(body,layout);else measurements.delete(body);
- return rows;
+ return rows.filter(row=>Number.isFinite(row.at));
 }
 const api={matches,textId,spans,render,fit,pack,markForm,printedForm,printedCues,chordChoices,displaySheet};
 root.MeleteFullPracticeLead=api;if(typeof module!=='undefined')module.exports=api;

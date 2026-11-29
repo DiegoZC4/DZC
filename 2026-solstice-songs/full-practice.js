@@ -28,7 +28,7 @@ const C=MeleteFullPracticeChart;
 const Program=MeleteFullPracticeProgram;
 const taylorShapes=()=>song?.id==='auld-lang-syne'&&song.referenceId==='james-taylor';
 const shapeFormatter=()=>taylorShapes()&&prefs.concertPitch===false?MeleteFullPracticeVoicings.taylorDisplaySymbol:undefined;
-const pitchDisplay=(key,concert=prefs.concertPitch!==false)=>C.pitchDisplay(song.id,key,shift(),concert,config().guitarCapos?.[song.url],song.referenceId);
+const pitchDisplay=(key,concert=prefs.concertPitch!==false)=>C.pitchDisplay(song.id,key,shift(),concert,config().guitarCapos?.[C.recordingKey(song)],song.referenceId);
 const voicings=MeleteFullPracticeVoicings.bind({tip:$('chordShapeTip'),enabled:taylorShapes,shapeFor(raw,el){
  const key=$('leadBody').dataset.key||'D',d=pitchDisplay(key,false);
  return {symbol:C.transposeChord(raw,d.shift,key),capo:d.fret};
@@ -420,7 +420,7 @@ const activeLoop=()=>loopState.enabled?loopRange():null;
 function edgeSettings(){
  const cues=MeleteFullPracticeAudio.vocalEdges(song);
  if(!cues)return null;
- const saved=config().edges?.[song.url],options=saved?.vocalSha256===cues.vocalSha256?saved:{};
+ const saved=config().edges?.[C.recordingKey(song)],options=saved?.vocalSha256===cues.vocalSha256?saved:{};
  return {cues,intro:options.muteIntro&&cues.onset>0?cues.onset:null,
   outro:(options.cutOutro??cues.cutOutro)&&cues.basis!=='end'?cues.outro:null};
 }
@@ -454,7 +454,7 @@ for(const [button,setting] of [['includeIntro','muteIntro'],['includeOutro','cut
  const e=edgeSettings();if(!e||locked()||loading)return;
  const resume=playing;stop();
  const cfg=config(),value={vocalSha256:e.cues.vocalSha256,muteIntro:e.intro!=null,cutOutro:e.outro!=null,[setting]:!include};
- prefs.songs[song.id]={...cfg,edges:{...cfg.edges,[song.url]:value}};persist();update();renderRuler();
+ prefs.songs[song.id]={...cfg,edges:{...cfg.edges,[C.recordingKey(song)]:value}};persist();update();renderRuler();
  if(resume){const end=listeningEnd(activeLoop());if(current>=end)seek(end,{startPlayback:false});else void play();}
 });
 function saveLoop(){
@@ -536,7 +536,7 @@ const capo=MeleteDragNumber($('capoFret'),{values:Array.from({length:12},(_,i)=>
  defaultValue:()=>song&&displayedChartKey()?C.pitchDisplay(song.id,displayedChartKey(),shift(),true,undefined,song.referenceId).fret:0,aria:v=>v?'Fret '+v:'No capo'});
 function saveCapo(fret,keepShapes){
  const cfg=config();
- prefs.songs[song.id]={...cfg,guitarCapos:{...cfg.guitarCapos,[song.url]:{fret,atShift:shift(),keepShapes}}};
+ prefs.songs[song.id]={...cfg,guitarCapos:{...cfg.guitarCapos,[C.recordingKey(song)]:{fret,atShift:shift(),keepShapes}}};
 }
 $('capoFret').oninput=()=>{
  const key=displayedChartKey();if(!song||!key)return;
@@ -745,7 +745,7 @@ function seekBeats(amount){
 function showSoloRange(){rangeControl.show(song.url,shift(),rangeCueBook[song.url],song.tracks.find(t=>t.id==='vocals'));}
 function restoreControls(){speed.setValue(config().rate??1,false);transpose.setValue(C.recordingShift(config(),song));beatCount.setValue(config().countInBeats??defaultCount(),false);showSoloRange();}
 function changed(e){if(recording||busy||finishing||!song){if(song)restoreControls();return;}const resume=playing||!!waitingPlay;stop();const cfg=config();
- prefs.songs[song.id]=e?.target.id==='transpose'?{...cfg,shifts:{...cfg.shifts,[song.url]:transpose.value()}}:{...cfg,rate:speed.value()};
+ prefs.songs[song.id]=e?.target.id==='transpose'?{...cfg,shifts:{...cfg.shifts,[C.recordingKey(song)]:transpose.value()}}:{...cfg,rate:speed.value()};
  if(e?.target.id==='transpose')showSoloRange();
  persist();transposeLyrics();pitchView.settings(prefs.scale,prefs.stretch,shift());if(resume)void play();}
 $('speed').oninput=changed;$('transpose').oninput=changed;
@@ -862,6 +862,8 @@ function selectRecording(base,requested){
  const group=catalog.references?.[base.id],alts=group?.alternatives||{},ref=requested??prefs.songs[base.id]?.referenceId??group?.preferredReference;
  const alt=Object.hasOwn(alts,ref)?alts[ref]:null,select=$('referenceRecording');
  const selected=alt?{id:base.id,title:base.title,...alt,referenceId:ref}:base;
+ // An edited performance can share its source video without sharing its saved key or trim.
+ if(alt&&alt.url===base.url)selected.preferenceKey=base.id+'/'+ref;
  const old=prefs.songs[base.id];
  if(old){const migrated=C.migrateCapo(C.migrateShift(old,base,alts),selected);if(migrated!==old){prefs.songs[base.id]=migrated;persist();}}
  if(select.dataset.song!==base.id){

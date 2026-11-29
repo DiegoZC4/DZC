@@ -219,10 +219,6 @@ Than never to have known it
 
 For you, the blind who once could see  
 The bell tolls for thee  
-The bell tolls for
-
-For you the blind who once could see  
-The bell tolls for thee...  
 The bell tolls for thee...
 
 # Bold Orion

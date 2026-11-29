@@ -17,7 +17,7 @@ function keyNumber(key){return pc[key[0]]+(key[1]==='#'?1:key[1]==='b'?-1:0);}
 const fretClass=n=>((n%12)+12)%12;
 const validFret=n=>Number.isInteger(n)&&n>=0&&n<=11;
 const validCapo=p=>p&&validFret(p.fret)&&Number.isInteger(p.atShift)&&Math.abs(p.atShift)<=12&&typeof p.keepShapes==='boolean';
-const signatureShapes={'the-circle':'D','here-comes-the-sun':'D','bold-orion':'Dm','who-by-fire':'Am','auld-lang-syne/james-taylor':'C'};
+const signatureShapes={'the-circle':'D','here-comes-the-sun':'D','bold-orion':'Dm','who-by-fire':'Am','auld-lang-syne/james-taylor':'C','losing-it':'Am'};
 const openShapes={'auld-lang-syne/playlist':'G','ballad-of-smallpox-gone/ohio-valley':'Am','a-toast-for-unknown-heroes/playlist':'Em'};
 function signatureKey(song,ref){return signatureShapes[song+'/'+(ref||'playlist')]||signatureShapes[song];}
 function pitchDisplay(song,key,shift,concert=true,saved,ref){
@@ -36,7 +36,7 @@ function tabPitch(key,shapes,shift,concert){
   (octave?' · Tab sounds an octave '+(octave>0?'higher':'lower'):'')};
 }
 function migrateCapo(cfg,rec){
- const url=rec.url,offset=cfg.shapeCapos?.[url];
+ const url=recordingKey(rec),offset=cfg.shapeCapos?.[url];
  if(!validFret(offset)||validCapo(cfg.guitarCapos?.[url]))return cfg;
  // The old field was an offset modulo 12; preserve the fret visible at the last saved audio key.
  const atShift=recordingShift(cfg,rec),{[url]:used,...other}=cfg.shapeCapos;
@@ -52,8 +52,9 @@ function migrateShift(cfg,base,alternatives){
   updated.shifts={...cfg.shifts,[old.url]:shift};
  return updated;
 }
+function recordingKey(rec){return rec.preferenceKey||rec.url;}
 function recordingShift(cfg,rec){
- const value=cfg.shifts?.[rec.url]??rec.defaultShift??0;
+ const value=cfg.shifts?.[recordingKey(rec)]??rec.defaultShift??0;
  return Number.isInteger(value)&&Math.abs(value)<=12?value:0;
 }
 function words(text,cue){
@@ -332,7 +333,7 @@ function sheetFit(el){
   }
  }
 }
-root.MeleteFullPracticeChart={roles,words,hasRoles,transposeChord,pitchDisplay,tabPitch,migrateCapo,migrateShift,recordingShift,line,bars,legend,transpose,display,chordClock,
+root.MeleteFullPracticeChart={roles,words,hasRoles,transposeChord,pitchDisplay,tabPitch,migrateCapo,migrateShift,recordingKey,recordingShift,line,bars,legend,transpose,display,chordClock,
  chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit};
 if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeChart;
 })(globalThis);

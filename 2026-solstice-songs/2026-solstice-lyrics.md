@@ -105,10 +105,7 @@ No wind that blows but carries us further on
 And you who fear, all lovers gather round  
 And we can rise and sing it one more time
 
-No storm or fire can ever beat us down.  
-No wind that blows but carries us further on.
-
-# Hymn to the Breaking Strain
+# Hymn to Breaking Strain
 <!-- Sing along on bold lines. -->
 
 The careful textbooks measure  

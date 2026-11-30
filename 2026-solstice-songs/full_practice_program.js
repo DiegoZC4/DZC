@@ -32,7 +32,7 @@ function timing(catalog,prefs){
  let music=0,spoken=0,unknownSongs=0,unknownSpeeches=0;
  const songs=new Map();
  for(const s of catalog.songs){
-  const duration=seconds(reference(s,catalog.references?.[s.id],prefs[s.id]?.referenceId));
+  const duration=seconds(reference(s,catalog.references?.[s.id],catalog.showRecordings?.[s.id]??prefs[s.id]?.referenceId));
   songs.set(s.id,duration);
   if(s.season==='Reserve')continue;
   if(duration==null)unknownSongs++;else music+=duration;

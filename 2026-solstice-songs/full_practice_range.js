@@ -18,6 +18,7 @@ const ranges=new Map([
  ['https://windborne.bandcamp.com/track/songs-stay-sung',['Am','E3','A4','Main line','Opening lead; the later tenor handoff can go lower.']],
  [yt('DOFvpmay3jk'),['Dm','C4','C5','Lead','Sea of Dreams: the low is on “is” in measure 1; the high is on “plague” in measure 2.']],
  [yt('32yPWJcq2AI'),['Cm','A3','Bb4','Opening','Edited Ohio Valley opening, including the short pickup.']],
+ [yt('svhHsZQAniM'),['Cm','Bb2','Bb3','Core tune','Bay 2024 sings the concert C-minor tune in the lower octave. Excludes pitch slides and other voices.']],
  [yt('xUNqsfFUwhY'),['A','E3','C#4','Lead','Plain lead in the audition-guide octave; excludes upper harmony.']],
  [yt('VqHy11zWZA4'),['Gm','F3','Bb4','Estimate','Skybound vocal-stem endpoints; the top may include harmony.']],
  [yt('zc8tCd4uAF0'),['Am','G3','B4','Working','Solar Sailors: the low recurs; the top is brief.']],

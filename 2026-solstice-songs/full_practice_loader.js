@@ -31,7 +31,7 @@ function trackUrl(song,t){
 }
 class Loader{
  constructor({maxBytes=384*1024*1024,maxSongs=2,fetchAudio=(...args)=>globalThis.fetch(...args)}={}){this.maxBytes=maxBytes;this.maxSongs=maxSongs;this.fetchAudio=fetchAudio;this.cache=new Map();}
- key(song){return JSON.stringify([song.id,song.tracks.map(t=>[t.id,t.sha256||t.file,t.playback?.sha256,t.playback?.src,t.startSeconds,t.endSeconds,t.timelineSeconds])]);}
+ key(song){return JSON.stringify([song.id,song.audioEdit?.id,song.tracks.map(t=>[t.id,t.sha256||t.file,t.playback?.sha256,t.playback?.src,t.startSeconds,t.endSeconds,t.timelineSeconds])]);}
  remember(key,entry){
   if(entry.bytes>this.maxBytes)return;
   this.cache.delete(key);this.cache.set(key,entry);
@@ -60,6 +60,13 @@ class Loader{
   try{await Promise.all(Array.from({length:Math.min(3,song.tracks.length)},async()=>{while(next<song.tracks.length){check();const i=next++,t=song.tracks[i];const decoded=await context.decodeAudioData(await this.audioBytes(song,t,controller.signal));check();buffers[i]=t.audioUrl?placeGuide(context,t,decoded):decoded;onProgress(++done,false);}}));check();
    if(Math.max(...buffers.map(b=>b.duration))-Math.min(...buffers.map(b=>b.duration))>.12)throw Error('Stem durations differ; playback withheld.');
    const peaks=buffers.map(waveform);
+   const edit=song.audioEdit;
+   if(edit)buffers.forEach((b,i)=>{
+    if(b.sampleRate!==edit.rate||Math.abs(b.duration-edit.full)>.12)throw Error('Concert edit does not match the full audio.');
+    const dest=context.createBuffer(b.numberOfChannels,edit.frames,edit.rate);
+    for(let c=0;c<b.numberOfChannels;c++)edit.copy(b.getChannelData(c),0,dest.getChannelData(c));
+    buffers[i]=dest;
+   });
    const bytes=buffers.reduce((n,b)=>n+b.length*b.numberOfChannels*4,0),entry={buffers,peaks,bytes};
    this.remember(key,entry);
    return entry;

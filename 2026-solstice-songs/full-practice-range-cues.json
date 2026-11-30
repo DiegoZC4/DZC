@@ -254,6 +254,28 @@
         "seconds": 226.585,
         "evidence": "stem"
       }
+    },
+    "https://www.youtube.com/watch?v=svhHsZQAniM": {
+      "vocalSha256": "91f8f2b81e4be81735a7ed665a1ba59242db5e0ff5631ad9a55a4b89d49fd615",
+      "low": null,
+      "high": {
+        "midi": 58,
+        "seconds": 12.905,
+        "evidence": "stem+AnthemScore"
+      }
+    },
+    "old-devil-time/concert": {
+      "vocalSha256": "0fe6c86f79724a94efe51a1b2682cd1c1818d4b8a1778283d794498446fb2e6e",
+      "low": {
+        "midi": 43,
+        "seconds": 120.685,
+        "evidence": "stem"
+      },
+      "high": {
+        "midi": 60,
+        "seconds": 103.365,
+        "evidence": "stem"
+      }
     }
   }
 }

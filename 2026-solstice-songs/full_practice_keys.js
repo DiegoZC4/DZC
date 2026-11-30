@@ -25,6 +25,7 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
  const noteName=n=>['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'][n%12]+(Math.floor(n/12)-1);
  function describe(p){
   if(!p?.zones.length)return 'No keyboard in this arrangement';
+  if(p.description)return p.description;
   if(p.zones.length===2)return 'Upper sound begins at '+noteName(p.zones[1].lo)+' (MIDI '+p.zones[1].lo+')';
   const z=p.zones[0];return z.lo!=null&&z.hi!=null?noteName(z.lo)+' to '+noteName(z.hi):p.label;
  }
@@ -93,7 +94,7 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
  function choose(id,notes=null){
   ++previewRequest;slug=id;cueNotes=notes;
   if(book){choices();return;}
-  bookTask??=fetch('full-practice-keys.json').then(r=>{if(!r.ok)throw Error('Keyboard patch list unavailable');return r.json();})
+  bookTask??=fetch('full-practice-keys.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Keyboard patch list unavailable');return r.json();})
    .then(b=>{book=b;choices();}).catch(e=>{bookTask=null;info(e.message);});
  }
  async function browserSound(){
@@ -101,7 +102,7 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
   const resumed=ctx.resume();
   if(!synthTask)synthTask=(async()=>{
    const [mod,,sf]=await Promise.all([import('./vendor/solstice-keys/synth.js'),ctx.audioWorklet.addModule(asset+'processor.js'),
-    fetch(asset+'solstice-keys.sf2').then(r=>{if(!r.ok)throw Error('Keyboard sound bank unavailable');return r.arrayBuffer();})]);
+    fetch(asset+'solstice-keys.sf2',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Keyboard sound bank unavailable');return r.arrayBuffer();})]);
    const engine=new mod.WorkletSynthesizer(ctx);
    try{
     await engine.soundBankManager.addSoundBank(sf,'solstice');await engine.isReady;
@@ -220,23 +221,22 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
  window.addEventListener('pointerdown',resume,{capture:true});
  window.addEventListener('keydown',resume,{capture:true});
  void regain().catch(e=>info(e.message));
- async function audition(){
+ async function audition(single=null){
   const request=++previewRequest,n=book?program:null;
   try{await Promise.all([mode==='off'?activate('browser'):mode==='browser'?browserSound():null,bookTask]);}
   catch(e){info(e.message);return;}
   if(request!==previewRequest||(n!==null&&program!==n)||!book?.patches[program]?.zones.length||
      (mode==='browser'&&!synth)||mode==='off'||(mode==='logic'&&!dest))return;
   release();
-  if(cueNotes){
-   const notes=cueNotes;
-   notes.forEach(key=>play([0x90,key,64]));
+  const selected=book.patches[program],notes=cueNotes?.includes(single)?[single]:cueNotes||selected.previewChord;
+  if(notes){
+   notes.forEach(key=>play([0x90,key,cueNotes?64:90]));
    timers.push(setTimeout(()=>notes.forEach(key=>play([0x80,key,0])),1500));return;
   }
-  const selected=book.patches[program];
-  const notes=selected.zones.map((z,i)=>Math.max(z.lo??0,Math.min(z.hi??127,selected.previewNote??(i?76:60))));
-  notes.forEach((key,i)=>{timers.push(setTimeout(()=>play([0x90,key,90]),i*420),setTimeout(()=>play([0x80,key,0]),i*420+340));});
+  const splitNotes=selected.zones.map((z,i)=>Math.max(z.lo??0,Math.min(z.hi??127,selected.previewNote??(i?76:60))));
+  splitNotes.forEach((key,i)=>{timers.push(setTimeout(()=>play([0x90,key,90]),i*420),setTimeout(()=>play([0x80,key,0]),i*420+340));});
  }
- preview.onclick=audition;
+ preview.onclick=()=>audition();
  window.addEventListener('pagehide',()=>{void activate('off');});
  return {choose,audition,setLevel};
 }

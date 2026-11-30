@@ -308,9 +308,9 @@ function registerWorkletProcessor(Module, audioNodeKey) {
 					buffers.forEach(b => b.fill(0, 0, blockSamples));
 					inputSamples = audioSamples;
 				}
-				while (audioBufferIndex < this.audioBuffers.length && audioSamples < inputSamplesEnd) {
+				while (audioBufferIndex < this.audioBuffers.length && blockSamples < this.bufferLength && audioSamples < inputSamplesEnd) {
 					let audioBuffer = this.audioBuffers[audioBufferIndex];
-					let startIndex = inputSamples - audioSamples; // start index within the audio buffer
+					let startIndex = Math.max(0, inputSamples - audioSamples);
 					let bufferEnd = audioSamples + audioBuffer[0].length;
 					// how many samples to copy: min(how many left in the buffer, how many more we need)
 					let count = Math.min(audioBuffer[0].length - startIndex, inputSamplesEnd - inputSamples);
@@ -319,11 +319,11 @@ function registerWorkletProcessor(Module, audioNodeKey) {
 							let channelBuffer = audioBuffer[c%audioBuffer.length];
 							buffer.subarray(blockSamples).set(channelBuffer.subarray(startIndex, startIndex + count));
 						});
-						audioSamples += count;
 						blockSamples += count;
-					} else { // we're already past this buffer - skip it
-						audioSamples += audioBuffer[0].length;
 					}
+					// This is the next chunk's absolute start, even when
+					// a seek or analysis window used only the previous tail.
+					audioSamples = bufferEnd;
 					++audioBufferIndex;
 				}
 				if (blockSamples < this.bufferLength) {

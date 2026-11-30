@@ -22,8 +22,8 @@
   <script defer src="full_practice_loop.js?v=e2cf2902feae"></script>
   <script defer src="full_practice_pitch_rows.js?v=56f4f083d3cb"></script>
   <script defer src="full_practice_pitch.js?v=30797ab32731"></script>
-  <script defer src="full_practice_range_art.js?v=1f765136da50"></script>
-  <script defer src="full_practice_range.js?v=12876f663a06"></script>
+  <script defer src="full_practice_range_art.js?v=4780b0513ef2"></script>
+  <script defer src="full_practice_range.js?v=f2c8df07fc86"></script>
   <script defer src="full_practice_tab.js?v=cdbb1894a4df"></script>
   
   
@@ -35,13 +35,23 @@
   <script defer src="vendor/settings-help.js?v=535304bbce6f"></script>
   
   
-<script defer src="full_practice_choir_cues.js?v=58021e9134f6"></script><script defer src="full_practice_keys.js?v=0422d8dec90b"></script><script defer src="full_practice_stream.js?v=50817dc3238d"></script>
+<script defer src="full_practice_choir_cues.js?v=b76282db22e6"></script><script defer src="full_practice_keys.js?v=b979e491ee38"></script><script defer src="full_practice_stream.js?v=7fe2695c7b71"></script>
 <!-- local singer edition -->
-<script defer src="full_practice_program.js?v=c048ce47daa9"></script>
-<link rel="stylesheet" href="full-practice.css?v=aba9ef6b3171"><script defer src="full_practice_audio.js?v=be195b489dac"></script><script defer src="full_practice_recording.js?v=8f3e409d61fa"></script><script defer src="full_practice_tracks.js?v=89e1f57a7f25"></script><script defer src="full_practice_loader.js?v=c223dd5e8d40"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=768bde217978"></script><script defer src="full_practice_lead.js?v=6dd58f5c6829"></script><script defer src="full_practice_singer.js?v=5de52c336fa9"></script><script defer src="full_practice_entrances.js?v=b3652e26ac77"></script><script defer src="full_practice_voicings.js?v=7494b0f6fe5e"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=03037ba3ed07"></script></head>
+<script defer src="full_practice_program.js?v=01d7b1bd14e6"></script>
+<script defer src="full_practice_edits.js?v=52b34ddfe9ec"></script>
+<script defer src="full_practice_piano.js?v=edb696e9f709"></script>
+<link rel="stylesheet" href="full-practice.css?v=5bda7c159571"><script defer src="full_practice_audio.js?v=be195b489dac"></script><script defer src="full_practice_recording.js?v=8f3e409d61fa"></script><script defer src="full_practice_tracks.js?v=89e1f57a7f25"></script><script defer src="full_practice_loader.js?v=71613ddf0706"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=440cdea6abac"></script><script defer src="full_practice_lead.js?v=acb1457e0491"></script><script defer src="full_practice_singer.js?v=5de52c336fa9"></script><script defer src="full_practice_entrances.js?v=b3652e26ac77"></script><script defer src="full_practice_voicings.js?v=7494b0f6fe5e"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=2c2a8fdab4d4"></script></head>
 <body>
   <div class="workspace" id="practiceView">
-    <aside aria-label="Program running order"><div class="program-heading"><h1 class="sidebar-title">2026 Solstice Songs</h1><button id="showRuntimes" class="icon setting-toggle" type="button" aria-label="Show runtimes" title="Show runtimes" aria-pressed="false" disabled><i data-lucide="clock-3"></i></button></div><div id="songList"></div>
+    <header id="pocketNav" class="pocket-only">
+      <button id="pickSong" type="button" aria-haspopup="dialog" aria-controls="programDialog" aria-expanded="false"><i data-lucide="list-music"></i><span id="pocketTitle">Setlist</span><i data-lucide="chevron-down"></i></button>
+      <div class="pocket-tools" role="group" aria-label="Rehearsal panels">
+        <button type="button" data-panel="practice" aria-expanded="false" aria-controls="practiceToolbar keyboardPatches"><i data-lucide="settings-2"></i>Practice</button>
+        <button type="button" data-panel="mix" aria-expanded="false" aria-controls="mixer"><i data-lucide="audio-lines"></i>Waveforms</button>
+        <button type="button" data-panel="display" aria-expanded="false" aria-controls="leadDisplay melodyTools singerTools tabDisplay"><i data-lucide="sliders-horizontal"></i>Display</button>
+      </div>
+    </header>
+    <aside id="programList" aria-label="Program running order"><div class="program-heading"><h1 class="sidebar-title">2026 Solstice Songs</h1><button id="showRuntimes" class="icon setting-toggle" type="button" aria-label="Show runtimes" title="Show runtimes" aria-pressed="false" disabled><i data-lucide="clock-3"></i></button><button id="closeProgram" class="pocket-only icon" type="button" aria-label="Close setlist"><i data-lucide="x"></i></button></div><div id="songList"></div>
       <dl id="programTotals" hidden><dt>Music</dt><dd id="programMusic"></dd><dt>Timed program</dt><dd id="programTimed"></dd><dt class="sr-only">Not included</dt><dd id="programUnknown"></dd></dl>
     </aside>
     <main>
@@ -50,14 +60,14 @@
       <audio id="backingAudio" preload="metadata" hidden></audio>
       <div id="player">
         <p id="auditionGuidance" class="sr-only">Record the selected input to a local track. Use headphones to keep the backing out of the recording.</p>
-        <div class="toolbar" aria-label="Playback settings">
+        <div id="practiceToolbar" class="toolbar" aria-label="Playback settings">
           <div class="transport-row" role="group" aria-label="Transport">
           <div class="transport-controls">
           <div class="transport"><button id="play" title="Play / pause (Space)" aria-label="Play"><i data-lucide="play"></i></button><button id="rewind" title="Return to beginning" aria-label="Return to beginning"><i data-lucide="skip-back"></i></button><button id="record" class="record" aria-describedby="auditionGuidance"><i data-lucide="circle"></i><span>Record</span></button><span class="transport-readout"><output id="time">0:00</output><output id="count" aria-live="off"></output></span></div>
           <div class="transpose-control"><span id="speedLabel">Speed</span><button id="speed" type="button" class="scale-number" role="spinbutton" data-value="1" aria-labelledby="speedLabel"></button></div>
           <div id="loopDock"><div id="loopControls" class="measure-loop" role="group" aria-label="Practice loop"><button id="loopStart" class="loop-point" type="button">Start</button><button id="loop" class="icon" type="button" aria-label="Enable loop" aria-pressed="false" title="Repeat the selected range"><i data-lucide="repeat"></i></button><button id="loopEnd" class="loop-point" type="button">End</button></div>
           <button id="loopUnit" type="button" role="switch" aria-label="Use timestamps for loop endpoints" aria-checked="false" title="Switch between measure and timestamp loops" hidden><span>Bars</span><span>Time</span></button></div>
-          <div class="sounding-key-controls"><div class="transpose-control"><span id="transposeLabel">Transpose</span><div id="transpose" class="transpose-pager" role="spinbutton" tabindex="0" aria-labelledby="transposeLabel"></div></div>
+          <div class="sounding-key-controls"><div id="soundKeyControl" class="transpose-control"><span><span id="transposeLabel">Transpose</span><small id="soloistKey" title="Confirmed concert key for the soloist, independent of your practice transpose or capo."></small></span><div id="transpose" class="transpose-pager" role="spinbutton" tabindex="0" aria-labelledby="transposeLabel" aria-describedby="soloistKey"></div></div>
             <div id="soloRange" class="solo-range" role="group" aria-labelledby="soloRangeLabel" hidden>
               <span id="soloRangeLabel">Solo range<small class="range-scope"></small></span>
               <div class="range-pitches"><svg viewBox="0 0 46 50" aria-hidden="true" focusable="false"></svg>
@@ -111,7 +121,7 @@
             </button><button id="clickLevel" class="scale-number" aria-label="Click volume"></button>
             <span id="countInControls" role="group" aria-label="Count-in settings"><button type="button" class="setting-toggle" id="countIn" aria-pressed="true">Count-in</button><button type="button" class="scale-number" id="countInBeats" aria-label="Count-in length">4 beats</button></span>
           </div><span id="clickQuality" class="full-note"></span><button id="melody" disabled title="Full-song melody has not been transcribed">MIDI</button></div>
-        <div class="keyboard-patches" role="group" aria-label="Live keyboard">
+        <div id="keyboardPatches" class="keyboard-patches" role="group" aria-label="Live keyboard">
           <label for="keysRoute">Keys</label><select id="keysRoute" aria-label="Keyboard output"><option value="off">Off</option><option value="browser">Browser</option><option value="logic">Logic Pro</option></select>
           <select id="keysPatch" aria-label="Song keyboard patch" disabled></select>
           <button type="button" class="icon" id="keysPreview" aria-label="Audition keyboard patch" disabled><i data-lucide="piano"></i></button>
@@ -137,7 +147,8 @@
             <div id="harmonyStage" class="harmony-stage"><svg id="harmonyScore" aria-label="User-supplied harmony notes"></svg><canvas id="harmonyTrace" aria-label="Live microphone pitch contour"></canvas><div id="harmonyCursor" class="harmony-cursor"></div></div>
           </div>
         </section>
-        <div id="vocalEdges" class="vocal-edges" role="group" aria-label="Intro and outro" hidden>
+        <div id="vocalEdges" class="vocal-edges" role="group" aria-label="Recording form and boundaries" hidden>
+          <button id="concertEdit" type="button" class="setting-toggle" aria-pressed="false" hidden>Concert edit</button>
           <button id="includeIntro" type="button" class="setting-toggle" aria-pressed="true">Intro</button>
           <button id="includeOutro" type="button" class="setting-toggle" aria-pressed="true">Outro</button>
           <span id="referenceDuration" class="reference-duration" title="Full reference recording, at original speed"></span>
@@ -158,7 +169,7 @@
         </div>
         <section id="lyricSheet" class="lyric-sheet" aria-labelledby="lyricHeading">
           <div class="lyric-heading"><h2 id="lyricHeading">Lead sheet</h2>
-            <div id="lyricView" class="source-pill lyric-view" role="tablist" aria-label="Practice chart view"><span class="pill-thumb" aria-hidden="true"></span><button type="button" role="tab" data-view="lead" aria-selected="true" aria-controls="leadBody">Lead sheet</button><button type="button" role="tab" data-view="melodies" aria-selected="false" aria-controls="melodyBody" tabindex="-1" hidden>Melodies</button><button type="button" role="tab" data-view="lyrics" aria-selected="false" aria-controls="lyricBody" tabindex="-1">Lyrics</button><button type="button" role="tab" data-view="bass" aria-selected="false" aria-controls="bassBody" tabindex="-1" hidden>Bass</button><button type="button" role="tab" data-view="tabs" aria-selected="false" aria-controls="guitarTab" tabindex="-1" hidden>Tabs</button></div>
+            <div id="lyricView" class="source-pill lyric-view" role="tablist" aria-label="Practice chart view"><span class="pill-thumb" aria-hidden="true"></span><button type="button" role="tab" data-view="lead" aria-selected="true" aria-controls="leadBody">Lead sheet</button><button type="button" role="tab" data-view="melodies" aria-selected="false" aria-controls="melodyBody" tabindex="-1" hidden>Melodies</button><button type="button" role="tab" data-view="lyrics" aria-selected="false" aria-controls="lyricBody" tabindex="-1">Lyrics</button><button type="button" role="tab" data-view="piano" aria-selected="false" aria-controls="pianoBody" tabindex="-1" hidden>Piano</button><button type="button" role="tab" data-view="bass" aria-selected="false" aria-controls="bassBody" tabindex="-1" hidden>Bass</button><button type="button" role="tab" data-view="tabs" aria-selected="false" aria-controls="guitarTab" tabindex="-1" hidden>Tabs</button></div>
             <button id="openChartReader" class="icon" type="button" aria-haspopup="dialog" aria-controls="chartReader" title="Fullscreen reader" aria-label="Fullscreen reader"><i data-lucide="maximize-2"></i></button>
             <div id="chordPitchControls" class="chord-pitch-controls" role="group" aria-label="Written chord pitch">
               <button type="button" class="setting-toggle" id="concertPitch" aria-pressed="true" title="Show sounding chords instead of guitar shapes">Concert pitch</button>
@@ -194,6 +205,10 @@
             <output id="singerFeedback" class="sr-only" aria-live="polite"></output>
           </div>
           <div id="lyricBody" tabindex="0" role="region" aria-label="Soloist lyrics" hidden></div>
+          <section id="pianoBody" tabindex="0" aria-label="James Taylor piano intro" hidden>
+            <header><strong>Piano intro</strong><span id="pianoKey"></span><button id="pianoLoop" class="setting-toggle" type="button" aria-label="Loop intro, measures 1 to 10" title="Loop the ten-bar intro" aria-pressed="false" hidden><i data-lucide="repeat"></i>1–10</button></header>
+            <div id="pianoState" role="status"></div><div id="pianoNotation"></div>
+          </section>
           <button id="singerReturn" class="lyric-return" type="button" hidden tabindex="-1" aria-hidden="true" aria-label="Return to current lyric"><i data-lucide="arrow-up"></i></button>
         <div id="guitarTab" class="guitar-tab" aria-label="Guitar tablature" hidden>
           <div id="tabDisplay" class="lyric-heading" hidden>
@@ -210,27 +225,32 @@
     </main>
   </div>
   <div id="status" role="status" aria-live="polite"></div>
+  <aside id="resetNotice" hidden><span role="status"></span><button type="button">Undo</button></aside>
   <template id="choirCueTemplate">
     <div class="choir-cue">
-      <h2></h2><p>Buck &middot; Soft strings <span class="reference-duration" title="Full choir reference recording"></span></p>
+      <h2></h2><p>Buck <span class="reference-duration" title="Full choir reference recording"></span></p>
+      <div class="cue-ink" role="group" aria-label="Individual starting pitches"></div>
       <button type="button" class="choir-chord">
-        <span class="cue-ink" aria-hidden="true"></span>
         <span class="cue-caption"><i data-lucide="volume-2" aria-hidden="true"></i><span class="cue-notes"></span></span>
       </button>
       <output class="cue-error" role="status"></output>
     </div>
   </template>
+  <dialog id="programDialog" aria-label="Concert setlist"></dialog>
   <dialog id="chartReader" aria-label="Fullscreen music reader">
     <div id="readerPanel">
       <nav class="reader-nav" aria-label="Song navigation">
+        <button id="readerPlay" type="button" aria-label="Play recording" title="Play recording" aria-keyshortcuts="Space K" data-playing="false"><i data-lucide="play"></i><i data-lucide="pause"></i><span>Play</span></button>
         <button id="readerPrev" type="button" aria-label="Previous song" title="Previous song"><i data-lucide="chevron-left"></i></button>
         <select id="readerSong" aria-label="Song"></select>
         <button id="readerNext" type="button" aria-label="Next song" title="Next song"><i data-lucide="chevron-right"></i></button>
         <div id="readerOptions"><select id="readerRef" aria-label="Reference recording" hidden></select></div>
-        <button id="readerPlay" type="button" aria-label="Play recording" title="Play recording"><i data-lucide="play"></i></button>
         <button id="readerClose" type="button" aria-label="Close fullscreen charts" title="Close fullscreen charts"><i data-lucide="minimize-2"></i></button>
       </nav>
-      <div id="readerViewTools"></div>
+      <div id="readerViewTools"><div class="pocket-only reader-disclosures">
+        <button id="readerPracticeToggle" type="button" data-panel="practice" aria-expanded="false" aria-controls="readerRef readerTransport"><i data-lucide="settings-2"></i>Practice</button>
+        <button id="readerDisplayToggle" type="button" data-panel="display" aria-expanded="false" aria-controls="leadDisplay melodyTools singerTools tabDisplay"><i data-lucide="sliders-horizontal"></i>Display</button>
+      </div></div>
       <div id="readerContent"></div>
       <div id="readerRunningOrder" role="note" aria-label="After this song" hidden></div>
       <p id="readerError" role="status" hidden></p>

@@ -213,7 +213,7 @@ button.setting-toggle[hidden]{display:none}
 .tab-fret{font-size:15px;font-weight:650;paint-order:stroke;stroke:var(--page);stroke-width:4;stroke-linejoin:round}
 .tab-finger{font-size:13px;font-style:italic}
 .tab-systems .tab-cue{font:italic 15px Georgia,serif}
-@media(min-width:1111px){.rehearsal-layout:has(.guitar-tab:not([hidden])){grid-template-columns:minmax(280px,.78fr) minmax(0,1.22fr)}}
+@media(min-width:1111px){.rehearsal-layout:has(.guitar-tab:not([hidden]),#pianoBody:not([hidden])){grid-template-columns:minmax(280px,.78fr) minmax(0,1.22fr)}}
 @media(max-width:1110px){#lyricSheet[data-view=tabs]{grid-row:1;max-width:none}}
 body:has(#status:not(:empty)) .lyric-return{bottom:max(64px,env(safe-area-inset-bottom))}
 @media(prefers-color-scheme:dark){:root{--lyric-paper:#161d19}}
@@ -340,11 +340,14 @@ html:has(#chartReader[open]){overflow:hidden}
 #chartReader{inset:0;margin:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;border:0;border-radius:0;padding:0;overflow:hidden;background:var(--page)}
 #readerPanel{display:flex;flex-direction:column;width:100%;height:100%;background:var(--page);color:inherit;padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}
 #readerPanel :is(.reader-nav,#readerTransport){margin-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
-.reader-nav{flex:none;display:grid;grid-template-columns:40px minmax(0,min(27%,24rem)) 40px minmax(0,1fr) 40px 40px;align-items:center;gap:5px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--surface)}
+.reader-nav{flex:none;display:grid;grid-template-columns:84px 40px minmax(0,min(27%,24rem)) 40px minmax(0,1fr) 40px;align-items:center;gap:5px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--surface)}
 .reader-nav :is(#readerPrev,#readerSong,#readerNext,#readerPlay,#readerClose){grid-row:1}
-#readerPrev{grid-column:1}#readerSong{grid-column:2}#readerNext{grid-column:3}#readerPlay{grid-column:5}#readerClose{grid-column:6}
+#readerPlay{grid-column:1}#readerPrev{grid-column:2}#readerSong{grid-column:3}#readerNext{grid-column:4}#readerClose{grid-column:6}
+#readerPanel #readerPlay{color:var(--page);background:var(--lyric-ink);border-color:var(--lyric-ink);font-weight:650;font-variant-numeric:tabular-nums;gap:5px}
+#readerPlay svg{fill:currentColor;width:17px;height:17px}
+#readerPlay[data-playing=false] [data-lucide=pause],#readerPlay[data-playing=true] [data-lucide=play]{display:none}
 .reader-nav button,.reader-nav select{height:40px;min-width:0}.reader-nav button{padding:0}.reader-nav select{width:100%;text-overflow:ellipsis}
-#readerOptions{grid-row:1;grid-column:4;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+#readerOptions{grid-row:1;grid-column:5;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
 #readerOptions select{min-width:0;width:0;max-width:24rem;flex:1 1 0}
 #readerContent{flex:1;min-height:0;min-width:0;display:flex}
 #readerContent #chartBody{width:100%;min-width:0;min-height:0;height:100%;max-height:none;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:auto;padding:12px 0 24px}
@@ -356,8 +359,11 @@ html:has(#chartReader[open]){overflow:hidden}
 #readerTransport{flex:none;display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:5px 12px;padding:4px 8px;border-top:1px solid var(--line);background:var(--surface)}
 .reader-scrub{display:flex;align-items:center;gap:6px;flex:1 1 120px;max-width:32rem}.reader-scrub input{min-width:40px;width:100%;accent-color:var(--accent)}.reader-scrub output{min-width:3.2em;font-size:12px;text-align:center;font-variant-numeric:tabular-nums}
 #readerTransport.count-only>:not(#countInControls){display:none}
+#readerTransport.count-only>#vocalEdges:has(#concertEdit:not([hidden])){display:flex}
+#readerTransport.count-only #vocalEdges button:not(#concertEdit){display:none}
+#measureRuler .form-cut{fill:currentColor;opacity:.18}
 #readerError{flex:none;padding:4px 10px;color:var(--pink)}
-@media(max-width:650px){.reader-nav{grid-template-columns:44px minmax(0,1fr) repeat(3,44px);gap:3px;padding:4px}.reader-nav button,.reader-nav select{height:44px}#readerOptions{grid-row:2;grid-column:1/-1}#readerOptions select,#readerOptions #capoFret{height:36px}.reader-nav #readerPlay{grid-column:4;grid-row:1}.reader-nav #readerClose{grid-column:5;grid-row:1}#readerContent #chartBody{padding:6px 0 20px}}
+@media(max-width:650px){.reader-nav{grid-template-columns:76px 40px minmax(0,1fr) 40px 40px;gap:3px;padding:4px}.reader-nav button,.reader-nav select{height:44px}#readerOptions{grid-row:2;grid-column:1/-1}#readerOptions select,#readerOptions #capoFret{height:36px}.reader-nav #readerClose{grid-column:5;grid-row:1}#readerContent #chartBody{padding:6px 0 20px}}
 @media(max-width:650px){#readerOptions #keepShapes{height:36px}}
 @media(prefers-reduced-motion:reduce){#loopUnit::before{transition:none}}
 @media(max-width:650px){
@@ -368,6 +374,7 @@ html:has(#chartReader[open]){overflow:hidden}
  #readerContent .sheet-line .sheet-name{font-size:16px;letter-spacing:0}
 }
 .sounding-key-controls,.solo-range{display:inline-flex;align-items:center;gap:10px}
+#soloistKey{display:block;font-size:11px;color:var(--muted);white-space:nowrap}
 .solo-range{--staff-height:60px;--staff-width:72px;gap:4px;font-size:12px}
 .solo-range[hidden],.range-pitches[hidden]{display:none}
 .range-scope{display:block;color:var(--muted);font-size:10px;line-height:1.3}
@@ -421,7 +428,9 @@ html:has(#chartReader[open]){overflow:hidden}
 .lead-sheet[data-roadmap] .lead-bar{display:flex;flex-direction:column;justify-content:flex-end}
 .lead-meta:has(.lead-cue[data-by-pass]){flex-wrap:wrap;row-gap:0}
 .lead-cue[data-by-pass]{flex-basis:100%;white-space:normal}
-.lead-music{display:grid;min-width:0;height:calc(var(--lead-chord-size,16px)*1.4*var(--lead-chord-rows,1) + 4px)}
+.lead-meta{position:relative}
+.lead-beat-ruler{position:absolute;inset:0;pointer-events:none}
+.lead-music{display:grid;min-width:0;height:calc(var(--lead-chord-size,16px)*1.4*var(--lead-chord-rows,1))}
 .lead-slot{position:relative;min-width:0}
 .lead-tick{position:absolute;bottom:1px;block-size:3px;border-inline-start:1px solid var(--line);pointer-events:none}
 .lead-chord{display:block;width:max-content;padding:0 2px 0 var(--beat-inset);white-space:nowrap}
@@ -485,8 +494,9 @@ html:has(#chartReader[open]){overflow:hidden}
 .lead-sheet[data-numbers=false] .lead-number,.lead-sheet[data-chords=false] .lead-chord,.lead-sheet[data-lyrics=false] .lead-lyrics{display:none}
 .lead-sheet[data-numbers=false] .lead-meta{min-height:0}
 .lead-sheet[data-numbers=false] .lead-bar{display:flex;flex-direction:column;justify-content:flex-end}
-.lead-sheet[data-chords=false] .lead-music{height:4px}
+.lead-sheet[data-chords=false] .lead-music,.lead-sheet[data-numbers=false] .lead-beat-ruler{display:none}
 .lead-number:hover,.lead-words:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.lead-words:disabled{color:inherit;opacity:1;cursor:text;background:transparent}
 .lead-bar.is-recording-line{background:color-mix(in srgb,var(--accent) 9%,transparent)}
 .lead-bar.is-recording-line .current-stanza{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .lead-sheet[data-harmony=true] [data-role=harmony]{color:var(--lyric-harmony);font-weight:600}
@@ -560,7 +570,7 @@ html:has(#chartReader[open]){overflow:hidden}
  #lyricSheet #bassBody:not([hidden]),#lyricSheet #bassBody .harmony-practice{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
  #lyricSheet #bassBody .harmony-viewport[data-wrapped]{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 }
-body[data-pitch-cue] :is(#player>.toolbar,#player>.full-presets,.rehearsal-mix,#keysPreview,#readerViewTools,#readerOptions,#readerPlay,#readerTransport,#lyricView,#leadDisplay,#chordPitchControls){display:none}
+body[data-pitch-cue] :is(#player>.toolbar,#player>.full-presets,.rehearsal-mix,#keysPreview,#readerViewTools,#readerOptions,#readerTransport,#lyricView,#leadDisplay,#chordPitchControls){display:none}
 body[data-pitch-cue] .rehearsal-layout{display:block}
 body[data-pitch-cue] #lyricSheet{padding:0;border:0}
 body[data-pitch-cue] .lyric-heading{justify-content:flex-end}
@@ -570,7 +580,11 @@ body[data-pitch-cue] .lyric-heading{justify-content:flex-end}
 .choir-cue p{margin:4px 0 12px}
 .choir-chord{display:inline-grid;width:min(218px,100%);height:auto;gap:8px;justify-items:start;padding:9px;background:transparent;color:inherit;border:1px solid transparent}
 .choir-chord:is(:hover,:focus-visible){border-color:var(--line)}
-.cue-ink,.cue-ink>svg{display:block;width:100%;height:auto;fill:currentColor}
+.cue-ink{display:block;width:min(218px,100%);cursor:pointer}
+.cue-ink>svg{display:block;width:100%;height:auto;fill:currentColor}
+.cue-ink [data-midi]{pointer-events:bounding-box}
+.cue-ink [data-midi]:is(.is-nearest,:focus-visible){color:var(--muted)}
+.cue-ink [data-midi].is-playing{color:var(--accent,#488edb)}
 .cue-caption{display:inline-flex;align-items:center;gap:8px;white-space:pre;font-variant-numeric:tabular-nums}
 .cue-caption svg{width:16px;height:16px}
 .cue-error:not(:empty){display:block;color:var(--muted)}
@@ -580,10 +594,21 @@ body.has-singer-edition[data-pitch-cue] :is(#readerViewTools,#lyricView):not([hi
 .melody-mode span{padding:3px 8px;border-radius:15px}
 .melody-mode[aria-pressed=false] span:first-child,.melody-mode[aria-pressed=true] span:last-child{background:var(--lyric-ink,#202825);color:var(--page,#fafcfb)}
 #melodyPart{max-width:12em}
+#pianoBody{min-width:0;width:100%;box-sizing:border-box;color:inherit}
+#pianoBody>header{display:flex;flex-wrap:wrap;align-items:center;gap:2px .65em;padding:6px 8px 2px;font-size:15px}
+#pianoBody #soundKeyControl{margin-inline-start:auto;align-self:center}
+#pianoBody #soloistKey{display:none}
+#pianoKey,#pianoState{color:var(--muted);font-size:13px}
+#pianoState:not(:empty){padding:6px 8px}
+#pianoNotation{width:100%;min-width:0}
+#readerContent #pianoBody{min-height:0;overflow:auto;overscroll-behavior:contain}
+#resetNotice:not([hidden]){position:fixed;z-index:30;inset:auto max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) auto;display:flex;align-items:center;gap:12px;background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:5px;padding:5px 7px 5px 11px;font-size:13px;box-shadow:0 2px 8px #0003}
+#resetNotice button{padding:3px 7px}
 #melodyBody{min-width:0;width:100%;padding:0 3px 10px;color:var(--ink);box-sizing:border-box}
 #readerContent #melodyBody{min-height:0;overflow:auto;overscroll-behavior:contain}
 @media screen and (min-width:1111px) and (min-height:600px) and (hover:hover){
  #lyricSheet #melodyBody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+ #lyricSheet #pianoBody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 }
 .melody-section h3{display:flex;align-items:baseline;gap:8px;margin:12px 0 3px;font:650 15px/1.4 system-ui,sans-serif}
 .melody-section h3 small,.melody-mark{color:var(--muted);font:500 11px/1.3 system-ui,sans-serif}
@@ -602,3 +627,63 @@ body.has-singer-edition[data-pitch-cue] :is(#readerViewTools,#lyricView):not([hi
 .singer-pitch-svg .melody-pitch-name{fill:var(--muted);font:9px system-ui,sans-serif}
 #melodyBody .sounding-verse{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
 #melodyBody .singer-probing{fill:#579fc9;color:#579fc9}
+
+@font-face{font-family:SolsticeSigns;src:url("vendor/Bravura.woff2") format("woff2");font-display:block;unicode-range:U+E041,U+E048}
+.lead-sign{display:inline-flex;align-items:center;font:normal 21px/1 SolsticeSigns;height:20px}
+.lead-coda{display:flex;align-items:center;gap:6px}
+.lead-meta:has(.lead-route){align-items:center;flex-wrap:wrap;gap:1px 4px}
+.lead-route{position:relative;display:inline-flex;align-items:center;gap:4px;min-height:22px;margin-inline-start:auto;padding:0 3px;border:0;background:transparent;color:var(--sheet-ink);font:650 11px/1.2 system-ui}
+.lead-route:enabled:hover{text-decoration:underline}
+.lead-route[data-route=repeat] .lead-sign{font-size:17px}
+.lead-meta:has(.lead-cue[data-direction]){flex-wrap:wrap;gap:1px 4px}
+.lead-cue[data-direction]{font-weight:650;white-space:normal;color:var(--sheet-ink)}
+.pocket-only{display:none}
+@media screen and (min-width:801px){
+ #practiceView{grid-template-columns:max-content minmax(0,1fr)}
+ #programList .song-name{white-space:nowrap;overflow-wrap:normal}
+ #programList .program-cue{max-width:22ch}
+}
+@media screen and (max-width:800px),screen and (pointer:coarse) and (max-width:1100px){
+ #practiceView{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ #practiceView>#programList{display:none}
+ #pocketNav{display:flex;align-items:center;flex-wrap:wrap;gap:0 12px;padding:3px max(8px,env(safe-area-inset-right)) 3px max(8px,env(safe-area-inset-left));border-bottom:1px solid var(--line);background:var(--surface)}
+ #pickSong{display:inline-flex;justify-content:flex-start;min-width:0;min-height:40px;max-width:100%;padding:3px 5px;background:transparent;border:0;font-size:16px;text-align:start}
+ #pickSong svg{flex:none}#pickSong svg:last-child{width:14px;color:var(--muted)}
+ #pocketTitle{min-width:0}
+ .pocket-tools{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+ :is(.pocket-tools,.reader-disclosures) button{min-height:38px;padding:3px 7px;gap:4px;background:transparent;border:1px solid transparent;color:var(--muted);font:600 12px/1.2 system-ui}
+ :is(.pocket-tools,.reader-disclosures) svg{width:15px;height:15px}
+ :is(.pocket-tools,.reader-disclosures) button[aria-expanded=true]{border-color:var(--line);background:var(--hover);color:inherit}
+ #programDialog{margin:0;width:min(23rem,100%);max-width:100%;height:100dvh;max-height:100dvh;padding:0;border:0;border-inline-end:1px solid var(--line);border-radius:0;overflow:hidden;background:var(--surface)}
+ #programDialog #programList{height:100%;max-height:none;overflow:auto;overscroll-behavior:contain;padding:0 10px 12px}
+ #programList .program-heading{position:sticky;top:0;z-index:1;padding:7px 0;background:var(--surface);border-bottom:1px solid var(--line)}
+ #programList .program-heading h1{flex:1}
+ #programList .program-heading button{display:inline-flex;min-width:40px;min-height:40px}
+ #programList #songList,#programList .season-group{display:block;overflow:visible}
+ #programList .season-heading{margin:8px 0 2px;padding:2px 6px}
+ #programList .song-choice{width:100%;min-height:40px;font-size:14px}
+ #programList #songList .program-cue{max-width:none;margin:3px 8px 6px 20px}
+ #programList #programTotals:not([hidden]){display:grid}
+ #practiceView>main{padding-inline:max(6px,env(safe-area-inset-left)) max(6px,env(safe-area-inset-right))}
+ #practiceToolbar{border-top:0}
+ #practiceView #jumpLyrics{display:none}
+ body:not([data-open-practice]) #practiceToolbar :is(.transport-controls>:not(.transport),.transport-row>:not(.transport-controls),.settings-groups),
+ body:not([data-open-practice]) #keyboardPatches,
+ body:not([data-open-practice]) #player>.full-presets :is(.pulse-controls,#clickQuality,#melody),
+ body:not([data-open-mix]) #player>.full-presets>button:not(#melody),
+ body:not([data-open-mix]) .rehearsal-mix>:not(#recovery){display:none}
+ body:not([data-open-practice]):not([data-open-mix]) #player>.full-presets,
+ body:not([data-open-mix]) .rehearsal-mix:has(#recovery[hidden]){display:none}
+ #practiceView .rehearsal-layout{grid-template-columns:minmax(0,1fr);gap:8px;margin-top:4px}
+ #practiceView #lyricSheet{max-width:none;border:0;padding:0}
+ body:not([data-open-display]) :is(#practiceView,#chartReader) :is(#leadDisplay,#chordPitchControls,#singerTools,#melodyTools,#tabDisplay){display:none}
+ #readerViewTools .reader-disclosures{display:flex;order:1;margin-inline-start:auto;align-items:center}
+ #readerPanel #readerViewTools:has(.reader-disclosures){display:flex;flex-wrap:wrap;gap:2px 5px}
+ #readerViewTools #lyricView{order:0}
+ #readerViewTools :is(#leadDisplay,#tabDisplay,#melodyTools,#singerTools){order:2}
+ body[data-open-display] #readerViewTools #singerTools:not([hidden]){display:flex;flex-wrap:wrap;flex-basis:100%}
+ body:not([data-open-practice]) :is(#readerTransport,#readerRef),
+ body:not([data-open-practice]):not([data-open-display]) #readerOptions,
+ body[data-pitch-cue] :is(#readerPracticeToggle,#pocketNav [data-panel=mix]){display:none}
+}
+@media print{#pocketNav,#closeProgram,#readerDisplayToggle,#programDialog{display:none}}

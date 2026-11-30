@@ -98,7 +98,7 @@ function roadmapForm(sheet,sections,sigs,rulers){
    const label=spec.names?.[k]||(section.display||section.label)+(spec.wholeSectionGrid?' '+(k+1):'');
    const indices=Array.from({length:spec.length},(_,j)=>i+j);
    if(!spec.ending&&!spec.resume&&(!spec.wholeSectionGrid||k===0))stops.push({label:spec.wholeSectionGrid?section.label:label,indices});
-   return {label,indices,at:sheet.bars[start].start,short:spec.shorts?.[k]??(spec.starts.length>1?String(k+1):null),...(spec.wholeSectionGrid?{verseLane:0}:{})};
+   return {label,indices,at:sheet.bars[start].start,short:spec.shorts?.[k]??(spec.starts.length>1?String(k+1):null)};
   });
   const columns=passes[0].indices.map((_,j)=>passes.map(p=>p.indices[j]));
   for(const [j,col] of columns.entries())for(const i of col){
@@ -110,6 +110,7 @@ function roadmapForm(sheet,sections,sigs,rulers){
    for(const p of passes){
     const owner=parent?.find(v=>v.gridIndices.at(-1)+1===p.indices[0]);
     if(!owner)throw Error('No contiguous parent pass for ending: '+spec.ending);
+    p.lyricOwner=owner;
     owner.gridIndices.push(...p.indices);
    }
   }else{
@@ -121,9 +122,22 @@ function roadmapForm(sheet,sections,sigs,rulers){
    if(!section)throw Error('No instrument section starts at '+n);
    return section;
   });
-  blocks.push({label:spec.label||spec.ending,passes,columns,gridSection,gridPasses,phraseAt:spec.phraseAt,inheritPlayers:spec.inheritPlayers,volta:!!spec.ending,attached:!!(spec.ending||spec.resume),newLine:!!spec.newLine,firstCue:spec.firstCue});
+  blocks.push({label:spec.label||spec.ending,passes,columns,gridSection,gridPasses,phraseAt:spec.phraseAt,inheritPlayers:spec.inheritPlayers,volta:!!spec.ending,attached:!!(spec.ending||spec.resume),newLine:!!spec.newLine,firstCue:spec.firstCue,direction:spec.direction});
  }
  if(used.size!==sheet.bars.length)throw Error('Unprinted bars in roadmap');
+ // Only fold an ordinary turnaround and a last-time exit. Three distinct
+ // endings, an optional insert, or a tag that grows each pass is not this route.
+ for(let i=0;i+2<blocks.length;i++){
+  const [body,again,exit]=blocks.slice(i,i+3),owners=body.passes;
+  if(body.attached||owners.length<2||!again.volta||!exit.volta||blocks[i+3]?.attached||
+     again.passes.length!==owners.length-1||exit.passes.length!==1||
+     !again.passes.every((p,k)=>p.lyricOwner===owners[k])||exit.passes[0].lyricOwner!==owners.at(-1))continue;
+  const route={from:body.columns[0][0],to:exit.columns[0][0]};
+  body.jump=again.repeat=exit.coda=route;
+ }
+ // In reference editions with three different tails, keep named brackets so
+ // musicians can see which bars belong to each destination.
+ for(const [i,b] of blocks.entries())if(b.direction&&(blocks[i-1]?.volta||blocks[i+1]?.volta))b.bracket=b.direction;
  return {sections,blocks,stops:sheet.sectionStops?sections.map(s=>({label:s.display||s.label,indices:s.indices})):stops.sort((a,b)=>a.indices[0]-b.indices[0])};
 }
 function printedForm(sheet,entry,compact=false){
@@ -252,12 +266,12 @@ function verticalLanes(layout){
  for(const b of layout){
   const top=b.bar.offsetTop;
   if(!previous||b.bar.parentNode!==previous.bar.parentNode||top!==y){
-   line={bars:[],ranks:new Set(),hasWords:false,cueHeight:0,chordRows:1,ending:false};lines.push(line);
+   line={bars:[],stanzas:0,cueHeight:0,chordRows:1,ending:false};lines.push(line);
   }
   line.bars.push(b);
   line.chordRows=Math.max(line.chordRows,b.chordRows);
   if(b.ending)line.ending=true;
-  for(const lane of b.lanes)if(lane.words.length)line.hasWords=true;
+  for(const lane of b.lanes)line.stanzas=Math.max(line.stanzas,lane.rank+1);
   if(b.cueItems?.childElementCount){
    const width=b.cueItems.clientWidth,ends=[],heights=[],placed=[];
    for(const cue of b.cueItems.children){
@@ -272,16 +286,12 @@ function verticalLanes(layout){
   }
   previous=b;y=top;
  }
- for(const row of lines)for(const b of row.bars)for(const lane of b.lanes)row.ranks.add(lane.rank);
  for(const row of lines)for(const b of row.bars){
-  const bar=b.bar,ranks=[...row.ranks].sort((a,b)=>a-b);
+  const bar=b.bar;
   bar.toggleAttribute('data-ending-space',row.ending&&!b.ending);
-  bar.toggleAttribute('data-instrumental-row',!row.hasWords);
-  for(const lane of b.lanes){
-   lane.line.style.gridRow=String(1+Math.max(0,ranks.indexOf(lane.rank)));
-  }
+  bar.toggleAttribute('data-instrumental-row',!row.stanzas);
   bar.style.setProperty('--lead-chord-rows',row.chordRows);
-  b.under.style.setProperty('--lead-stanzas',ranks.length);
+  b.under.style.setProperty('--lead-stanzas',row.stanzas);
   if(row.cueHeight)bar.style.setProperty('--lead-entrance-height',row.cueHeight+'px');
   else bar.style.removeProperty('--lead-entrance-height');
  }
@@ -399,12 +409,13 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
   const lengths=columns.slice(1).map((end,k)=>end-columns[k]),unit=Math.min(...lengths);
   music.style.gridTemplateColumns=lengths.map(n=>'minmax(0,'+(n/unit)+'fr)').join(' ');
   box.chordRows=1;
-  for(const [k,length] of lengths.entries()){
+  const ruler=el('span','lead-beat-ruler');ruler.setAttribute('aria-hidden','true');
+  for(let tick=Math.ceil(first);tick<bar.beats;tick++){
+   const mark=el('i','lead-tick');mark.style.insetInlineStart=(tick-first)/duration*100+'%';ruler.append(mark);
+  }
+  box.bar.querySelector('.lead-meta').append(ruler);
+  for(const k of lengths.keys()){
    const beat=columns[k],slot=el('div','lead-slot');slot.dataset.beat=beat;
-   for(let tick=Math.ceil(beat);tick<beat+length;tick++){
-    const mark=el('i','lead-tick');mark.setAttribute('aria-hidden','true');
-    mark.style.insetInlineStart=(tick-beat)/length*100+'%';slot.append(mark);
-   }
    const choices=events.get(beat);
    if(choices){
     const group=el('div','lead-harmony');box.chordRows=Math.max(box.chordRows,choices.length);
@@ -427,6 +438,16 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
  const nav=el('nav','lead-form'),list=el('ol',''),items=[];nav.setAttribute('aria-label','Song form');nav.append(list);
  overview.append(nav,key);frag.append(overview);
  const form=printedForm(sheet,entry,compact),boxes=[],headings=new Map();
+ function routeMark(box,index,isJump){
+  const n=sheet.bars[index].printNumber??sheet.bars[index].number;
+  const label=(isJump?'Last time: go to coda at measure ':'Repeat from measure ')+n;
+  const link=el('button','lead-route',isJump?'Last time: To':'Repeat');link.type='button';
+  link.dataset.route=isJump?'jump':'repeat';link.title=label;link.setAttribute('aria-label',label);
+  const glyph=el('span','lead-sign',isJump?'\uE048':'\uE041');glyph.setAttribute('aria-hidden','true');link.append(glyph);
+  link.onclick=()=>{const target=boxes[index].bar;target.tabIndex=-1;target.focus({preventScroll:true});
+   (headings.get(index)||target).scrollIntoView({block:'start',inline:'nearest'});};
+  box.bar.querySelector('.lead-meta').append(link);
+ }
  const stage=root.MeleteFullPracticeEntrances,playing=stage?.playingChart(sheet);
  if(playing?.throughout){
   const note=el('p','lead-band-throughout',playing.throughout);note.setAttribute('role','note');frag.append(note);
@@ -452,9 +473,13 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
    const detail=overrides?{...recorded,spans:overrides}:recorded;
    if(!text.slice(from,to).trim())continue;
    const lineTime=sheet.lineTimes?.[id]??entry.timing.lines[s][l];
-   const t=bar.bandLyricTimes?.[j]??bar.lyricSeekTimes?.[j]??(from===0&&!beatSeek.has(id)&&Number.isFinite(lineTime)?
-    lineTime:bar.start+beat/(bar.referenceBeats??bar.beats)*(bar.end-bar.start));
-   const b=button(null,'lead-words',Math.max(0,t-.15),text+'; jump to this phrase');
+   const times=bar.bandLyricTimes??bar.lyricSeekTimes;
+   // An explicit null marks a live-only word, even inside a partly recorded bar.
+   const t=times?times[j]:from===0&&!beatSeek.has(id)&&Number.isFinite(lineTime)?lineTime:
+    bar.start+beat/(bar.referenceBeats??bar.beats)*(bar.end-bar.start);
+   const recordedWord=Number.isFinite(t);
+   const b=button(null,'lead-words',recordedWord?Math.max(0,t-.15):null,
+    text+(recordedWord?'; jump to this phrase':'; not sung on this recording'));
    b.dataset.beat=beat;
    const continuation=previous?.s===s&&previous.l===l&&previous.to===from&&partial(text,from);
    if(continuation&&previous.box!==box&&previous.index===i-1){
@@ -476,9 +501,15 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
   update(-Infinity);if(choices.length>1)bindings.push(update);
  }
  let endingRow=null,inlineRow=null,previousRow=null,printedMeter=null;
+ const verseRanks=new Map();
  for(const block of form.blocks){
-  const reuse=!block.newLine&&((block.attached&&previousRow)||(block.volta&&endingRow)||(block.inline&&inlineRow?.family===block.inline&&inlineRow));
+  const reuse=!block.coda&&!block.newLine&&((block.attached&&previousRow)||(block.volta&&endingRow)||(block.inline&&inlineRow?.family===block.inline&&inlineRow));
   const grid=reuse?reuse.grid:el('div','lead-bars'),heading=reuse?reuse.heading:el('h3','lead-section',block.volta?'Endings':block.label);
+  if(block.coda){
+   const detail=block.label.replace(/^[\d.,\s\u2013-]+/,'');
+   const glyph=el('span','lead-sign','\uE048');glyph.setAttribute('aria-hidden','true');
+   heading.classList.add('lead-coda');heading.replaceChildren(glyph,detail&&detail!=='Coda'?'Coda: '+detail:'Coda');
+  }
   if(!reuse){
    if(block.label){heading.tabIndex=-1;frag.append(heading);}
    frag.append(grid);
@@ -500,6 +531,14 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
    return {label,short,indices:p.gridIndices||p.indices};
   });
   if(showGrid)grid.before(stage.passGrid(doc,playing,passRows,block.label));
+  // A violin solo between two verses is a performance pass, not a lyric row.
+  const vocalPasses=block.passes.filter(p=>verseRanks.has(p)||verseRanks.has(p.lyricOwner)||
+   /^verse\b/i.test(p.label)||p.indices.some(i=>boxes[i].words.length));
+  const inherited=vocalPasses.map((p,k)=>verseRanks.get(p)??p.verseLane??verseRanks.get(p.lyricOwner)??k);
+  // A growing tag can visit the same parent chorus twice. Those iterations
+  // need separate slots of their own if their lyrics or attacks differ.
+  const distinct=new Set(inherited).size===inherited.length;
+  vocalPasses.forEach((p,k)=>verseRanks.set(p,distinct?inherited[k]:k));
   block.columns.forEach((indices,col)=>{
    const b=boxes[indices[0]],m=b.bar,under=el('div','lead-underlay'),choices=indices.map((i,k)=>({i,pass:block.passes[k]}));
    const aliases=indices.map(i=>sheet.bars[i].number);
@@ -508,9 +547,10 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
    printedMeter=b.meter;
    if(playing)m.querySelector('.lead-meta').append(stage.barEntrances(doc,playing,choices,!!block.gridPasses?.length));
    const cues=printedCues(sheet.bars,indices,!compact||!col&&block.volta);
-   const cueText=[!col&&block.firstCue,cues].filter(Boolean).join(' · ');
+   const cueText=[!col&&!block.bracket&&block.direction,!col&&block.firstCue,cues].filter(Boolean).join(' · ');
    if(cueText){
     const cue=el('span','lead-cue',cueText);cue.title=cueText;
+    if(!col&&block.direction)cue.dataset.direction='';
     if(sheet.printRoadmap&&indices.length>1&&cues!==printedCues(sheet.bars,indices.slice(0,1)))cue.dataset.byPass='';
     m.querySelector('.lead-meta').append(cue);
    }
@@ -519,10 +559,14 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
     pass.title=block.passes.map(s=>s.display||s.label).join(', ');
     m.querySelector('.lead-meta').append(pass);
    }
-   if(block.volta){
+   if(col===block.columns.length-1){
+    if(block.jump)routeMark(b,block.jump.to,true);
+    if(block.repeat)routeMark(b,block.repeat.from,false);
+   }
+   if(block.volta&&!block.repeat&&!block.coda&&(!block.direction||block.bracket)){
     b.ending=true;
     const rule=el('div','lead-ending-rule');
-    if(!col)rule.append(el('span','lead-volta',block.tag||block.label));
+    if(!col)rule.append(el('span','lead-volta',block.bracket||block.tag||block.label));
     m.prepend(rule);
    }
    m.dataset.measures=aliases.join(' ');
@@ -534,34 +578,40 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
     b.num.textContent=bar.pickupAt!=null?'PU':String(bar.printNumber??bar.number);b.num.title=boxes[i].title;
     b.num.setAttribute('aria-label',b.num.title);bindSeek(b.num,barSeek(bar));
    });
-   const variants=[],sung=choices.filter(({i})=>boxes[i].words.length);
-   const signatures=new Map(sung.map(({i})=>[i,boxes[i].words.map(w=>JSON.stringify([
+   const vocal=choices.filter(c=>vocalPasses.includes(c.pass));
+   const signatures=vocal.map(({i})=>boxes[i].words.map(w=>JSON.stringify([
     w.fraction,w.continuation||false,w.el.hasAttribute('data-join-left'),w.el.hasAttribute('data-join-right'),
     ...Array.from(w.el.children,s=>[s.textContent,s.dataset.role||''])
-   ]))]));
-   // A shared response sometimes has a pickup attached on just one verse.
-   // Keep one line and give that last fragment only its actual seek target.
-   for(const choice of [...sung].sort((a,c)=>boxes[c.i].words.length-boxes[a.i].words.length)){
-    const sig=signatures.get(choice.i);
-    const existing=variants.find(g=>sig.every((v,j)=>v===signatures.get(g[0].i)[j]));
-    if(existing)existing.push(choice);else variants.push([choice]);
-   }
-   for(const group of variants.sort((a,c)=>indices.indexOf(a[0].i)-indices.indexOf(c[0].i))){
-    const {i}=group[0],lane=boxes[i],slot=Math.min(...group.map(c=>c.pass.verseLane??indices.indexOf(c.i)));
-    lane.rank=variants.length===1?0:slot;lane.line.title=group.map(c=>c.pass.display||c.pass.label).join(' / ');
-    lane.line.dataset.passes=group.map(c=>sheet.bars[c.i].number).join(' ');
+   ])));
+   // Share an entire response (possibly followed by verse-specific pickups),
+   // not incidental opening words in otherwise different lines.
+   const shortest=vocal.length?Math.min(...signatures.map(s=>s.length)):0;
+   const shared=signatures.every(s=>s.slice(0,shortest).every((v,j)=>v===signatures[0][j]))?shortest:0;
+   for(const [k,choice] of vocal.entries()){
+    const source=boxes[choice.i],start=k?shared:0;
+    if(start===source.words.length)continue;
+    // A separately wrapped, single-pass ending has no sibling verses to align with.
+    const lane={...source,line:source.line.cloneNode(false),words:source.words.slice(start),
+     rank:block.volta&&(block.coda||block.newLine)&&block.passes.length===1?0:verseRanks.get(choice.pass)};
+    const passes=!k&&shared?vocal:[choice];
+    lane.line.style.gridRow=String(1+lane.rank);
+    lane.line.title=passes.map(c=>c.pass.display||c.pass.label).join(' / ');
+    lane.line.dataset.passes=passes.map(c=>sheet.bars[c.i].number).join(' ');
     lane.words.forEach((w,j)=>{
-     const targets=group.filter(c=>boxes[c.i].words[j]).map(c=>({...c,t:Number(boxes[c.i].words[j].el.dataset.time)})).sort((a,c)=>a.i-c.i);
-     if(targets.length<group.length)w.el.title=targets.map(c=>c.pass.display||c.pass.label).join(' / ')+': '+w.el.title;
-     select(targets,c=>{w.el.dataset.performanceMeasure=sheet.bars[c.i].number;bindSeek(w.el,c.t);});
+     const idx=start+j,owners=idx<shared?vocal:[choice];
+     const targets=owners.map(c=>({...c,t:boxes[c.i].words[idx].el.dataset.time})); // Capture before rebinding shared buttons.
+     w.el.dataset.lyricPasses=owners.map(c=>sheet.bars[c.i].number).join(' ');
+     select(targets,c=>{w.el.dataset.performanceMeasure=sheet.bars[c.i].number;bindSeek(w.el,c.t==null?null:Number(c.t));});
+     lane.line.append(w.el);
     });
+    lane.joinLeft=lane.words[0].el.hasAttribute('data-join-left');lane.joinRight=lane.words.at(-1).el.hasAttribute('data-join-right');
     under.append(lane.line);b.lanes.push(lane);
    }
-   if(variants.length>1)select(choices,c=>{
+   if(b.lanes.length>1)select(choices,c=>{
     const n=String(sheet.bars[c.i].number);
     for(const lane of b.lanes)lane.line.classList.toggle('current-stanza',lane.line.dataset.passes.split(' ').includes(n));
    });
-   if(!variants.length)under.append(el('div','lead-lyrics'));
+   if(!b.lanes.length)under.append(el('div','lead-lyrics'));
    m.append(under);grid.append(m);
   });
   for(const i of block.columns.flat())for(const note of extraByMeasure.get(sheet.bars[i].number)||[]){

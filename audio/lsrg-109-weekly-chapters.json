@@ -1,0 +1,28 @@
+{
+  "version": "1.2.0",
+  "author": "Eliezer Yudkowsky",
+  "title": "#109 - Mutual Information",
+  "podcastName": "Lighthaven Sequences Reading Group Audio",
+  "description": "Weekly reading packet for December 1, 2026.",
+  "fileName": "lsrg-109-weekly.m4a",
+  "chapters": [
+    {
+      "startTime": 0.0,
+      "endTime": 997.925669,
+      "title": "Mutual Information, and Density in Thingspace",
+      "url": "https://www.lesswrong.com/s/SGB7Y5WERh4skwtnb/p/yLcuygFfMfrfK8KjF"
+    },
+    {
+      "startTime": 997.925669,
+      "endTime": 1896.434467,
+      "title": "Superexponential Conceptspace, and Simple Words",
+      "url": "https://www.lesswrong.com/s/SGB7Y5WERh4skwtnb/p/82eMd5KLiJ5Z6rTrr"
+    },
+    {
+      "startTime": 1896.434467,
+      "endTime": 2252.669002,
+      "title": "Words as Mental Paintbrush Handles",
+      "url": "https://www.lesswrong.com/s/SGB7Y5WERh4skwtnb/p/YF9HB6cWCJrDK5pBM"
+    }
+  ]
+}

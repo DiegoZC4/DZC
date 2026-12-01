@@ -104,7 +104,7 @@ let melodies;
 if(melodyModule)document.body.classList.add('has-singer-edition');
 function showMelodies(){
  melodies??=melodyModule.bind({body:$('melodyBody'),mode:$('melodyMode'),harmony:$('melodyHarmony'),part:$('melodyPart'),
-  prefs,save:persist,lyrics:lyricsFor,shift:()=>song?.pitchCue?0:shift(),jump:t=>lyricJump(t,revision,{preload:!reader.open}),
+  prefs,save:persist,lyrics:lyricsFor,pulseFor:recordingPulse,shift:()=>song?.pitchCue?0:shift(),jump:t=>lyricJump(t,revision,{preload:!reader.open}),
   onMode:pitch=>{const url=new URL(location.href);url.searchParams.set('notation',pitch?'pitchbar':'staff');history.replaceState(history.state,'',url);},
   preview:(p,tail)=>{if(p==null||!locked())void previewPitch(p==null?null:{pitch:p},false,tail);}});
  $('melodyChoirPlayer').hidden=!song?.pitchCue;
@@ -484,6 +484,7 @@ function lyricsFor(selected){
  }).catch(e=>{lyricRequest=null;throw e;});
  return lyricRequest.then(rows=>rows[selected.id]);
 }
+function recordingPulse(selected){return selected.rehearsalPulse??(selected.referenceId?referenceCues(selected).then(c=>c.beats):beatCatalog.songs?.[selected.id]);}
 $('jumpLyrics').onclick=()=>{$('lyricSheet').scrollIntoView({block:'start'});$(lyricView==='tabs'?'tabBody':lyricView==='lyrics'?'lyricBody':lyricView==='melodies'?'melodyBody':lyricView==='piano'?'pianoBody':'leadBody').focus({preventScroll:true});};
 const localRows=new Map();
 const audibleStems=()=>soloId?mix.map(m=>({...m,on:soloId==='stem:'+m.id})):mix;
@@ -1266,7 +1267,7 @@ async function choose(id,requested,transition=null){
  if(earlyDraw){previewDuration=edit?.seconds??meta.frames/meta.rate;peaks=early?.peaks||MeletePracticeStream.previews(meta);renderStemRows(mixerTracks);draw();}
  const [entry,beatMap]=await Promise.all([
   early||audioLoader.load(withGuides,ctx,{signal:controller.signal,onProgress:(n,cached)=>{if(token===revision&&!cached)status(`Loading ${n}/${mixerTracks.length}…`);}}),
-  selected.rehearsalPulse??(selected.referenceId?referenceCues(selected).then(c=>c.beats):beatCatalog.songs?.[selected.id]),
+  recordingPulse(selected),
  ]);
  if(token!==revision)return;streamUnlisten?.();buffers=entry.buffers;peaks=entry.peaks;streamEntry=entry.listen?entry:null;
  deliveredShift=keyIndex?assetShift:0;

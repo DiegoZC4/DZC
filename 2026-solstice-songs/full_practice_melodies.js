@@ -250,8 +250,8 @@ function cursorSystem(surface,a,z){
  const line=svg('line',{class:'melody-playhead',visibility:'hidden',x1:0,x2:0,y1:top,y2:bottom,'aria-hidden':'true','vector-effect':'non-scaling-stroke'});
  root.append(line);return {a,z,points,line};
 }
-function bind({body,mode,harmony,part,prefs,save,lyrics,shift,jump,preview,onMode}){
- let book,entry,key,gen=0,epoch=0,lastWidth=-1,lastShift,active,raf,clockRows=[],latest,song;
+function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,shift,jump,preview,onMode}){
+ let book,entry,pulse,key,gen=0,epoch=0,lastWidth=-1,lastShift,active,raf,clockRows=[],latest,song;
  const books=new Map(),occurrences=new WeakMap();
  let press,hover,cursor,blockClick;
  function pointAt(e){
@@ -316,7 +316,10 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,shift,jump,preview,onMod
    const [b,l]=await Promise.all([books.get(id),s.pitchCue?null:lyrics(s)]);
    if(gen!==token)return;
    if(b.version!==1||b.id!==s.id||b.ref!==ref||(!s.pitchCue&&(b.vocal!==s.tracks.find(t=>t.id==='vocals')?.playback?.sha256||l.timing.vocalSha256!==b.vocal)))throw Error('This edition does not match the recording.');
-   book=b;entry=l;await draw();
+   const grid=b.layout==='solo'?await pulseFor(s):null;
+   if(gen!==token)return;
+   if(b.layout==='solo'&&(!grid?.meterReview?.bars?.length||grid.sourceVersion!==s.tracks.map(t=>t.sha256).join(':')))throw Error('Could not load the beat map for this solo score.');
+   book=b;entry=l;pulse=grid;await draw();
   }catch(e){if(gen===token){body.textContent=e.message;body.removeAttribute('aria-busy');}}
  }
  async function draw(){
@@ -329,7 +332,7 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,shift,jump,preview,onMod
   const frag=document.createDocumentFragment(),timed=[],cells=[];active=cursor=null;
   const all=b.sections.flatMap(s=>s.phrases.flatMap(p=>p.n)),register=b.ref==='choir'?undefined:all.reduce((s,v)=>s+v[2]*v[1],0)/all.reduce((s,v)=>s+v[1],0)+trans<59;
   const solo=b.layout==='solo';body.classList.toggle('solo-edition',solo);
-  for(const sec of solo?soloSections(b,entry,song.rehearsalPulse):b.sections){
+  for(const sec of solo?soloSections(b,entry,pulse):b.sections){
    const block=node('section',null,'melody-section'),heading=node('h3',sec.label);
    const numbered=sec.passes?.map(x=>x.match(/\d+$/)?.[0]).filter(Boolean);
    if(numbered?.length>1)heading.append(node('small',numbered.join(', ')));

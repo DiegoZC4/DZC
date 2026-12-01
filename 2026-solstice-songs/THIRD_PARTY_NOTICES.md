@@ -55,3 +55,4 @@ No choir repertoire, recordings, private scores or arrangement exports are
 distributed here. The small MusicXML fixtures are synthetic software tests.
 
 Rehearsal audio streaming: [decoder sources and licenses](vendor/LICENSE-stream-decoders.md).
+Singer notation: [ABCJS license](vendor/abcjs/LICENSE.md).

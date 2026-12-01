@@ -107,7 +107,7 @@ function showMelodies(){
   prefs,save:persist,lyrics:lyricsFor,shift:()=>song?.pitchCue?0:shift(),jump:t=>lyricJump(t,revision,{preload:!reader.open}),
   preview:p=>{if(p==null||!locked())void previewPitch(p==null?null:{pitch:p});}});
  $('melodyChoirPlayer').hidden=!song?.pitchCue;
- if(song?.pitchCue)$('melodyChoirPlayer').href='../#'+song.id;
+ if(song?.pitchCue)$('melodyChoirPlayer').href=$('melodyChoirPlayer').dataset.base+'#'+song.id;
  void melodies.show(song);
 }
 function displayedChartKey(){

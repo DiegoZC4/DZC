@@ -132,11 +132,12 @@ function syncLyricDisplay(){
  const harmony=prefs.lyricHarmony!==false,chords=prefs.lyricChords!==false;
  const hasRoles=C.hasRoles(lyricChart);
  const lead=$('leadBody');
- const lyrics=prefs.leadLyrics!==false,numbers=prefs.leadNumbers!==false;
+ const lyrics=prefs.leadLyrics!==false,numbers=prefs.leadNumbers!==false,instruments=prefs.leadInstruments!==false;
  setPressed('leadNumbers',numbers);setPressed('leadLyrics',lyrics);setPressed('leadChords',chords);setPressed('leadHarmony',harmony);
+ setPressed('leadInstruments',instruments);
  $('leadChordSize').disabled=!chords;$('leadLyricSize').disabled=!lyrics;$('leadHarmony').disabled=!lyrics;
  $('leadHarmony').hidden=!hasRoles;
- Object.assign(lead.dataset,{harmony:String(harmony),chords:String(chords),lyrics:String(lyrics),numbers:String(numbers)});
+ Object.assign(lead.dataset,{harmony:String(harmony),chords:String(chords),lyrics:String(lyrics),numbers:String(numbers),instruments:String(instruments)});
  MeleteFullPracticeLead.fit(lead);
 }
 let lyricView=null,preferredView=null;
@@ -651,7 +652,7 @@ bindToggle('leadCompact',on=>{
  }
  if(leadMaterial?.token===revision)drawLead(leadMaterial,true);
 });
-for(const [id,key] of Object.entries({leadNumbers:'leadNumbers',leadChords:'lyricChords',leadLyrics:'leadLyrics',leadHarmony:'lyricHarmony'}))
+for(const [id,key] of Object.entries({leadNumbers:'leadNumbers',leadChords:'lyricChords',leadLyrics:'leadLyrics',leadHarmony:'lyricHarmony',leadInstruments:'leadInstruments'}))
  bindToggle(id,on=>{prefs[key]=on;syncLyricDisplay();persist();});
 for(const [id,css,initial] of [['leadChordSize','--lead-chord-size',16],['leadLyricSize','--lead-lyric-size',13]]){
  const number=practiceNumber($(id),{values:Array.from({length:31},(_,i)=>10+i),defaultValue:initial,clickStep:1,pixelsPerStep:6,format:v=>v+' px',aria:v=>v+' pixels'});
@@ -1468,7 +1469,7 @@ new ResizeObserver(renderRuler).observe($('measureRuler'));
 function preset(kind){if(loading)return;soloId=null;updateLaneMix();mix.forEach(m=>m.on=kind==='all'||(kind==='reharm'?MeleteFullPracticeAudio.isVocal(m.id)||m.id==='drums':!MeleteFullPracticeAudio.isVocal(m.id)));volumes();}
 $('metronome').onclick=()=>{prefs.click=!prefs.click;clickTrack?.mix(prefs.click,clickLevel.value()/100);persist();update();};$('clickLevel').oninput=()=>{prefs.clickLevel=clickLevel.value();clickTrack?.mix(prefs.click,prefs.clickLevel/100);if(cueGain)cueGain.gain.setTargetAtTime(2*prefs.clickLevel/100,ctx.currentTime,.005);persist();};
 for(const [id,initial] of Object.entries({countIn:true,metronome:true,leadCompact:false,leadNumbers:true,leadChords:true,
- leadLyrics:true,leadHarmony:true,tabFingers:true,concertPitch:true,showRuntimes:true,includeIntro:true,includeOutro:()=>!song?.vocalBoundaries?.cutOutro,
+ leadLyrics:true,leadHarmony:true,leadInstruments:true,tabFingers:true,concertPitch:true,showRuntimes:true,includeIntro:true,includeOutro:()=>!song?.vocalBoundaries?.cutOutro,
  keepShapes:()=>!!(displayedChartKey()&&C.pitchDisplay(song.id,displayedChartKey(),shift(),true,undefined,song.referenceId).keepShapes)})){
  const el=$(id),read=()=>el.getAttribute('aria-pressed')==='true';
  resettable(el,read,v=>{if(v!==read())el.click();},initial);

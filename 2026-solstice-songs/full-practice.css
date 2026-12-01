@@ -169,8 +169,9 @@ button.setting-toggle[hidden]{display:none}
 .singer-tools button{height:30px;min-height:30px}
 .singer-tools .scale-number{font-size:12px;font-variant-numeric:tabular-nums;cursor:ns-resize;touch-action:none}
 .singer-tools .icon{width:32px;padding:3px}
-#lyricBody .singer-slide{margin:0 auto 1em;max-width:58ch;font:400 var(--singer-size,20px)/1.48 system-ui,sans-serif;text-align:start;white-space:normal;overflow-wrap:break-word}
-#lyricBody .singer-slide:first-child{margin-top:.45em}
+/* Balance complete stanzas inside the scroll pane, never across offscreen columns. */
+.singer-columns{font:400 var(--singer-size,20px)/1.48 system-ui,sans-serif;columns:17.25em 4;column-fill:balance;column-gap:1.5em;padding-block-start:.45em}
+.singer-columns .singer-slide{font:inherit;break-inside:avoid;margin:0 auto 1em;max-width:58ch;text-align:start;white-space:normal;overflow-wrap:break-word}
 .singer-line[role=button]{cursor:pointer;user-select:text;border-radius:2px}
 .singer-line[role=button]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .singer-line.is-recording-line{background:color-mix(in srgb,currentColor 12%,transparent)}
@@ -450,6 +451,7 @@ html:has(#chartReader[open]){overflow:hidden}
 .lead-lyrics[data-score-timed] .lead-words{transform-origin:left center}
 .lead-bar{padding-bottom:var(--bar-bottom,5px)}
 .lead-pass-grid{--pass-line:18px;width:max-content;margin:1px 0 5px;border-collapse:separate;border-spacing:0;white-space:nowrap;font:600 11px/1 system-ui;font-variant-numeric:tabular-nums}
+.lead-sheet[data-instruments=false] .lead-pass-grid{display:none}
 .lead-pass-grid th,.lead-pass-grid td{padding:0;text-align:center;vertical-align:middle;border:0}
 .lead-pass-grid thead th{height:16px;line-height:0}
 .lead-pass-grid thead .entrance-icon{width:14px;height:14px}
@@ -546,7 +548,7 @@ html:has(#chartReader[open]){overflow:hidden}
 @media(max-width:1110px),(pointer:coarse) and (hover:none){
  .rehearsal-layout:has(#lyricSheet[data-view=lead]){grid-template-columns:minmax(0,1fr)}
  #lyricSheet[data-view=lead]{max-width:none;border-inline:0;padding-inline:0}
- #lyricSheet[data-view=bass]{max-width:none;border-inline:0;padding-inline:0}
+ #lyricSheet:is([data-view=bass],[data-view=lyrics]){max-width:none;border-inline:0;padding-inline:0}
  #lyricSheet #leadBody{--lead-fill-lines:1;max-height:none;overflow:auto;scrollbar-gutter:auto;padding-inline:0}
 }
 @media screen{

@@ -54,6 +54,7 @@ function render(body,edition,seek,clockMatches){
   body.replaceChildren(fragment);body.scrollTop=0;return rows;
  }
  if(clockMatches)for(const at of [0,...edition.gaps])rows.push({at,el:null});
+ const columns=doc.createElement('div');columns.className='singer-columns';
  for(const slide of edition.slides){
   const p=doc.createElement('p');p.className='singer-slide';
   slide.forEach(([text,at,join],i)=>{
@@ -71,8 +72,9 @@ function render(body,edition,seek,clockMatches){
    }
    p.append(line);
   });
-  fragment.append(p);
+  columns.append(p);
  }
+ fragment.append(columns);
  if(edition.sourceLyrics)recordingCues(true);
  body.replaceChildren(fragment);body.scrollTop=0;
  return rows.sort((a,b)=>a.at-b.at);

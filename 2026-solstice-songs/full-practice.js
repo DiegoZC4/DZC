@@ -499,6 +499,19 @@ try{saved=JSON.parse(localStorage.getItem(KEY)||'{}');prefs={...prefs,...JSON.pa
 // The old length menu stored Off as zero. Keep that choice on upgrade.
 if(typeof prefs.countIn!=='boolean')prefs.countIn=prefs.countInBeats!==0;
 delete prefs.countInBeats;
+// A shared rehearsal link overrides this session, not the recipient's stored defaults.
+const pulseParams={countIn:'countin',click:'metronome'},linkedPulse={};
+for(const [key,param] of Object.entries(pulseParams)){
+ const value=new URL(location.href).searchParams.get(param);
+ if(value==='0'||value==='1')linkedPulse[key]=value==='1';
+}
+const pulseOn=key=>linkedPulse[key]??prefs[key];
+function changePulse(key,on){
+ prefs[key]=on;
+ if(Object.hasOwn(linkedPulse,key)){
+  linkedPulse[key]=on;const url=new URL(location.href);url.searchParams.set(pulseParams[key],on?'1':'0');history.replaceState(history.state,'',url);
+ }
+}
 const linkedCompact=new URL(location.href).searchParams.get('compact');
 prefs.leadCompact=linkedCompact==='1'||(linkedCompact!=='0'&&prefs.leadCompact===true);
 function compactControl(){
@@ -506,7 +519,7 @@ function compactControl(){
  $('leadCompact').title=prefs.leadCompact?'Show every verse and chorus in performance order':'Stack matching verses and choruses';
 }
 compactControl();
-setPressed('countIn',prefs.countIn);
+setPressed('countIn',pulseOn('countIn'));
 const defaultCount=()=>song?.id==='auld-lang-syne'?2:4;
 const beatLabel=n=>n+(n===1?' beat':' beats');
 const beatCount=practiceNumber($('countInBeats'),{values:[1,2,3,4,5,6,7,8],defaultValue:defaultCount,clickStep:1,pixelsPerStep:10,format:beatLabel,aria:beatLabel});
@@ -791,8 +804,8 @@ function update(){
  $('record').disabled=recDisabled;$('record').classList.toggle('recording',recording);$('record').innerHTML=`<i data-lucide="${recording?'square':'circle'}"></i><span>${recording?(leadIn?'Cancel':'Stop'):'Record'}</span>`;
  $('record').title=(recording?(leadIn?'Cancel count-in':'Stop recording'):'Record '+(activeLane()?.name||T.spec[$('trackKind').value].name))+' (R)';
  if(!recordBuffered())$('record').title='Buffering the backing for an uninterrupted recording';
- $('player').classList.toggle('counting-in',!!leadIn);$('countIn').disabled=busy||recording||finishing||!!leadIn;$('countInBeats').disabled=$('countIn').disabled||!prefs.countIn;
- $('countIn').title=(prefs.countIn?'Disable':'Enable')+' preparatory beats before Play and Record';
+ $('player').classList.toggle('counting-in',!!leadIn);$('countIn').disabled=busy||recording||finishing||!!leadIn;$('countInBeats').disabled=$('countIn').disabled||!pulseOn('countIn');
+ $('countIn').title=(pulseOn('countIn')?'Disable':'Enable')+' preparatory beats before Play and Record';
  $('addTrack').disabled=hold||!ready||!libraryReady;$('trackKind').disabled=$('addTrack').disabled;
  $('rewind').disabled=hold||!ready;$('speed').disabled=hold;$('transpose').setAttribute('aria-disabled',String(hold));$('loop').disabled=hold||!ready;$('micDevice').disabled=hold;
  for(const id of ['loopStart','loopEnd','loopUnit'])$(id).disabled=hold||!ready;
@@ -802,7 +815,7 @@ function update(){
  $('harmonySing').disabled=blocked||!ready||!pitchView.notes.length;
  $('harmonyPhrase').disabled=hold||!ready;$('micDevice').disabled=hold||!!singInput;
  for(const id of ['all','reharm','noVocals'])$(id).disabled=loading||!ready;
- $('metronome').disabled=loading||!clickTrack?.times.length||clickTrack.unavailable;$('metronome').setAttribute('aria-pressed',String(prefs.click));$('clickLevel').disabled=loading||!ready;
+ $('metronome').disabled=loading||!clickTrack?.times.length||clickTrack.unavailable;$('metronome').setAttribute('aria-pressed',String(pulseOn('click')));$('clickLevel').disabled=loading||!ready;
  $('undoDelete').disabled=hold;$('recovery').hidden=!recorder.recovery();
  for(const [id,row] of localRows){
   const target=id===targetId,rolling=recording&&target;
@@ -836,12 +849,12 @@ async function prepareMix(loop,exclude=null,end=duration(),loopStart=0){
 }
 function startMix(at,loop,from=current,clickAt=at,clickFrom=from,end=duration(),loopStart=0){
  current=from;started=at;playRate=rate();playEnd=end;playLoop=loop;playLoopStart=loopStart;
- deck.start(at,current,playEnd,audibleStems(),loop,loopStart,edgeSettings());clickTrack.mix(prefs.click,clickLevel.value()/100);clickTrack.start(clickAt,clickFrom,playEnd,playRate,loop,loopStart);
+ deck.start(at,current,playEnd,audibleStems(),loop,loopStart,edgeSettings());clickTrack.mix(pulseOn('click'),clickLevel.value()/100);clickTrack.start(clickAt,clickFrom,playEnd,playRate,loop,loopStart);
  layerAudio.start(at,current,audibleLanes());playing=true;
  pitchView.begin(current);if(prefs.sing)sampler.start(pitchTransport());
 }
 function entryTiming(target,countIn,lookahead){
- const plan=MeleteFullPracticeClick.countPlan(clickTrack.grid,target,rate(),countIn&&prefs.countIn?beatCount.value():0);
+ const plan=MeleteFullPracticeClick.countPlan(clickTrack.grid,target,rate(),countIn&&pulseOn('countIn')?beatCount.value():0);
  const leadAt=ctx.currentTime+lookahead,from=Math.max(0,plan.from);
  return {target,plan,leadAt,from,mixAt:leadAt+(from-plan.from)/rate(),punchAt:leadAt+plan.duration};
 }
@@ -1449,7 +1462,7 @@ $('clipDownload').onclose=async()=>{
 };
 $('addTrack').onclick=async()=>{if(locked())return;busy=true;update();try{await addTrack();}catch(e){setError(e);}finally{busy=false;update();}};
 $('trackKind').onchange=()=>update();
-bindToggle('countIn',on=>{prefs.countIn=on;persist();update();});
+bindToggle('countIn',on=>{changePulse('countIn',on);persist();update();});
 $('countIn').dataset.help='Count before Play or Record, even with the metronome off. Loops repeat without another count.';
 $('countInBeats').oninput=()=>{if(!song||locked()||leadIn)return;prefs.songs[song.id]={...config(),countInBeats:beatCount.value()};persist();};
 $('countInBeats').dataset.help='Preparatory beats for this song. Click to add one, or drag to adjust.';
@@ -1479,7 +1492,7 @@ for(const side of ['start','end'])L.bindPoint($('loop'+(side==='start'?'Start':'
 $('measureRuler').onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),t=playTime((e.clientX-r.left)/r.width*waveDuration());seek(L.mode(loopState,bars)==='time'?t:L.at(bars,t).start);};
 new ResizeObserver(renderRuler).observe($('measureRuler'));
 function preset(kind){if(loading)return;soloId=null;updateLaneMix();mix.forEach(m=>m.on=kind==='all'||(kind==='reharm'?MeleteFullPracticeAudio.isVocal(m.id)||m.id==='drums':!MeleteFullPracticeAudio.isVocal(m.id)));volumes();}
-$('metronome').onclick=()=>{prefs.click=!prefs.click;clickTrack?.mix(prefs.click,clickLevel.value()/100);persist();update();};$('clickLevel').oninput=()=>{prefs.clickLevel=clickLevel.value();clickTrack?.mix(prefs.click,prefs.clickLevel/100);if(cueGain)cueGain.gain.setTargetAtTime(2*prefs.clickLevel/100,ctx.currentTime,.005);persist();};
+$('metronome').onclick=()=>{changePulse('click',!pulseOn('click'));clickTrack?.mix(pulseOn('click'),clickLevel.value()/100);persist();update();};$('clickLevel').oninput=()=>{prefs.clickLevel=clickLevel.value();clickTrack?.mix(pulseOn('click'),prefs.clickLevel/100);if(cueGain)cueGain.gain.setTargetAtTime(2*prefs.clickLevel/100,ctx.currentTime,.005);persist();};
 for(const [id,initial] of Object.entries({countIn:true,metronome:true,leadCompact:false,leadNumbers:true,leadChords:true,
  leadLyrics:true,leadHarmony:true,leadInstruments:true,tabFingers:true,concertPitch:true,showRuntimes:true,includeIntro:true,includeOutro:()=>!song?.vocalBoundaries?.cutOutro,
  keepShapes:()=>!!(displayedChartKey()&&C.pitchDisplay(song.id,displayedChartKey(),shift(),true,undefined,song.referenceId).keepShapes)})){

@@ -637,6 +637,11 @@ body.has-singer-edition[data-pitch-cue] :is(#readerViewTools,#lyricView):not([hi
 .melody-phrase:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .melody-phrase.is-sounding{border-block-start-color:var(--accent)}
 .melody-mark{display:block;margin:1px 0 0 3px}
+.solo-edition .melody-phrases{display:block}
+.solo-edition .melody-phrase{border:0}
+.solo-system{margin-block:3px 8px}
+.solo-bar-number,.solo-rest{display:block;color:var(--muted);font:500 11px/1.25 system-ui,sans-serif}
+.solo-rest{margin-block:3px;font-style:italic}
 .singer-system,.singer-system svg,.singer-pitch-svg{display:block;width:100%;height:auto;max-width:100%}
 .singer-system .abcjs-v1{opacity:.52}
 .singer-pitch-svg .melody-rule{stroke:currentColor;opacity:.22;stroke-width:.8}

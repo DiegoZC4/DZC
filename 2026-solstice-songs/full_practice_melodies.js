@@ -38,6 +38,66 @@ function rowsFor(p,book,entry){
  }
  return out;
 }
+// Assemble the solo part on the recording's bar grid before making ANY screen-width decisions.
+// A lyric break is only an underlay reference. It does not create a pickup, barline or system.
+function soloSections(book,entry,pulse){
+ let total=0;
+ const beats=new Map(pulse.times.map((v,i)=>[v,i]));
+ const bars=pulse.meterReview.bars.map(({meter},i)=>{
+  const [n,d]=meter.split('/').map(Number),t=total,beat=4*Q/d;total+=n*beat;
+  return {t,z:total,n,d,beat,bi:beats.get(pulse.downbeats[i]),sung:false};
+ });
+ const notes=[],glyphs=[],slurs=[],chunks=new Map(),clock=new Map(),sections=new Map();
+ let previousEnd=-1,lastLabel,lastKey;
+ for(const sec of book.sections)for(const p of sec.phrases){
+  const i=p.firstBar-1,bar=bars[i],offset=bar.t+p.bars[0][3],end=offset+p.len;
+  if(offset<previousEnd)throw Error('Overlapping solo melody');
+  if(sec.label!==lastLabel||p.key!==lastKey){
+   // The studio bridge and its refrain share a pickup measure. Print that bar only once.
+   sections.set(i+(previousEnd>bar.t?1:0),{label:sec.label,key:p.key});lastLabel=sec.label;lastKey=p.key;
+  }
+  for(const [t,d,midi] of p.n){
+   notes.push([offset+t,d,midi]);
+   for(let j=i;bars[j]&&bars[j].t<offset+t+d;j++)if(bars[j].z>offset+t)bars[j].sung=true;
+  }
+  for(const [t,d,b] of p.glyphs)glyphs.push([offset+t,d,b]);
+  for(const [a,b] of p.slurs)slurs.push([offset+a,offset+b]);
+  const row=rowsFor(p,book,entry)[0],times=p.rows[0].clock;
+  for(const [t,s] of row.chunks)chunks.set(offset+t,{...s,seek:mapped(times,t)});
+  for(const [tick,sec] of times)clock.set(offset+tick,sec);
+  previousEnd=end;
+ }
+ // Keep one-bar gaps on the staff. Count longer silences between systems instead of printing pages of rests.
+ const blocks=[];let chapter,block;
+ for(let i=0;i<bars.length;i++){
+  if(sections.has(i)){chapter=sections.get(i);block=null;}
+  const keep=bars[i].sung||(bars[i-1]?.sung&&bars[i+1]?.sung);
+  if(!keep){block=null;continue;}
+  if(!block){block={...chapter,first:i,last:i};blocks.push(block);}
+  block.last=i;
+ }
+ let previous=-1;const out=[];
+ for(const {first,last,label,key} of blocks){
+  const firstBar=first+1,a=bars[first].t,z=bars[last].z,local=bars.slice(first,last+1),c=new Map();
+  for(const b of local){
+   for(let j=0;j<b.n;j++){const sec=pulse.times[b.bi+j];if(Number.isFinite(sec))c.set(b.t-a+j*b.beat,sec);}
+  }
+  c.set(z-a,pulse.downbeats[last+1]??pulse.duration);
+  for(const [t,sec] of clock)if(a<=t&&t<=z)c.set(t-a,sec);
+  const grid=[...c].sort((u,v)=>u[0]-v[0]);
+  if(grid.some((v,i)=>i&&grid[i-1][1]>=v[1]))throw Error('Unordered solo recording clock');
+  const n=notes.filter(([t,d])=>t<z&&t+d>a).map(([t,d,v])=>[t-a,d,v]);
+  const under=new Map([...chunks].filter(([t])=>a<=t&&t<z).map(([t,s])=>[t-a,s]));
+  const at=grid[0][1],to=grid.at(-1)[1],text=label+', measures '+firstBar+' to '+(last+1);
+  let section=out.at(-1);if(!section||section.label!==label){section={label,phrases:[]};out.push(section);}
+  section.phrases.push({firstBar,key,src:'MuseScore vocal melody',solo:true,len:z-a,n,h:{},gap:first-previous-1,
+   bars:local.map(b=>[b.t-a,b.n,b.d,0]),glyphs:glyphs.filter(([t])=>a<=t&&t<z).map(([t,d,v])=>[t-a,d,v]),
+   slurs:slurs.filter(([t,e])=>a<=t&&e<z).map(([t,e])=>[t-a,e-a]),
+   rows:[{at,to,clock:grid}],under:[{text,chunks:under,at,times:[at]}]});
+  previous=last;
+ }
+ return out;
+}
 function atMeter(p,t){let result=p.bars[0]||[0,4,4,0];for(const b of p.bars){if(b[0]>t)break;result=b;}return result;}
 function sliceNotes(ns,a,b){
  return ns.filter(([t,d])=>t<b&&t+d>a).map(([t,d,p])=>[Math.max(a,t),Math.min(t+d,b)-Math.max(a,t),p,t<a,t+d>b,t]);
@@ -72,16 +132,17 @@ function layout(p,h,rows,a,b){
  return {width,x};
 }
 function systems(p,rows,h,width){
- const cuts=[...new Set([0,...p.n.map(n=>n[0]),...p.bars.map(b=>b[0]),p.len])].sort((a,b)=>a-b);
+ const cuts=[...new Set([0,...(p.solo?[]:p.n.map(n=>n[0])),...p.bars.map(b=>b[0]),p.len])].sort((a,b)=>a-b);
  const bars=new Set(p.bars.map(b=>b[0])),out=[];
  for(let a=0;a<p.len;){
-  let best=cuts.find(x=>x>a)??p.len,bar=0;
-  for(const b of cuts){if(b<=a)continue;
+  const start=cuts.indexOf(a),maxBars=atMeter(p,a)[2]===8?8:6;
+  let best=cuts[start+1],bar=0;
+  for(let j=start+1;j<cuts.length&&(!p.solo||j-start<=maxBars);j++){const b=cuts[j];
    const w=layout(p,h,rows,a,b).width+64;
    if(w>width&&b>best)break;
    best=b;if(bars.has(b)&&w>width*.46)bar=b;
   }
-  const end=best===p.len?best:(bar||best);out.push([a,end]);a=end;
+  const end=p.solo||best===p.len?best:(bar||best);out.push([a,end]);a=end;
  }
  return out;
 }
@@ -106,13 +167,14 @@ function voice(p,ns,a,b,key,transpose,tenor,ghost=false){
   let max=limit-t;
   const glyph=glyphs?.find(([s,d])=>s<=t&&t<s+d);
   if(!glyph&&phase&&max>beat-phase)max=beat-phase;
-  const d=glyph?Math.min(max,glyph[0]+glyph[1]-t):([144,96,72,48,36,24,18,12,9,6,3].find(x=>x<=max)??max);
+  const fullRest=p.solo&&!sounds&&t===m[0]&&max===m[1]*4*Q/m[2];
+  const d=fullRest?max:glyph?Math.min(max,glyph[0]+glyph[1]-t):([144,96,72,48,36,24,18,12,9,6,3].find(x=>x<=max)??max);
   const tie=sounds&&(t+d<until||(t+d===b&&e[4]));
   const group=m[1]===5&&m[2]===8?mod(t-m[0]+m[3],60)!==36&&mod(t-m[0]+m[3],60)!==0:!!phase;
   if(!(glyph?.[2]??(prevBeam&&group&&d<Q)))tokens.push(' ');
   const open=sounds&&e[0]===t?'('.repeat(slurs.filter(([s])=>s===t).length):'';
   const close=sounds&&t+d===until?')'.repeat(slurs.filter(([,z])=>z===e[0]).length):'';
-  tokens.push(open+(sounds?spell.note(e[2]+transpose+(tenor?12:0)):(ghost?'x':'z'))+abcDuration(d)+close+(tie?'-':''));
+  tokens.push(fullRest?'z8':open+(sounds?spell.note(e[2]+transpose+(tenor?12:0)):(ghost?'x':'z'))+abcDuration(d)+close+(tie?'-':''));
   if(sounds){syll.push(e[0]===t&&!e[3]?t:null);attacks.push({t,d,midi:e[2]+transpose,on:e[5]});}
   else rests.push({t,d});
   t+=d;prevBeam=sounds&&d<Q;
@@ -146,7 +208,7 @@ function pitchSystem(p,rows,h,a,b,w,shift){
  for(const pitch of (hi-lo>2?[hi,lo]:[lo]))out.append(svg('text',{x:1,y:top+(hi-pitch+.8)*step,class:'melody-pitch-name'},keys[mod(pitch,12)]+(Math.floor(pitch/12)-1)));
  for(const [t] of p.bars)if(t>=a&&t<b)out.append(svg('line',{x1:xx(t),x2:xx(t),y1:2,y2:bottom,class:'melody-rule'}));
  for(const [ns,cls] of [[optional,'singer-harmony'],[lead,'singer-lead']])for(const [t,d,pitch,,,on] of ns)out.append(svg('rect',{x:xx(t),y:top+(hi-pitch-shift)*step,width:Math.max(1,xx(t+d)-xx(t)-1),height:Math.max(2,step-1),class:cls,'data-midi':pitch+shift,'data-tick':t,'data-onset':on}));
- rows.forEach((r,j)=>{for(const [t,chunk] of r.chunks)if(t>=a&&t<b)out.append(svg('text',{x:xx(t),y:bottom+16+j*18,class:'melody-syllable','data-verse':j,...(r.at!=null?{'data-lyric-at':r.at}:{})},(rows.length>1&&t===0?r.num+'. ':'')+chunk.s+(chunk.hyphen?'-':'')));});
+ rows.forEach((r,j)=>{for(const [t,chunk] of r.chunks)if(t>=a&&t<b)out.append(svg('text',{x:xx(t),y:bottom+16+j*18,class:'melody-syllable','data-verse':j,...(r.at!=null?{'data-lyric-at':chunk.seek??r.at}:{})},(rows.length>1&&t===0?r.num+'. ':'')+chunk.s+(chunk.hyphen?'-':'')));});
  return {svg:out,points:[...x.keys()].map(t=>[t,xx(t)]),bottom};
 }
 let engraving;
@@ -266,7 +328,8 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,shift,jump,preview,onMod
   if(run!==epoch||book!==b||body.hidden)return;
   const frag=document.createDocumentFragment(),timed=[],cells=[];active=cursor=null;
   const all=b.sections.flatMap(s=>s.phrases.flatMap(p=>p.n)),register=b.ref==='choir'?undefined:all.reduce((s,v)=>s+v[2]*v[1],0)/all.reduce((s,v)=>s+v[1],0)+trans<59;
-  for(const sec of b.sections){
+  const solo=b.layout==='solo';body.classList.toggle('solo-edition',solo);
+  for(const sec of solo?soloSections(b,entry,song.rehearsalPulse):b.sections){
    const block=node('section',null,'melody-section'),heading=node('h3',sec.label);
    const numbered=sec.passes?.map(x=>x.match(/\d+$/)?.[0]).filter(Boolean);
    if(numbered?.length>1)heading.append(node('small',numbered.join(', ')));
@@ -274,11 +337,12 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,shift,jump,preview,onMod
    if(allDraft)heading.append(node('small','Vocal-stem draft'));
    const grid=node('div',null,'melody-phrases');block.append(heading,grid);frag.append(block);
    for(const p of sec.phrases){
-    const rows=rowsFor(p,b,entry),cell=node('div',null,'melody-phrase');
+    const rows=p.under||rowsFor(p,b,entry),cell=node('div',null,'melody-phrase');
     cell.title=[p.src,p.check].filter(Boolean).join(' · ');cell.dataset.source=p.src;
     if(p.mark)cell.append(node('small',p.mark,'melody-mark'));
     if(p.check)cell.append(node('small',p.check,'melody-mark'));
     if(!allDraft&&p.src.includes('draft'))cell.append(node('small','Vocal-stem draft','melody-mark'));
+    if(p.gap)cell.append(node('small',p.gap+(p.gap===1?' bar rest':' bars rest'),'solo-rest'));
     grid.append(cell);
     const systemsForCell=[],visits=p.rows.filter(r=>Number.isFinite(r.at)).map(r=>({t:r.at,end:r.to,el:cell,systems:systemsForCell,
      clock:r.clock||[[0,r.at],[p.len,r.to]],verse:rows.findIndex(x=>x.times.includes(r.at))}));
@@ -294,21 +358,30 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,shift,jump,preview,onMod
    const w=Math.max(120,cell.clientWidth-2),key=shiftedKey(p.key||b.key,trans);
    for(const [a,z] of systems(p,rows,h,w)){
     let surface;
-    if(pitch){surface=pitchSystem(p,rows,h,a,z,w,trans);cell.append(surface.svg);}
+    let line;
+    if(p.solo){
+     line=node('div',null,'solo-system');
+     const first=p.firstBar+p.bars.findIndex(v=>v[0]===a),last=p.firstBar+p.bars.filter(v=>v[0]<z).length-1;
+     line.dataset.firstBar=first;line.dataset.lastBar=last;line.setAttribute('aria-label','Measures '+first+' to '+last);
+     line.append(node('small',String(first),'solo-bar-number'));cell.append(line);
+    }
+    if(pitch){surface=pitchSystem(p,rows,h,a,z,w,trans);(line||cell).append(surface.svg);}
     else{
-     const line=node('div',null,'singer-system');cell.append(line);
-     eng.renderAbc(line,abc(p,rows,h,a,z,key,trans,register),{staffwidth:w-6,add_classes:true,paddingtop:1,paddingbottom:2,paddingleft:2,paddingright:2,
+     const staff=node('div',null,'singer-system');(line||cell).append(staff);
+     eng.renderAbc(staff,abc(p,rows,h,a,z,key,trans,register),{staffwidth:w-6,add_classes:true,paddingtop:1,paddingbottom:2,paddingleft:2,paddingright:2,
       responsive:'resize',foregroundColor:'currentColor',selectionColor:'currentColor',format:{vocalfont:'Arial 12',gchordfont:'Arial 12',musicspace:2,staffsep:20,stretchlast:.78}});
-     for(const lyric of line.querySelectorAll('text.abcjs-lyric')){
+     surface=staffPoints(staff,p,h,a,z,key,trans);
+     const sylls=p.solo?[...rows[0].chunks].filter(([t])=>t>=a&&t<z):[];
+     for(const [i,lyric] of [...staff.querySelectorAll('text.abcjs-lyric')].entries()){
       const spans=Array.from(lyric.querySelectorAll('tspan'));
-      (spans.length?spans:[lyric]).forEach((s,j)=>{if(rows[j]){s.dataset.verse=j;if(rows[j].at!=null)s.dataset.lyricAt=rows[j].at;}});
+      (spans.length?spans:[lyric]).forEach((s,j)=>{if(rows[j]){s.dataset.verse=j;if(rows[j].at!=null)s.dataset.lyricAt=
+       rows[j].chunks.get(Number(lyric.closest('[data-onset]')?.dataset.onset))?.seek??sylls[i]?.[1].seek??rows[j].at;}});
      }
-     surface=staffPoints(line,p,h,a,z,key,trans);
     }
     const system=cursorSystem(surface,a,z);if(system)systemsForCell.push(system);
    }
   }
-  body.dataset.ready=key;body.dataset.mode=pitch?'pitchbar':'staff';body.setAttribute('aria-label',song.title+' singalong melodies, '+k);
+  body.dataset.ready=key;body.dataset.mode=pitch?'pitchbar':'staff';body.setAttribute('aria-label',song.title+(solo?' solo vocal, ':' singalong melodies, ')+k);
   body.removeAttribute('aria-busy');mark(latest||0,false);
  }
  function mark(t,playing){
@@ -318,7 +391,7 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,shift,jump,preview,onMod
   if(next!==active){
    if(active){active.el.classList.remove('is-sounding');active.el.querySelectorAll('.sounding-verse').forEach(el=>el.classList.remove('sounding-verse'));}
    active=next;
-   if(active){active.el.classList.add('is-sounding');active.el.querySelectorAll('[data-verse="'+active.verse+'"]').forEach(el=>el.classList.add('sounding-verse'));}
+   if(active){active.el.classList.add('is-sounding');if(book?.layout!=='solo')active.el.querySelectorAll('[data-verse="'+active.verse+'"]').forEach(el=>el.classList.add('sounding-verse'));}
   }
   const tick=active?mapped(active.clock,t,1):0,system=active?.systems.find(s=>tick>=s.a&&tick<s.z)||null;
   if(system!==cursor){
@@ -334,5 +407,5 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,shift,jump,preview,onMod
  new ResizeObserver(()=>{if(body.clientWidth&&lastWidth!==body.clientWidth&&!body.hidden){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>void draw());}}).observe(body);
  return {show,clear,mark,cancelPreview:release,transpose:()=>{if(shift()!==lastShift)void draw();}};
 }
-return {bind,rowsFor,abc,systems,layout,pitchbar:(...args)=>pitchSystem(...args).svg,shiftedKey};
+return {bind,rowsFor,abc,systems,soloSections,layout,pitchbar:(...args)=>pitchSystem(...args).svg,shiftedKey};
 });

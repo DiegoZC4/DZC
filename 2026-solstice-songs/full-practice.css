@@ -1,6 +1,8 @@
 #songList{position:relative}
 .program-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 4px 6px}
 .program-heading .sidebar-title{min-width:0;white-space:normal;padding:2px 0}
+.play-set-link{display:flex;align-items:center;gap:7px;min-height:36px;padding:3px 7px;color:var(--accent);font-weight:650;text-decoration:none}
+.play-set-link:hover{text-decoration:underline}
 #showRuntimes{flex:none;inline-size:30px;min-height:30px;padding:4px}
 .program-duration,.reference-duration,#programTotals dd{font-variant-numeric:tabular-nums;white-space:nowrap}
 .program-duration{margin-inline-start:auto;color:var(--muted);font-size:11px;align-self:center}

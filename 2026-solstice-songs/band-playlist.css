@@ -1,0 +1,25 @@
+.band-playlist main{max-width:700px;margin:0 auto;padding:18px 16px 36px}
+.band-playlist header,.set-now,.set-deck,.set-buttons{display:flex;align-items:center;gap:8px}
+.band-playlist header,.set-now{justify-content:space-between}
+.band-playlist header{padding:0 0 12px;border-bottom:1px solid var(--line)}
+.band-playlist h1{font-size:21px}.band-playlist h2{font-size:17px;overflow-wrap:anywhere}
+.set-year,#setLength,#setArtist,.set-source,.set-number,.set-duration{color:var(--muted);font-size:12px}
+.set-transport{position:sticky;top:0;z-index:1;background:var(--page);padding:12px 0;border-bottom:1px solid var(--line)}
+.set-now{min-height:44px;margin-bottom:8px}
+.set-now a{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px;text-decoration:none}.set-now a[hidden]{display:none}.set-now a:hover{text-decoration:underline}
+.set-deck{flex-wrap:wrap}.set-deck audio{flex:1 1 230px;width:100%;min-width:min(100%,210px);height:40px}
+.set-buttons{gap:4px;margin-left:auto}.set-buttons button{height:40px;width:40px;padding:0}
+#setRepeat[aria-pressed=true]{background:var(--accent);color:var(--page);border-color:var(--accent)}
+#setError:not(:empty){padding-top:6px;color:var(--pink)}
+#setList{margin:4px 0 0;padding:0;list-style:none}
+#setList li{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+#setList .set-track{flex:1;min-width:0;display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:9px;text-align:left;justify-content:normal;min-height:48px;padding:5px 8px;background:transparent;border:0;border-radius:0}
+#setList .set-track[aria-current=true]{background:var(--hover);box-shadow:inset 3px 0 var(--accent)}
+#setList .set-include,#setShare{width:42px;height:42px;padding:0;border:none;background:transparent;color:var(--muted)}
+#setList .set-include[aria-pressed=true]{color:var(--accent)}
+#setList .set-include[aria-pressed=true] .when-off,#setList .set-include[aria-pressed=false] .when-on{display:none}
+#setList .set-track:disabled{opacity:.55}
+#setShareUrl{width:100%;padding:6px}#setCopied{color:var(--muted);font-size:12px}#setLength{margin-left:auto}
+#setList button:hover{background:var(--hover)}.set-name,.set-source{display:block}.set-name{font-weight:600}
+.set-number,.set-duration,#setLength{font-variant-numeric:tabular-nums}.set-number{text-align:center}
+@media(max-width:480px){.band-playlist main{padding:12px 10px 28px}.set-deck{gap:4px}.set-buttons button{width:36px}}

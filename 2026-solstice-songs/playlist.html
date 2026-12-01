@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow"><title>Band Playlist | 2026 Solstice</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8E%A4%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=c36d67d4adf8"><link rel="stylesheet" href="band-playlist.css?v=679028b8b5bf">
+  <script defer src="vendor/lucide.min.js?v=ab85225ecc1d"></script><script defer src="band-playlist.js?v=e078f38a2f0a"></script>
+</head><body class="band-playlist" data-practice="./">
+<main>
+  <header><div><p class="set-year">2026 Solstice</p><h1>Band playlist</h1></div><p id="setLength"></p>
+    <button id="setShare" type="button" aria-label="Copy playlist link" title="Copy playlist link with these song selections" disabled><i data-lucide="link"></i></button></header>
+  <input id="setShareUrl" aria-label="Playlist link" readonly hidden><p id="setCopied" role="status"></p>
+  <section class="set-transport" aria-label="Playback">
+    <div class="set-now"><div aria-live="polite"><h2 id="setTitle">Loading set…</h2><p id="setArtist"></p></div>
+      <a id="setChart" hidden><i data-lucide="book-open"></i>Lead sheet</a></div>
+    <div class="set-deck">
+      <audio id="setAudio" controls preload="metadata" aria-label="Current song"></audio>
+      <div class="set-buttons"><button id="setPrev" type="button" aria-label="Previous song" title="Previous song" disabled><i data-lucide="skip-back"></i></button>
+        <button id="setNext" type="button" aria-label="Next song" title="Next song" disabled><i data-lucide="skip-forward"></i></button>
+        <button id="setRepeat" type="button" aria-label="Repeat set" title="Repeat set" aria-pressed="true"><i data-lucide="repeat"></i></button></div>
+    </div><p id="setError" role="status"></p>
+  </section>
+  <ol id="setList" aria-label="Band songs in performance order"></ol>
+  <noscript>Enable JavaScript to play the set.</noscript>
+</main></body></html>

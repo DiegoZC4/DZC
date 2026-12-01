@@ -214,6 +214,7 @@ function barLabel({bar,number,ending=0},symbols=bar.chords.map(([s])=>s)){
   (after.length?'; '+after.join(', '):'')+'.';
 }
 function paintChord(el,symbol){
+ el.dataset.displayChord=symbol;
  const doc=el.ownerDocument,{root,quality,bass}=chordParts(symbol),add=(cls,text)=>{
   const span=doc.createElement('span');span.className=cls;span.textContent=text;el.append(span);};
  el.replaceChildren();add('sheet-root',root);if(quality)add('sheet-quality',quality);if(bass)add('sheet-bass','/'+bass);
@@ -334,6 +335,6 @@ function sheetFit(el){
  }
 }
 root.MeleteFullPracticeChart={roles,words,hasRoles,transposeChord,pitchDisplay,tabPitch,migrateCapo,migrateShift,recordingKey,recordingShift,line,bars,legend,transpose,display,chordClock,
- chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit};
+ chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,fermataIcon:doc=>icon(doc,'fermata')};
 if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeChart;
 })(globalThis);

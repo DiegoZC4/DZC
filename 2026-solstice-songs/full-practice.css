@@ -435,9 +435,14 @@ html:has(#chartReader[open]){overflow:hidden}
 .lead-tick{position:absolute;bottom:1px;block-size:3px;border-inline-start:1px solid var(--line);pointer-events:none}
 .lead-chord{display:block;width:max-content;padding:0 2px 0 var(--beat-inset);white-space:nowrap}
 .lead-harmony{width:max-content}
+.lead-bar[data-fermata-space] .lead-music{margin-block-start:.7em}
+.lead-held-chord{position:relative;display:inline-flex}
+.lead-hold{position:absolute;bottom:calc(100% - .2em);left:50%;transform:translateX(-50%);line-height:0}
+.lead-hold .sheet-fermata{position:static;width:1.05em;height:1.05em}
 .lead-chord-pass{font:650 0.7em/1 system-ui;color:var(--muted);margin-inline-end:2px}
 .lead-bar:has(.lead-lyrics[data-score-timed]) .lead-chord{padding-inline-end:0}
 .lead-chord .sheet-name{font-size:var(--lead-chord-size,16px);line-height:1.35;letter-spacing:0}
+.lead-sheet[data-for^="ballad-of-smallpox-gone/"] .sheet-name[data-display-chord="G"]{color:light-dark(#176b36,#86df9c)}
 .lead-lyrics{position:relative;height:calc(var(--lead-lyric-size,13px)*1.4 + 2px)}
 .lead-underlay{display:grid;grid-auto-rows:calc(var(--lead-lyric-size,13px)*1.4 + 2px)}
 .lead-underlay .lead-lyrics{grid-column:1}

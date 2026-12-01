@@ -168,7 +168,7 @@ function printedForm(sheet,entry,compact=false){
   const chords=writtenChords(b);
   // An authored repeat may print pass-specific cues explicitly; automatic folds require identical cues.
   const ruler=JSON.stringify([meter,b.beats,b.pickupAt??null,chords[0]?.[1]===0?null:held]);
-  rulers.push(ruler);sigs.push(JSON.stringify([ruler,chords,sheet.printRoadmap?null:b.cues||[]]));
+  rulers.push(ruler);sigs.push(JSON.stringify([ruler,chords,b.fermata||[],sheet.printRoadmap?null:b.cues||[]]));
   held=chords.at(-1)?.[0]??held;
  }
  const groups=[];
@@ -299,6 +299,7 @@ function verticalLanes(layout){
   line.bars.push(b);
   line.chordRows=Math.max(line.chordRows,b.chordRows);
   if(b.ending)line.ending=true;
+  if(b.fermata)line.fermata=true;
   for(const lane of b.lanes)line.stanzas=Math.max(line.stanzas,lane.rank+1);
   if(b.cueItems?.childElementCount){
    const width=b.cueItems.clientWidth,ends=[],heights=[],placed=[];
@@ -317,6 +318,7 @@ function verticalLanes(layout){
  for(const row of lines)for(const b of row.bars){
   const bar=b.bar;
   bar.toggleAttribute('data-ending-space',row.ending&&!b.ending);
+  bar.toggleAttribute('data-fermata-space',!!row.fermata);
   bar.toggleAttribute('data-instrumental-row',!row.stanzas);
   bar.style.setProperty('--lead-chord-rows',row.chordRows);
   b.under.style.setProperty('--lead-stanzas',row.stanzas);
@@ -453,7 +455,13 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
       const badge=el('small','lead-chord-pass',passes.join(',')+':');
       badge.title=(passes.length===1?'Pass ':'Passes ')+passes.join(', ');chord.append(badge);
      }
-     chord.append(el('span','sheet-name',raw));group.append(chord);
+     const name=el('span','sheet-name',raw);
+     if(passes.some(k=>sheet.bars[indices[k-1]].fermata?.includes(beat))){
+      const held=el('span','lead-held-chord'),hold=el('span','lead-hold');hold.title='Fermata on beat '+(beat+1);
+      hold.setAttribute('role','img');hold.setAttribute('aria-label',hold.title);
+      hold.append(root.MeleteFullPracticeChart.fermataIcon(doc));held.append(name,hold);chord.append(held);box.fermata=true;
+     }else chord.append(name);
+     group.append(chord);
     }
     slot.append(group);box.chords.push({el:group,fraction:(beat-first)/duration});
    }

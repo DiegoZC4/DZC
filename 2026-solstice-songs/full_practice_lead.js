@@ -98,7 +98,7 @@ function roadmapForm(sheet,sections,sigs,rulers){
    const label=spec.names?.[k]||(section.display||section.label)+(spec.wholeSectionGrid?' '+(k+1):'');
    const indices=Array.from({length:spec.length},(_,j)=>i+j);
    if(!spec.ending&&!spec.resume&&(!spec.wholeSectionGrid||k===0))stops.push({label:spec.wholeSectionGrid?section.label:label,indices});
-   return {label,indices,at:sheet.bars[start].start,short:spec.shorts?.[k]??(spec.starts.length>1?String(k+1):null)};
+   return {label,indices,at:sheet.bars[start].start,verseLane:spec.verseLanes?.[k],short:spec.shorts?.[k]??(spec.starts.length>1?String(k+1):null)};
   });
   const columns=passes[0].indices.map((_,j)=>passes.map(p=>p.indices[j]));
   for(const [j,col] of columns.entries())for(const i of col){
@@ -123,6 +123,12 @@ function roadmapForm(sheet,sections,sigs,rulers){
    return section;
   });
   blocks.push({label:spec.label||spec.ending,passes,columns,gridSection,gridPasses,phraseAt:spec.phraseAt,inheritPlayers:spec.inheritPlayers,volta:!!spec.ending,attached:!!(spec.ending||spec.resume),newLine:!!spec.newLine,firstCue:spec.firstCue,direction:spec.direction});
+  if(spec.lastTimeCoda){
+   const body=blocks.at(-2),coda=blocks.at(-1);
+   if(!body||body.attached||body.passes.length<2||passes.length!==1||body.passes.at(-1).indices.at(-1)+1!==passes[0].indices[0])
+    throw Error('Coda must follow the last complete repeat');
+   body.repeat=body.jump=coda.coda={from:body.columns[0][0],to:columns[0][0]};
+  }
  }
  if(used.size!==sheet.bars.length)throw Error('Unprinted bars in roadmap');
  // Only fold an ordinary turnaround and a last-time exit. Three distinct
@@ -438,10 +444,10 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
  const nav=el('nav','lead-form'),list=el('ol',''),items=[];nav.setAttribute('aria-label','Song form');nav.append(list);
  overview.append(nav,key);frag.append(overview);
  const form=printedForm(sheet,entry,compact),boxes=[],headings=new Map();
- function routeMark(box,index,isJump){
+ function routeMark(box,index,isJump,signOnly=false){
   const n=sheet.bars[index].printNumber??sheet.bars[index].number;
   const label=(isJump?'Last time: go to coda at measure ':'Repeat from measure ')+n;
-  const link=el('button','lead-route',isJump?'Last time: To':'Repeat');link.type='button';
+  const link=el('button','lead-route',signOnly?'':isJump?'Last time: To':'Repeat');link.type='button';
   link.dataset.route=isJump?'jump':'repeat';link.title=label;link.setAttribute('aria-label',label);
   const glyph=el('span','lead-sign',isJump?'\uE048':'\uE041');glyph.setAttribute('aria-hidden','true');link.append(glyph);
   link.onclick=()=>{const target=boxes[index].bar;target.tabIndex=-1;target.focus({preventScroll:true});
@@ -560,8 +566,8 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
     m.querySelector('.lead-meta').append(pass);
    }
    if(col===block.columns.length-1){
+    if(block.repeat)routeMark(b,block.repeat.from,false,!!block.jump);
     if(block.jump)routeMark(b,block.jump.to,true);
-    if(block.repeat)routeMark(b,block.repeat.from,false);
    }
    if(block.volta&&!block.repeat&&!block.coda&&(!block.direction||block.bracket)){
     b.ending=true;

@@ -276,6 +276,19 @@
         "seconds": 103.365,
         "evidence": "stem"
       }
+    },
+    "no-one-survives/concert": {
+      "vocalSha256": "9268db88bb42a0710c7d26c577235e1581cc3ad4eb8138ed12b662cb74d5139a",
+      "low": {
+        "midi": 44,
+        "seconds": 57.385,
+        "evidence": "score"
+      },
+      "high": {
+        "midi": 60,
+        "seconds": 41.355,
+        "evidence": "score+stem"
+      }
     }
   }
 }

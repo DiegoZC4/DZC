@@ -59,6 +59,13 @@ const scoreToPlay=t=>edit&&!edit.rendered?edit.toPlay(t):t;
 const playToScore=t=>edit&&!edit.rendered?edit.toSource(t):t;
 const waveDuration=()=>form?.full??duration();
 const streamBooks=new Map();
+let selectedKeyPath=null,deliveredShift=0;
+async function concertKeyIndex(path,signal){
+ if(streamBooks.has(path))return streamBooks.get(path);
+ const index=await MeleteFullPracticeLoader.bounded(signal,12000,async token=>{
+  const r=await fetch(path,{signal:token});if(!r.ok)throw Error('Concert-key audio unavailable.');return r.json();
+ });streamBooks.set(path,index);return index;
+}
 async function waveformIndex(s,signal){
  const key=s.id+'/'+(s.referenceId||'playlist');if(streamBooks.has(key))return streamBooks.get(key);
  try{const raw=await MeleteFullPracticeLoader.bounded(signal,6000,async s=>{const r=await fetch('stream-index/'+key+'.json',{signal:s});return r.ok?r.json():null;});
@@ -807,7 +814,7 @@ async function ensureAudio(resume=true){if(!ctx){ctx=new AudioContext({sampleRat
  clickTrack=new MeleteFullPracticeClick.Click(ctx,transportBus);cueGain=ctx.createGain();cueGain.connect(transportBus);layerAudio=new T.Mixer(ctx,transportBus,id=>recorder.wav(id),setError);}if(resume)await ctx.resume();}
 async function prepareClick(){if(!clickTrack?.times.length)return;try{await clickTrack.prepare();clickTrack.unavailable=false;}catch(e){clickTrack.unavailable=true;$('clickQuality').textContent='Click unavailable';$('clickQuality').title=e.message;update();}}
 async function prepareMix(loop,exclude=null,end=duration(),loopStart=0){
- await deck.prepare(rate(),shift(),false,tuningCents());await prepareClick();
+ await deck.prepare(rate(),shift()-deliveredShift,false,tuningCents());await prepareClick();
  await layerAudio.prepare(audibleLanes(),{version:sourceVersion(),rate:rate(),shift:shift(),end,loop,loopStart,exclude});
 }
 function startMix(at,loop,from=current,clickAt=at,clickFrom=from,end=duration(),loopStart=0){
@@ -877,7 +884,11 @@ function restoreControls(){speed.setValue(config().rate??1,false);transpose.setV
 function changed(e){if(recording||busy||finishing||!song){if(song)restoreControls();return;}const resume=playing||!!waitingPlay;stop();const cfg=config();
  prefs.songs[song.id]=e?.target.id==='transpose'?{...cfg,shifts:{...cfg.shifts,[C.recordingKey(song)]:transpose.value()}}:{...cfg,rate:speed.value()};
  if(e?.target.id==='transpose')showSoloRange();
- persist();transposeLyrics();pitchView.settings(prefs.scale,prefs.stretch,shift());if(resume)void play();}
+ persist();
+ if(e?.target.id==='transpose'&&selectedKeyPath!==MeleteFullPracticeAudio.keyAudioPath(song,shift())){
+  void choose(song.id,song.referenceId,{at:waveTime(current),resume,solo:soloId,target:targetId,shift:shift()});return;
+ }
+ transposeLyrics();pitchView.settings(prefs.scale,prefs.stretch,shift());if(resume)void play();}
 $('speed').oninput=changed;$('transpose').oninput=changed;
 for(const id of ['scale','stretch'])$(id).oninput=()=>{prefs[id]=axes[id].value();persist();draw();pitchView.settings(prefs.scale,prefs.stretch,shift());};
 function waveBed(canvas){const bed=document.createElement('div');bed.className='wave-bed';bed.append(canvas);return bed;}
@@ -1176,7 +1187,7 @@ async function choose(id,requested,transition=null){
  const selected=song=selectRecording(catalog.songs.find(s=>s.id===id)||catalog.songs[0],requested);
  if(transition){
   const cfg=config();prefs.songs[song.id]={...cfg,shifts:{...cfg.shifts,[C.recordingKey(song)]:transition.shift}};
-  soloId=transition.solo;
+  soloId=transition.solo;targetId=transition.target??null;
  }
  $('soloistKey').textContent=song.pitchCue?'':'Soloist key: '+(song.soloistKey||'TBD');
  if(!song.pitchCue&&keysLevelGroup.closest('.choir-cue'))placeKeysLevel();
@@ -1199,7 +1210,8 @@ async function choose(id,requested,transition=null){
  if(song.pitchCue){
   pitchView.setData(null);loading=false;normalListeningEnd=0;status();resetChart(song,token);update();return;
  }
- restoreControls();loading=true;status('Loading '+($('referenceRecording').selectedOptions[0]?.text||song.title)+'…');update();const library=loadTracks();
+ restoreControls();const assetShift=shift(),keyPath=selectedKeyPath=MeleteFullPracticeAudio.keyAudioPath(song,assetShift);
+ deliveredShift=0;loading=true;status('Loading '+($('referenceRecording').selectedOptions[0]?.text||song.title)+'…');update();const library=loadTracks();
  resetChart(song,token);
  void loadHarmony(song,token);
  if(!song.tracks.length){loading=false;status('No intended full recording found yet.');update();await library;return;}
@@ -1214,7 +1226,10 @@ async function choose(id,requested,transition=null){
  if(token!==revision)return;retryAudio=null;loading=true;update();
  try{await ensureAudio(false);if(token!==revision)return;
  const virtual=edit&&!edit.rendered?edit:null;
- const withGuides={...selected,tracks:mixerTracks,vocalSplit,audioEdit:virtual},index=completeFile?null:await waveformIndex(withGuides,controller.signal);
+ const original={...selected,tracks:mixerTracks,vocalSplit,audioEdit:virtual};
+ const keyIndex=keyPath?await concertKeyIndex(keyPath,controller.signal):null;
+ const withGuides=keyIndex?MeleteFullPracticeAudio.keyedAudio(original,keyIndex,assetShift):original;
+ const index=completeFile?null:(keyIndex??await waveformIndex(withGuides,controller.signal));
  if(token!==revision)return;
  const early=audioLoader.open(withGuides,ctx,index,controller.signal);
  const meta=MeletePracticeStream.match(withGuides,index),earlyDraw=!!meta;
@@ -1224,6 +1239,7 @@ async function choose(id,requested,transition=null){
   selected.rehearsalPulse??(selected.referenceId?referenceCues(selected).then(c=>c.beats):beatCatalog.songs?.[selected.id]),
  ]);
  if(token!==revision)return;streamUnlisten?.();buffers=entry.buffers;peaks=entry.peaks;streamEntry=entry.listen?entry:null;
+ deliveredShift=keyIndex?assetShift:0;
  playEnd=duration();deck.setBuffers(buffers,mixerTracks.map(t=>t.id),mixerTracks.filter(t=>t.concertPitch).map(t=>t.id),streamEntry);
  const bufferMark=()=>{const s=streamEntry,el=$('mixer');el.classList.toggle('streaming',!!s&&!s.complete&&!s.error);
   if(s&&!s.complete)el.style.setProperty('--buffered',(100*waveTime(s.available/s.rate,true)/waveDuration())+'%');};

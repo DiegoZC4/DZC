@@ -2,6 +2,22 @@
 (function(root){'use strict';
 const CONTROL_HZ=1000,BUFFER_HZ=8000,CLOCK_RATIO=CONTROL_HZ/BUFFER_HZ;
 const isVocal=id=>['vocals','vocal','harmony-vocals'].includes(id);
+function keyAudioPath(song,shift){
+ return song.id==='auld-lang-syne'&&song.referenceId==='james-taylor'&&shift===-2?'key-audio/taylor-c/index.json':null;
+}
+function keyedAudio(song,index,shift){
+ const path=keyAudioPath(song,shift),key=song.id+'/'+song.referenceId,row=index?.recordings?.[key];
+ if(!path||index?.shift!==shift||index.sourceVersion!==song.tracks.map(t=>t.sha256).join(':')||
+  row?.tracks.length!==song.tracks.length)throw Error('Concert-key audio does not match this recording.');
+ const folder=path.slice(0,path.lastIndexOf('/')+1);
+ const tracks=song.tracks.map((t,i)=>{
+  const x=row.tracks[i];
+  if(x.id!==t.id||x.source!==t.playback.sha256||x.frames!==t.playback.frames||
+     !/^[a-f0-9]{64}$/.test(x.digest)||!['flac','mp3'].includes(x.format))throw Error('Concert-key stem or timing has changed.');
+  return t.id==='drums'?t:{...t,playback:{...t.playback,src:folder+x.id+'-'+x.digest.slice(0,16)+'.'+x.format}};
+ });
+ return {...song,tracks};
+}
 function vocalSplit(song,book){
  const row=book?.[song.id+'/'+(song.referenceId||'playlist')],original=song.tracks.find(t=>t.id==='vocals');
  return row&&original&&row.source===original.sha256&&row.clock===original.playback?.sha256&&
@@ -122,5 +138,5 @@ class Deck{
  closeWorklets(){this.canFeed=false;this.uploaded=0;this.feeding=null;this.worklets.forEach(n=>{n.disconnect();n.port.close();});this.worklets=[];this.prepared=null;}
  clear(){this.token++;this.unlisten?.();this.unlisten=null;this.stream=null;this.stop();this.closeWorklets();this.buffers=[];this.envelope=null;}
 }
-root.MeleteFullPracticeAudio={Deck,vocalEdges,listenEnd,isVocal,vocalSplit,mixerTracks,splitIndex};
+root.MeleteFullPracticeAudio={Deck,vocalEdges,listenEnd,isVocal,vocalSplit,mixerTracks,splitIndex,keyAudioPath,keyedAudio};
 })(globalThis);

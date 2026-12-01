@@ -36,12 +36,12 @@
   <script defer src="vendor/settings-help.js?v=535304bbce6f"></script>
   
   
-<script defer src="full_practice_choir_cues.js?v=b76282db22e6"></script><script defer src="full_practice_keys.js?v=b979e491ee38"></script><script defer src="full_practice_stream.js?v=7fe2695c7b71"></script>
-<script defer src="full_practice_melodies.js?v=6e57ec1e462e"></script>
+<script defer src="full_practice_choir_cues.js?v=b76282db22e6"></script><script defer src="full_practice_keys.js?v=7de578b304fc"></script><script defer src="full_practice_stream.js?v=7fe2695c7b71"></script>
+<script defer src="full_practice_melodies.js?v=1a8545b3866a"></script>
 <script defer src="full_practice_program.js?v=01d7b1bd14e6"></script>
 <script defer src="full_practice_edits.js?v=78676bc85c62"></script>
 <script defer src="full_practice_piano.js?v=edb696e9f709"></script>
-<link rel="stylesheet" href="full-practice.css?v=54625ef83d37"><script defer src="full_practice_audio.js?v=b73d7f2f2c65"></script><script defer src="full_practice_recording.js?v=c865d8376889"></script><script defer src="full_practice_tracks.js?v=92625c5678c1"></script><script defer src="full_practice_loader.js?v=71613ddf0706"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=2feff2d8c722"></script><script defer src="full_practice_lead.js?v=62549a873070"></script><script defer src="full_practice_singer.js?v=9c77bb0dfb14"></script><script defer src="full_practice_entrances.js?v=b3652e26ac77"></script><script defer src="full_practice_voicings.js?v=ee6b5406a522"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=1a8ef6097957"></script></head>
+<link rel="stylesheet" href="full-practice.css?v=05c380e11104"><script defer src="full_practice_audio.js?v=b73d7f2f2c65"></script><script defer src="full_practice_recording.js?v=c865d8376889"></script><script defer src="full_practice_tracks.js?v=92625c5678c1"></script><script defer src="full_practice_loader.js?v=71613ddf0706"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=2feff2d8c722"></script><script defer src="full_practice_lead.js?v=62549a873070"></script><script defer src="full_practice_singer.js?v=9c77bb0dfb14"></script><script defer src="full_practice_entrances.js?v=b3652e26ac77"></script><script defer src="full_practice_voicings.js?v=ee6b5406a522"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=39b0800246c0"></script></head>
 <body>
   <div class="workspace" id="practiceView">
     <header id="pocketNav" class="pocket-only">
@@ -244,7 +244,6 @@
   <dialog id="chartReader" aria-label="Fullscreen music reader">
     <div id="readerPanel">
       <nav class="reader-nav" aria-label="Song navigation">
-        <button id="readerPlay" type="button" aria-label="Play recording" title="Play recording" aria-keyshortcuts="Space K" data-playing="false"><i data-lucide="play"></i><i data-lucide="pause"></i><span>Play</span></button>
         <button id="readerPrev" type="button" aria-label="Previous song" title="Previous song"><i data-lucide="chevron-left"></i></button>
         <select id="readerSong" aria-label="Song"></select>
         <button id="readerNext" type="button" aria-label="Next song" title="Next song"><i data-lucide="chevron-right"></i></button>
@@ -258,8 +257,13 @@
       <div id="readerContent"></div>
       <div id="readerRunningOrder" role="note" aria-label="After this song" hidden></div>
       <p id="readerError" role="status" hidden></p>
-      <div id="readerTransport" hidden>
-        <div class="reader-scrub"><output id="readerTime">0:00</output><input id="readerSeek" type="range" min="0" max="1" value="0" step="any" aria-label="Recording position"></div>
+      <div id="readerFooter">
+        <div class="reader-scrub" role="group" aria-label="Playback">
+          <button id="readerPlay" type="button" aria-label="Play recording" title="Play recording" aria-keyshortcuts="Space K" data-playing="false"><i data-lucide="play"></i><i data-lucide="pause"></i></button>
+          <input id="readerSeek" type="range" min="0" max="1" value="0" step="any" aria-label="Recording position" aria-keyshortcuts="ArrowLeft ArrowRight" title="Left / Right: skip four beats">
+          <output id="readerTime">0:00</output>
+        </div>
+        <div id="readerTransport" hidden></div>
       </div>
     </div>
   </dialog>

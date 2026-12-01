@@ -191,7 +191,7 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
   if(route.value!=='browser')remember('browser','off');
   void activate(route.value,route.value==='browser');
  };
- patch.onchange=()=>{program=Number(patch.value);save(slug,program);apply();};
+ patch.onchange=()=>{++previewRequest;program=Number(patch.value);save(slug,program);apply();};
  connect.onclick=()=>{void access().then(()=>{if(mode==='browser')remember('browser','on');}).catch(e=>info(e.message));};
  input.onchange=()=>{lastInput=input.value;remember('input',lastInput);attach(ownsKeys()?midi?.inputs.get(lastInput)||null:null);};
  async function regain(){
@@ -232,6 +232,17 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
   if(notes){
    notes.forEach(key=>play([0x90,key,cueNotes?64:90]));
    timers.push(setTimeout(()=>notes.forEach(key=>play([0x80,key,0])),1500));return;
+  }
+  const phrase=book.previews?.[slug];
+  if(phrase){
+   let at=0;
+   for(const [beats,...keys] of phrase.chords){
+    const down=()=>keys.forEach(key=>play([0x90,key,90]));
+    if(at)timers.push(setTimeout(down,at));else down();
+    at+=beats*phrase.beatMs;
+    timers.push(setTimeout(()=>keys.forEach(key=>play([0x80,key,0])),at-40));
+   }
+   return;
   }
   const splitNotes=selected.zones.map((z,i)=>Math.max(z.lo??0,Math.min(z.hi??127,selected.previewNote??(i?76:60))));
   splitNotes.forEach((key,i)=>{timers.push(setTimeout(()=>play([0x90,key,90]),i*420),setTimeout(()=>play([0x80,key,0]),i*420+340));});

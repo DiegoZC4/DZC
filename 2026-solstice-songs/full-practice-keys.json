@@ -2,6 +2,7 @@
   "songs": {
     "the-circle":[0,16],
     "autumn":[29,26],
+    "old-devil-time":[30,31,32],
     "hymn-to-breaking-strain":[1,6],
     "bold-orion":[0,18,16],
     "who-by-fire":[3,0],
@@ -15,6 +16,9 @@
     "brighter-than-today":[10,21],
     "song-of-the-artesian-water":[11,0,16],
     "losing-it":[28,26,21,0]
+  },
+  "previews": {
+    "old-devil-time":{"beatMs":840,"chords":[[2,55,59,62],[1,57,60,64,67],[1,50,57,62,66],[1,55,59,62]]}
   },
   "patches": {
     "0":{"label":"No keys","name":"Tacit","zones":[]},
@@ -39,6 +43,9 @@
     "26":{"label":"Soft strings","name":"Stay Soft Strings","zones":[{"gm":48,"filter":-480,"dry":true}]},
     "27":{"label":"Crystal bells","name":"Heroes Crystal Bells","previewNote":76,"zones":[{"gm":98,"filter":-220}]},
     "28":{"label":"Analog polysynth","name":"Losing It Poly","description":"Full keyboard: warm polysynth with a quieter filtered saw underneath.","previewChord":[63,66,70],"zones":[{"gm":90,"attack":-6600,"filter":-450},{"gm":81,"bank":1,"attack":-6300,"filter":-1650,"atten":115}]},
-    "29":{"label":"Choir pitch cue","name":"Choir Pitch Cue","description":"Melete-style cue, dry and steady. Kronos CX-3 upper drawbars: 008642100.","zones":[{"partials":[1,0.50,0.22,0.10,0.04]}]}
+    "29":{"label":"Choir pitch cue","name":"Choir Pitch Cue","description":"Melete-style cue, dry and steady. Kronos CX-3 upper drawbars: 008642100.","zones":[{"partials":[1,0.50,0.22,0.10,0.04]}]},
+    "30":{"label":"Novachord-style harmonium","name":"Nova Harmonium","description":"Soft attack, reedy upper notes and gentle beating. Inspired by the Novachord; try Kronos INT-D 030 Harmonium.","zones":[{"voice":"Nova main","partials":[1,0.46,0.55,0.13,0.16],"attack":-5200,"release":-3300,"atten":190},{"voice":"Nova shimmer","partials":[0.78,0.80,0.23,0.31,0.08],"cents":4,"attack":-3920,"release":-3000,"atten":265}]},
+    "31":{"label":"Pump reed organ","name":"Parlor Reed Organ","description":"Sampled pump-organ reeds with a clear attack. The folkier alternative; try Kronos GM 021 Reed Organ.","zones":[{"gm":20,"dry":true}]},
+    "32":{"label":"Quiet drawbar organ","name":"Quiet Drawbars","description":"Mellow drawbars with a quick, clean release. No percussion or rotary; try Kronos INT-E 013 Quiet Hymn V2.","zones":[{"voice":"Quiet drawbars","partials":[1,0.42,0.055,0.11,0.01],"attack":-8800,"release":-5550,"atten":224}]}
   }
 }

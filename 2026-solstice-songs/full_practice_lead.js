@@ -97,7 +97,7 @@ function roadmapForm(sheet,sections,sigs,rulers){
    const section=sections.findLast(s=>s.indices[0]<=i);
    const label=spec.names?.[k]||(section.display||section.label)+(spec.wholeSectionGrid?' '+(k+1):'');
    const indices=Array.from({length:spec.length},(_,j)=>i+j);
-   if(!spec.ending&&!spec.resume&&(!spec.wholeSectionGrid||k===0))stops.push({label:spec.wholeSectionGrid?section.label:label,indices});
+   if(!spec.ending&&!spec.resume&&(!spec.wholeSectionGrid||k===0))stops.push({label:spec.wholeSectionGrid?section.label:label,indices,kind:spec.formKind});
    return {label,indices,at:sheet.bars[start].start,verseLane:spec.verseLanes?.[k],short:spec.shorts?.[k]??(spec.starts.length>1?String(k+1):null)};
   });
   const columns=passes[0].indices.map((_,j)=>passes.map(p=>p.indices[j]));
@@ -122,7 +122,7 @@ function roadmapForm(sheet,sections,sigs,rulers){
    if(!section)throw Error('No instrument section starts at '+n);
    return section;
   });
-  blocks.push({label:spec.label||spec.ending,passes,columns,gridSection,gridPasses,phraseAt:spec.phraseAt,inheritPlayers:spec.inheritPlayers,volta:!!spec.ending,attached:!!(spec.ending||spec.resume),newLine:!!spec.newLine,firstCue:spec.firstCue,direction:spec.direction});
+  blocks.push({label:spec.label||spec.ending,kind:spec.formKind,passes,columns,gridSection,gridPasses,phraseAt:spec.phraseAt,inheritPlayers:spec.inheritPlayers,volta:!!spec.ending,attached:!!(spec.ending||spec.resume),newLine:!!spec.newLine,firstCue:spec.firstCue,direction:spec.direction});
   if(spec.lastTimeCoda){
    const body=blocks.at(-2),coda=blocks.at(-1);
    if(!body||body.attached||body.passes.length<2||passes.length!==1||body.passes.at(-1).indices.at(-1)+1!==passes[0].indices[0])
@@ -224,6 +224,28 @@ function markForm(body,time){
  form.active?.button.removeAttribute('aria-current');
  active?.button.setAttribute('aria-current','location');form.active=active;
  for(const update of form.bindings||[])update(time);
+}
+function compactDirections(sheet,stops){
+ if(!stops?.some(s=>s.kind))return null;
+ const sections=new Map(),words=new Map(),atBar=new Map();
+ for(const [i,b] of sheet.bars.entries())for(const [j,[,s,,lo,hi]] of (b.bandText??b.text??[]).entries()){
+  if(hi<=lo)continue;
+  const anchor={i,key:i+':'+j},section=sections.get(s);
+  if(section)section.last=anchor;else sections.set(s,{first:anchor,last:anchor});
+ }
+ for(const [k,stop] of stops.entries()){
+  const start=stop.indices[0],end=stop.indices.at(-1),next=stops[k+1];
+  if(!next){atBar.set(end,{label:'Last time: Fine'});break;}
+  if(!next.kind)continue;
+  const dest=next.indices[0],call={kind:next.kind,to:sheet.bars[dest].number,label:next.label};
+  const own=sections.get(sheet.bars[start].sections?.at(-1));
+  if(own){words.set(own.last.key,call);continue;}
+  // An instrumental passage often ends with the following verse's sung pickup.
+  const pickup=sections.get(sheet.bars[dest].sections?.[0])?.first;
+  if(pickup&&pickup.i>=start&&pickup.i<=end)words.set(pickup.key,{...call,before:true});
+  else atBar.set(end,call);
+ }
+ return {words,atBar};
 }
 const partial=(text,at)=>at>0&&at<text.length&&/[\p{L}\p{N}]/u.test(text[at-1])&&/[\p{L}\p{N}]/u.test(text[at]);
 function pack(words,width,left,right,fill=false){
@@ -444,6 +466,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
  const nav=el('nav','lead-form'),list=el('ol',''),items=[];nav.setAttribute('aria-label','Song form');nav.append(list);
  overview.append(nav,key);frag.append(overview);
  const form=printedForm(sheet,entry,compact),boxes=[],headings=new Map();
+ const directions=compact?compactDirections(sheet,form.stops):null;
  function routeMark(box,index,isJump,signOnly=false){
   const n=sheet.bars[index].printNumber??sheet.bars[index].number;
   const label=(isJump?'Last time: go to coda at measure ':'Repeat from measure ')+n;
@@ -486,6 +509,11 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
    const recordedWord=Number.isFinite(t);
    const b=button(null,'lead-words',recordedWord?Math.max(0,t-.15):null,
     text+(recordedWord?'; jump to this phrase':'; not sung on this recording'));
+   const call=directions?.words.get(i+':'+j);
+   if(call){
+    b.dataset.nextSection=call.kind;b.dataset.nextMeasure=call.to;b.toggleAttribute('data-cue-before',!!call.before);
+    b.title+='; next: '+call.label+' (m'+call.to+')';b.setAttribute('aria-label',b.title);
+   }
    b.dataset.beat=beat;
    const continuation=previous?.s===s&&previous.l===l&&previous.to===from&&partial(text,from);
    if(continuation&&previous.box!==box&&previous.index===i-1){
@@ -518,6 +546,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
   }
   if(!reuse){
    if(block.label){heading.tabIndex=-1;frag.append(heading);}
+   if(compact&&block.kind)heading.dataset.formKind=block.kind;
    frag.append(grid);
   }
   if(block.phraseAt)grid.dataset.phraseAt=block.phraseAt;
@@ -548,6 +577,12 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
   block.columns.forEach((indices,col)=>{
    const b=boxes[indices[0]],m=b.bar,under=el('div','lead-underlay'),choices=indices.map((i,k)=>({i,pass:block.passes[k]}));
    const aliases=indices.map(i=>sheet.bars[i].number);
+   if(directions)for(const i of indices){
+    const call=directions.atBar.get(i);if(!call)continue;
+    const note=el('small','lead-section-call',call.kind||call.label);
+    if(call.kind){note.dataset.formKind=call.kind;note.title='Next: '+call.label+' (m'+call.to+')';}
+    m.querySelector('.lead-meta').append(note);
+   }
    addMusic(b,indices);
    if(printedMeter!==b.meter&&!m.querySelector('.lead-meter'))b.num.after(el('span','lead-meter',b.meter));
    printedMeter=b.meter;
@@ -587,6 +622,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
    const vocal=choices.filter(c=>vocalPasses.includes(c.pass));
    const signatures=vocal.map(({i})=>boxes[i].words.map(w=>JSON.stringify([
     w.fraction,w.continuation||false,w.el.hasAttribute('data-join-left'),w.el.hasAttribute('data-join-right'),
+    w.el.dataset.nextMeasure,
     ...Array.from(w.el.children,s=>[s.textContent,s.dataset.role||''])
    ])));
    // Share an entire response (possibly followed by verse-specific pickups),
@@ -631,6 +667,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
   const i=section.indices[0],bar=sheet.bars[i],heading=headings.get(i),at=barSeek(bar);
   if(at==null)continue;
   const item=el('li',''),b=button(section.label,'lead-form-step',at,section.label+', measure '+bar.number);
+  if(compact&&section.kind)b.dataset.formKind=section.kind;
   b.onclick=()=>{
    heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
    seekSection(at);
@@ -645,6 +682,6 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
  if(rows.length)measurements.set(body,layout);else measurements.delete(body);
  return rows.filter(row=>Number.isFinite(row.at));
 }
-const api={matches,textId,spans,render,fit,pack,markForm,printedForm,printedCues,chordChoices,displaySheet};
+const api={matches,textId,spans,render,fit,pack,markForm,printedForm,printedCues,chordChoices,displaySheet,compactDirections};
 root.MeleteFullPracticeLead=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

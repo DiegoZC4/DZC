@@ -492,7 +492,8 @@ try{saved=JSON.parse(localStorage.getItem(KEY)||'{}');prefs={...prefs,...JSON.pa
 // The old length menu stored Off as zero. Keep that choice on upgrade.
 if(typeof prefs.countIn!=='boolean')prefs.countIn=prefs.countInBeats!==0;
 delete prefs.countInBeats;
-prefs.leadCompact=prefs.leadCompact===true;
+const linkedCompact=new URL(location.href).searchParams.get('compact');
+prefs.leadCompact=linkedCompact==='1'||(linkedCompact!=='0'&&prefs.leadCompact===true);
 function compactControl(){
  setPressed('leadCompact',prefs.leadCompact);
  $('leadCompact').title=prefs.leadCompact?'Show every verse and chorus in performance order':'Stack matching verses and choruses';
@@ -645,6 +646,9 @@ function status(text='',error=false){$('status').textContent=text;$('status').cl
 function persist(){if(song)saved[song.id]=[...mix,...(saved[song.id]||[]).filter(s=>!mix.some(v=>v.id===s.id))];try{localStorage.setItem(KEY,JSON.stringify(saved));localStorage.setItem(PREF,JSON.stringify(prefs));}catch{}}
 bindToggle('leadCompact',on=>{
  prefs.leadCompact=on;compactControl();persist();
+ const url=new URL(location.href);if(url.searchParams.has('compact')){
+  url.searchParams.set('compact',on?'1':'0');history.replaceState(history.state,'',url);
+ }
  if(leadMaterial?.token===revision)drawLead(leadMaterial,true);
 });
 for(const [id,key] of Object.entries({leadNumbers:'leadNumbers',leadChords:'lyricChords',leadLyrics:'leadLyrics',leadHarmony:'lyricHarmony'}))

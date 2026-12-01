@@ -15,13 +15,14 @@
   
   
   <script defer src="shared/microphone_check.js?v=9c0d190a5608"></script>
+  <script defer src="full_practice_timing.js?v=164ba6252332"></script>
   <script defer src="shared/vocal_pitch.js?v=f3674f59cb33"></script>
   <script defer src="shared/take_pitch.js?v=12a39ea5792d"></script>
   <script defer src="shared/live_pitch.js?v=22db73490ab4"></script>
   <script defer src="full_practice_input.js?v=a8ef0ccd95b1"></script>
   <script defer src="full_practice_loop.js?v=e2cf2902feae"></script>
   <script defer src="full_practice_pitch_rows.js?v=56f4f083d3cb"></script>
-  <script defer src="full_practice_pitch.js?v=30797ab32731"></script>
+  <script defer src="full_practice_pitch.js?v=9b5ca1fef615"></script>
   <script defer src="full_practice_range_art.js?v=4780b0513ef2"></script>
   <script defer src="full_practice_range.js?v=f2c8df07fc86"></script>
   <script defer src="full_practice_tab.js?v=cdbb1894a4df"></script>
@@ -40,7 +41,7 @@
 <script defer src="full_practice_program.js?v=01d7b1bd14e6"></script>
 <script defer src="full_practice_edits.js?v=52b34ddfe9ec"></script>
 <script defer src="full_practice_piano.js?v=edb696e9f709"></script>
-<link rel="stylesheet" href="full-practice.css?v=70178938b816"><script defer src="full_practice_audio.js?v=b73d7f2f2c65"></script><script defer src="full_practice_recording.js?v=8f3e409d61fa"></script><script defer src="full_practice_tracks.js?v=89e1f57a7f25"></script><script defer src="full_practice_loader.js?v=71613ddf0706"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=2feff2d8c722"></script><script defer src="full_practice_lead.js?v=62549a873070"></script><script defer src="full_practice_singer.js?v=9c77bb0dfb14"></script><script defer src="full_practice_entrances.js?v=b3652e26ac77"></script><script defer src="full_practice_voicings.js?v=ee6b5406a522"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=c8d9d2be6bd8"></script></head>
+<link rel="stylesheet" href="full-practice.css?v=c199d9f89961"><script defer src="full_practice_audio.js?v=b73d7f2f2c65"></script><script defer src="full_practice_recording.js?v=464c9cbc0514"></script><script defer src="full_practice_tracks.js?v=89e1f57a7f25"></script><script defer src="full_practice_loader.js?v=71613ddf0706"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=2feff2d8c722"></script><script defer src="full_practice_lead.js?v=62549a873070"></script><script defer src="full_practice_singer.js?v=9c77bb0dfb14"></script><script defer src="full_practice_entrances.js?v=b3652e26ac77"></script><script defer src="full_practice_voicings.js?v=ee6b5406a522"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=be091a5ecb4e"></script></head>
 <body>
   <div class="workspace" id="practiceView">
     <header id="pocketNav" class="pocket-only">
@@ -101,6 +102,7 @@
             <fieldset id="micSettings" class="settings-group"><legend>Recording input</legend>
               <div class="mic-controls">
                 <label class="mic-input"><span class="sr-only">Microphone or audio interface input</span><select id="micDevice"><option value="">System default</option></select></label>
+                <button type="button" id="openTimingCheck" aria-label="Measure audio latency" aria-haspopup="dialog" aria-controls="timingCheck" data-help="Measure audio latency for new recordings."><i data-lucide="timer"></i></button>
                 <div id="microphoneCheck" class="mic-check-inline" data-state="idle">
                   <div class="mic-check-meter" role="meter" aria-label="Microphone input level" aria-valuemin="-60" aria-valuemax="0" aria-valuenow="-60"><div class="mic-check-fill"></div></div>
                   <button id="checkMicrophone" type="button" title="Test microphone input" aria-label="Test microphone input" aria-pressed="false"><i data-lucide="mic"></i><span role="status" aria-live="polite">Test input</span><output></output></button>
@@ -276,6 +278,13 @@
     <label id="clipGainField" hidden>Clip gain (dB) <input id="clipGain" type="number" min="-30" max="30" step="0.1" required></label>
     <div class="clip-dialog-actions"><button value="cancel" formnovalidate>Cancel</button><button id="applyClipGain" value="apply" hidden>Apply</button><button id="rawClipWav" value="download" formnovalidate><i data-lucide="download"></i>WAV</button></div>
   </form></dialog>
+  <dialog id="timingCheck" aria-labelledby="timingTitle" aria-describedby="timingHelp">
+    <h2 id="timingTitle">Measure audio latency</h2>
+    <p id="timingHelp">Use your recording setup. Hold one headphone earpiece next to the selected microphone, or let the mic hear your speakers. For a direct input, use an interface loopback with monitoring off.</p>
+    <p>The player listens for four short chirps. The result aligns new recordings made with the same input and output.</p>
+    <p id="timingStatus" role="status"></p>
+    <div class="dialog-actions"><button id="closeTimingCheck" type="button">Close</button><button id="measureTiming" type="button"><i data-lucide="timer"></i>Measure</button></div>
+  </dialog>
   <div id="chordShapeTip" role="tooltip" hidden></div>
   <div id="settingsTooltip" class="settings-tooltip" role="tooltip" aria-hidden="true" hidden></div>
 </body>

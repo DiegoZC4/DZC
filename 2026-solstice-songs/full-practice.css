@@ -1,4 +1,8 @@
 #songList{position:relative}
+#micSettings .mic-controls{grid-template-columns:minmax(0,1fr) 32px}
+#openTimingCheck{width:32px;height:30px;min-height:30px;padding:4px}
+#timingStatus{color:var(--muted);font-variant-numeric:tabular-nums}
+#timingStatus[data-result=error]{color:var(--pink)}
 .program-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 4px 6px}
 .program-heading .sidebar-title{min-width:0;white-space:normal;padding:2px 0}
 .play-set-link{display:flex;align-items:center;gap:7px;min-height:36px;padding:3px 7px;color:var(--accent);font-weight:650;text-decoration:none}

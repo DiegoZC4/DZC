@@ -1,5 +1,5 @@
 /* Local full-recording microphone takes. No score targets, uploads or audition DB writes. */
-(function(root,factory){const common=typeof module==='object'&&module.exports;const api=factory(common?require('../template/loop_recorder.js'):root.MeleteRecording,common?require('../template/microphone_check.js'):root.MeleteMicrophoneCheck);if(common)module.exports=api;else root.MeleteFullPracticeRecording=api;})(globalThis,function(R,mic){
+(function(root,factory){const common=typeof module==='object'&&module.exports;const api=factory(common?require('../template/loop_recorder.js'):root.MeleteRecording,common?require('../template/microphone_check.js'):root.MeleteMicrophoneCheck,common?require('./full_practice_timing.js'):root.MeleteFullPracticeTiming);if(common)module.exports=api;else root.MeleteFullPracticeRecording=api;})(globalThis,function(R,mic,timing){
 'use strict';
 const DB='melete-full-song-takes-v1';
 const clone=value=>JSON.parse(JSON.stringify(value));
@@ -32,23 +32,53 @@ class ChunkWriter{
  async recoveryWav(){let prefix=new Int16Array(0);if(this.savedFrames){const b=await (await this.store.wav(this.record.id)).arrayBuffer();prefix=new Int16Array(b.slice(44));}const parts=[prefix,...this.queue,...this.parts],pcm=new Int16Array(parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of parts){pcm.set(p,at);at+=p.length;}return new Blob([R.wavBytes(pcm,this.record.sampleRate)],{type:'audio/wav'});}
 }
 class Recorder{
- constructor({onState=()=>{},onError=()=>{},onSaved=()=>{},store,mediaDevices,AudioContext,createCapture,now,uuid}={}){
+ constructor({onState=()=>{},onError=()=>{},onSaved=()=>{},store,mediaDevices,AudioContext,createCapture,timingStorage,now,uuid}={}){
   this.store=store||new R.TakeStore(undefined,DB);this.onState=onState;this.onError=onError;this.onSaved=onSaved;this.mediaDevices=mediaDevices||globalThis.navigator?.mediaDevices;this.AudioContext=AudioContext||globalThis.AudioContext;this.createCapture=createCapture||R.PcmCapture.create.bind(R.PcmCapture);this.now=now||Date.now;this.uuid=uuid||(()=>globalThis.crypto.randomUUID());this.state='idle';this.generation=0;this.owned=null;this.recoverable=null;this.stopping=null;
+  if(timingStorage===undefined&&typeof window!=='undefined')try{timingStorage=window.localStorage;}catch{}
+  this.routes=new timing.Routes(timingStorage);
  }
  setState(state){this.state=state;this.onState(state);}
  async devices(){if(!this.mediaDevices?.enumerateDevices)return [];return (await this.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput').map(d=>({deviceId:d.deviceId,label:d.label}));}
+ async openInput(o,deviceId,active){
+  if(!this.mediaDevices?.getUserMedia)throw Error('Microphone access requires HTTPS or localhost');
+  const stream=await this.mediaDevices.getUserMedia({...mic.rawAudioConstraints(deviceId),video:false});
+  if(!active()){stream.getTracks().forEach(t=>t.stop());throw new DOMException('Canceled','AbortError');}
+  o.stream=stream;o.captureProfile=mic.verifyRawInput(stream);o.track=stream.getAudioTracks()[0];o.track.contentHint='music';
+  o.context=new this.AudioContext({latencyHint:'interactive',sampleRate:48000});await o.context.resume();
+  if(!active())throw new DOMException('Canceled','AbortError');
+  o.source=o.context.createMediaStreamSource(stream);
+ }
+ async route(o,deviceId){
+  let devices=[];try{devices=await this.mediaDevices.enumerateDevices();}catch{}
+  return this.routes.describe(devices,o.track.getSettings?.()||{},o.context,o.playbackContext,deviceId,o.track.label);
+ }
+ async calibrate({deviceId,playbackContext,master,signal}){
+  if(this.state!=='idle'||this.recoverable)throw Error('Finish the current recording before measuring.');
+  const o={playbackContext};this.setState('calibrating');
+  try{
+   await timing.abortable(this.openInput(o,deviceId,()=>!signal?.aborted),signal);
+   const route=await this.route(o,deviceId),epoch=this.routes.epoch;
+   signal?.throwIfAborted();
+   if(!route.key)throw Error('Select a microphone and an audible output before measuring.');
+   const result=await timing.measure({input:o,output:playbackContext,master,createCapture:this.createCapture,signal});
+   const after=await this.route(o,deviceId);signal?.throwIfAborted();
+   if(epoch!==this.routes.epoch||route.key!==after.key||!mic.freshCalibration({...result,profile:route.profile},Date.now(),after.profile))
+    throw Error('The audio setup changed during measurement. Retry with the same input and output.');
+   return {...result,persistent:this.routes.save(after,result)};
+  }finally{await this.release(o);this.setState('idle');}
+ }
  async prepare(options){
   if(this.state!=='idle'||this.recoverable)throw Error('Finish or recover the current recording first');const data=snapshot(options),token=++this.generation;this.setState('preparing');let owned={data,playbackContext:options.playbackContext,capture:null,stream:null,context:null,source:null,writer:null,startFrame:null,endFrame:null};this.owned=owned;
   try{
-   await this.store.open();if(!this.mediaDevices?.getUserMedia)throw Error('Microphone access requires HTTPS or localhost');
-   owned.stream=await this.mediaDevices.getUserMedia({...mic.rawAudioConstraints(options.deviceId),video:false});
+   await this.store.open();await this.openInput(owned,options.deviceId,()=>token===this.generation);
+   owned.data.captureProfile=owned.captureProfile;
+   owned.capture=await this.createCapture(owned.context,owned.source,(frame,samples)=>{if(this.owned!==owned||owned.startFrame===null)return;owned.writer?.append(frame,samples,owned.startFrame,owned.endFrame);if(frame+samples.length>=owned.endFrame){owned.tailDone?.();if(this.state==='recording')void this.stop({complete:true}).catch(()=>{});}},error=>this.interrupted(error));
+   const measured=options.playbackContext&&this.routes.read(await this.route(owned,options.deviceId));
    if(token!==this.generation)throw new DOMException('Recording canceled','AbortError');
-   owned.data.captureProfile=mic.verifyRawInput(owned.stream);
-   owned.context=new this.AudioContext({latencyHint:'interactive',sampleRate:48000});await owned.context.resume();owned.source=owned.context.createMediaStreamSource(owned.stream);
-   owned.capture=await this.createCapture(owned.context,owned.source,(frame,samples)=>{if(this.owned!==owned||owned.startFrame===null)return;owned.writer?.append(frame,samples,owned.startFrame,owned.endFrame);if(frame+samples.length>=owned.endFrame&&this.state==='recording')void this.stop({complete:true}).catch(()=>{});},error=>this.interrupted(error));
-   if(token!==this.generation)throw new DOMException('Recording canceled','AbortError');
-   const track=owned.stream.getAudioTracks()[0];if(track)track.contentHint='music';
-   owned.latency=Math.max(0,Number(track?.getSettings?.().latency)||0)+Math.max(0,Number(options.playbackContext?.baseLatency)||0)+Math.max(0,Number(options.playbackContext?.outputLatency)||0);
+   const track=owned.track;
+   owned.latency=measured?.seconds??(Math.max(0,Number(track.getSettings?.().latency)||0)+Math.max(0,Number(options.playbackContext?.baseLatency)||0)+Math.max(0,Number(options.playbackContext?.outputLatency)||0));
+   owned.data.latencyKind=measured?'acoustic':'browser-estimate';
+   if(measured)owned.data.timingCheck={measuredAt:measured.measuredAt,spreadMs:measured.spreadMs,residualMs:measured.residualMs};
    owned.stream.getAudioTracks().forEach(t=>t.onended=()=>this.interrupted(Error('Microphone disconnected; partial take retained')));
    owned.context.onstatechange=()=>{if(this.state==='recording'&&owned.context.state!=='running')this.interrupted(Error('Microphone interrupted; partial take retained'));};
    this.setState('prepared');return {latency:owned.latency,sampleRate:owned.context.sampleRate,context:owned.context,source:owned.source,track};
@@ -61,15 +91,25 @@ class Recorder{
   if(Number.isFinite(sourcePosition)){if(sourcePosition<0)throw Error('Invalid source position');o.data.sourcePosition=sourcePosition;}
   const sr=o.context.sampleRate,punchFrame=Math.round((o.context.currentTime+Math.max(0,delay))*sr);
   const pickupFrames=Math.round(Math.max(0,Math.min(.18,pickupSeconds,delay))*sr);
-  o.startFrame=punchFrame-pickupFrames;o.endFrame=punchFrame+Math.round(maxSeconds*sr);
-  const record={...o.data,id:this.uuid(),createdAt:this.now(),sampleRate:sr,seconds:maxSeconds+pickupFrames/sr,frames:0,leadInSeconds:pickupFrames/sr,latency:o.latency,latencyKind:'browser-estimate',label:'Full-song practice',part:'Microphone',finalized:false,complete:false,favorite:false,sourceClock:'recording-seconds',recordingSchema:1};
+  o.playbackAt=playbackAt;o.punchFrame=punchFrame;o.startFrame=punchFrame-pickupFrames;o.endFrame=punchFrame+Math.round(maxSeconds*sr);
+  const record={...o.data,id:this.uuid(),createdAt:this.now(),sampleRate:sr,seconds:maxSeconds+pickupFrames/sr,frames:0,leadInSeconds:pickupFrames/sr,latency:o.latency,label:'Full-song practice',part:'Microphone',finalized:false,complete:false,favorite:false,sourceClock:'recording-seconds',recordingSchema:1};
   o.writer=new ChunkWriter(this.store,record,{onSaved:this.onSaved,onError:e=>this.interrupted(e)});this.setState('recording');return {startFrame:o.startFrame,endFrame:o.endFrame,sampleRate:o.context.sampleRate,latency:o.latency,id:record.id};
  }
- interrupted(error){this.onError(error);if(this.state==='recording')void this.stop({complete:false}).catch(()=>{});}
- async stop({complete=false,cancelLead=false}={}){
+ interrupted(error){this.onError(error);this.owned?.tailDone?.();if(this.state==='recording')void this.stop({complete:false}).catch(()=>{});}
+ async stop({complete=false,cancelLead=false,captureThrough}={}){
   if(this.stopping)return this.stopping;const o=this.owned;if(!o)return null;if(this.state==='preparing'){await this.cancel();return null;}
   if(cancelLead&&o.writer)o.endFrame=Math.min(o.endFrame,o.startFrame+Math.round(o.writer.record.leadInSeconds*o.context.sampleRate));
-  this.setState('saving');this.stopping=(async()=>{let result=null;try{await o.capture?.stop();if(o.writer)result=await o.writer.finish(complete&&o.writer.frames>=o.endFrame-o.startFrame);return result;}catch(e){this.recoverable=o.writer;this.onError(e);throw e;}finally{await this.release(o);if(this.owned===o)this.owned=null;this.stopping=null;this.setState(this.recoverable?'recovery':'idle');}})();return this.stopping;
+  this.setState('saving');this.stopping=(async()=>{let result=null;try{
+   if(o.writer&&!cancelLead&&Number.isFinite(captureThrough)){
+    const sr=o.context.sampleRate;
+    // Sound played just before Stop is still travelling back from the hardware.
+    o.endFrame=Math.min(o.endFrame,o.punchFrame+Math.round((captureThrough-o.playbackAt+o.latency)*sr));
+    if(o.startFrame+o.writer.frames<o.endFrame)await new Promise(resolve=>{
+     const timer=setTimeout(resolve,Math.min(1000,200+1000*o.latency));o.tailDone=()=>{clearTimeout(timer);resolve();};
+    });
+   }
+   await o.capture?.stop();if(o.writer)result=await o.writer.finish(complete&&o.writer.frames>=o.endFrame-o.startFrame);return result;
+  }catch(e){this.recoverable=o.writer;this.onError(e);throw e;}finally{await this.release(o);if(this.owned===o)this.owned=null;this.stopping=null;this.setState(this.recoverable?'recovery':'idle');}})();return this.stopping;
  }
  async cancel(){const o=this.owned;++this.generation;if(this.state==='recording'||this.state==='saving')return this.stop({complete:false});this.owned=null;if(o)await this.release(o);this.setState('idle');return null;}
  async release(o){if(!o)return;try{await o.capture?.stop();}catch{}try{o.source?.disconnect();}catch{}o.stream?.getTracks().forEach(t=>{t.onended=null;t.stop();});if(o.context){o.context.onstatechange=null;if(o.context.state!=='closed')try{await o.context.close();}catch{}}}

@@ -100,7 +100,7 @@
    this.stop();if(!this.channel||!this.input)return;
    this.transport=transport;this.lastTime=null;this.previous=null;this.lastCycle=null;this.interval=10;
    const {context,track}=this.input,p=this.playback;
-   const latency=Math.max(0,Number(track?.getSettings?.().latency)||0)+(p.baseLatency||0)+(p.outputLatency||0);
+   const latency=this.input.latency??(Math.max(0,Number(track?.getSettings?.().latency)||0)+(p.baseLatency||0)+(p.outputLatency||0));
    this.clock=mic.passClock(context.currentTime,p.currentTime,transport.anchor,transport.from,transport.from,transport.rate,context.sampleRate,latency);
    this.active=true;this.poll();
   }

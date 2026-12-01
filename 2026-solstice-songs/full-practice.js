@@ -80,6 +80,7 @@ const P=MeleteFullPracticePitch,I=MeleteFullPracticeInput;
 const L=MeleteFullPracticeLoop;
 const T=MeleteFullPracticeTracks;
 let loading=false,busy=false,recording=false,finishing=false,revision=0,playToken=0,abort,checkInput=null;
+let timingRun=null,timingDevices=[];
 let lanes=[],layerAudio=null,targetId=null,soloId=null,libraryReady=false,libraryError='',loadEpoch=0,undoTimer=null,downloadSelection=null;
 let pendingTrackEdits=0;
 let lyricRequest,referenceCueRequest,pendingLyric=null,lyricChart=null;
@@ -781,6 +782,8 @@ async function preparePitch(borrowed=null){
    await input.context.resume();if(token!==singGeneration)return;input.stream=await selectedInput(MeleteMicrophoneCheck.rawAudioConstraints(prefs.device));
    if(token!==singGeneration){input.stream.getTracks().forEach(t=>t.stop());return;}
    MeleteMicrophoneCheck.verifyRawInput(input.stream);input.source=input.context.createMediaStreamSource(input.stream);input.track=input.stream.getAudioTracks()[0];input.track.contentHint='music';
+   input.latency=recorder.routes.read(await recorder.route({...input,playbackContext:ctx},prefs.device))?.seconds;
+   if(token!==singGeneration)return;
   }
   await sampler.prepare(input,ctx);if(token!==singGeneration)return;
   await micCheck.start();
@@ -789,7 +792,7 @@ async function preparePitch(borrowed=null){
 bindToggle('harmonySing',async on=>{
  prefs.sing=on;persist();
  if(!prefs.sing){stopPitch();update();return;}
- if(playing){try{const o=recorder.owned;await preparePitch(o?{source:o.source,context:o.context,track:o.stream.getAudioTracks()[0]}:null);
+ if(playing){try{const o=recorder.owned;await preparePitch(o?{source:o.source,context:o.context,track:o.track,latency:o.latency}:null);
   if(playing&&prefs.sing){pitchView.begin(presentationPosition());sampler.start(pitchTransport());}
  }catch{}update();}
 });
@@ -812,6 +815,7 @@ function update(){
  for(const id of ['loopStart','loopEnd','loopUnit'])$(id).disabled=hold||!ready;
  readerControls();
  $('checkMicrophone').disabled=hold;document.querySelectorAll('#songList button').forEach(b=>b.disabled=locked());
+ $('openTimingCheck').disabled=locked()||playing||!!waitingPlay||!!leadIn;
  $('referenceRecording').disabled=hold;$('referenceRecording').setAttribute('aria-busy',String(loading));
  $('harmonySing').disabled=blocked||!ready||!pitchView.notes.length;
  $('harmonyPhrase').disabled=hold||!ready;$('micDevice').disabled=hold||!!singInput;
@@ -838,6 +842,7 @@ function volumes(){deck?.mix(audibleStems());persist();document.querySelectorAll
  row.querySelector('.mute').setAttribute('aria-pressed',String(mix[i].on));row.querySelector('.solo').setAttribute('aria-pressed',String(solo));
 });}
 async function ensureAudio(resume=true){if(!ctx){ctx=new AudioContext({sampleRate:24000});master=ctx.createDynamicsCompressor();master.threshold.value=-1;master.knee.value=0;master.ratio.value=20;master.attack.value=.003;master.release.value=.1;master.connect(ctx.destination);
+ ctx.addEventListener('sinkchange',()=>recorder.routes.changed());
  transportBus=ctx.createGain();transportBus.connect(master);deck=new MeleteFullPracticeAudio.Deck(ctx,transportBus);
  deck.onHorizon=when=>{const g=transportBus.gain,now=ctx.currentTime;g.cancelScheduledValues(now);g.setValueAtTime(1,now);if(Number.isFinite(when))g.setValueAtTime(0,Math.max(now,when));};
  deck.onStarve=t=>{if(!playing)return;const bypassLoop=!playLoop;stop();current=t;drawCursor();void play({bypassLoop});};
@@ -1332,8 +1337,9 @@ async function startRecord(id=null){
 }
 async function finishRecord(complete){
  if(!recording||finishing)return;finishing=true;
- const cancel=leadIn&&ctx.currentTime<leadIn.punchAt?leadIn:null;stop();
- try{await recorder.stop({complete,cancelLead:!!cancel});status(lastRecordError,!!lastRecordError);}
+ const stoppedAt=ctx.currentTime,cancel=leadIn&&stoppedAt<leadIn.punchAt?leadIn:null;stop();
+ const captureThrough=!complete&&!lastRecordError&&!document.hidden&&ctx.state==='running'?stoppedAt:undefined;
+ try{await recorder.stop({complete,cancelLead:!!cancel,captureThrough});status(lastRecordError,!!lastRecordError);}
  catch(e){setError(e);}finally{
   recording=false;layerAudio.forget(targetId);await loadTracks();finishing=false;update();
  }
@@ -1473,6 +1479,7 @@ function download(blob,name){const u=URL.createObjectURL(blob),a=document.create
 let deviceRead=0;
 async function refreshMicrophones(){
  if(!navigator.mediaDevices)return;const request=++deviceRead,ds=await navigator.mediaDevices.enumerateDevices();if(request!==deviceRead)return;
+ timingDevices=ds;
  const allowOther=catalog?.microphone==='auto',preferred=I.preferred(ds,prefs.device,prefs.deviceExplicit,allowOther);
  if(!prefs.deviceExplicit&&preferred?.deviceId)prefs.device=preferred.deviceId;
  const sel=$('micDevice');sel.replaceChildren(new Option(allowOther?'Automatic microphone':'Samson / G-Track (preferred)',''));
@@ -1480,7 +1487,7 @@ async function refreshMicrophones(){
  if(prefs.device&&!Array.from(sel.options).some(o=>o.value===prefs.device))sel.append(new Option('Unavailable input',prefs.device));
  sel.value=prefs.device;
 }
-navigator.mediaDevices?.addEventListener?.('devicechange',()=>void refreshMicrophones().catch(()=>{}));
+navigator.mediaDevices?.addEventListener?.('devicechange',()=>{recorder.routes.changed();void refreshMicrophones().catch(()=>{});});
 function releaseCheck(){const o=checkInput;checkInput=null;if(o?.borrowed)return;o?.source?.disconnect();o?.stream?.getTracks().forEach(t=>t.stop());void o?.context?.close().catch(()=>{});}
 async function acquireCheck(){
  const shared=singInput?.source?singInput:recorder.owned?.source?recorder.owned:null;
@@ -1488,6 +1495,33 @@ async function acquireCheck(){
  const o={context:new AudioContext()};checkInput=o;await o.context.resume();try{o.stream=await selectedInput(MeleteMicrophoneCheck.rawAudioConstraints(prefs.device));if(checkInput!==o){o.stream.getTracks().forEach(t=>t.stop());throw new DOMException('Canceled','AbortError');}o.source=o.context.createMediaStreamSource(o.stream);await refreshMicrophones();return{source:o.source,context:o.context,track:o.stream.getAudioTracks()[0]};}catch(e){releaseCheck();throw e;}
 }
 const micCheck=new MeleteMicrophoneCheck.Check({dialog:$('microphoneCheck'),trigger:$('checkMicrophone'),select:$('micDevice'),inline:true,acquire:acquireCheck,release:releaseCheck,refresh:refreshMicrophones,busy:()=>recording||busy||!!singInput,choose:id=>{prefs.device=id;prefs.deviceExplicit=!!id;persist();},failureMessage:e=>e.message});
+const timingDialog=$('timingCheck'),timingStatus=$('timingStatus');
+$('openTimingCheck').onclick=()=>{
+ if(locked()||playing||waitingPlay||leadIn)return;
+ micCheck.close();
+ const label=timingDevices.find(d=>d.kind==='audioinput'&&d.deviceId===prefs.device)?.label;
+ const route=ctx&&recorder.routes.describe(timingDevices,{}, {sampleRate:48000},ctx,prefs.device,label);
+ const previous=recorder.routes.read(route,false);
+ timingStatus.dataset.result='';
+ timingStatus.textContent=previous?'Last measured: '+Math.round(previous.seconds*1000)+' ms. The setup is checked again when you record.':'No measurement for this setup yet. New recordings use the browser estimate until you measure.';
+ timingDialog.showModal();
+};
+$('measureTiming').onclick=async()=>{
+ if(timingRun||locked()||playing)return;
+ const run=timingRun=new AbortController();busy=true;$('measureTiming').disabled=true;$('closeTimingCheck').textContent='Cancel';
+ timingStatus.dataset.result='';timingStatus.textContent='Listening for four chirps…';update();
+ try{
+  await ensureAudio();run.signal.throwIfAborted();
+  const result=await recorder.calibrate({deviceId:prefs.device,playbackContext:ctx,master,signal:run.signal});
+  timingStatus.textContent='Measured '+Math.round(result.seconds*1000)+' ms. Check chirp: '+Math.abs(result.residualMs)+' ms from expected. '+
+   (result.persistent?'Saved for this input and output.':'This tab only; measure again after a reload or device change.');
+ }catch(e){if(e.name!=='AbortError'){timingStatus.dataset.result='error';timingStatus.textContent=(e.message||'Measurement failed.')+' No calibration was changed.';}}
+ finally{timingRun=null;busy=false;$('measureTiming').disabled=false;$('closeTimingCheck').textContent='Close';update();}
+};
+$('closeTimingCheck').onclick=()=>timingDialog.close();
+timingDialog.addEventListener('close',()=>timingRun?.abort());
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&timingRun)timingDialog.close();});
+window.addEventListener('pagehide',()=>timingRun?.abort());
 $('play').onclick=()=>void play({countIn:true});$('record').onclick=()=>void startRecord();$('rewind').onclick=()=>seek(0);$('loop').onclick=toggleLoop;
 for(const side of ['start','end'])L.bindPoint($('loop'+(side==='start'?'Start':'End')),()=>setLoopPoint(side),clearLoop);
 $('measureRuler').onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),t=playTime((e.clientX-r.left)/r.width*waveDuration());seek(L.mode(loopState,bars)==='time'?t:L.at(bars,t).start);};
@@ -1515,7 +1549,7 @@ function playbackKey(e){
  }
  if(song?.pitchCue)return; // Let Space and Enter activate the chord and navigation buttons natively.
  if(target.closest('[role=spinbutton]')&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','0'].includes(e.key))return;
- if(programDialog.open||$('entranceEditor').open||target.closest('.lead-pass-detail')||(e.code==='Space'&&target.closest('.lead-entrance,.lead-pass-grid,.lead-prelude summary,.lead-route,#pickSong,[data-panel]')))return;
+ if(timingDialog.open||programDialog.open||$('entranceEditor').open||target.closest('.lead-pass-detail')||(e.code==='Space'&&target.closest('.lead-entrance,.lead-pass-grid,.lead-prelude summary,.lead-route,#pickSong,#openTimingCheck,[data-panel]')))return;
  if(target.closest('#soloRange,.singer-line,#singerTools')&&(e.key===' '||e.key==='Enter'))return;
  if(reader.open){
   if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing||['SELECT','INPUT'].includes(target.tagName))return;

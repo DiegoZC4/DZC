@@ -188,8 +188,8 @@ $('copySongLyrics').onclick=async()=>{
 };
 $('downloadAllLyrics').onclick=()=>{
  if(!singerBook)return;
- const choices=Object.fromEntries(Object.entries(prefs.songs).map(([id,s])=>[id,s.referenceId]));
- download(new Blob([Singer.setMarkdown(singerBook,{...choices,...catalog.showRecordings})],{type:'text/markdown;charset=utf-8'}),'2026-solstice-lyrics.md');
+ const choices=Object.fromEntries(singerBook.songs.map(({id})=>[id,recordingChoice(id)]));
+ download(new Blob([Singer.setMarkdown(singerBook,choices)],{type:'text/markdown;charset=utf-8'}),'2026-solstice-lyrics.md');
 };
 // A screen offset alone cannot survive folding. Anchor to the performed bar,
 // using the current pass when several performances share the same printed bar.
@@ -350,7 +350,8 @@ function readerControls(){
   ref.replaceChildren(...Array.from(original.options,o=>new Option(o.text,o.value)));ref.dataset.song=song.id;
  }
  ref.value=original.value;ref.hidden=!ref.length;
- for(const id of ['readerPrev','readerNext','readerSong','readerRef'])$(id).disabled=locked();
+ for(const id of ['readerPrev','readerNext','readerSong'])$(id).disabled=locked();
+ ref.disabled=locked()||loading;ref.setAttribute('aria-busy',String(loading));
  const b=$('readerPlay'),cue=!!song.pitchCue,cancel=!!waitingPlay||!!leadIn&&!recording;
  const label=cue?'Play starting pitches':waitingPlay?'Cancel buffering':cancel?'Cancel count-in':playing?'Pause recording':retryAudio?'Retry playback':'Play recording';
  b.disabled=locked()||!cue&&(loading||!deferredAudio&&!retryAudio&&!buffers.length);
@@ -405,7 +406,6 @@ function finishReaderClose(){
  syncViewPill();$('openChartReader').focus({preventScroll:true});
  const url=new URL(location.href),pop=history.state?.chartReaderEntry&&url.searchParams.has('reader');
  url.searchParams.delete('reader');url.searchParams.set('view',lyricView);url.hash=song.id;
- if(song.referenceId&&!catalog.showRecordings?.[song.id])url.searchParams.set('ref',song.referenceId);else url.searchParams.delete('ref');
  if(pop){readerExitUrl=url.href;history.back();}else history.replaceState(history.state,'',url);
  void resumeAudioLoad();
 }
@@ -417,8 +417,8 @@ window.addEventListener('popstate',()=>{
   preferredView=url.searchParams.get('view')||preferredView;
   setLyricView(preferredView||lyricView);
   openReader(false);
-  if(url.hash.slice(1)!==song.id||(catalog.showRecordings?.[song.id]??url.searchParams.get('ref')??'playlist')!==(song.referenceId||'playlist'))
-   void choose(url.hash.slice(1),url.searchParams.get('ref')||'playlist');
+  const id=url.hash.slice(1),ref=url.searchParams.get('ref');
+  if(id!==song.id||recordingChoice(id,ref)!==(song.referenceId||'playlist'))void choose(id,ref);
  }
 });
 document.addEventListener('fullscreenchange',()=>{
@@ -774,7 +774,7 @@ function update(){
  for(const id of ['loopStart','loopEnd','loopUnit'])$(id).disabled=hold||!ready;
  readerControls();
  $('checkMicrophone').disabled=hold;document.querySelectorAll('#songList button').forEach(b=>b.disabled=locked());
- $('referenceRecording').disabled=locked();$('referenceRecording').setAttribute('aria-busy',String(loading));
+ $('referenceRecording').disabled=hold;$('referenceRecording').setAttribute('aria-busy',String(loading));
  $('harmonySing').disabled=blocked||!ready||!pitchView.notes.length;
  $('harmonyPhrase').disabled=hold||!ready;$('micDevice').disabled=hold||!!singInput;
  for(const id of ['all','reharm','noVocals'])$(id).disabled=loading||!ready;
@@ -1028,11 +1028,18 @@ function renderSongs(){
  }
 }
 bindToggle('showRuntimes',show=>{prefs.showRuntimes=show;persist();renderSongs();icons();});
+function recordingChoice(id,requested){
+ const group=catalog.references?.[id],alts=group?.alternatives||{};
+ return [requested,prefs.songs[id]?.referenceId,catalog.showRecordings?.[id],group?.preferredReference]
+  .find(v=>v==='playlist'||typeof v==='string'&&Object.hasOwn(alts,v))??'playlist';
+}
 function selectRecording(base,requested){
- const group=catalog.references?.[base.id],alts=group?.alternatives||{},show=catalog.showRecordings?.[base.id],
-       canonical=show??requested??prefs.songs[base.id]?.referenceId??group?.preferredReference??'playlist';
+ const group=catalog.references?.[base.id],alts=group?.alternatives||{},canonical=recordingChoice(base.id,requested);
  const pair=editBook[base.id+'/playlist'];
- formKey=pair?.rendered===canonical?'playlist':canonical;
+ // A rendered ending is another form of the same performance, not a second artist.
+ const rendered=pair?.rendered&&base.tracks[0]?.playback?.sha256===pair.vocal&&
+  alts[pair.rendered]?.tracks[0]?.playback?.sha256===pair.editedVocal?pair.rendered:null;
+ formKey=rendered===canonical?'playlist':canonical;
  const row=editBook[base.id+'/'+formKey],src=alts[formKey]||base;
  const valid=row&&src.tracks[0]?.playback?.sha256===row.vocal&&(!row.rendered||alts[row.rendered]?.tracks[0]?.playback?.sha256===row.editedVocal);
  form=valid?new MeleteConcertEdits.Edit(row):null;
@@ -1052,16 +1059,15 @@ function selectRecording(base,requested){
  if(old){const migrated=C.migrateCapo(C.migrateShift(old,base,alts),selected);if(migrated!==old){prefs.songs[base.id]=migrated;persist();}}
  if(select.dataset.song!==base.id){
   select.replaceChildren();
-  if(group&&!show){select.add(new Option(group.defaultLabel,'playlist'));
-   for(const [value,r] of Object.entries(alts))select.add(new Option(r.label,value));}
+  const other=Object.entries(alts).filter(([value])=>value!==rendered);
+  if(other.length){select.add(new Option(group.defaultLabel,'playlist'));
+   for(const [value,r] of other)select.add(new Option(r.label,value));}
   select.dataset.song=base.id;
  }
- select.value=alt?ref:'playlist';$('referenceChoice').hidden=!select.length;
+ select.value=formKey;$('referenceChoice').hidden=!select.length;
  url.hash=base.id;
  if(form&&!edit)url.searchParams.set('edit','0');else url.searchParams.delete('edit');
- if(show)url.searchParams.delete('ref');
- else if(alt)url.searchParams.set('ref',ref);
- else if(group&&requested==='playlist')url.searchParams.set('ref','playlist');
+ if(select.length)url.searchParams.set('ref',formKey);
  else url.searchParams.delete('ref');
  history.replaceState(history.state,'',url);
  return selected;

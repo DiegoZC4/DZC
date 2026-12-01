@@ -1,6 +1,6 @@
 {
   "version": "1.2.0",
-  "author": "Eliezer Yudkowsky",
+  "author": "Eliezer Yudkowsky and Alex Altair",
   "title": "#109 - Mutual Information",
   "podcastName": "Lighthaven Sequences Reading Group Audio",
   "description": "Weekly reading packet for December 1, 2026.",
@@ -23,6 +23,12 @@
       "endTime": 2252.669002,
       "title": "Words as Mental Paintbrush Handles",
       "url": "https://www.lesswrong.com/s/SGB7Y5WERh4skwtnb/p/YF9HB6cWCJrDK5pBM"
+    },
+    {
+      "startTime": 2252.669002,
+      "endTime": 4988.002993,
+      "title": "(Optional) Introduction to abstract entropy",
+      "url": "https://www.lesswrong.com/posts/REA49tL5jsh69X3aM/introduction-to-abstract-entropy"
     }
   ]
 }

@@ -633,7 +633,7 @@ body.has-singer-edition[data-pitch-cue] :is(#readerViewTools,#lyricView):not([hi
 .melody-section h3 small,.melody-mark{color:var(--muted);font:500 11px/1.3 system-ui,sans-serif}
 .melody-phrases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,38rem),1fr));column-gap:15px;row-gap:4px}
 .melody-phrase{position:relative;min-width:0;align-self:start;padding-block:2px;border-block-start:1px solid var(--line)}
-.melody-phrase[role=button]{cursor:pointer}
+.melody-phrase[role=button]{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .melody-phrase:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .melody-phrase.is-sounding{border-block-start-color:var(--accent)}
 .melody-mark{display:block;margin:1px 0 0 3px}
@@ -645,7 +645,12 @@ body.has-singer-edition[data-pitch-cue] :is(#readerViewTools,#lyricView):not([hi
 .singer-pitch-svg .melody-syllable{fill:currentColor;font:13px system-ui,sans-serif}
 .singer-pitch-svg .melody-pitch-name{fill:var(--muted);font:9px system-ui,sans-serif}
 #melodyBody .sounding-verse{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
-#melodyBody .singer-probing{fill:#579fc9;color:#579fc9}
+.singer-system,.singer-pitch-svg{touch-action:pan-y pinch-zoom;user-select:none}
+.melody-playhead{stroke:#1685b6;stroke-width:2;pointer-events:none}
+#chartReader .melody-playhead{stroke:#57c3f2}
+#melodyBody .singer-nearest,#melodyBody .singer-nearest [data-name^="noteheads."]{fill:#8d9298;color:#8d9298}
+#melodyBody .singer-probing,#melodyBody .singer-probing [data-name^="noteheads."]{fill:#369af5;color:#369af5;opacity:1}
+#melodyTools #soundKeyControl{display:inline-flex;align-items:center;gap:4px}
 
 @font-face{font-family:SolsticeSigns;src:url("vendor/Bravura.woff2") format("woff2");font-display:block;unicode-range:U+E041,U+E048}
 .lead-sign{display:inline-flex;align-items:center;font:normal 21px/1 SolsticeSigns;height:20px}

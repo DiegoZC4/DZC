@@ -105,7 +105,8 @@ if(melodyModule)document.body.classList.add('has-singer-edition');
 function showMelodies(){
  melodies??=melodyModule.bind({body:$('melodyBody'),mode:$('melodyMode'),harmony:$('melodyHarmony'),part:$('melodyPart'),
   prefs,save:persist,lyrics:lyricsFor,shift:()=>song?.pitchCue?0:shift(),jump:t=>lyricJump(t,revision,{preload:!reader.open}),
-  preview:p=>{if(p==null||!locked())void previewPitch(p==null?null:{pitch:p});}});
+  onMode:pitch=>{const url=new URL(location.href);url.searchParams.set('notation',pitch?'pitchbar':'staff');history.replaceState(history.state,'',url);},
+  preview:(p,tail)=>{if(p==null||!locked())void previewPitch(p==null?null:{pitch:p},false,tail);}});
  $('melodyChoirPlayer').hidden=!song?.pitchCue;
  if(song?.pitchCue)$('melodyChoirPlayer').href=$('melodyChoirPlayer').dataset.base+'#'+song.id;
  void melodies.show(song);
@@ -156,6 +157,7 @@ const readerHomes=new Map(['lyricView','leadDisplay','tabDisplay','singerTools',
 function placePianoKey(){
  const control=$('soundKeyControl'),home=readerHomes.get('soundKeyControl');
  if(reader.open&&lyricView==='piano')$('pianoKey').after(control);
+ else if(reader.open&&lyricView==='melodies'&&!song?.pitchCue)$('melodyTools').append(control);
  else if(home.nextSibling!==control)home.after(control);
 }
 let readerNative=false,deferredAudio=null,readerExitUrl=null;
@@ -283,7 +285,10 @@ function resetChart(selected,token){
  $('copySongLyrics').disabled=$('downloadAllLyrics').disabled=true;$('audienceCue').textContent='';
  const lead=$('leadBody');leadRun++;entrances.clear();leadFollow.reset();lead.replaceChildren();delete lead.dataset.for;delete lead.dataset.key;lead.removeAttribute('aria-busy');
  const params=new URL(location.href).searchParams;
- if(token===1)preferredView=params.get('view')||(params.get('part')==='guitar'?'tabs':null);
+ if(token===1){
+  preferredView=params.get('view')||(params.get('part')==='guitar'?'tabs':null);
+  if(preferredView==='melodies'&&['pitchbar','staff'].includes(params.get('notation')))prefs.melodyPitchbar=params.get('notation')==='pitchbar';
+ }
  setLyricView(preferredView||prefs.lyricView||(prefs.tabSongs?.[selected.id]?'tabs':'lead'));
  if(token===1&&params.get('reader')==='1')openReader(false);
 }
@@ -292,6 +297,7 @@ function setLyricView(view,remember=false){
  voicings.hide();
  const was=lyricView;
  lyricView=viewOptions().includes(view)?view:'lead';
+ if(was==='melodies'&&lyricView!==was)melodies?.cancelPreview();
  const tabs=lyricView==='tabs',lyrics=lyricView==='lyrics',bass=lyricView==='bass',music=lyricView==='melodies',keysView=lyricView==='piano',name=tabs?'Tabs':lyrics?'Lyrics':bass?'Bass':music?'Melodies':keysView?'Piano':'Lead sheet';
  $('lyricSheet').dataset.view=reader.dataset.view=lyricView;
  $('leadBody').hidden=lyricView!=='lead';$('leadDisplay').hidden=lyricView!=='lead'||!!song?.pitchCue;$('guitarTab').hidden=$('tabDisplay').hidden=!tabs;
@@ -688,17 +694,23 @@ const axes=Object.fromEntries(['scale','stretch'].map(id=>[id,practiceNumber($(i
 axes.scale.setValue(prefs.scale,false);axes.stretch.setValue(prefs.stretch,false);
 const clickLevel=practiceNumber($('clickLevel'),{values:Array.from({length:21},(_,i)=>i*5),defaultValue:50,clickStep:5,pixelsPerStep:8,format:v=>`${v}%`,aria:v=>`${v}%`});
 clickLevel.setValue(prefs.clickLevel,false);
-let notePreview=null,notePreviewSerial=0;
+let notePreview=null,notePreviewSerial=0,quickTap=0;
 const rangeControl=MeleteFullPracticeRange.bind($('soloRange'),{
  transposeChord:C.transposeChord,openAudio:async()=>{await ensureAudio();return {ctx,output:master};},onError:setError,playFromCue
 });
-async function previewPitch(note){
+async function previewPitch(note,interrupt=true,minimum=0){
+ if(!note&&minimum){
+  if(notePreview){notePreview.stop(minimum);notePreview=null;}else quickTap=minimum;
+  return;
+ }
  const serial=++notePreviewSerial;
+ quickTap=0;
  notePreview?.stop();notePreview=null;
  if(!note)return;
- rangeControl.cancel();stop();
+ rangeControl.cancel();if(interrupt)stop();
  try{await ensureAudio();if(serial!==notePreviewSerial)return;
   notePreview=MeleteFullPracticeRange.tone(ctx,master,note.pitch);
+  if(quickTap){notePreview.stop(quickTap);notePreview=null;quickTap=0;}
  }catch(e){setError(e);}
 }
 const pitchView=new P.View({root:$('harmonyPractice'),viewport:$('harmonyViewport'),stage:$('harmonyStage'),score:$('harmonyScore'),canvas:$('harmonyTrace'),cursor:$('harmonyCursor'),phrases:$('harmonyPhrase'),stats:$('harmonyStats'),seek:t=>lyricJump(playToScore(t),revision,{preload:!reader.open}),preview:previewPitch,canPreview:()=>!locked()&&!loading,chordName:C.transposeChord});

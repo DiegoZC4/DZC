@@ -26,8 +26,14 @@ class ChunkWriter{
  push(pcm){if(!pcm.length)return;this.envelope.append(pcm);this.parts.push(pcm);this.pendingFrames+=pcm.length;this.frames+=pcm.length;}
  flushParts(){if(!this.pendingFrames)return;const pcm=new Int16Array(this.pendingFrames);let at=0;for(const p of this.parts){pcm.set(p,at);at+=p.length;}this.parts=[];this.pendingFrames=0;this.queue.push(pcm);this.pump();}
  fail(error){if(this.failed)return;this.failed=error;this.onError(error);}
- pump(){if(this.running||this.failed||(!this.queue.length&&!this.final))return;this.running=(async()=>{try{while(this.queue.length){const pcm=this.queue[0];this.record=await this.store.append(this.record,this.savedFrames,pcm,{finalized:false,complete:false,gap:this.gap,peak:this.peak});this.savedFrames+=pcm.length;this.queue.shift();this.onSaved(this.record);}if(this.final&&this.frames){this.record=await this.store.append(this.record,this.savedFrames,new Int16Array(0),{...this.final,seconds:this.frames/this.record.sampleRate,sourceEnd:this.record.sourcePosition+Math.max(0,this.frames/this.record.sampleRate-(this.record.latency||0)-(this.record.leadInSeconds||0))*this.record.rate,finalized:true,complete:!!this.final.complete&&!this.gap,gap:this.gap,peak:this.peak});this.final=null;this.onSaved(this.record);}}catch(e){this.fail(e);}finally{this.running=null;}})();}
- async finish(complete=false){if(this.frames<=Math.round((this.record.leadInSeconds||0)*this.record.sampleRate))return null;this.flushParts();this.final={complete,envelope:this.envelope.stored()};while(this.running)await this.running;this.pump();while(this.running)await this.running;if(this.failed)throw this.failed;return this.frames?this.record:null;}
+ pump(){if(this.running||this.failed||(!this.queue.length&&!this.final))return;this.running=(async()=>{try{
+  while(this.queue.length){const pcm=this.queue[0];this.record=await this.store.append(this.record,this.savedFrames,pcm,{finalized:false,complete:false,gap:this.gap,peak:this.peak});this.savedFrames+=pcm.length;this.queue.shift();this.onSaved(this.record);}
+  if(this.final&&this.frames){const r=this.record,seconds=this.frames/r.sampleRate;
+   const sourceEnd=Math.min(this.final.punchOut??Infinity,r.sourcePosition+Math.max(0,seconds-(r.latency||0)-(r.leadInSeconds||0))*r.rate);
+   this.record=await this.store.append(r,this.savedFrames,new Int16Array(0),{...this.final,seconds,sourceEnd,finalized:true,complete:!!this.final.complete&&!this.gap,gap:this.gap,peak:this.peak});
+   this.final=null;this.onSaved(this.record);}
+ }catch(e){this.fail(e);}finally{this.running=null;}})();}
+ async finish(complete=false,punchOut){if(this.frames<=Math.round((this.record.leadInSeconds||0)*this.record.sampleRate))return null;this.flushParts();this.final={complete,envelope:this.envelope.stored(),...(Number.isFinite(punchOut)?{punchOut}:{})};while(this.running)await this.running;this.pump();while(this.running)await this.running;if(this.failed)throw this.failed;return this.frames?this.record:null;}
  async retry(){this.failed=null;this.pump();while(this.running)await this.running;if(this.failed)throw this.failed;return this.record;}
  async recoveryWav(){let prefix=new Int16Array(0);if(this.savedFrames){const b=await (await this.store.wav(this.record.id)).arrayBuffer();prefix=new Int16Array(b.slice(44));}const parts=[prefix,...this.queue,...this.parts],pcm=new Int16Array(parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of parts){pcm.set(p,at);at+=p.length;}return new Blob([R.wavBytes(pcm,this.record.sampleRate)],{type:'audio/wav'});}
 }
@@ -84,12 +90,15 @@ class Recorder{
    this.setState('prepared');return {latency:owned.latency,sampleRate:owned.context.sampleRate,context:owned.context,source:owned.source,track};
   }catch(e){await this.release(owned);if(this.owned===owned)this.owned=null;if(token===this.generation)this.setState('idle');throw e;}
  }
- startAt({playbackAt,sourcePosition,maxSeconds,pickupSeconds=0}){
+ startAt({playbackAt,sourcePosition,maxSeconds,pickupSeconds=0,trackTimingMs}){
   const o=this.owned;if(this.state!=='prepared'||!o||!Number.isFinite(playbackAt)||!Number.isFinite(maxSeconds)||maxSeconds<=0)throw Error('Recording is not prepared');
   if(!o.playbackContext||!Number.isFinite(o.playbackContext.currentTime))throw Error('Missing shared playback clock');
   const delay=playbackAt-o.playbackContext.currentTime;if(delay<-.02)throw Error('Recording start time has already passed');
   if(Number.isFinite(sourcePosition)){if(sourcePosition<0)throw Error('Invalid source position');o.data.sourcePosition=sourcePosition;}
   const sr=o.context.sampleRate,punchFrame=Math.round((o.context.currentTime+Math.max(0,delay))*sr);
+  o.monitorLatency=timing.validTrackMs(trackTimingMs)?trackTimingMs/1000:o.latency;
+  o.tailLatency=Math.max(o.latency,o.monitorLatency);
+  if(o.tailLatency>o.latency)o.punchOut=o.data.sourcePosition+Math.max(0,maxSeconds-o.tailLatency)*o.data.rate;
   const pickupFrames=Math.round(Math.max(0,Math.min(.18,pickupSeconds,delay))*sr);
   o.playbackAt=playbackAt;o.punchFrame=punchFrame;o.startFrame=punchFrame-pickupFrames;o.endFrame=punchFrame+Math.round(maxSeconds*sr);
   const record={...o.data,id:this.uuid(),createdAt:this.now(),sampleRate:sr,seconds:maxSeconds+pickupFrames/sr,frames:0,leadInSeconds:pickupFrames/sr,latency:o.latency,label:'Full-song practice',part:'Microphone',finalized:false,complete:false,favorite:false,sourceClock:'recording-seconds',recordingSchema:1};
@@ -103,23 +112,33 @@ class Recorder{
    if(o.writer&&!cancelLead&&Number.isFinite(captureThrough)){
     const sr=o.context.sampleRate;
     // Sound played just before Stop is still travelling back from the hardware.
-    o.endFrame=Math.min(o.endFrame,o.punchFrame+Math.round((captureThrough-o.playbackAt+o.latency)*sr));
+    o.endFrame=Math.min(o.endFrame,o.punchFrame+Math.round((captureThrough-o.playbackAt+o.tailLatency)*sr));
+    if(Number.isFinite(o.punchOut))o.punchOut=Math.min(o.punchOut,o.data.sourcePosition+Math.max(0,captureThrough-o.playbackAt)*o.data.rate);
     if(o.startFrame+o.writer.frames<o.endFrame)await new Promise(resolve=>{
-     const timer=setTimeout(resolve,Math.min(1000,200+1000*o.latency));o.tailDone=()=>{clearTimeout(timer);resolve();};
+     const timer=setTimeout(resolve,Math.min(1500,200+1000*o.tailLatency));o.tailDone=()=>{clearTimeout(timer);resolve();};
     });
    }
-   await o.capture?.stop();if(o.writer)result=await o.writer.finish(complete&&o.writer.frames>=o.endFrame-o.startFrame);return result;
+   await o.capture?.stop();if(o.writer)result=await o.writer.finish(complete&&o.writer.frames>=o.endFrame-o.startFrame,o.punchOut);return result;
   }catch(e){this.recoverable=o.writer;this.onError(e);throw e;}finally{await this.release(o);if(this.owned===o)this.owned=null;this.stopping=null;this.setState(this.recoverable?'recovery':'idle');}})();return this.stopping;
  }
  async cancel(){const o=this.owned;++this.generation;if(this.state==='recording'||this.state==='saving')return this.stop({complete:false});this.owned=null;if(o)await this.release(o);this.setState('idle');return null;}
  async release(o){if(!o)return;try{await o.capture?.stop();}catch{}try{o.source?.disconnect();}catch{}o.stream?.getTracks().forEach(t=>{t.onended=null;t.stop();});if(o.context){o.context.onstatechange=null;if(o.context.state!=='closed')try{await o.context.close();}catch{}}}
  async load(songId){await this.store.purgeDeleted(songId);return (await this.store.list(songId)).sort((a,b)=>b.createdAt-a.createdAt);}
- async saveTrack(track,patch={}){
+ async saveTrack(track,patch={},expectedTiming){
+  const retime=Object.hasOwn(patch,'latencyOverrideMs');
+  if(retime&&patch.latencyOverrideMs!==null&&!timing.validTrackMs(patch.latencyOverrideMs))throw Error('Track timing is outside the allowed range.');
   return this.store.transaction(['takes'],'readwrite',(tx,done,fail)=>{
    const s=tx.objectStore('takes');s.get(track.id).onsuccess=({target:{result:old}})=>{
     if(old&&(old.song!==track.song||old.type!=='track'||old.deleteAfter)){fail(Error('Track changed in another tab'));return;}
+    if(retime&&(old?.latencyOverrideMs??null)!==expectedTiming){fail(Error('Track timing changed in another tab. Reopen it to try again.'));return;}
     const {id,song,name,instrument,on,level,createdAt}=track;
-    s.put({...{id,song,name,instrument,on,level,createdAt,type:'track'},...old,...patch});done(true);
+    const write=()=>{s.put({id,song,name,instrument,on,level,createdAt,type:'track',...old,...patch});done(true);};
+    // Recordings made before named tracks may have no track header yet.
+    if(retime&&!old){const clip=track.clips?.[0];if(!clip){fail(Error('Recording no longer exists.'));return;}
+     s.get(clip.id).onsuccess=({target:{result:c}})=>{
+      if(!c?.frames||c.deleteAfter||c.song!==song||(c.trackId||'legacy:'+c.id)!==id){fail(Error('Recording no longer exists.'));return;}write();
+     };
+    }else write();
    };
   });
  }

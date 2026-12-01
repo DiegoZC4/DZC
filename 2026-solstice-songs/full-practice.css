@@ -62,10 +62,10 @@
 .measure-loop .is-set{font-weight:650;color:var(--accent)}
 #loopDock{display:inline-flex;align-items:center;gap:5px}
 .measure-loop[data-unit=time] .loop-point{width:61px;min-width:61px}
-#loopUnit{position:relative;isolation:isolate;display:inline-grid;grid-template-columns:1fr 1fr;gap:0;align-items:center;height:30px;min-height:30px;padding:2px;border-radius:16px;background:var(--hover);font-size:12px}
-#loopUnit::before{content:"";position:absolute;z-index:-1;left:2px;top:2px;bottom:2px;width:calc(50% - 2px);border-radius:13px;background:var(--surface);box-shadow:0 0 0 1px var(--line);transition:transform .15s}
-#loopUnit[aria-checked=true]::before{transform:translateX(100%)}
-#loopUnit span{padding:1px 5px}#loopUnit[aria-checked=false] span:first-child,#loopUnit[aria-checked=true] span:last-child{color:var(--accent);font-weight:650}
+:is(#loopUnit,#trackTimingMode){position:relative;isolation:isolate;display:inline-grid;grid-template-columns:1fr 1fr;gap:0;align-items:center;height:30px;min-height:30px;padding:2px;border-radius:16px;background:var(--hover);font-size:12px}
+:is(#loopUnit,#trackTimingMode)::before{content:"";position:absolute;z-index:-1;left:2px;top:2px;bottom:2px;width:calc(50% - 2px);border-radius:13px;background:var(--surface);box-shadow:0 0 0 1px var(--line);transition:transform .15s}
+:is(#loopUnit,#trackTimingMode)[aria-checked=true]::before{transform:translateX(100%)}
+:is(#loopUnit,#trackTimingMode) span{padding:1px 5px}:is(#loopUnit,#trackTimingMode)[aria-checked=false] span:first-child,:is(#loopUnit,#trackTimingMode)[aria-checked=true] span:last-child{color:var(--accent);font-weight:650}
 .measure-loop .holding{animation:loop-hold .6s linear forwards}
 @keyframes loop-hold{to{background:color-mix(in srgb,var(--accent) 24%,transparent)}}
 .measure-ruler-row{display:grid;grid-template-columns:var(--names) minmax(114px,1fr);gap:8px;align-items:center;font-size:11px;color:var(--muted)}
@@ -124,6 +124,13 @@ body:has(#player.counting-in) #status:not(.error){clip-path:inset(50%)}
 .track-name:hover,.track-name:focus{border-color:var(--line)}.track-name:focus{outline:1px solid var(--accent)}
 .track-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:3px;align-items:center}
 .track-actions button{min-width:26px}.track-actions .delete-track{margin-left:auto}
+.track-actions .timing-override{color:var(--accent);border-color:var(--accent)}
+#trackTiming h2{overflow-wrap:anywhere}
+.track-timing-values{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;margin-top:14px;font-size:13px}
+#trackTimingMs{min-width:8ch;cursor:ns-resize;touch-action:none;font-variant-numeric:tabular-nums}
+#trackTimingMode[aria-checked=false]~.track-timing-values #trackTimingMs{color:var(--muted)}
+#trackTimingOriginal,#trackTimingHint{color:var(--muted);font-size:13px}
+@media(max-width:600px){.local-track .track-actions{gap:2px}.local-track .track-actions button{min-width:22px;padding-inline:3px}}
 .track-actions .lane-record{color:var(--pink)}.local-track.is-recording .lane-record{background:#a62b48;color:white}
 .local-track.is-target .track-name{border-bottom-color:var(--lane)}
 .local-track .wave-bed canvas{background:color-mix(in srgb,var(--lane) 6%,transparent)}
@@ -372,7 +379,7 @@ html:has(#chartReader[open]){overflow:hidden}
 #readerError{flex:none;padding:4px 10px;color:var(--pink)}
 @media(max-width:650px){.reader-nav{grid-template-columns:76px 40px minmax(0,1fr) 40px 40px;gap:3px;padding:4px}.reader-nav button,.reader-nav select{height:44px}#readerOptions{grid-row:2;grid-column:1/-1}#readerOptions select,#readerOptions #capoFret{height:36px}.reader-nav #readerClose{grid-column:5;grid-row:1}#readerContent #chartBody{padding:6px 0 20px}}
 @media(max-width:650px){#readerOptions #keepShapes{height:36px}}
-@media(prefers-reduced-motion:reduce){#loopUnit::before{transition:none}}
+@media(prefers-reduced-motion:reduce){#loopUnit::before,#trackTimingMode::before{transition:none}}
 @media(max-width:650px){
  #readerContent .sheet-line:has(.sheet-grid .sheet-chord:nth-child(3)){display:grid;grid-template-columns:repeat(2,minmax(min-content,1fr))!important;row-gap:5px}
  #readerContent .sheet-line.wrap:has(.sheet-grid .sheet-chord:nth-child(3)){display:flex;flex-wrap:wrap}

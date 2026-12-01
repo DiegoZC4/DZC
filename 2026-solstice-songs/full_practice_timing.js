@@ -5,6 +5,8 @@
 })(globalThis,function(mic){
 'use strict';
 const prefix='solstice:overdub:timing:v1:';
+const trackMinMs=-500,trackMaxMs=1000;
+function validTrackMs(ms){return Number.isFinite(ms)&&ms>=trackMinMs&&ms<=trackMaxMs;}
 class Routes{
  constructor(storage){this.storage=storage;this.epoch=0;this.memory=new Map();}
  changed(){this.epoch++;this.memory.clear();}
@@ -15,9 +17,13 @@ class Routes{
  }
  read(route,verify=true){
   if(!route?.key)return null;
-  let value=this.memory.get(route.key);
-  if(!value&&!route.sessionOnly){try{value=JSON.parse(this.storage?.getItem(prefix+route.key));}catch{}}
-  return mic.freshCalibration(value,Date.now(),verify?route.profile:null);
+  const now=Date.now(),fresh=v=>mic.freshCalibration(v,now,verify?route.profile:null);
+  const cached=fresh(this.memory.get(route.key));
+  if(!route.sessionOnly){try{
+   const saved=fresh(JSON.parse(this.storage?.getItem(prefix+route.key)));
+   if(saved&&(!cached||saved.measuredAt>=cached.measuredAt))return saved;
+  }catch{}}
+  return cached;
  }
  save(route,result){
   const value={...result,profile:route.profile};
@@ -77,5 +83,5 @@ async function measure({input,output,master,createCapture,signal}){
   await capture?.stop();
  }
 }
-return {Routes,abortable,measure};
+return {Routes,abortable,measure,trackMinMs,trackMaxMs,validTrackMs};
 });

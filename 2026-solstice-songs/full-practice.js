@@ -792,7 +792,7 @@ async function preparePitch(borrowed=null){
 bindToggle('harmonySing',async on=>{
  prefs.sing=on;persist();
  if(!prefs.sing){stopPitch();update();return;}
- if(playing){try{const o=recorder.owned;await preparePitch(o?{source:o.source,context:o.context,track:o.track,latency:o.latency}:null);
+ if(playing){try{const o=recorder.owned;await preparePitch(o?{source:o.source,context:o.context,track:o.track,latency:o.monitorLatency??o.latency}:null);
   if(playing&&prefs.sing){pitchView.begin(presentationPosition());sampler.start(pitchTransport());}
  }catch{}update();}
 });
@@ -829,7 +829,7 @@ function update(){
   const name=row.querySelector('.track-name');name.disabled=hold;
   rec.title=rolling?(leadIn?'Cancel count-in':'Stop recording'):'Record '+name.value;rec.setAttribute('aria-label',rec.title);
   if(rec.dataset.rolling!==String(rolling)){rec.dataset.rolling=String(rolling);rec.innerHTML=`<i data-lucide="${rolling?'square':'circle'}"></i>`;}
-  row.querySelector('.delete-track').disabled=hold;row.querySelector('.clip-gain').disabled=hold||!lanes.find(l=>l.id===id)?.clips.length;row.querySelector('.solo').disabled=loading||!ready;
+  row.querySelector('.delete-track').disabled=hold;row.querySelector('.track-timing').disabled=row.querySelector('.clip-gain').disabled=hold||!lanes.find(l=>l.id===id)?.clips.length;row.querySelector('.solo').disabled=loading||!ready;
  }
  icons();
 }
@@ -936,7 +936,7 @@ function drawLane(l,live=false){
  if(!live)sizeWave(row,canvas);
  c.clearRect(0,0,w,h);c.fillStyle=getComputedStyle(row).getPropertyValue('--lane').trim()||'#4c897d';
  let spans=row.spans||[];const writer=recording&&l.id===targetId&&recorder.owned?.writer;
- if(writer){const clip={...writer.record,frames:writer.frames,envelope:writer.envelope};spans=T.punch(spans,clip,duration());}
+ if(writer){const clip={...writer.record,frames:writer.frames,envelope:writer.envelope};spans=T.punch(spans,clip,duration(),l.latencyOverrideMs);}
  T.wave(c,edit?edit.laneSpans(spans):spans,waveDuration(),w,h);
 }
 function draw(){
@@ -1325,10 +1325,11 @@ async function startRecord(id=null){
   const sourcePosition=current,options={songId:song.id,sourceVersion:sourceVersion(),sourcePosition,rate:rate(),shift:shift(),
    trackId:lane.id,trackName:lane.name,instrument:lane.instrument,mix:audibleStems().map(m=>({...m})),deviceId:prefs.device,playbackContext:ctx};
   const prepared=await recorder.prepare(options);if(token!==revision||intent!==playToken||document.hidden){await recorder.cancel();return;}
-  if(prefs.sing)await preparePitch(prepared);
+  const trackTimingMs=lane.latencyOverrideMs,monitorLatency=MeleteFullPracticeTiming.validTrackMs(trackTimingMs)?trackTimingMs/1000:prepared.latency;
+  if(prefs.sing)await preparePitch({...prepared,latency:monitorLatency});
   const entry=entryTiming(sourcePosition,true,.2),{plan,punchAt}=entry;
-  const maxSeconds=(end-sourcePosition)/rate()+prepared.latency;
-  recorder.startAt({playbackAt:punchAt,sourcePosition,maxSeconds,pickupSeconds:Math.min(.18,plan.duration)});
+  const maxSeconds=(end-sourcePosition)/rate()+Math.max(prepared.latency,monitorLatency);
+  recorder.startAt({playbackAt:punchAt,sourcePosition,maxSeconds,trackTimingMs,pickupSeconds:Math.min(.18,plan.duration)});
   recordEndAt=punchAt+maxSeconds;
   startWithEntry(entry,false,end);
   recording=true;status(leadIn?'Count-in: '+lane.name:'Recording '+lane.name);
@@ -1403,7 +1404,7 @@ function renderTracks(){
    const val=name.value.trim();if(!val||val===l.name){name.value=l.name;return;}
    if(!await saveLane(l,{name:val})||l.name!==val||!row.isConnected)return;
    name.value=val;row.setAttribute('aria-label',val+' track');
-   for(const [button,label] of [[hear,'Hear '+val],[solo,'Solo '+val],[dl,'Download '+val+' recording'],[trim,'Adjust '+val+' clip gain'],[del,'Delete '+val+' track']]){
+   for(const [button,label] of [[hear,'Hear '+val],[solo,'Solo '+val],[dl,'Download '+val+' recording'],[trim,'Adjust '+val+' clip gain'],[timing,'Adjust '+val+' timing'],[del,'Delete '+val+' track']]){
     button.title=label;button.setAttribute('aria-label',label);
    }
    level.setAttribute('aria-label',val+' volume');canvas.setAttribute('aria-label',val+' position');update();
@@ -1419,11 +1420,14 @@ function renderTracks(){
   const dl=iconButton('download-track','download','Download '+l.name+' recording',()=>downloadLane(l));dl.disabled=!l.clips.length;
   const trim=iconButton('clip-gain','sliders-horizontal','Adjust '+l.name+' clip gain',()=>openClips(l,true));
   trim.dataset.help='Set playback gain for one saved take. Its original WAV is unchanged.';
+  const timing=iconButton('track-timing','timer','Adjust '+l.name+' timing',()=>openTrackTiming(l));
+  timing.setAttribute('aria-haspopup','dialog');timing.setAttribute('aria-controls','trackTiming');
+  trackTimingButton(timing,l.latencyOverrideMs);
   const del=iconButton('delete-track','trash-2','Delete '+l.name+' track',async()=>{
    if(locked())return;if(playing)stop();busy=true;update();
    try{await recorder.deleteTrack(song.id,l.id);layerAudio.forget(l.id);await loadTracks();}finally{busy=false;update();}
   });
-  actions.append(rec,solo,trim,dl,del);controls.append(hear,name,level,actions);
+  actions.append(rec,solo,timing,trim,dl,del);controls.append(hear,name,level,actions);
   const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=50;canvas.tabIndex=0;canvas.setAttribute('role','slider');
   canvas.setAttribute('aria-label',l.name+' position');canvas.setAttribute('aria-valuemin','0');canvas.setAttribute('aria-valuemax',String(waveDuration()));
   canvas.onclick=e=>{if(locked())return;selectTarget(l);const b=canvas.getBoundingClientRect();seek(playTime((e.clientX-b.left)/b.width*waveDuration()));};
@@ -1486,6 +1490,7 @@ async function refreshMicrophones(){
  ds.filter(d=>d.kind==='audioinput'&&d.deviceId).forEach((d,i)=>sel.append(new Option(d.label||`Input ${i+1}`,d.deviceId)));
  if(prefs.device&&!Array.from(sel.options).some(o=>o.value===prefs.device))sel.append(new Option('Unavailable input',prefs.device));
  sel.value=prefs.device;
+ if(trackTimingDialog.open)paintTrackTiming();
 }
 navigator.mediaDevices?.addEventListener?.('devicechange',()=>{recorder.routes.changed();void refreshMicrophones().catch(()=>{});});
 function releaseCheck(){const o=checkInput;checkInput=null;if(o?.borrowed)return;o?.source?.disconnect();o?.stream?.getTracks().forEach(t=>t.stop());void o?.context?.close().catch(()=>{});}
@@ -1496,12 +1501,16 @@ async function acquireCheck(){
 }
 const micCheck=new MeleteMicrophoneCheck.Check({dialog:$('microphoneCheck'),trigger:$('checkMicrophone'),select:$('micDevice'),inline:true,acquire:acquireCheck,release:releaseCheck,refresh:refreshMicrophones,busy:()=>recording||busy||!!singInput,choose:id=>{prefs.device=id;prefs.deviceExplicit=!!id;persist();},failureMessage:e=>e.message});
 const timingDialog=$('timingCheck'),timingStatus=$('timingStatus');
+function selectedMeasurement(){
+ const selected=timingDevices.find(d=>d.kind==='audioinput'&&d.deviceId===(prefs.device||'default'));
+ if(prefs.device&&!selected)return null;
+ const route=ctx&&recorder.routes.describe(timingDevices,{groupId:selected?.groupId},{sampleRate:48000},ctx,prefs.device,selected?.label);
+ return recorder.routes.read(route,false);
+}
 $('openTimingCheck').onclick=()=>{
  if(locked()||playing||waitingPlay||leadIn)return;
  micCheck.close();
- const label=timingDevices.find(d=>d.kind==='audioinput'&&d.deviceId===prefs.device)?.label;
- const route=ctx&&recorder.routes.describe(timingDevices,{}, {sampleRate:48000},ctx,prefs.device,label);
- const previous=recorder.routes.read(route,false);
+ const previous=selectedMeasurement();
  timingStatus.dataset.result='';
  timingStatus.textContent=previous?'Last measured: '+Math.round(previous.seconds*1000)+' ms. The setup is checked again when you record.':'No measurement for this setup yet. New recordings use the browser estimate until you measure.';
  timingDialog.showModal();
@@ -1522,6 +1531,69 @@ $('closeTimingCheck').onclick=()=>timingDialog.close();
 timingDialog.addEventListener('close',()=>timingRun?.abort());
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&timingRun)timingDialog.close();});
 window.addEventListener('pagehide',()=>timingRun?.abort());
+const trackTimingDialog=$('trackTiming'),trackTimingMode=$('trackTimingMode'),trackMs=$('trackTimingMs'),trackTimingBounds=MeleteFullPracticeTiming;
+let timingDraft=null;
+const msText=v=>Math.round(v)+' ms';
+function trackTimingButton(button,ms){
+ const label=ms==null?'As recorded':'Override: '+msText(ms);
+ button.classList.toggle('timing-override',ms!=null);button.setAttribute('aria-description',label);
+ button.dataset.help=label+'. Adjust this track’s timing.';
+}
+const timingNumber=MeleteDragNumber(trackMs,{
+ values:Array.from({length:trackTimingBounds.trackMaxMs-trackTimingBounds.trackMinMs+1},(_,i)=>trackTimingBounds.trackMinMs+i),
+ defaultValue:()=>Math.round(timingDraft?.original??0),clickStep:5,pixelsPerStep:1,format:msText,aria:msText
+});
+function draftTiming(){return timingDraft?.enabled?timingDraft.custom:null;}
+function paintTrackTiming(){
+ const d=timingDraft;if(!d)return;
+ trackTimingMode.setAttribute('aria-checked',String(d.enabled));
+ timingNumber.setValue(d.enabled?d.custom:d.original,false);
+ $('applyTrackTiming').disabled=draftTiming()===d.before;
+ const result=selectedMeasurement(),use=$('useMeasuredTiming');use.disabled=!result;
+ use.querySelector('span').textContent=result?'Use measured: '+msText(result.seconds*1000):'Use measured';
+ $('trackTimingHint').textContent=result?'Use the measurement only if this track used the same mic and output.':'No measurement for this setup. Use the stopwatch beside the mic selector, or adjust the number by ear.';
+}
+function setDraftTiming(value){
+ if(!timingDraft)return;
+ timingDraft.enabled=value!==null;timingDraft.measuredAt=null;
+ if(value!==null)timingDraft.custom=value;
+ paintTrackTiming();
+}
+trackMs.oninput=()=>setDraftTiming(timingNumber.value());
+resettable(trackMs,draftTiming,setDraftTiming,null);
+trackMs.addEventListener('keydown',e=>{if(e.key==='0')setDraftTiming(null);});
+trackTimingMode.onclick=()=>setDraftTiming(timingDraft.enabled?null:timingDraft.custom);
+trackTimingMode.onkeydown=e=>{
+ if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+ e.preventDefault();setDraftTiming(e.key==='ArrowLeft'?null:timingDraft.custom);
+};
+$('useMeasuredTiming').onclick=()=>{
+ const r=selectedMeasurement();if(!r||!timingDraft){paintTrackTiming();return;}
+ setDraftTiming(r.seconds*1000);timingDraft.measuredAt=r.measuredAt;
+};
+function openTrackTiming(lane){
+ if(locked()||!lane.clips.length)return;
+ const values=lane.clips.map(c=>(c.latency||0)*1000),low=Math.min(...values),high=Math.max(...values);
+ const original=values.at(-1),before=lane.latencyOverrideMs??null;
+ timingDraft={lane,before,original,custom:before??original,enabled:before!==null,measuredAt:null};
+ $('trackTimingTitle').textContent=lane.name+' timing';
+ $('trackTimingOriginal').textContent='As recorded: '+(Math.round(low)===Math.round(high)?msText(low):Math.round(low)+'–'+msText(high)+' across takes')+'. Higher compensation plays this track earlier.';
+ paintTrackTiming();trackTimingDialog.returnValue='';trackTimingDialog.showModal();
+ void refreshMicrophones().catch(()=>{});
+}
+trackTimingDialog.onclose=async()=>{
+ const d=timingDraft,value=draftTiming();timingDraft=null;
+ if(!d||trackTimingDialog.returnValue!=='apply'||value===d.before||locked()||!lanes.includes(d.lane))return;
+ if(d.measuredAt!==null&&d.measuredAt!==selectedMeasurement()?.measuredAt){setError(Error('Audio setup changed. Reopen track timing and choose the measurement again.'));return;}
+ const l=d.lane;busy=true;update();
+ try{
+  await recorder.saveTrack(l,{latencyOverrideMs:value},d.before);l.latencyOverrideMs=value;
+  const row=localRows.get(l.id);
+  if(row){row.spans=T.segments(l,sourceVersion(),duration());trackTimingButton(row.querySelector('.track-timing'),value);drawLane(l);}
+  layerAudio?.forget(l.id);
+ }catch(e){setError(e);await loadTracks();}
+ finally{busy=false;update();updateLaneMix();}
+};
 $('play').onclick=()=>void play({countIn:true});$('record').onclick=()=>void startRecord();$('rewind').onclick=()=>seek(0);$('loop').onclick=toggleLoop;
 for(const side of ['start','end'])L.bindPoint($('loop'+(side==='start'?'Start':'End')),()=>setLoopPoint(side),clearLoop);
 $('measureRuler').onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),t=playTime((e.clientX-r.left)/r.width*waveDuration());seek(L.mode(loopState,bars)==='time'?t:L.at(bars,t).start);};
@@ -1549,7 +1621,7 @@ function playbackKey(e){
  }
  if(song?.pitchCue)return; // Let Space and Enter activate the chord and navigation buttons natively.
  if(target.closest('[role=spinbutton]')&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','0'].includes(e.key))return;
- if(timingDialog.open||programDialog.open||$('entranceEditor').open||target.closest('.lead-pass-detail')||(e.code==='Space'&&target.closest('.lead-entrance,.lead-pass-grid,.lead-prelude summary,.lead-route,#pickSong,#openTimingCheck,[data-panel]')))return;
+ if(trackTimingDialog.open||timingDialog.open||programDialog.open||$('entranceEditor').open||target.closest('.lead-pass-detail')||(e.code==='Space'&&target.closest('.lead-entrance,.lead-pass-grid,.lead-prelude summary,.lead-route,.track-timing,#pickSong,#openTimingCheck,[data-panel]')))return;
  if(target.closest('#soloRange,.singer-line,#singerTools')&&(e.key===' '||e.key==='Enter'))return;
  if(reader.open){
   if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing||['SELECT','INPUT'].includes(target.tagName))return;

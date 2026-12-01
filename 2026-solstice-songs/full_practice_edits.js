@@ -47,7 +47,7 @@ class Edit {
  laneSpans(spans){
   return spans.flatMap(s=>this.spans.flatMap(({a,z,at})=>{
    const from=Math.max(s.from,at/this.rate),to=Math.min(s.to,(at+z-a)/this.rate),offset=(a-at)/this.rate;
-   return to>from?[{from:from+offset,to:to+offset,clip:{...s.clip,sourcePosition:s.clip.sourcePosition+offset}}]:[];
+   return to>from?[{...s,from:from+offset,to:to+offset,clip:{...s.clip,sourcePosition:s.clip.sourcePosition+offset}}]:[];
   }));
  }
 }

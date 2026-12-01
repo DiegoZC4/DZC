@@ -20,29 +20,31 @@ function collect(rows){
  }
  return [...lanes.values()].sort((a,b)=>a.createdAt-b.createdAt||a.name.localeCompare(b.name));
 }
-function rawOffset(c){return (c.latency||0)+(c.leadInSeconds||0);}
-function clipEnd(c){return c.sourcePosition+Math.max(0,c.frames/c.sampleRate-rawOffset(c))*c.rate;}
-function punch(previous,clip,duration){
- const target=clip.sourcePosition,to=Math.min(duration,clipEnd(clip));if(!(to>target))return previous;
+function rawOffset(c,latency=c.latency||0){return latency+(c.leadInSeconds||0);}
+function clipEnd(c,latency){return Math.min(c.punchOut??Infinity,c.sourcePosition+Math.max(0,c.frames/c.sampleRate-rawOffset(c,latency))*c.rate);}
+function punch(previous,clip,duration,overrideMs){
+ const latency=Number.isFinite(overrideMs)?overrideMs/1000:(clip.latency||0);
+ const target=clip.sourcePosition,to=Math.min(duration,clipEnd(clip,latency));
  // Keep an early pick attack in a gap, but never overwrite the previous pass before the punch.
- let from=Math.max(0,target-(clip.leadInSeconds||0)*clip.rate);
- for(const s of previous)if(s.from<target&&s.to>from)from=Math.min(target,s.to);
+ let from=Math.max(0,target-((clip.leadInSeconds||0)+Math.min(0,latency))*clip.rate);
+ if(from<target)for(const s of previous)if(s.from<target&&s.to>from)from=Math.min(target,s.to);
+ if(!(to>from))return previous;
  const spans=[];
  for(const s of previous){
   if(s.to<=from||s.from>=to)spans.push(s);
   else{if(s.from<from)spans.push({...s,to:from});if(s.to>to)spans.push({...s,from:to});}
  }
- spans.push({from,to,clip});return spans.sort((a,b)=>a.from-b.from);
+ spans.push({from,to,clip,latency});return spans.sort((a,b)=>a.from-b.from);
 }
-function segments(lane,version,duration){return lane.clips.filter(c=>c.sourceVersion===version).reduce((s,c)=>punch(s,c,duration),[]);}
+function segments(lane,version,duration){return lane.clips.filter(c=>c.sourceVersion===version).reduce((s,c)=>punch(s,c,duration,lane.latencyOverrideMs),[]);}
 function trimGain(clip){return Number.isFinite(clip.gainDb)?10**(Math.max(-30,Math.min(30,clip.gainDb))/20):1;}
 function wave(ctx,spans,duration,width,height){
  if(!duration)return;
- for(const {clip,from,to} of spans){
+ for(const {clip,from,to,latency} of spans){
   const left=from/duration*width,right=to/duration*width;
   ctx.globalAlpha=.13;ctx.fillRect(left,0,Math.max(1,right-left),height);ctx.globalAlpha=1;
   const env=clip.envelope;if(!env?.bins.length)continue;
-  const gain=trimGain(clip),rawHz=clip.sampleRate/env.step,bin=(x)=>((x/width*duration-clip.sourcePosition)/clip.rate+rawOffset(clip))*rawHz;
+  const gain=trimGain(clip),rawHz=clip.sampleRate/env.step,bin=(x)=>((x/width*duration-clip.sourcePosition)/clip.rate+rawOffset(clip,latency))*rawHz;
   for(let x=Math.floor(left);x<Math.ceil(right);x++){
    const a=Math.max(0,Math.floor(bin(Math.max(x,left)))),b=Math.min(env.bins.length,Math.ceil(bin(Math.min(x+1,right))));
    let p=0;for(let i=a;i<b;i++)p=Math.max(p,env.bins[i]);const h=Math.max(1,Math.min(1,p/255*gain)*height);
@@ -62,7 +64,7 @@ function groupSpans(spans,end,loop){
  return [...groups.values()];
 }
 function copySpan(out,input,sampleRate,group,span){
- const {clip,from,to}=span,start=Math.max(0,Math.round(((from-clip.sourcePosition)/clip.rate+rawOffset(clip))*sampleRate));
+ const {clip,from,to,latency}=span,start=Math.max(0,Math.round(((from-clip.sourcePosition)/clip.rate+rawOffset(clip,latency))*sampleRate));
  const at=Math.round((from-group.from)/group.rate*sampleRate);
  const n=Math.min(input.length-start,out.length-at,Math.round((to-group.from)/group.rate*sampleRate)-at);
  if(n<=0)return;
@@ -73,11 +75,11 @@ function copySpan(out,input,sampleRate,group,span){
 class Mixer{
  constructor(context,output,readWav,onError){this.ctx=context;this.output=output;this.readWav=readWav;this.onError=onError;this.entries=new Map();this.run=null;}
  discard(e){e.disposed=true;e.groups.forEach(g=>g.deck.clear());e.gain.disconnect();}
- forget(id){const e=this.entries.get(id);if(e){this.discard(e);this.entries.delete(id);}}
+ forget(id){this.run?.started.delete(id);const e=this.entries.get(id);if(e){this.discard(e);this.entries.delete(id);}}
  clear(){this.stop();this.entries.forEach(e=>this.discard(e));this.entries.clear();}
  stop(){this.run=null;for(const e of this.entries.values())for(const g of e.groups)g.deck.stop();}
  async entry(lane,opt){
-  const key=JSON.stringify([opt.rate,opt.shift,opt.loop,opt.loopStart,opt.end,opt.version,lane.clips.map(c=>[c.id,c.frames,c.gainDb||0])]);
+  const key=JSON.stringify([opt.rate,opt.shift,opt.loop,opt.loopStart,opt.end,opt.version,lane.latencyOverrideMs??null,lane.clips.map(c=>[c.id,c.frames,c.gainDb||0])]);
   let e=this.entries.get(lane.id);if(e?.key===key){await e.ready;return e;}
   if(e)this.discard(e);
   e={key,gain:this.ctx.createGain(),groups:[],disposed:false};this.entries.set(lane.id,e);

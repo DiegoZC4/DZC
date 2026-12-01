@@ -475,7 +475,7 @@ const localRows=new Map();
 const audibleStems=()=>soloId?mix.map(m=>({...m,on:soloId==='stem:'+m.id})):mix;
 const audibleLanes=()=>soloId?lanes.map(l=>({...l,on:soloId===l.id})):lanes;
 const recordingVersion=()=>song?.tracks.map(t=>t.sha256||t.file).join(':')||'';
-const sourceVersion=()=>recordingVersion()+(edit&&!edit.rendered?'#edit:'+edit.id:'');
+const sourceVersion=()=>(song?.overdubClock||recordingVersion())+(edit&&!edit.rendered?'#edit:'+edit.id:'');
 const tuningCents=()=>song?.tuning?.sourceVersion===recordingVersion()?song.tuning.correctionCents:0;
 const activeLane=()=>lanes.find(l=>l.id===targetId);
 const locked=()=>busy||recording||finishing||!!recorder.recovery();
@@ -900,8 +900,10 @@ function draw(){
   const cuts=edit?.cuts||[],ink=guide?'#69a587':'#7795ad';
   c.fillStyle='rgba(120,120,120,.16)';for(const [a,z] of cuts)c.fillRect(a/edit.full*w,0,(z-a)/edit.full*w,h);
   c.fillStyle=ink;
-  if(data)for(let x=0;x<w;x++){const p=data[x],t=(x+.5)/w*waveDuration();
-   if(cuts.length)c.fillStyle=cuts.some(([a,z])=>t>=a&&t<z)?'#777':ink;
+  if(data)for(let x=0;x<w;x++){const t=(x+.5)/w*waveDuration(),cut=cuts.some(([a,z])=>t>=a&&t<z);
+   // Baked arrangements can mute or replace music in kept bars; only omitted bars use studio peaks.
+   const rendered=edit?.rendered&&!cut&&peaks[i],p=rendered?rendered[Math.min(rendered.length-1,Math.floor(edit.toPlay(t)/edit.seconds*rendered.length))]:data[x];
+   if(cuts.length)c.fillStyle=cut?'#777':ink;
    if(p||!guide)c.fillRect(x,h/2-p*h/2,1,Math.max(1,p*h));}
  });
  lanes.forEach(l=>drawLane(l));drawCursor();
@@ -1390,7 +1392,7 @@ function openClips(l,editing){
  downloadSelection=l;
  const refs=catalog.references?.[song.id],base=catalog.songs.find(s=>s.id===song.id);
  const versions=new Map([[base.tracks.map(t=>t.sha256||t.file).join(':'),refs?.defaultLabel||'']]);
- for(const r of Object.values(refs?.alternatives||{}))versions.set(r.tracks.map(t=>t.sha256||t.file).join(':'),r.label);
+ for(const r of Object.values(refs?.alternatives||{}))versions.set(r.overdubClock||r.tracks.map(t=>t.sha256||t.file).join(':'),r.label);
  $('clipFile').replaceChildren(...l.clips.map(c=>{
   const label=versions.get(c.sourceVersion)??'Other source';
   return new Option(`#${c.number} · ${clock(c.sourcePosition)} · ${clock(c.frames/c.sampleRate)}${label?' · '+label:''}`,c.id);

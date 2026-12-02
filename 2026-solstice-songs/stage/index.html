@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f7f9f8">
+ <title>Solstice stage plot | Freight &amp; Salvage</title>
+ <link rel="icon" href="./mark.svg" type="image/svg+xml">
+ <link rel="stylesheet" href="./stage.css"><script defer src="./vendor/numbers.js"></script><script type="module" src="./stage.mjs"></script>
+</head>
+<body>
+ <header class="mast">
+  <div class="identity"><img src="./mark.svg" alt="" width="40" height="40"><div><h1>Solstice stage plot</h1><p>Freight &amp; Salvage <span>·</span> December 12, 2026</p></div></div>
+  <button class="modes" id="view" aria-label="3D view" aria-pressed="false" title="Switch between stage plan and 3D"><span class="thumb"></span><span><i data-icon="map"></i>Plan</span><span><i data-icon="box"></i>3D</span></button>
+  <div class="actions"><button class="icon" id="undo" title="Undo" aria-label="Undo"><i data-icon="undo-2"></i></button><button class="icon" id="redo" title="Redo" aria-label="Redo"><i data-icon="redo-2"></i></button><button class="icon" id="reset" title="Reset stage layout" aria-label="Reset stage layout"><i data-icon="rotate-ccw"></i></button><span class="divider"></span><button class="primary" id="share"><i data-icon="link-2"></i><span>Copy link</span></button></div>
+ </header>
+ <main class="work">
+  <section class="sheet" aria-label="Stage drawing">
+   <div class="sheet-head"><div><b id="sheetTitle">Stage plan</b><span class="dotsep">/</span><span>Audience view</span></div><button class="object-toggle" id="openObjects" aria-expanded="false" aria-controls="inspector"><i data-icon="layers"></i> Objects</button><span class="draft"><span></span>Working draft</span></div>
+   <div class="drawing"><svg id="plan" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="group" aria-label="Overhead stage plan, audience at the bottom"></svg><div id="world" hidden></div></div>
+   <div class="sheet-foot"><div class="legend"><span><i></i>Raised deck</span><span><i></i>Unmeasured apron</span></div>
+    <div class="view-tools"><button id="snap" class="icon" title="Snap positions to a quarter foot" aria-label="Snap to quarter foot" aria-pressed="true"><i data-icon="magnet"></i></button><span class="divider"></span><button id="minus" class="icon" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button><button id="plus" class="icon" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button><button class="icon" id="fit" aria-label="Fit stage" title="Fit stage"><i data-icon="scan"></i></button></div>
+   </div>
+  </section>
+  <aside id="inspector" aria-label="Stage objects">
+   <div class="side-head"><h2>Stage objects</h2><output id="count" aria-label="Visible object count"></output><button id="closeObjects" class="icon" aria-label="Close objects" title="Close"><i data-icon="x"></i></button></div>
+   <div class="side-scroll">
+    <section class="detail" aria-label="Selected object"><div class="object-title"><span id="selectedIcon"></span><strong id="selectedName"></strong><button id="duplicate" class="icon" aria-label="Duplicate selected object" title="Duplicate object"><i data-icon="copy-plus"></i></button><button id="remove" class="icon" aria-label="Remove duplicate" title="Remove duplicate" hidden><i data-icon="trash-2"></i></button></div>
+     <div class="fields" id="fields"></div>
+     <details class="notes"><summary>Setup notes</summary><p id="detailNote"></p></details>
+    </section>
+    <div id="inventory"></div>
+    <details class="venue"><summary>Input list · up to 15 channels</summary><table class="patch"><caption>Provisional patch</caption><tbody>
+     <tr><th>1</th><td>Keys · L/Mono</td></tr><tr><th>2–3</th><td>Two acoustic guitars</td></tr><tr><th>4</th><td>Bass · DI</td></tr><tr><th>5</th><td>Violin · clip-on mic</td></tr><tr><th>6–7</th><td>Lead and backing vocals</td></tr><tr><th>8–11</th><td>Drums · up to four inputs</td></tr><tr><th>12–15</th><td>Choir · two to four mics</td></tr>
+    </tbody></table><p>Monitor sends are separate. Wedge size and choir monitor placement are to be confirmed with the house.</p></details>
+    <details class="venue"><summary>Venue dimensions</summary><p>Raised deck: 30 ft across the back, 18 ft at the front, 12 ft deep. The front is assumed centered. The lower apron and its drop in 3D are schematic; its size, the monitors and the assembled risers still need measuring.</p><a href="https://thefreight.org/app/uploads/2017/12/FS-stage.png" rel="noopener" target="_blank">Freight stage drawing <i data-icon="external-link"></i></a></details>
+   </div>
+  </aside>
+ </main>
+ <output id="notice" role="status" aria-live="polite" hidden></output>
+ <dialog id="linkDialog"><form method="dialog"><strong>Layout link</strong><button value="close" class="icon" aria-label="Close"><i data-icon="x"></i></button></form><input readonly id="linkText" aria-label="Layout link"></dialog>
+ <noscript>This stage planner needs JavaScript.</noscript>
+</body></html>

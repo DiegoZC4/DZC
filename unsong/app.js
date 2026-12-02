@@ -2,11 +2,13 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const audio = $('audio');
-const storageKey = 'tachylexics-unsong-ten-v1';
+const lawful=document.documentElement.dataset.book==='lawful';
+const storageKey = lawful?'lawful-web-reader-v1':'tachylexics-unsong-ten-v1';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}'); } catch {}
 saved.weeks ||= {};
 let catalog, week, activeWord = null, wordNodes = new Map();
+let rolling;
 const packet = {referenceOccurrences:[]}, cueByWord = new Map(), mounting = new Map();
 let attached = true, programmaticUntil = 0, showRemaining = false, lastSave = 0;
 let readingBlock = null, scrollTimer, toastTimer, userScrollIntent = 0, mediaToken = 0, pendingTime = null;
@@ -58,7 +60,7 @@ function currentChapter(t) { if(!week) return null; return week.chapters.findLas
 function updateStats() {
   if(!week)return;
   const m=week.audio[codec];$('codec-detail').textContent=(codec==='opus'?'Compact Opus':'Original-quality MP3')+' · '+Math.round(m.bytes/1e6)+' MB';
-  $('download').href=m.path;$('download').download='Unsong.'+(codec==='opus'?'webm':'mp3');$('download').hidden=false;
+  $('download').href=m.path;$('download').download=week.label+'.'+(codec==='opus'?'webm':'mp3');$('download').hidden=false;
 }
 function setRate(value) { rate=Number(Math.max(.5,Math.min(3,value)).toFixed(2)); audio.playbackRate=rate; saved.rate=rate; const el=$('speed'); el.textContent=rate+'×';el.dataset.value=rate;el.setAttribute('aria-valuenow',rate);persist();updateStats(); }
 function setFont(value) { fontSize=Math.max(14,Math.min(28,Math.round(value))); saved.fontSize=fontSize; document.documentElement.style.setProperty('--reader-size',fontSize+'px'); $('font-size').textContent=fontSize;$('font-size').dataset.value=fontSize;$('font-size').setAttribute('aria-valuenow',fontSize);persist(); }
@@ -149,12 +151,27 @@ function renderContents() {
     b.onclick=()=>{$('schedule-dialog').close();goToPosition({time:c.start,block:c.id}).catch(displayError);};
     li.append(b);list.append(li);
   }
+  const marks=saved.importedPlaces||[];const target=$('places-list');target.replaceChildren();
+  $('saved-places').hidden=!marks.length;
+  for(const mark of marks){const li=document.createElement('li'),b=document.createElement('button'),time=document.createElement('small');
+    b.type='button';b.textContent=mark.label;time.textContent=duration(mark.time);b.append(time);
+    b.onclick=()=>{$('schedule-dialog').close();goToPosition({time:mark.time}).catch(displayError);};li.append(b);target.append(li);}
 }
+$('places-file').addEventListener('change',async e=>{try{
+  const file=e.target.files[0];if(!week||!file||file.size>2_000_000)throw Error('Choose a Readalong places file.');
+  const data=JSON.parse(await file.text()),book=lawful?'lawful':'unsong';
+  if(data.format!=='readalong-web-places-v1'||!Array.isArray(data.books?.[book]))throw Error('This file has no places for this book.');
+  const items=data.books[book];if(items.length>3000||items.some(x=>!x||typeof x.id!=='string'||x.id.length>180||
+    typeof x.label!=='string'||x.label.length>640||!Number.isFinite(x.time)||x.time<0||x.time>week.duration+.5))throw Error('Invalid place in file.');
+  const merged=new Map((saved.importedPlaces||[]).map(x=>[x.id,x]));for(const x of items)merged.set(x.id,{id:x.id,label:x.label,time:x.time});
+  saved.importedPlaces=[...merged.values()];persist();renderContents();toast(items.length+' places available in Contents.');
+}catch(err){toast(err.message);}finally{e.target.value='';}});
 async function loadCatalog() {
   $('search-open').disabled=true;
   catalog=await safeFetch('book.json');
-  if(catalog.edition!=='unsong-original-complete-v1')throw Error('Complete book manifest unavailable.');
-  week={id:'book',label:'Unsong',chapters:catalog.weeks.flatMap(s=>s.chapters),audio:catalog.audio,duration:catalog.duration};
+  if(catalog.edition!==(lawful?'lawful-complete-v1':'unsong-original-complete-v1'))throw Error('Complete book manifest unavailable.');
+  week={id:'book',label:catalog.title,chapters:catalog.weeks.flatMap(s=>s.chapters),audio:catalog.audio,duration:catalog.duration};
+  if(!week.audio[codec])codec='opus';
   const p=readLink()||initialPosition();
   const observer=new IntersectionObserver(entries=>{
     for(const e of entries)if(e.isIntersecting){observer.unobserve(e.target);mount(catalog.weeks.find(s=>s.region===e.target)).catch(displayError);}
@@ -165,6 +182,13 @@ async function loadCatalog() {
     s.region=el;$('reader').append(el);observer.observe(el);
   }
   renderContents();updateSearchScope();$('search-open').disabled=false;$('share').disabled=false;
+  try{
+    rolling=await window.BookWindow?.attach({root:document.documentElement,catalog,audio,position:bookTime,rate:()=>rate,tell:toast,
+      switchMedia:async(t,playing)=>{if(rolling?.enabled())codec='opus';else if(!lawful)codec=saved.codec==='mp3'?'mp3':'opus';
+        setAudio(t);if(playing)await audio.play().catch(displayPlaybackError);}
+    });
+  }catch(e){$('window-status').textContent='Offline storage unavailable: '+e.message;}
+  if(rolling?.enabled())codec='opus';
   setAudio(p.time||0);await goToPosition(p,true);
   $('status').textContent='';
 }
@@ -173,15 +197,19 @@ function setAudio(time=0) {
   pendingTime=Math.max(0,Math.min(Number(time)||0,media.duration));audio.pause();$('play').disabled=false;
   const once=()=>{audio.removeEventListener('loadedmetadata',once);if(token!==mediaToken)return;
     audio.currentTime=mediaTime(pendingTime??0);pendingTime=null;audio.playbackRate=rate;updatePlayback();};
-  audio.addEventListener('loadedmetadata',once);audio.src=resource(media.path);audio.playbackRate=rate;audio.load();
+  audio.addEventListener('loadedmetadata',once);
+  if(rolling?.enabled()){rolling.open(mediaTime(pendingTime));rolling.refresh();}
+  else{rolling?.close();audio.src=resource(media.path);audio.load();}
+  audio.playbackRate=rate;
   $('seek').max=media.duration;$('chapter-ticks').replaceChildren();
   for(const c of week.chapters.slice(1)){const tick=document.createElement('i');tick.style.left=100*c.start/media.duration+'%';$('chapter-ticks').append(tick);}
   updateStats();updatePlayback();
-  if('mediaSession'in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:'Unsong',artist:'Matt Arnold',album:'Scott Alexander'});
+  if('mediaSession'in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:week.label,artist:catalog.narrator||'Matt Arnold',album:catalog.authors||'Scott Alexander'});
 }
 function seek(value) {
   if(!week)return;const t=Math.max(0,Math.min(Number(value)||0,week.audio[codec].duration));
   if(audio.readyState>0){pendingTime=null;audio.currentTime=mediaTime(t);}else pendingTime=t;
+  rolling?.moved(mediaTime(t));
   mount(sliceAt(t)).catch(displayError);updatePlayback();savePosition();
 }
 async function togglePlay() { if(!week||$('play').disabled)return;if(audio.paused){try{await audio.play();}catch(e){displayPlaybackError(e);}}else audio.pause(); }
@@ -382,7 +410,7 @@ function searchTextSegments(block) {
   }
   return segments;
 }
-function updateSearchScope() { $('search-scope').textContent='All '+week.chapters.length+' chapters and interludes'; }
+function updateSearchScope() { $('search-scope').textContent='All '+week.chapters.length+(lawful?' episodes':' chapters and interludes'); }
 function cancelSearchWork() {
   clearTimeout(searchTimer);searchRun++;searchBuild?.controller.abort();searchBuild=null;
   $('search-results').setAttribute('aria-busy','false');
@@ -419,9 +447,15 @@ function getSearchIndex() {
   const readings=catalog.weeks,generation=searchGeneration;
   const job={controller:new AbortController()};searchBuild=job;
   job.promise=(async()=>{
+    if(lawful&&navigator.onLine){
+      const groups=await safeFetch('search.json',{signal:job.controller.signal});
+      if(groups.length!==readings.length)throw Error('Search index is from a different edition.');
+      return groups.flatMap((g,i)=>{const s=readings[i],c=s.chapters[0];
+        return g.map(([blockId,text],order)=>({kind:'text',weekId:s.id,chapter:c.label,sectionId:c.id,blockId,text,folded:searchFold(text),order}));});
+    }
     for(const reading of readings){
       if(!searchIndexes.has(reading.id)){
-        const data=await readPacket(reading);
+        let data;try{data=await readPacket(reading);}catch(e){if(!navigator.onLine){$('search-scope').textContent='Offline · saved text only';continue;}throw e;}
         if(job.controller.signal.aborted||generation!==searchGeneration)throw new DOMException('Search cancelled','AbortError');
         searchIndexes.set(reading.id,indexSearchPacket(reading,data));
         // Yield between packets so typing/closing stays responsive on phones.
@@ -429,7 +463,7 @@ function getSearchIndex() {
       }
       if(job.controller.signal.aborted||generation!==searchGeneration)throw new DOMException('Search cancelled','AbortError');
     }
-    return readings.flatMap(reading=>searchIndexes.get(reading.id));
+    return readings.flatMap(reading=>searchIndexes.get(reading.id)||[]);
   })().finally(()=>{if(searchBuild===job)searchBuild=null;});
   return job.promise;
 }
@@ -550,7 +584,7 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelect
 for(const name of ['schedule','settings','subscribe'])$(name+'-open').addEventListener('click',()=>{$(name+'-dialog').showModal();if(name==='settings')syncPill('codec-pill',codec,'codec');});
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
-function chooseCodec(value){if(codec===value||!week)return;const time=bookTime(),playing=!audio.paused;codec=value;saved.codec=codec;persist();syncPill('codec-pill',codec,'codec');setAudio(time);if(playing)audio.play().catch(displayPlaybackError);}
+function chooseCodec(value){if(codec===value||!week||!week.audio[value])return;if(rolling?.enabled()){toast('Offline listening uses compact Opus.');return;}const time=bookTime(),playing=!audio.paused;codec=value;saved.codec=codec;persist();syncPill('codec-pill',codec,'codec');setAudio(time);if(playing)audio.play().catch(displayPlaybackError);}
 $('codec-pill').addEventListener('click',()=>chooseCodec(codec==='opus'?'mp3':'opus'));
 $('codec-pill').addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();chooseCodec(e.key==='ArrowLeft'?'opus':'mp3');}});
 $('follow').addEventListener('click',()=>{follow=!follow;saved.follow=follow;persist();$('follow').textContent=follow?'On':'Off';$('follow').setAttribute('aria-pressed',String(follow));attached=follow;returnControl();});

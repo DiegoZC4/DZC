@@ -20,7 +20,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=book-1">
+  <link rel="stylesheet" href="styles.css?v=rolling-1">
   <link rel="stylesheet" href="player.css?v=20261008-search">
   <link rel="alternate" type="application/rss+xml" title="UNSONG assignments · MP3" href="feed.xml">
   <link rel="alternate" type="application/rss+xml" title="UNSONG assignments · Opus" href="feed-opus.xml">
@@ -101,6 +101,7 @@
   </dialog>
   <dialog id="schedule-dialog" aria-labelledby="contents-heading">
     <div class="dialog-heading"><h2 id="contents-heading">Contents</h2><button type="button" data-close aria-label="Close contents">Close</button></div>
+    <details id="saved-places" hidden><summary>My saved places</summary><ol id="places-list" class="book-contents"></ol></details>
     <ol id="chapter-list" class="book-contents"></ol>
   </dialog>
   <dialog id="settings-dialog"><div class="dialog-heading"><h2>Reader</h2><button type="button" data-close>Close</button></div>
@@ -109,6 +110,13 @@
     <div class="setting"><span>Follow narration</span><button id="follow" type="button" aria-pressed="true">On</button></div>
     <div class="setting"><span>Audio format</span><div id="codec-pill" class="pill" role="group" aria-label="Audio format"><span class="thumb" aria-hidden="true"></span><button type="button" data-codec="opus" aria-pressed="true">Opus</button><button type="button" data-codec="mp3" aria-pressed="false">MP3</button></div></div>
     <p id="codec-detail" class="muted small"></p><a id="download" download>Download audiobook</a>
+    <section class="offline-settings" aria-label="Offline listening">
+      <div class="setting"><span>Offline listening</span><button id="window-enable" type="button" aria-pressed="false">Keep my place offline</button></div>
+      <p id="window-status" class="muted small" role="status">Streaming only</p>
+      <p class="muted small">45 min ahead · 15 min behind, at your playback speed.</p>
+      <button id="window-trip" type="button" hidden>Save next 3 hours</button>
+    </section>
+    <details><summary>Import Readalong bookmarks</summary><input id="places-file" type="file" accept=".json,application/json" aria-label="Import private saved places"><p class="muted small">Stays on this device. Existing places are kept.</p></details>
     <p class="muted small">Drag numbers up/down, or focus them and use arrow keys. Click a timed word to seek. Space plays/pauses; ←/→ skip 15 seconds.</p>
   </dialog>
   <dialog id="subscribe-dialog" aria-labelledby="subscribe-title">
@@ -126,6 +134,7 @@
     </nav>
   </dialog>
   <div id="toast" role="status" hidden></div>
-  <script src="app.js?v=book-1" defer></script>
+  <script src="/book-player/rolling-1.js" defer></script>
+  <script src="/unsong/app.js?v=rolling-1" defer></script>
 </body>
 </html>

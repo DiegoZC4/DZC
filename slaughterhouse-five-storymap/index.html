@@ -1066,7 +1066,7 @@ const EditionLibrary = (() => {
       if(!edition?.unsectioned&&r.c!==c)return;
       const range=edition&&!edition.isExact?locatePassage({event:key,ref:index}).range:r;
       if(range?.c===c)refs.push({kind:'event',start:range.start,end:range.end,
-        href:'#'+new URLSearchParams({event:key,ref:index}),label:'Character map · '+title});
+        href:'#'+new URLSearchParams({event:key,ref:index}),label:'Character map · '+title,citation:editionRef(c,range.p)});
     }
     for(const [key,event] of Object.entries(map.events)){
       event.refs.forEach((r,i)=>addEvent(key,event.title,r,i+1));
@@ -1086,7 +1086,8 @@ const EditionLibrary = (() => {
     const link=make('a',text);
     link.href=r.href;link.dataset.explore=r.kind;link.dataset.at=at;
     link.dataset.returnLabel='Back to passage';
-    if(text!==r.label)link.setAttribute('aria-label',r.label);
+    if(r.citation)link.setAttribute('aria-label',r.label+' · '+r.citation);
+    else if(text!==r.label)link.setAttribute('aria-label',r.label);
     return link;
   }
   function linkedHit(){
@@ -1245,7 +1246,7 @@ const EditionLibrary = (() => {
       prose.append(button('Load your EPUB to read this passage',library.manage,'textbtn'));
       const links=make('div',undefined,'paragraph-links');
       for(const r of referencesFor(s.c)){
-        if(r.start>=s.start&&r.start<s.end)links.append(exploreLink(r));
+        if(r.start>=s.start&&r.start<s.end)links.append(exploreLink(r,r.citation?r.label+' · '+r.citation:r.label));
       }
       if(links.childElementCount)prose.append(links);
     }else{

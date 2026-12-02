@@ -44,11 +44,17 @@ button.textbtn,.jump{color:var(--teal);font-weight:600;background:transparent;bo
 .occurrence-link:focus-visible {outline:2px solid var(--teal);outline-offset:2px}
 #source-links,#wp-links {margin:.6rem 0 .9rem}
 .reader-return {position:sticky;top:.4rem;z-index:2;width:fit-content;max-width:100%;margin-bottom:.65rem}
-#reader-back {max-width:100%;border-color:var(--teal);background:var(--sheet);color:var(--teal);font-weight:600;box-shadow:0 1px 4px #0002}
+[data-history-back] {max-width:100%;border-color:var(--teal);background:var(--sheet);color:var(--teal);font-weight:600;box-shadow:0 1px 4px #0002}
+.paragraph-links {display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.25rem;margin:.2rem 0 .85rem}
+.paragraph-links a {display:inline-flex;align-items:center;min-height:28px;font:600 .875rem/1.4 var(--sans)}
+a[data-explore] {color:var(--teal);text-decoration-thickness:1px;text-underline-offset:.16em}
+p a[data-explore]:hover {text-decoration-thickness:2px}
+a[data-explore]:focus-visible {outline:2px solid var(--teal);outline-offset:2px}
+#hits li.linked-hit {border-inline-start:3px solid var(--teal);padding-inline:.7rem;background:color-mix(in srgb,var(--teal) 8%,transparent);scroll-margin-block:3.5rem}
 .passage-target {background:#f7dfa9;color:var(--ink);border-bottom:2px solid #af742e;scroll-margin-block:4rem}
 .passage-target:focus {outline:0}
 #reading {scroll-margin-top:3.5rem}
-@media(pointer:coarse){.passage-links a,#reader-back {min-height:44px}}
+@media(pointer:coarse){.passage-links a,.paragraph-links a,.reader-return button,#wp-card [data-history-back] {min-height:44px}}
 @media(prefers-color-scheme:dark){.passage-target {color:#fff2d3;background:#66522c;border-bottom-color:#e5bd69}}
 
 .wp-public,.wp-private-map,#wp-card {
@@ -109,6 +115,11 @@ button.textbtn,.jump{color:var(--teal);font-weight:600;background:transparent;bo
 .wp-thread {fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .wp-thread.wp-main {stroke-width:3}
 .wp-knot circle.wp-pin {fill:var(--wp-ink);stroke:var(--wp-paper);stroke-width:1.3}
+.wp-halo {display:none;pointer-events:none;fill:none;stroke:var(--wp-accent);stroke-width:2.5}
+.wp-knot[aria-current=location] {opacity:1}
+.wp-knot[aria-current=location] .wp-halo {display:block}
+#wp-origin[data-current] {outline:2px solid var(--wp-accent);outline-offset:2px}
+.wp-key button[data-history-back] {margin-left:0;font-weight:600;color:var(--wp-accent)}
 .wp-knot,.wp-label-hit {cursor:pointer}
 .wp-knot:focus-visible,.wp-tip:focus-visible {outline:none}
 .wp-knot:is(:focus-visible,:hover) circle.wp-pin {stroke:var(--wp-ink);fill:var(--wp-paper);stroke-width:2}
@@ -175,13 +186,13 @@ button.textbtn,.jump{color:var(--teal);font-weight:600;background:transparent;bo
 <a data-view="lives" href="#characters" aria-current="page">Character map</a>
 <a data-view="time" href="#chronology">Chronological reader</a>
 <a data-view="words" href="#so-it-goes">So it goes</a></nav><button type="button" id="manage-epub">Load EPUB</button></div>
-<section id="words" class="view" hidden><h2>“So it goes”</h2><p class="deck">Follow the refrain across all ten chapters, or search your copy for another phrase.</p>
+<section id="words" class="view" hidden><div class="reader-return" hidden><button type="button" data-history-back></button></div><h2>“So it goes”</h2><p class="deck">Follow the refrain across all ten chapters, or search your copy for another phrase.</p>
 <p class="edition-prompt" id="words-prompt" hidden><button type="button" class="textbtn" data-load-edition>Load your EPUB</button> to read the words before each occurrence and search the book.</p>
 <form id="search"><label>Word or phrase<input id="phrase" value="so it goes" maxlength="160" type="search" required></label><button class="action">Find</button></form>
 <div id="dispersion"></div><div class="tools"><label>Preceding context<select id="context"><option value="20">20 words</option><option value="55" selected>55 words</option><option value="110">110 words</option></select></label>
 <label id="tag-field">Lens<select id="tag"><option value="">All uses</option><option>Animals and insects</option><option>Figurative uses</option></select></label></div>
 <p class="status" id="hit-summary" aria-live="polite"></p><ol id="hits"></ol><button id="more" hidden>Show more occurrences</button></section>
-<section id="time" class="view" hidden><div class="reader-return" hidden><button type="button" id="reader-back"></button></div><h2>Chronological reader</h2><p class="deck">Read the English passages in story time, or switch to the published sequence at the same passage.</p>
+<section id="time" class="view" hidden><div class="reader-return" hidden><button type="button" id="reader-back" data-history-back></button></div><h2>Chronological reader</h2><p class="deck">Read the English passages in story time, or switch to the published sequence at the same passage.</p>
 <div class="tools"><label>Passage order<button type="button" id="order" class="switch" aria-label="Use chronological order" aria-pressed="true"><span>Story time</span><span>Book order</span></button></label>
 <label id="lane-field">Time track<select id="lane"><option value="">All tracks</option><option value="E">Time on Earth</option><option value="T">Time on Tralfamadore</option><option value="U">Unplaced and embedded</option></select></label></div>
 <details id="method"><summary>How the ordering works</summary><p>Each passage keeps its original words and a chapter reference. On Earth, dated scenes follow the calendar. Broad or overlapping windows use an approximate placement. Retellings in the same window keep their book order. A passage follows its main scene, so a brief memory or quotation can still appear inside it.</p><p>Where the story has its own clock, passages can follow a relative sequence. Reflections, imagined stories and passages without a reliable date have a separate place. Book order puts everything back together, including the title page.</p></details>
@@ -202,6 +213,7 @@ button.textbtn,.jump{color:var(--teal);font-weight:600;background:transparent;bo
   <footer class="wp-key">
     <span><i class="wp-dot"></i> Event</span><span><i class="wp-ring"></i> Last appearance</span><span><i class="wp-cross">×</i> Reported death</span><span><i class="wp-diamond"></i> Predicted death</span><span><i class="wp-hatch"></i> Dresden raid</span>
     <button type="button" id="wp-origin">About the sketch</button>
+    <button type="button" data-history-back hidden></button>
     <small class="wp-rotate">Rotate for a wider map.</small>
   </footer>
 </div>
@@ -211,6 +223,7 @@ button.textbtn,.jump{color:var(--teal);font-weight:600;background:transparent;bo
   <div id="wp-reference"></div>
   <blockquote id="wp-quote"></blockquote>
   <div id="wp-links" class="passage-links"></div>
+  <button type="button" data-history-back hidden></button>
   <p id="wp-detail"></p>
   <div id="wp-attach" hidden><button class="textbtn" id="wp-open-edition" type="button">Read from my EPUB</button><small id="wp-book-status" role="status"></small></div>
 </dialog>
@@ -260,6 +273,19 @@ button.textbtn,.jump{color:var(--teal);font-weight:600;background:transparent;bo
     const tooltip=asText('div','');tooltip.className='wp-tooltip';tooltip.hidden=true;plot.append(tooltip);
     const measure=document.createElement('canvas').getContext('2d');
     let selected='', currentRefs=[], currentRef, currentNote='', tracedSize='', currentEvent;
+    let marker=null;
+    function markCitation(next){
+      marker=next;
+      $('wp-origin').toggleAttribute('data-current',marker?.key==='sketch');
+      const knots=[...svg.querySelectorAll('.wp-knot')];
+      const candidates=knots.filter(k=>k.dataset.event===marker?.key);
+      const score=k=>k.dataset.cast.split('|').filter(name=>marker.people.includes(name)).length;
+      const best=candidates.length?Math.max(...candidates.map(score)):0;
+      for(const k of knots){
+        if(candidates.includes(k)&&score(k)===best)k.setAttribute('aria-current','location');
+        else k.removeAttribute('aria-current');
+      }
+    }
 
     function emphasize(name) {
       for(const el of svg.querySelectorAll('[data-thread]')) el.classList.toggle('wp-dim',!!name&&el.dataset.thread!==name);
@@ -287,6 +313,7 @@ button.textbtn,.jump{color:var(--teal);font-weight:600;background:transparent;bo
     }
     function renderQuote() {
       const r=currentRef;
+      markCitation({key:currentEvent.key,people:r.people||[]});
       const full=localParagraph(r.c,r.p,r.anchor);
       $('wp-quote').textContent=full||((r.before?'… ':'')+r.anchor+(r.after?' …':''));
       $('wp-detail').textContent=currentNote||[...new Set(r.notes)].join(' ');
@@ -443,6 +470,7 @@ button.textbtn,.jump{color:var(--teal);font-weight:600;background:transparent;bo
             if(j)g.dataset.person=n.names[0];
             svgEl(g,'title',{},g.getAttribute('aria-label'));
             svgEl(taps,'circle',{class:'wp-hit',cx:at.x,cy:at.y,r:compact?8:11,'data-event':key,'data-cast':n.names.join('|'),'data-person':j?n.names[0]:'','aria-label':g.getAttribute('aria-label')});
+            svgEl(g,'circle',{class:'wp-halo',cx:at.x,cy:at.y,r:compact?6:8,'aria-hidden':'true'});
             svgEl(g,'circle',{class:'wp-pin',cx:at.x,cy:at.y,r:n.names.length>1?(compact?3.25:4):2.6});
             reserve(at.x,at.y,4);
             if(!j&&e.label)proposals.push({at,text:e.label,cast:n.names.join('|'),priority:key==='raid'?0:earth?1:4,key});
@@ -471,7 +499,7 @@ button.textbtn,.jump{color:var(--teal);font-weight:600;background:transparent;bo
         svgEl(group,'rect',{class:'wp-hit',x:lx-2,y:ly-size-1,width:width+4,height:size+4});
         const el=label(group,p.text,lx,ly,attrs);el.style.fontSize=size+'px';
       }
-      emphasize(selected);
+      emphasize(selected);markCitation(marker);
     }
     function target(evt){return evt.target.closest('[data-event]');}
     function activate(evt){
@@ -495,11 +523,13 @@ button.textbtn,.jump{color:var(--teal);font-weight:600;background:transparent;bo
     new ResizeObserver(redraw).observe(plot);redraw();
     return {
       refresh(){if(card.open&&currentRef)renderQuote();},
-      snapshot(){return {selected,event:card.open?{...currentEvent,index:currentRefs.indexOf(currentRef),scroll:card.scrollTop}:null};},
+      clearMarker(){markCitation(null);},
+      snapshot(){return {selected,marker,event:card.open?{...currentEvent,index:currentRefs.indexOf(currentRef),scroll:card.scrollTop}:null};},
       restore(state){
         selectPerson(people.includes(state.selected)?state.selected:'');
         const e=state.event;
         if(e){openEvent(e.key,e.person,e.group,e.kind,e.index);card.scrollTop=e.scroll;}
+        else markCitation(state.marker||null);
       },
       openEvent,
     };
@@ -870,8 +900,11 @@ const EditionLibrary = (() => {
   const map = JSON.parse($('wp-data').textContent);
   let chapters, english, offsets, edition=null, library=null, wallpaper=null, pendingHit=null;
   let refrainResults=null, activeLocator=null, linkedPassage=null, awaitingEdition=null;
+  const chapterReferences=new Map();
+  let concordanceTarget=null;
   function setText(rows) {
     refrainResults=null;
+    chapterReferences.clear();
     chapters=rows;
     english=(rows||[]).map(ch=>ch.join('\n\n'));
     offsets=(rows||[]).map(ch=>{
@@ -937,13 +970,8 @@ const EditionLibrary = (() => {
     $('source-body').replaceChildren();
     for(let n=Math.max(1,p-1);n<=Math.min(chapters[c].length,p+1);n++) {
       const raw=chapters[c][n-1];
-      const node=make('p',undefined,n===p?'primary-par':'context-par');
       const start=offsets[c][n-1];
-      if(highlight && highlight.end>start && highlight.start<start+raw.length) {
-        const a=Math.max(0,highlight.start-start), b=Math.min(raw.length,highlight.end-start);
-        node.append(raw.slice(0,a),make('mark',raw.slice(a,b)),raw.slice(b));
-      } else node.textContent=raw;
-      $('source-body').append(node);
+      appendProse($('source-body'),c,raw,start,highlight,n===p?'primary-par':'context-par');
     }
     $('before').disabled=p<=1; $('after').disabled=p>=chapters[c].length;
     linkPassage($('source-links'),locator||{chapter:c,paragraph:p},highlight?'Back to match '+highlight.id:'Back to paragraph '+p);
@@ -958,6 +986,7 @@ const EditionLibrary = (() => {
   function catalogID(hit) {
     if(!edition||edition.isExact)return hit.id;
     const [before,after]=StoryMapEpub.refrainKey(english[hit.c],hit.start,hit.end,book.window);
+    hit.context=before+'-'+after;
     let best=0,id=null;
     for(const r of catalog){
       if(!edition.unsectioned&&r.c!==hit.c)continue;
@@ -1030,6 +1059,41 @@ const EditionLibrary = (() => {
     }
     return {scene:range?sceneAt(range,edition?.spans||book.scenes):canonicalScene,range};
   }
+  function referencesFor(c){
+    if(chapterReferences.has(c))return chapterReferences.get(c);
+    const refs=[];
+    function addEvent(key,title,r,index){
+      if(!edition?.unsectioned&&r.c!==c)return;
+      const range=edition&&!edition.isExact?locatePassage({event:key,ref:index}).range:r;
+      if(range?.c===c)refs.push({kind:'event',start:range.start,end:range.end,
+        href:'#'+new URLSearchParams({event:key,ref:index}),label:'Character map · '+title});
+    }
+    for(const [key,event] of Object.entries(map.events)){
+      event.refs.forEach((r,i)=>addEvent(key,event.title,r,i+1));
+    }
+    addEvent('sketch','The wallpaper sketch',map.sketch,1);
+    for(const hit of findHits('so it goes')){
+      if(hit.c!==c)continue;
+      const locator=hit.refID?{refrain:hit.refID}:{occurrence:hit.id,context:hit.context};
+      refs.push({kind:'refrain',start:hit.start,end:hit.end,href:readerURL('so-it-goes',locator),
+        label:'“So it goes” · Match '+hit.id});
+    }
+    refs.sort((a,b)=>a.start-b.start);
+    chapterReferences.set(c,refs);
+    return refs;
+  }
+  function exploreLink(r,text=r.label,at=r.start){
+    const link=make('a',text);
+    link.href=r.href;link.dataset.explore=r.kind;link.dataset.at=at;
+    link.dataset.returnLabel='Back to passage';
+    if(text!==r.label)link.setAttribute('aria-label',r.label);
+    return link;
+  }
+  function linkedHit(){
+    if(!concordanceTarget||normalized(phrase)!=='so it goes')return null;
+    if(concordanceTarget.refrain)return occurrences.find(h=>h.refID===Number(concordanceTarget.refrain));
+    return occurrences.find(h=>h.id===Number(concordanceTarget.occurrence)&&h.context&&h.context===concordanceTarget.context);
+  }
   function drawBars() {
     const area=$('dispersion');area.replaceChildren();
     if(edition?.unsectioned||(!chapters&&normalized(phrase)!=='so it goes'))return;
@@ -1067,10 +1131,12 @@ const EditionLibrary = (() => {
       $('more').hidden=true;return;
     }
     const displayed=isRefrain?matches:matches.slice(0,shown);
+    const target=linkedHit();
     for(const hit of displayed) {
       const item=make('li'), head=make('div',undefined,'hit-head');
       item.dataset.hit=hit.id;
       if(hit.refID)item.dataset.refrain=hit.refID;
+      if(hit===target){item.className='linked-hit';item.tabIndex=-1;item.setAttribute('aria-current','location');}
       head.append(make('span','№ '+hit.id+' · '+editionRef(hit.c,hit.p),'ref'),
         button('Read in context ↗',()=>{
           if(chapters)displaySource(hit.c,hit.p,'Occurrence '+hit.id,hit,hitLocator(hit));
@@ -1093,8 +1159,9 @@ const EditionLibrary = (() => {
     }
     $('more').hidden=displayed.length===matches.length;
     if(!matches.length) list.append(make('li','No occurrences in this selection.','small'));
+    if(concordanceTarget&&!target)$('hit-summary').textContent+=chapters?' The linked occurrence could not be located in this edition.':' Load the EPUB used for this link to locate that occurrence.';
   }
-  $('search').onsubmit=e=>{e.preventDefault();const s=$('phrase').value.trim();if(!s)return;phrase=s;shown=30;chapter=0;$('tag').value='';collect();drawWords();};
+  $('search').onsubmit=e=>{e.preventDefault();const s=$('phrase').value.trim();if(!s)return;concordanceTarget=null;phrase=s;shown=30;chapter=0;$('tag').value='';collect();drawWords();};
   $('context').onchange=drawWords;
   $('tag').onchange=()=>{shown=30;drawWords();};
   $('more').onclick=()=>{shown+=30;drawWords();};
@@ -1109,17 +1176,38 @@ const EditionLibrary = (() => {
     $('order').setAttribute('aria-pressed',String(chronological));
     drawPassage();
   }
-  function appendProse(prose,text,start,range){
+  function appendRefrains(parent,text,start,refrains){
+    let offset=0;
+    for(const r of refrains){
+      const a=Math.max(0,r.start-start), b=Math.min(text.length,r.end-start);
+      if(b<=a)continue;
+      parent.append(text.slice(offset,a),exploreLink(r,text.slice(a,b),start+a));
+      offset=b;
+    }
+    parent.append(text.slice(offset));
+  }
+  function appendProse(prose,c,text,start,range,paragraphClass){
+    const refs=referencesFor(c).filter(r=>r.start<start+text.length&&r.end>start);
     for(const part of text.split('\n\n')){
       const end=start+part.length;
       if(part){
-        const p=make('p');
+        const p=make('p',undefined,paragraphClass);
+        const nearby=refs.filter(r=>r.start<end&&r.end>start);
+        const refrains=nearby.filter(r=>r.kind==='refrain');
         if(range&&range.start<end&&range.end>start){
           const a=Math.max(0,range.start-start), b=Math.min(part.length,range.end-start);
-          const mark=make('mark',part.slice(a,b),'passage-target');mark.tabIndex=-1;
-          p.append(part.slice(0,a),mark,part.slice(b));
-        }else p.textContent=part;
+          const mark=make('mark',undefined,'passage-target');mark.tabIndex=-1;
+          appendRefrains(p,part.slice(0,a),start,refrains);
+          appendRefrains(mark,part.slice(a,b),start+a,refrains);p.append(mark);
+          appendRefrains(p,part.slice(b),start+b,refrains);
+        }else appendRefrains(p,part,start,refrains);
         prose.append(p);
+        const events=nearby.filter(r=>r.kind==='event'&&r.start>=start);
+        if(events.length){
+          const links=make('div',undefined,'paragraph-links');
+          for(const r of events)links.append(exploreLink(r));
+          prose.append(links);
+        }
       }
       start=end+2;
     }
@@ -1137,7 +1225,7 @@ const EditionLibrary = (() => {
       if(!chapters)prose.append(button('Load your EPUB to read this passage',library.manage,'textbtn'));
       else if(!chronological&&target){
         reader.append(make('h3',editionRef(target.c,target.p)));
-        appendProse(prose,english[target.c],0,target);
+        appendProse(prose,target.c,english[target.c],0,target);
       }else if(target){
         prose.append(make('p','This passage has no confirmed place in story time for this edition. '),
           button('Read in book order',()=>$('order').click(),'textbtn'));
@@ -1152,9 +1240,14 @@ const EditionLibrary = (() => {
     const prose=make('div',undefined,'prose');
     if(span){
       if(linkedPassage&&!linkedPassage.range)reader.append(make('p','The cited words could not be located in your copy. Showing the indexed scene.','small'));
-      appendProse(prose,english[s.c].slice(span.start,span.end),span.start,linkedPassage?.range);
+      appendProse(prose,s.c,english[s.c].slice(span.start,span.end),span.start,linkedPassage?.range);
     }else if(!edition){
       prose.append(button('Load your EPUB to read this passage',library.manage,'textbtn'));
+      const links=make('div',undefined,'paragraph-links');
+      for(const r of referencesFor(s.c)){
+        if(r.start>=s.start&&r.start<s.end)links.append(exploreLink(r));
+      }
+      if(links.childElementCount)prose.append(links);
     }else{
       prose.append(make('p','This passage could not be aligned in your edition.','small'));
     }
@@ -1188,8 +1281,11 @@ const EditionLibrary = (() => {
   }
   function show() {
     const back=history.state?.returnLabel;
-    $('reader-back').parentElement.hidden=view!=='time'||!back;
-    if(back)$('reader-back').textContent=back;
+    for(const b of document.querySelectorAll('[data-history-back]')){
+      const container=b.closest('.reader-return')||b;
+      container.hidden=!back;
+      if(back)b.textContent=back;
+    }
     document.body.classList.toggle('wp-private-map',view==='lives');
     for(const tab of $('views').querySelectorAll('[data-view]')) {
       if(tab.dataset.view===view)tab.setAttribute('aria-current','page');
@@ -1211,6 +1307,7 @@ const EditionLibrary = (() => {
       if(activeLocator){linkedPassage=locatePassage(activeLocator);sceneID=linkedPassage.scene;}
       wallpaper?.refresh();show();
       if(activeLocator)positionReader();
+      if(view==='words'&&concordanceTarget)positionHit();
       if(edition&&pendingHit!==null){
         const hit=view==='words'&&occurrences.find(h=>h.refID===pendingHit);
         if(hit)displaySource(hit.c,hit.p,'Occurrence '+hit.id,hit,hitLocator(hit));
@@ -1233,38 +1330,55 @@ const EditionLibrary = (() => {
       el.focus({preventScroll:true});el.scrollIntoView({block:mark?'center':'start'});
     });
   }
+  function positionHit(){
+    cancelAnimationFrame(positionFrame);
+    positionFrame=requestAnimationFrame(()=>{
+      const row=$('hits').querySelector('.linked-hit');
+      const el=row||$('hit-summary');el.tabIndex=-1;
+      el.focus({preventScroll:true});el.scrollIntoView({block:row?'center':'start'});
+    });
+  }
   function snapshot(link){
     const place={view,sceneID,chronological,lane:$('lane').value,y:scrollY};
     if(view==='lives')place.map=wallpaper.snapshot();
-    if(view==='words'){
-      place.words={phrase,draft:$('phrase').value,chapter,shown,context:$('context').value,tag:$('tag').value};
+    if(view==='words'||link?.dataset.explore){
+      place.words={phrase,draft:$('phrase').value,chapter,shown,context:$('context').value,tag:$('tag').value,
+        target:concordanceTarget};
       if($('source').open)place.source={...source,scroll:$('source').scrollTop};
     }
     if(link?.dataset.order){
       const row=link.closest('[data-hit]');
       place.focus={box:row?'hits':link.parentElement.id,hit:row?.dataset.hit,refrain:row?.dataset.refrain,
         inline:link.classList.contains('occurrence-link'),order:link.dataset.order,top:link.getBoundingClientRect().top};
+    }else if(link?.dataset.explore){
+      place.focus={box:link.closest('#source-body')?'source-body':'reading',
+        href:link.hash,at:link.dataset.at,top:link.getBoundingClientRect().top};
     }
     return place;
   }
   function restorePosition(place){
     const f=place.focus;
     let button;
-    if(f){
+    if(f?.href){
+      const links=[...$(f.box).querySelectorAll('a[data-explore]')].filter(el=>el.hash===f.href);
+      button=links.find(el=>el.dataset.at===f.at)||links[0];
+    }else if(f){
       const box=f.box==='hits'?[...$('hits').children].find(row=>f.refrain?row.dataset.refrain===f.refrain:row.dataset.hit===f.hit):$(f.box);
       button=box?.querySelector(f.inline?'a.occurrence-link':'a[data-order="'+f.order+'"]:not(.occurrence-link)');
-      button?.focus({preventScroll:true});
     }
+    button?.focus({preventScroll:true});
     if(place.source&&$('source').open)$('source').scrollTop=place.source.scroll;
-    const y=f?.box==='hits'&&button?scrollY+button.getBoundingClientRect().top-f.top:place.y;
+    const anchored=button&&(f.box==='hits'||f.box==='reading');
+    const y=anchored?scrollY+button.getBoundingClientRect().top-Math.min(f.top,innerHeight-32):place.y;
     window.scrollTo(0,y);
+    if(button&&f.box==='source-body'&&$('source').open)$('source').scrollTop+=button.getBoundingClientRect().top-f.top;
   }
   function followRoute(place=history.state?.place){
     cancelAnimationFrame(positionFrame);
-    awaitingEdition=null;activeLocator=null;linkedPassage=null;
+    awaitingEdition=null;activeLocator=null;linkedPassage=null;concordanceTarget=null;
     appliedURL=location.href;
     const [name,search]=location.hash.slice(1).split('?'), params=new URLSearchParams(search);
-    const event=new URLSearchParams(name).get('event');
+    const eventParams=new URLSearchParams(name), event=eventParams.get('event');
     const isEvent=event==='sketch'||Object.hasOwn(map.events,event);
     view=isEvent?'lives':Object.hasOwn(routes,name)?routes[name]:place?.view||initialView;
     if($('wp-card').open)$('wp-card').close();
@@ -1290,10 +1404,18 @@ const EditionLibrary = (() => {
         if(!place)$('lane').value='';
       }
     }
+    if(view==='words'){
+      if(place?.words)concordanceTarget=place.words.target||null;
+      else if(params.has('refrain')||params.has('occurrence')){
+        concordanceTarget=Object.fromEntries(params);
+        phrase='so it goes';$('phrase').value=phrase;chapter=0;shown=30;$('tag').value='';
+      }
+    }
     show();remember();
     if(view==='lives'){
       if(place?.map)wallpaper.restore(place.map);
-      else if(isEvent)wallpaper.openEvent(event);
+      else if(isEvent)wallpaper.openEvent(event,'',[],'',Number(eventParams.get('ref')||1)-1);
+      else wallpaper.clearMarker();
     }
     if(view==='words'&&place?.source&&chapters){
       const s=place.source;
@@ -1306,18 +1428,19 @@ const EditionLibrary = (() => {
       restorePosition(place);
       positionFrame=requestAnimationFrame(()=>restorePosition(place));
     }else if(activeLocator)positionReader();
+    else if(concordanceTarget)positionHit();
     else window.scrollTo(0,0);
   }
   document.addEventListener('click',e=>{
-    const link=e.target.closest('a[data-view],a[data-order]');
+    const link=e.target.closest('a[data-view],a[data-order],a[data-explore]');
     if(!link||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
     e.preventDefault();
-    if(link.hash===location.hash)return;
+    if(link.hash===location.hash&&!link.closest('#source-body'))return;
     history.replaceState({...history.state,place:snapshot(link)},'');
-    history.pushState(link.dataset.order?{returnLabel:link.dataset.returnLabel}:null,'',link.hash);
+    history.pushState(link.dataset.returnLabel?{returnLabel:link.dataset.returnLabel}:null,'',link.hash);
     followRoute();
   });
-  $('reader-back').onclick=()=>history.back();
+  for(const b of document.querySelectorAll('[data-history-back]'))b.onclick=()=>history.back();
   window.addEventListener('popstate',()=>followRoute());
   window.addEventListener('hashchange',()=>{if(appliedURL!==location.href)followRoute();});
   followRoute();library?.restore().finally(()=>{hydrating=false;awaitingEdition=null;});

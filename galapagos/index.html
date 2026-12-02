@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en" data-book="galapagos">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f7f5ef">
+  <script>
+    // Apply a saved override before the stylesheet paints; otherwise follow the device.
+    (() => {
+      let theme;
+      try { theme = JSON.parse(localStorage.getItem('galapagos-web-reader-v1') || '{}').theme; } catch {}
+      const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.querySelector('meta[name="theme-color"]').content = dark ? '#181c1b' : '#f7f5ef';
+    })();
+  </script>
+  <title>Galápagos · Audiobook</title>
+  <link rel="stylesheet" href="/unsong/styles.css?v=rolling-1">
+  <link rel="stylesheet" href="/unsong/player.css?v=20261008-search">
+</head>
+<body>
+  <a href="#reader" class="skip-link">Skip to reading</a>
+  <header class="topbar">
+    <a class="brand" href="#section-1">Galápagos</a>
+    <nav aria-label="Reading tools">
+      <button id="schedule-open" type="button">Contents</button>
+      <button id="subscribe-open" hidden type="button">RSS</button>
+      <button id="search-open" type="button" aria-label="Search book" title="Search book" aria-haspopup="dialog" aria-expanded="false" aria-controls="search-dialog" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.25 4.25"/></svg></button>
+      <button id="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></button>
+      <button id="settings-open" type="button" aria-label="Reader settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M1 14h6m2-6h6m2 8h6"/></svg></button>
+    </nav>
+  </header>
+  <div class="reading-layout">
+  <main>
+    <p id="status" role="status" aria-live="polite"></p>
+    <article id="reader" aria-label="Galápagos, complete novel" tabindex="-1"></article>
+    <footer>Kurt Vonnegut · <a href="https://www.youtube.com/playlist?list=PLhE_MVOeqAZGWIimndC0ENhw28YMmNw6o" target="_blank" rel="noopener">Read by Ron Gabaldon</a></footer>
+  </main>
+  <aside id="reference-panel" class="reference-panel" aria-labelledby="reference-heading" hidden>
+    <div class="reference-heading">
+      <h2 id="reference-heading" tabindex="-1">Reference</h2>
+      <dl id="reference-heading-scores" hidden>
+        <div><dt>Importance</dt><dd id="reference-note-importance"></dd></div>
+      </dl>
+      <button id="references-close" type="button" aria-label="Close references"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <p class="reference-tip">Tap a reference icon to preview; ⌘/Ctrl-click opens its source in a new tab.</p>
+    <div id="reference-detail" aria-live="polite"></div>
+    <details id="reference-nearby"><summary id="reference-nearby-label">References in this chapter</summary><div id="reference-nearby-list"></div></details>
+    <button id="search-from-reference" class="search-from-reference" type="button">Search book</button>
+  </aside>
+  </div>
+  <button id="lookup-selection" class="lookup-selection" type="button" hidden>Search selection</button>
+  <script id="reference-provenance" type="application/json">[]</script>
+  <div class="transport" aria-label="Audio player">
+    <div class="transport-inner">
+      <div class="scrubber"><div class="seek-track" aria-hidden="true"><div id="seek-progress"></div><div id="chapter-ticks"></div></div><input id="seek" type="range" min="0" max="1" step="0.05" value="0" aria-label="Audio position"></div>
+      <div class="player-times"><span id="elapsed">0:00</span><span id="playing-chapter">Galápagos</span><button id="time" type="button" aria-label="Show remaining listening time">0:00</button></div>
+      <div class="playback-controls" role="group" aria-label="Playback controls">
+        <div class="playback-options">
+          <button id="notes-density" hidden class="drag-number" type="button" role="spinbutton" aria-label="References; drag up for more or use arrow keys" title="References: None; Few (Importance 4–5); More (3–5); All (1–5). Drag vertically or use arrow keys." aria-valuemin="0" aria-valuemax="3" aria-valuenow="2" aria-valuetext="More references" data-value="2" data-importance="3"><span id="notes-density-value">More</span><span class="notes-density-label">Refs</span></button>
+          <button id="speed" class="drag-number" type="button" role="spinbutton" aria-label="Playback speed; drag vertically or use arrow keys" aria-valuemin="0.5" aria-valuemax="3" aria-valuenow="1" data-value="1">1×</button>
+        </div>
+        <div class="transport-buttons">
+          <button id="back" class="skip-button" type="button" aria-label="Back 15 seconds" title="Back 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
+          <button id="play" class="primary icon" type="button" aria-label="Play" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z"/></svg></button>
+          <button id="forward" class="skip-button" type="button" aria-label="Forward 15 seconds" title="Forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
+        </div>
+        <button id="share" class="position-link" type="button" aria-label="Copy position link" title="Copy position link" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <button id="return-audio" class="return-audio" type="button" aria-label="Return to narration" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19 0-14m-7 7 7-7 7 7"/></svg></button>
+  <audio id="audio" preload="metadata"></audio>
+  <dialog id="search-dialog" aria-labelledby="search-heading">
+    <div class="dialog-heading"><h2 id="search-heading">Search</h2><button type="button" data-close aria-label="Close search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+    <form id="search-form" role="search">
+      <input id="search-query" type="search" aria-label="Search this book" aria-describedby="search-scope" placeholder="Search Galápagos…" maxlength="180" autocomplete="off" spellcheck="false">
+      <p id="search-scope" class="muted"></p>
+    </form>
+    <p id="search-status" role="status" aria-live="polite"></p>
+    <div class="search-scroll">
+      <ol id="search-results" aria-label="Search results"></ol>
+      <button id="search-more" type="button" hidden>Show more results</button>
+      <button id="search-retry" type="button" hidden>Retry search</button>
+    </div>
+    <div id="search-external" hidden>
+      <div class="reference-links"><a id="search-wikipedia" target="_blank" rel="noopener noreferrer">Wikipedia</a><a id="search-biblehub" hidden target="_blank" rel="noopener noreferrer">BibleHub</a></div>
+      <p class="muted">External sources may contain spoilers.</p>
+    </div>
+  </dialog>
+  <dialog id="schedule-dialog" aria-labelledby="contents-heading">
+    <div class="dialog-heading"><h2 id="contents-heading">Contents</h2><button type="button" data-close aria-label="Close contents">Close</button></div>
+    <details id="saved-places" hidden><summary>My saved places</summary><ol id="places-list" class="book-contents"></ol></details>
+    <ol id="chapter-list" class="book-contents"></ol>
+  </dialog>
+  <dialog id="settings-dialog"><div class="dialog-heading"><h2>Reader</h2><button type="button" data-close>Close</button></div>
+    <div class="setting"><label for="theme-mode">Theme</label><select id="theme-mode"><option value="system">Device</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+    <div class="setting"><span>Text size</span><button id="font-size" class="drag-number" type="button" role="spinbutton" aria-label="Text size; drag vertically or use arrow keys" aria-valuemin="14" aria-valuemax="28" aria-valuenow="19" data-value="19">19</button></div>
+    <div class="setting"><span>Follow narration</span><button id="follow" type="button" aria-pressed="true">On</button></div>
+    <div class="setting" hidden><span>Audio format</span><div id="codec-pill" class="pill" role="group" aria-label="Audio format"><span class="thumb" aria-hidden="true"></span><button type="button" data-codec="opus" aria-pressed="true">Opus</button><button type="button" data-codec="mp3" aria-pressed="false">MP3</button></div></div>
+    <p id="codec-detail" class="muted small"></p><a id="download" download>Download audiobook</a>
+    <section class="offline-settings" aria-label="Offline listening">
+      <div class="setting"><span>Offline listening</span><button id="window-enable" type="button" aria-pressed="false">Keep my place offline</button></div>
+      <p id="window-status" class="muted small" role="status">Streaming only</p>
+      <p class="muted small">45 min ahead · 15 min behind, at your playback speed.</p>
+      <button id="window-trip" type="button" hidden>Save next 3 hours</button>
+    </section>
+    <details><summary>Import Readalong bookmarks</summary><input id="places-file" type="file" accept=".json,application/json" aria-label="Import private saved places"><p class="muted small">Stays on this device. Existing places are kept.</p></details>
+    <p class="muted small">Drag numbers up/down, or focus them and use arrow keys. Click a timed word to seek. Space plays/pauses; ←/→ skip 15 seconds.</p>
+  </dialog>
+  <dialog id="subscribe-dialog" aria-labelledby="subscribe-title">
+    <div class="dialog-heading"><h2 id="subscribe-title">Listen</h2><button type="button" data-close aria-label="Close podcast apps">Close</button></div>
+    <!-- Exact brand SVGs from sequences-audio.html. Public, release-gated feeds
+         are intentional: loopback preview feeds cannot work in other devices/apps. -->
+    <button id="copy-feed" type="button" data-feed="https://www.youtube.com/playlist?list=PLhE_MVOeqAZGWIimndC0ENhw28YMmNw6o">Copy recording source</button>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <script src="/book-player/window-1f66b18c01af0cb6.js" defer></script>
+  <script src="/book-player/continuous-e26295cab5fb9d7e.js" defer></script>
+</body>
+</html>

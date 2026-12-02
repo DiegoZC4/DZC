@@ -16,8 +16,7 @@
     })();
   </script>
   <title>Project Lawful · Full audiobook</title>
-  <link rel="stylesheet" href="/unsong/styles.css?v=rolling-1">
-  <link rel="stylesheet" href="/unsong/player.css?v=20261008-search">
+  <link rel="stylesheet" href="/book-player/reader-e7d38cf877f140ef.css">
 </head>
 <body>
   <a href="#reader" class="skip-link">Skip to reading</a>
@@ -44,9 +43,6 @@
   <aside id="reference-panel" class="reference-panel" aria-labelledby="reference-heading" hidden>
     <div class="reference-heading">
       <h2 id="reference-heading" tabindex="-1">Reference</h2>
-      <dl id="reference-heading-scores" hidden>
-        <div><dt>Importance</dt><dd id="reference-note-importance"></dd></div>
-      </dl>
       <button id="references-close" type="button" aria-label="Close references"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <p class="reference-tip">Tap a reference icon to preview; ⌘/Ctrl-click opens its source in a new tab.</p>
@@ -63,7 +59,6 @@
       <div class="player-times"><span id="elapsed">0:00</span><span id="playing-chapter">Unsong</span><button id="time" type="button" aria-label="Show remaining listening time">0:00</button></div>
       <div class="playback-controls" role="group" aria-label="Playback controls">
         <div class="playback-options">
-          <button id="notes-density" class="drag-number" type="button" role="spinbutton" aria-label="References; drag up for more or use arrow keys" title="References: None; Few (Importance 4–5); More (3–5); All (1–5). Drag vertically or use arrow keys." aria-valuemin="0" aria-valuemax="3" aria-valuenow="2" aria-valuetext="More references" data-value="2" data-importance="3"><span id="notes-density-value">More</span><span class="notes-density-label">Refs</span></button>
           <button id="speed" class="drag-number" type="button" role="spinbutton" aria-label="Playback speed; drag vertically or use arrow keys" aria-valuemin="0.5" aria-valuemax="3" aria-valuenow="1" data-value="1">1×</button>
         </div>
         <div class="transport-buttons">
@@ -126,7 +121,7 @@
   </dialog>
   <div id="toast" role="status" hidden></div>
   <script src="/book-player/window-0ab3750cf10de8d4.js" defer></script>
-  <script src="/unsong/app.js?v=rolling-1" defer></script>
+  <script src="/book-player/continuous-6b936fffab789677.js" defer></script>
   <script src="widget-81dc3e60f0d2cfbf.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f4f6f5" media="(prefers-color-scheme:light)">
+  <meta name="theme-color" content="#151a18" media="(prefers-color-scheme:dark)">
+  <title>Intonation - Melete</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%233ba18c' stroke-width='2' d='M2 12h5l3-8 4 16 3-8h5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./releases/9d003e92807d35ab/style.css">
+  <script defer src="./releases/9d003e92807d35ab/assets/lucide.js"></script>
+  <script defer src="./releases/9d003e92807d35ab/assets/vocal_pitch.js"></script>
+  <script defer src="./releases/9d003e92807d35ab/assets/live_pitch.js"></script>
+  <script defer src="./releases/9d003e92807d35ab/assets/microphone_check.js"></script>
+  <script defer src="./releases/9d003e92807d35ab/assets/numbers.js"></script>
+  <script type="module" src="./releases/9d003e92807d35ab/app.mjs"></script>
+</head>
+<body>
+  <main id="app">
+    <header id="toolbar">
+      <h1>Intonation</h1>
+      <div class="current" aria-label="Current pitch"><strong id="note">--</strong><output id="cents">-- &cent;</output></div>
+      <dl id="readouts" aria-label="Rolling intonation statistics" hidden>
+        <div data-metric="mean" hidden><dt>Mean</dt><dd id="mean">--</dd></div>
+        <div data-metric="median" hidden><dt>Median</dt><dd id="median">--</dd></div>
+        <div data-metric="within" hidden><dt>Within 50&cent;</dt><dd id="within">--</dd></div>
+      </dl>
+      <div class="toolbar-actions">
+        <button id="fullscreen" class="icon" aria-label="Enter fullscreen" data-help="Enter fullscreen"><i data-lucide="maximize"></i></button>
+        <button id="pause" class="icon" aria-label="Pause listening" aria-pressed="false" aria-controls="historyBar" data-help="Pause listening"><i data-lucide="pause"></i></button>
+        <button id="gear" class="icon" aria-label="Settings" aria-expanded="false" aria-controls="settings" data-help="Settings"><i data-lucide="settings"></i></button>
+      </div>
+    </header>
+    <div id="notice" role="status" hidden><span id="error"></span><button id="retry" hidden>Retry</button></div>
+    <div id="fullscreenFallback" class="notice" role="status" hidden>
+      <span>Fullscreen is unavailable in this browser view.</span>
+      <a id="openTab" target="_blank" rel="noopener">Open in a new tab</a>
+      <button id="dismissFullscreen" class="icon" aria-label="Dismiss fullscreen message"><i data-lucide="x"></i></button>
+    </div>
+    <aside id="settings" aria-label="Intonation settings" hidden>
+      <h2>Settings</h2>
+      <section class="inputs"><label for="device">Microphone</label>
+        <select id="device" aria-label="Microphone input" data-help="Choose the microphone used for pitch tracking."><option value="">System default</option></select>
+        <div class="meter" id="meter" role="meter" aria-label="Microphone level" aria-valuemin="-60" aria-valuemax="0" aria-valuenow="-60"><span></span></div>
+        <span id="status">Connecting</span>
+      </section>
+      <div class="setting voice-setting"><span id="voiceCountLabel">Tuner mode</span>
+        <div id="voiceCount" role="group" aria-labelledby="voiceCountLabel">
+          <span class="pill-thumb" aria-hidden="true"></span>
+          <button data-count="1" data-axis="1" aria-pressed="true">Single note</button><button data-count="2" data-axis="2" aria-pressed="false">Double stops</button>
+        </div>
+      </div>
+      <div id="chordSettings" hidden>
+        <label class="setting"><span>Reference A4</span><button id="reference" class="number" aria-label="Reference A4 in hertz"></button></label>
+        <label class="setting" id="lockSetting"><span>Target interval</span><select id="interval"><option value="auto">Auto-detect</option></select></label>
+      </div>
+      <div class="panel-columns">
+        <section class="scale-settings"><h3 id="scaleLabel">Scale</h3>
+          <div class="wheel-wrap">
+            <svg id="wheel" viewBox="0 0 220 220" role="group" aria-label="Allowed pitch classes"></svg>
+            <button id="share" class="icon" aria-label="Copy practice link" data-help="Copy a link to this scale and scroll speed."><i data-lucide="link"></i></button>
+          </div>
+        </section>
+        <div class="panel-stack">
+          <section><h3>Contour</h3>
+            <label class="setting"><span>Scroll speed</span><button id="speed" class="number" aria-label="Scroll speed in pixels per second" data-help="Tap or scroll in steps of 25 px/s."></button></label>
+            <div class="setting axis">
+              <div id="axisMode" role="group" aria-label="Pitch axis units" data-help="Choose which pitch-axis unit stays fixed when the chart resizes.">
+                <span class="pill-thumb" aria-hidden="true"></span>
+                <button data-axis="density" aria-pressed="false">px / HS</button><button data-axis="span" aria-pressed="true">HS on screen</button>
+              </div>
+              <button id="density" class="number" aria-label="Pixels per half step" hidden></button>
+              <button id="span" class="number" aria-label="Half steps on screen"></button>
+            </div>
+            <button id="follow" class="switch" aria-pressed="true" data-help="Keep the recent pitches in view without changing the zoom.">Follow pitch</button>
+          </section>
+          <section id="statsSettings"><h3>Statistics</h3>
+            <label class="setting"><span>Window</span><button id="windowSize" class="number" aria-label="Statistics window in seconds" data-help="Only reliable pitches in this trailing time window count."></button></label>
+            <div class="metric-choices" role="group" aria-label="Visible statistics">
+              <button class="switch" data-stat="mean" aria-pressed="false" data-help="Average distance from the target, weighted by voiced time.">Mean</button>
+              <button class="switch" data-stat="median" aria-pressed="false" data-help="Middle distance from the target, weighted by voiced time.">Median</button>
+              <button class="switch" data-stat="within" aria-pressed="false" data-help="Percentage of voiced time within 50 cents of the target.">Within 50&cent;</button>
+            </div>
+          </section>
+          <section class="metronome"><h3>Metronome</h3>
+            <div class="setting"><button id="click" class="switch" aria-pressed="false" data-help="Play a steady click. Use headphones to keep it out of the pitch trace.">Click</button>
+            <button id="bpm" class="number" aria-label="Metronome tempo in beats per minute" data-help="Tap +5 BPM; drag or scroll for individual beats per minute."></button></div>
+          </section>
+        </div>
+      </div>
+    </aside>
+    <section id="polyStage" aria-label="Fine tuning" hidden>
+      <div class="poly-head"><div class="poly-title"><h2 id="polyTitle">Double stops</h2><output id="heard" aria-label="Detected notes"></output></div>
+        <div id="tuningMode" class="tuning-pill" role="group" aria-label="Tuning target">
+          <span class="pill-thumb" aria-hidden="true"></span><button data-axis="notes" aria-pressed="false">Note pitch</button><button data-axis="pure" aria-pressed="true">Pure interval</button>
+        </div>
+      </div>
+      <div id="dialBank"></div>
+    </section>
+    <div id="rollHeading" hidden><h2>Pitch history</h2><span id="rollRef">A4 = 440 Hz</span></div>
+    <div class="plot" id="plot">
+      <canvas id="contour" aria-label="Pitch contour against the allowed A440 notes" role="img"></canvas>
+    </div>
+    <div id="historyBar" hidden><label for="history">History</label><input type="range" id="history" min="0" max="0" step="any"><output id="position" for="history">Latest</output></div>
+    <div id="feedback" role="status" hidden></div>
+    <div id="settingsTooltip" class="settings-tooltip" role="tooltip" hidden></div>
+  </main>
+  <noscript>This intonation tool requires JavaScript.</noscript>
+</body>
+</html>

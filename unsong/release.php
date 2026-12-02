@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 
-// Assets live OUTSIDE public_html. The server clock, never a query parameter,
-// decides which pre-validated weekly snapshot and assets may be served.
+// The full-book reader may use all ten registered text payloads. The historical
+// podcast feeds and their enclosures retain the original date-based selection.
 function unsong_selection(string $uri, array $plan, int $now): ?array {
     $path = rawurldecode((string) parse_url($uri, PHP_URL_PATH));
     if (substr($path, 0, 8) !== '/unsong/') return null;
@@ -16,6 +16,7 @@ function unsong_selection(string $uri, array $plan, int $now): ?array {
         return $snapshot['files'][$name] ?? null;
     }
     $asset = $plan['assets'][$name] ?? null;
+    if (preg_match('~\Adata/week-(?:0[1-9]|10)\.json\z~', $name)) return $asset;
     return $asset !== null && $asset['at'] <= $now ? $asset : null;
 }
 

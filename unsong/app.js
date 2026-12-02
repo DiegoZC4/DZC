@@ -2,18 +2,16 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const audio = $('audio');
-const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
 const storageKey = 'tachylexics-unsong-ten-v1';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}'); } catch {}
 saved.weeks ||= {};
-let catalog, week, packet, loading = 0, activeWord = null, times = [], wordNodes = new Map();
+let catalog, week, activeWord = null, wordNodes = new Map();
+const packet = {referenceOccurrences:[]}, cueByWord = new Map(), mounting = new Map();
 let attached = true, programmaticUntil = 0, showRemaining = false, lastSave = 0;
-let readingBlock = null, scrollTimer, toastTimer, userScrollIntent = 0, mediaToken = 0;
-let codec = saved.codec || (audio.canPlayType('audio/ogg; codecs="opus"') ? 'opus' : 'mp3');
+let readingBlock = null, scrollTimer, toastTimer, userScrollIntent = 0, mediaToken = 0, pendingTime = null;
+let codec = saved.codec === 'mp3' || !audio.canPlayType('audio/webm; codecs="opus"') ? 'mp3' : 'opus';
 let rate = Number(saved.rate) || 1, fontSize = Number(saved.fontSize) || 19, follow = saved.follow !== false;
-let previewMode = new URLSearchParams(location.search).get('preview') === 'released' ? 'released' : 'all';
-let asOf = new URLSearchParams(location.search).get('asOf') || new Intl.DateTimeFormat('en-CA', {timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const packetCache = new Map();
 // Reuse the Sequences player's glyphs; the legacy storage key preserves saved progress.
 const playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z"/></svg>';
@@ -42,20 +40,26 @@ deviceTheme.addEventListener('change',applyTheme);
 applyTheme();
 function persist() { try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch { toast('Device storage unavailable; progress cannot be saved.'); } }
 function toast(text) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 3500); }
-function scope() { return !local ? '' : '?' + new URLSearchParams(previewMode === 'all' ? {preview:'all'} : {asOf:asOf}); }
-function resource(path) { return path + scope(); }
+function resource(path) { return path; }
 function duration(s) { s = Math.max(0, Math.round(s || 0)); return s >= 3600 ? Math.floor(s/3600)+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0') : Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
-function dateLabel(value, time=false) { return new Intl.DateTimeFormat(undefined, {timeZone:catalog.timeZone,month:'short',day:'numeric', ...(time?{weekday:'short',hour:'numeric',minute:'2-digit',timeZoneName:'short'}:{})}).format(new Date(value)); }
-function discussionDateLabel(value) { return new Intl.DateTimeFormat(undefined, {timeZone:catalog.timeZone,weekday:'short',month:'short',day:'numeric'}).format(new Date(value)); }
 function syncPill(id, value, attr) { const parent = $(id), buttons = [...parent.querySelectorAll('button')]; for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset[attr] === value)); const selected=buttons.find(b=>b.dataset[attr]===value); if(!selected) return; const thumb=parent.querySelector('.thumb'); thumb.style.width=selected.offsetWidth+'px'; thumb.style.height=selected.offsetHeight+'px'; thumb.style.transform='translateX('+(selected.offsetLeft-3)+'px)'; }
 function safeFetch(path,options) { return fetch(path,options).then(r=>{if(!r.ok) throw Error('Could not load '+path.split('?')[0]+' ('+r.status+').'); return r.json();}); }
 function progress() { return saved.weeks[week.id] ||= {}; }
-function savePosition() { if (!week) return; const p=progress(); if (audio.src && Number.isFinite(audio.currentTime)) p.time=audio.currentTime; if(readingBlock) p.block=readingBlock; saved.lastWeek=week.id; persist(); }
+function savePosition() {
+  if (!week) return;
+  const p=progress();p.time=bookTime();
+  if(readingBlock)p.block=readingBlock;
+  saved.lastWeek='book';persist();
+}
 function displayError(error) { $('status').textContent = error.message || String(error); }
 // Pausing, scrubbing or switching files may cancel a queued play request normally.
 function displayPlaybackError(error) { if(error?.name !== 'AbortError') displayError(error); }
 function currentChapter(t) { if(!week) return null; return week.chapters.findLast(c=>c.start<=t) || week.chapters[0]; }
-function updateStats() { if(!week) return; const media=week.audio[codec]; $('codec-detail').textContent=media ? (codec==='opus'?'Opus, 32 kbps mono':'Original-quality MP3 packet')+' · '+(media.bytes/1e6).toFixed(1)+' MB' : 'This format is still being prepared. Reload when encoding finishes.'; $('download').href=media?resource(media.path):'#'; $('download').hidden=!media; }
+function updateStats() {
+  if(!week)return;
+  const m=week.audio[codec];$('codec-detail').textContent=(codec==='opus'?'Compact Opus':'Original-quality MP3')+' · '+Math.round(m.bytes/1e6)+' MB';
+  $('download').href=m.path;$('download').download='Unsong.'+(codec==='opus'?'webm':'mp3');$('download').hidden=false;
+}
 function setRate(value) { rate=Number(Math.max(.5,Math.min(3,value)).toFixed(2)); audio.playbackRate=rate; saved.rate=rate; const el=$('speed'); el.textContent=rate+'×';el.dataset.value=rate;el.setAttribute('aria-valuenow',rate);persist();updateStats(); }
 function setFont(value) { fontSize=Math.max(14,Math.min(28,Math.round(value))); saved.fontSize=fontSize; document.documentElement.style.setProperty('--reader-size',fontSize+'px'); $('font-size').textContent=fontSize;$('font-size').dataset.value=fontSize;$('font-size').setAttribute('aria-valuenow',fontSize);persist(); }
 function bindDrag(id, get, set, step, pixels, min, max) {
@@ -66,81 +70,132 @@ function bindDrag(id, get, set, step, pixels, min, max) {
   const stop=()=>{start=null;};el.addEventListener('pointerup',stop);el.addEventListener('pointercancel',stop);el.addEventListener('lostpointercapture',stop);window.addEventListener('blur',stop);
   el.addEventListener('keydown',e=>{const delta=({ArrowUp:step,ArrowRight:step,ArrowDown:-step,ArrowLeft:-step})[e.key];if(delta){e.preventDefault();commit(get()+delta);}else if(e.key==='Home'){e.preventDefault();commit(min);}else if(e.key==='End'){e.preventDefault();commit(max);}});
 }
-function renderSchedule() {
-  const list=$('schedule-list');list.replaceChildren();
-  catalog.weeks.forEach(w=>{
-    const button=document.createElement('button');button.className='schedule-week'+(week?.id===w.id?' current':'');button.disabled=!w.available;button.type='button';button.dataset.week=w.id;
-    if(week?.id===w.id)button.setAttribute('aria-current','true');
-    const left=document.createElement('span'),strong=document.createElement('strong'),date=document.createElement('time'),small=document.createElement('small'),right=document.createElement('span');
-    date.dateTime=w.discussionAt;date.textContent=discussionDateLabel(w.discussionAt);strong.append(date);small.textContent=w.label;left.append(strong,small);
-    right.className='date';
-    if(!w.available){const unlock=document.createElement('small');unlock.textContent='Unlocks '+dateLabel(w.releaseAt);right.append(unlock);}
-    if(saved.weeks[w.id]?.done){const done=document.createElement('small');done.textContent='Finished';right.append(done);}
-    button.append(left);if(right.childElementCount)button.append(right);button.addEventListener('click',()=>{$('schedule-dialog').close();loadWeek(w.id).catch(displayError);});list.append(button);
+function sliceAt(t) {return catalog.weeks.findLast(s=>s.offsetMs<=t*1000)||catalog.weeks[0];}
+function correction(s){return (week.audio[codec].cueAdjustMs?.[catalog.weeks.indexOf(s)]||0)/1000;}
+function mediaTime(book){return Math.max(0,book+correction(sliceAt(book)));}
+function bookTime(){
+  if(pendingTime!==null)return pendingTime;
+  const t=audio.currentTime||0;
+  const s=catalog.weeks.findLast(s=>s.offsetMs/1000+correction(s)<=t)||catalog.weeks[0];
+  return Math.max(0,t-correction(s));
+}
+function partForBlock(id) {
+  const n=Number(id?.split('-')[1]);
+  if(id?.startsWith('section-'))return catalog.weeks.find(s=>s.chapters.some(c=>c.id===id));
+  if(id?.startsWith('block-'))return catalog.weeks.find(s=>s.firstBlock<=n && n<=s.lastBlock);
+}
+function readLink() {
+  const old=location.hash.match(/^#(week-\d\d)(?:@([\d.]+))?$/);
+  if(old){const s=catalog.weeks.find(x=>x.id===old[1]),p=saved.weeks[old[1]]||{};
+    if(s)return {time:s.offsetMs/1000+Math.min(s.duration,Number(old[2]??p.time)||0),block:old[2]?null:p.block};}
+  const at=location.hash.match(/^#t=([\d.]+)$/);
+  if(at&&Number.isFinite(+at[1]))return {time:+at[1]};
+  const chapter=week.chapters.find(c=>'#'+c.id===location.hash);
+  if(chapter)return {time:chapter.start,block:chapter.id};
+  return null;
+}
+function initialPosition(){
+  if(saved.weeks.book)return {...saved.weeks.book};
+  const old=catalog.weeks.find(s=>s.id===saved.lastWeek),p=saved.weeks[saved.lastWeek];
+  return old&&p?{time:old.offsetMs/1000+Math.min(old.duration,Number(p.time)||0),block:p.block}:{time:0};
+}
+async function readPacket(s) {
+  if(!packetCache.has(s.packet)){
+    const load=safeFetch(resource(s.packet)).catch(e=>{packetCache.delete(s.packet);throw e;});
+    packetCache.set(s.packet,load);
+  }
+  return packetCache.get(s.packet);
+}
+function mount(s){
+  if(mounting.has(s.id))return mounting.get(s.id);
+  const el=s.region;
+  const job=(async()=>{
+    const data=await readPacket(s);
+    if(data.id!==s.id||data.timings.length!==s.timed)throw Error('Wrong chapter data for '+s.chapters[0].label);
+    const template=document.createElement('template');template.innerHTML=data.html;
+    for(const b of template.content.querySelectorAll('[data-start]'))b.dataset.start=(s.offsetMs/1000+Number(b.dataset.start)).toFixed(3);
+    for(const a of template.content.querySelectorAll('a.source-link')){
+      const h=a.previousElementSibling;if(!h?.matches('h2[id^="section-"]'))continue;
+      a.className='chapter-source';a.title='Read the original chapter (opens in a new tab)';a.replaceChildren(...h.childNodes);h.append(a);
+    }
+    for(const w of template.content.querySelectorAll('[data-w]'))wordNodes.set(+w.dataset.w,w);
+    s.rows=data.timings.map(([i,t])=>{const start=s.offsetMs+t;cueByWord.set(i,start);wordNodes.get(i).classList.add('timed');return [i,start];});
+    el.replaceChildren(template.content);el.classList.remove('unloaded');el.removeAttribute('aria-busy');
+    s.refBase=packet.referenceOccurrences.length;
+    for(const note of data.references)referenceNotes.set(note.id,note);
+    packet.referenceOccurrences.push(...data.referenceOccurrences);
+    mountReferences(data,s.refBase);updatePlayback();
+  })().catch(e=>{
+    mounting.delete(s.id);el.removeAttribute('aria-busy');const retry=document.createElement('button');
+    retry.textContent='Retry loading '+s.chapters[0].label;retry.onclick=()=>mount(s).catch(displayError);
+    el.replaceChildren(retry);throw e;
   });
-  $('release-count').textContent=catalog.weeks.filter(w=>w.available).length+'/10 available';
+  mounting.set(s.id,job);return job;
 }
-async function loadCatalog(preferred) {
-  resetSearch();$('search-open').disabled=true;
-  savePosition();audio.pause();const token=++loading;const data=await safeFetch(resource('data/catalog.json'));if(token!==loading)return;
-  catalog=data;$('preview').hidden=!(local&&catalog.localOnly);$('clock-label').hidden=previewMode==='all';$('preview-date').value=asOf;syncPill('visibility-pill',previewMode,'mode');
-  const hash=location.hash.slice(1).match(/^(week-\d\d)(?:@([\d.]+))?$/);const requested=preferred||hash?.[1]||saved.lastWeek;
-  let target=catalog.weeks.find(w=>w.id===requested&&w.available);
-  target ||= [...catalog.weeks].reverse().find(w=>w.available&&new Date(w.releaseAt)<=new Date(catalog.clock)) || catalog.weeks.find(w=>w.available);
-  renderSchedule();updateSearchScope();$('search-open').disabled=false;
-  if(target){await loadWeek(target.id,hash?.[1]===target.id&&hash[2]!==undefined?Number(hash[2]):null);}
-  else{
-    packet=null;mountReferences();
-    week=null;$('reader').replaceChildren();$('week-title').textContent='First packet has not been released';$('week-number').textContent='UNSONG';$('week-number').removeAttribute('datetime');$('finish').hidden=true;$('play').disabled=true;$('share').disabled=true;audio.removeAttribute('src');audio.load();$('chapter-list').replaceChildren();$('status').textContent='Opens '+dateLabel(catalog.weeks[0].releaseAt,true)+'.';
+async function goToPosition(p,restore=false) {
+  const t=Math.max(0,Math.min(week.duration,Number(p.time)||0));
+  const part=partForBlock(p.block)||sliceAt(t);
+  if(!restore)seek(t);
+  await mount(part);
+  const target=$(p.block)||findWord(t)||$(currentChapter(t).id)||part.region;
+  if(p.block || t>0)scrollToNode(target,'instant');
+  readingBlock=p.block||target?.closest('[id^="block-"],h2[id]')?.id||null;
+}
+function renderContents() {
+  const list=$('chapter-list');list.replaceChildren();
+  for(const c of week.chapters){
+    const li=document.createElement('li'),b=document.createElement('button'),time=document.createElement('small');
+    b.type='button';b.textContent=c.label;time.textContent=duration(c.start);b.append(time);
+    b.onclick=()=>{$('schedule-dialog').close();goToPosition({time:c.start,block:c.id}).catch(displayError);};
+    li.append(b);list.append(li);
   }
 }
-async function loadWeek(id, explicitTime=null) {
-  const next=catalog.weeks.find(w=>w.id===id&&w.available);if(!next)throw Error('This assignment is not released.');
-  clearTimeout(toastTimer);$('toast').hidden=true;
-  savePosition();audio.pause();const token=++loading;$('status').textContent='Loading reading…';$('play').disabled=true;$('share').disabled=true;
-  const key=next.packet;let data=packetCache.get(key);if(!data){data=await safeFetch(resource(key));packetCache.set(key,data);}if(token!==loading)return;
-  week=next;packet=data;readingBlock=null;activeWord=null;attached=true;wordNodes.clear();times=packet.timings;
-  $('reader').innerHTML=packet.html;
-  // Use the existing source URL on the title itself, keeping packet text and
-  // timing anchors intact while removing the separate "Original" row.
-  for(const source of $('reader').querySelectorAll('a.source-link')){
-    const heading=source.previousElementSibling;if(!heading?.matches('h2[id^="section-"]'))continue;
-    source.className='chapter-source';source.title='Read the original chapter (opens in a new tab)';
-    source.replaceChildren(...heading.childNodes);heading.append(source);
+async function loadCatalog() {
+  $('search-open').disabled=true;
+  catalog=await safeFetch('book.json');
+  if(catalog.edition!=='unsong-original-complete-v1')throw Error('Complete book manifest unavailable.');
+  week={id:'book',label:'Unsong',chapters:catalog.weeks.flatMap(s=>s.chapters),audio:catalog.audio,duration:catalog.duration};
+  const p=readLink()||initialPosition();
+  const observer=new IntersectionObserver(entries=>{
+    for(const e of entries)if(e.isIntersecting){observer.unobserve(e.target);mount(catalog.weeks.find(s=>s.region===e.target)).catch(displayError);}
+  },{rootMargin:'1600px 0px'});
+  for(const s of catalog.weeks){
+    const el=document.createElement('section');el.className='book-part unloaded';el.dataset.part=s.id;
+    el.style.setProperty('--length',s.words);el.setAttribute('aria-label',s.chapters[0].label);el.setAttribute('aria-busy','true');
+    s.region=el;$('reader').append(el);observer.observe(el);
   }
-  for(const node of $('reader').querySelectorAll('[data-w]'))wordNodes.set(Number(node.dataset.w),node);
-  for(const [idx] of times)wordNodes.get(idx)?.classList.add('timed');
-  mountReferences();
-  $('week-number').textContent=discussionDateLabel(week.discussionAt);$('week-number').dateTime=week.discussionAt;$('week-title').textContent=week.label;$('share').disabled=false;
-  $('chapter-summary').textContent='Chapters & interludes';$('chapter-list').replaceChildren();
-  week.chapters.forEach(c=>{const li=document.createElement('li'),button=document.createElement('button'),time=document.createElement('small');button.textContent=c.label;time.textContent=duration(c.start);button.append(time);button.addEventListener('click',()=>{seek(c.start);$('chapter-details').open=false;$('schedule-dialog').close();scrollToNode($(c.id));});li.append(button);$('chapter-list').append(li);});
-  $('chapter-details').open=false;$('finish').hidden=false;$('finish-detail').textContent='The next assignment never starts automatically.';
-  const nextWeek=catalog.weeks[week.number];$('next-week').hidden=!nextWeek;$('next-week').disabled=!nextWeek?.available;$('next-week').textContent=nextWeek?.available?'Next assignment':nextWeek?'Next unlocks '+dateLabel(nextWeek.releaseAt):'';
-  updateDone();$('alignment-detail').textContent='Word timing coverage: '+(100*week.alignmentCoverage).toFixed(1)+'%. '+(week.addedAlignedWords?week.addedAlignedWords.toLocaleString()+' large-v3 gap fills included. ':'')+'Untimed words are readable but not highlighted or seekable. No interpolated timings.';
-  const restoreBlock=explicitTime===null?progress().block:null;
-  setAudio(explicitTime??progress().time??0);updateStats();renderSchedule();$('status').textContent=week.audio[codec]?'':'Audio is being prepared; all text is ready.';
-  history.replaceState(null,'',location.pathname+location.search+'#'+week.id+(explicitTime!==null?'@'+explicitTime.toFixed(2):''));
-  requestAnimationFrame(()=>{if(restoreBlock&&$(restoreBlock))scrollToNode($(restoreBlock),'instant');else window.scrollTo({top:0,behavior:'instant'});});
+  renderContents();updateSearchScope();$('search-open').disabled=false;$('share').disabled=false;
+  setAudio(p.time||0);await goToPosition(p,true);
+  $('status').textContent='';
 }
 function setAudio(time=0) {
-  const media=week.audio[codec];const token=++mediaToken;audio.pause();$('play').disabled=!media;
-  if(!media){audio.removeAttribute('src');audio.load();return;}
-  const desired=Math.max(0,Math.min(time,media.duration)), url=new URL(resource(media.path),location.href).href;
-  audio.src=url;audio.playbackRate=rate;
-  const once=()=>{if(token===mediaToken&&audio.src===url){audio.currentTime=desired;audio.playbackRate=rate;updatePlayback();}audio.removeEventListener('loadedmetadata',once);};
-  audio.addEventListener('loadedmetadata',once);audio.load();$('seek').max=media.duration;$('seek').value=desired;$('chapter-ticks').replaceChildren();
-  for(const c of week.chapters.slice(1)){const tick=document.createElement('i');tick.style.left=(100*c.start/media.duration)+'%';$('chapter-ticks').append(tick);}
+  const media=week.audio[codec], token=++mediaToken;
+  pendingTime=Math.max(0,Math.min(Number(time)||0,media.duration));audio.pause();$('play').disabled=false;
+  const once=()=>{audio.removeEventListener('loadedmetadata',once);if(token!==mediaToken)return;
+    audio.currentTime=mediaTime(pendingTime??0);pendingTime=null;audio.playbackRate=rate;updatePlayback();};
+  audio.addEventListener('loadedmetadata',once);audio.src=resource(media.path);audio.playbackRate=rate;audio.load();
+  $('seek').max=media.duration;$('chapter-ticks').replaceChildren();
+  for(const c of week.chapters.slice(1)){const tick=document.createElement('i');tick.style.left=100*c.start/media.duration+'%';$('chapter-ticks').append(tick);}
   updateStats();updatePlayback();
-  if('mediaSession'in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:week.label,artist:'Matt Arnold · Scott Alexander',album:'UNSONG Reading Group'});}
+  if('mediaSession'in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:'Unsong',artist:'Matt Arnold',album:'Scott Alexander'});
 }
-function seek(value) { if(!week||!week.audio[codec])return;audio.currentTime=Math.max(0,Math.min(value,Number.isFinite(audio.duration)?audio.duration:week.duration));updatePlayback();savePosition(); }
+function seek(value) {
+  if(!week)return;const t=Math.max(0,Math.min(Number(value)||0,week.audio[codec].duration));
+  if(audio.readyState>0){pendingTime=null;audio.currentTime=mediaTime(t);}else pendingTime=t;
+  mount(sliceAt(t)).catch(displayError);updatePlayback();savePosition();
+}
 async function togglePlay() { if(!week||$('play').disabled)return;if(audio.paused){try{await audio.play();}catch(e){displayPlaybackError(e);}}else audio.pause(); }
 function scrollToNode(node, behavior='smooth') { if(!node)return;programmaticUntil=performance.now()+900;node.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':behavior}); }
-function findWord(t) { let lo=0,hi=times.length;while(lo<hi){const mid=(lo+hi)>>>1;if(times[mid][1]<=t*1000)lo=mid+1;else hi=mid;}const row=times[lo-1];return row&&t*1000-row[1]<1800?wordNodes.get(row[0]):null; }
+function findWord(t) {
+  const times=sliceAt(t).rows||[];let lo=0,hi=times.length;
+  while(lo<hi){const mid=(lo+hi)>>>1;if(times[mid][1]<=t*1000)lo=mid+1;else hi=mid;}
+  const row=times[lo-1];return row&&t*1000-row[1]<1800?wordNodes.get(row[0]):null;
+}
 function readingBottom() { return document.querySelector('.transport').getBoundingClientRect().top-16; }
 function returnControl() { if(!activeWord||!follow){$('return-audio').hidden=true;return;}const rect=activeWord.getBoundingClientRect();const outside=rect.top<65||rect.bottom>readingBottom();$('return-audio').hidden=!outside||attached;$('return-audio').setAttribute('aria-label',rect.top<65?'Return up to narration':'Return down to narration');$('return-audio').querySelector('svg').style.transform=rect.top<65?'':'rotate(180deg)'; }
 function updatePlayback() {
-  if(!week)return;const t=audio.currentTime||0,d=week.audio[codec]?.duration||week.duration;
+  if(!week)return;const t=bookTime(),d=week.duration;
+  if(!audio.paused&&!sliceAt(t).rows)mount(sliceAt(t)).catch(displayError);
   $('seek').value=t;$('elapsed').textContent=duration(t);
   $('time').textContent=showRemaining?'−'+duration((d-t)/rate):duration(d);
   $('time').setAttribute('aria-label',showRemaining?'Show total audio duration':'Show remaining listening time at '+rate+'×');
@@ -152,7 +207,6 @@ function updatePlayback() {
   returnControl();if(!audio.paused&&Math.abs(t-lastSave)>5){lastSave=t;savePosition();}
   if('mediaSession'in navigator&&navigator.mediaSession.setPositionState&&d>0){try{navigator.mediaSession.setPositionState({duration:d,position:Math.min(t,d),playbackRate:rate});}catch{}}
 }
-function updateDone(){if(!week)return;const done=!!progress().done;$('mark-done').textContent=done?'Finished':'Mark finished';$('mark-done').setAttribute('aria-pressed',String(done));}
 function syncPlay(){const playing=!audio.paused;$('play').innerHTML=playing?pauseIcon:playIcon;$('play').setAttribute('aria-label',playing?'Pause':'Play');if('mediaSession'in navigator)navigator.mediaSession.playbackState=playing?'playing':'paused';}
 async function copy(text){try{await navigator.clipboard.writeText(text);toast('Link copied.');}catch{window.prompt('Copy this link:',text);}}
 
@@ -282,11 +336,8 @@ function showReference(id, occurrence=null, trigger=null) {
   detail.append(referenceElement('p','reference-footnote','Editorial annotation, not Scott’s. '+(note.verifiedOn?'Source check '+note.verifiedOn:'Suggested reference; source check incomplete')+'. Links open separately; external pages may contain spoilers.'));
   renderNearby(occurrence?.sectionId || sectionAtReadingPosition());setReferencePanel(true,marker);$('reference-panel').scrollTop=0;
 }
-function mountReferences() {
-  clearReferenceFocus();referenceNotes=new Map((packet?.references || []).map(n=>[n.id,n]));referenceOrigin=null;referenceSection=null;
-  $('reference-panel').hidden=true;document.body.classList.remove('references-open');
-  $('reader').querySelectorAll('.reference-mark').forEach(n=>n.remove());
-  (packet?.referenceOccurrences || []).forEach((occurrence,index)=>{
+function mountReferences(data,base) {
+  data.referenceOccurrences.forEach((occurrence,i)=>{const index=base+i;
     const note=referenceNotes.get(occurrence.referenceId);if(!note)return;
     const target=occurrence.lastWord===null?$(occurrence.blockId):wordNodes.get(occurrence.lastWord);if(!target)return;
     const marker=sourceAnchor(note.sources[0]);if(!marker)return;
@@ -298,12 +349,11 @@ function mountReferences() {
     if(occurrence.lastWord===null)target.append(marker);else target.after(marker);
   });
   applyReferenceFilters();
-  $('reference-provenance').textContent=JSON.stringify(packet?.references || []);
+  $('reference-provenance').textContent=JSON.stringify([...referenceNotes.values()]);
   selectedLookup='';$('lookup-selection').hidden=true;
 }
 
-/* Build the search index only on demand, from the same release-gated packets
-   the reader can open. Never fetch a novel-wide index containing future text. */
+/* Search indexes every chapter and reference only when the reader asks. */
 let searchGeneration=0,searchRun=0,searchBuild=null,searchTimer=null;
 let searchMatches=[],searchLimit=40,searchNeedle='';
 const searchIndexes=new Map();
@@ -332,11 +382,7 @@ function searchTextSegments(block) {
   }
   return segments;
 }
-function updateSearchScope() {
-  const released=catalog?.weeks.filter(w=>w.available)||[],last=released.at(-1);
-  const label=local&&catalog?.preview?'readings · all-reading preview':'released reading'+(released.length===1?'':'s');
-  $('search-scope').textContent=released.length+' '+label+(last?' · through '+discussionDateLabel(last.discussionAt):'');
-}
+function updateSearchScope() { $('search-scope').textContent='All '+week.chapters.length+' chapters and interludes'; }
 function cancelSearchWork() {
   clearTimeout(searchTimer);searchRun++;searchBuild?.controller.abort();searchBuild=null;
   $('search-results').setAttribute('aria-busy','false');
@@ -370,12 +416,12 @@ function indexSearchPacket(reading,data) {
 }
 function getSearchIndex() {
   if(searchBuild)return searchBuild.promise;
-  const readings=catalog.weeks.filter(w=>w.available),generation=searchGeneration,suffix=scope();
+  const readings=catalog.weeks,generation=searchGeneration;
   const job={controller:new AbortController()};searchBuild=job;
   job.promise=(async()=>{
     for(const reading of readings){
       if(!searchIndexes.has(reading.id)){
-        const data=packetCache.get(reading.packet)||await safeFetch(reading.packet+suffix,{signal:job.controller.signal});
+        const data=await readPacket(reading);
         if(job.controller.signal.aborted||generation!==searchGeneration)throw new DOMException('Search cancelled','AbortError');
         searchIndexes.set(reading.id,indexSearchPacket(reading,data));
         // Yield between packets so typing/closing stays responsive on phones.
@@ -410,7 +456,7 @@ function renderSearchResults() {
     const li=document.createElement('li'),button=referenceElement('button','search-result');button.type='button';
     button.dataset.searchKind=entry.kind;button.dataset.searchWeek=entry.weekId;button.dataset.searchBlock=entry.blockId;
     if(entry.referenceId)button.dataset.searchReference=entry.referenceId;
-    button.append(referenceElement('span','search-result-location',discussionDateLabel(reading.discussionAt)+' · '+entry.chapter+(entry.kind==='reference'?' · Reference':'')));
+    button.append(referenceElement('span','search-result-location',entry.chapter+(entry.kind==='reference'?' · Reference':'')));
     if(entry.title){const title=referenceElement('span','search-result-title');title.append(searchSnippet(entry.title,searchNeedle));button.append(title);}
     // A title/alias-only match still needs explanatory context, not a repeated
     // keyword. Prefer matching prose; otherwise show the annotation's summary.
@@ -429,7 +475,7 @@ async function runSearch() {
   $('search-biblehub').href='https://biblehub.com/biblemenus/search.php?q='+encodeURIComponent(query);
   $('search-results').replaceChildren();$('search-more').hidden=true;$('search-retry').hidden=true;searchLimit=40;
   if(!needle){$('search-status').textContent='Search book text and all reference annotations.';$('search-status').dataset.state='idle';return;}
-  $('search-results').setAttribute('aria-busy','true');$('search-status').textContent='Searching released readings…';$('search-status').dataset.state='loading';
+  $('search-results').setAttribute('aria-busy','true');$('search-status').textContent='Searching the book…';$('search-status').dataset.state='loading';
   try{
     const entries=await getSearchIndex();if(run!==searchRun||!$('search-dialog').open)return;
     searchNeedle=needle;searchMatches=entries.filter(entry=>entry.folded.includes(needle));
@@ -464,15 +510,13 @@ function highlightSearchPassage(block,needle) {
   return target||block;
 }
 async function openSearchResult(entry) {
-  if(!catalog.weeks.some(w=>w.id===entry.weekId&&w.available))return;
-  const needle=searchNeedle;$('search-dialog').close();
-  if(week?.id!==entry.weekId)await loadWeek(entry.weekId);
-  if(week?.id!==entry.weekId)return;
+  const part=catalog.weeks.find(w=>w.id===entry.weekId);if(!part)return;
+  const needle=searchNeedle;$('search-dialog').close();await mount(part);
   await new Promise(requestAnimationFrame);attached=false;
   const block=$(entry.blockId)||$(entry.sectionId);if(!block)return;
   const target=entry.kind==='text'?highlightSearchPassage(block,needle):block;
   scrollToNode(target,'instant');readingBlock=block.id;savePosition();
-  if(entry.kind==='reference')showReference(entry.referenceId,packet.referenceOccurrences[entry.occurrence]);
+  if(entry.kind==='reference')showReference(entry.referenceId,packet.referenceOccurrences[part.refBase+entry.occurrence]);
   else{$('reader').focus({preventScroll:true});clearReferenceFocus();}
 }
 $('search-open').addEventListener('click',()=>openSearch());
@@ -503,38 +547,32 @@ document.addEventListener('selectionchange',()=>{
   },120);
 });
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&!$('reference-panel').hidden){e.preventDefault();setReferencePanel(false);}});
-for(const name of ['schedule','settings','subscribe']){$(name+'-open').addEventListener('click',()=>{if(name==='schedule')renderSchedule();$(name+'-dialog').showModal();if(name==='schedule')syncPill('visibility-pill',previewMode,'mode');if(name==='settings')syncPill('codec-pill',codec,'codec');});}
+for(const name of ['schedule','settings','subscribe'])$(name+'-open').addEventListener('click',()=>{$(name+'-dialog').showModal();if(name==='settings')syncPill('codec-pill',codec,'codec');});
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
-function chooseVisibility(mode){if(mode===previewMode)return;previewMode=mode;const q=new URLSearchParams({preview:previewMode,...(previewMode==='released'?{asOf}: {})});history.replaceState(null,'','?'+q+location.hash);loadCatalog().catch(displayError);}
-$('visibility-pill').addEventListener('click',()=>chooseVisibility(previewMode==='all'?'released':'all'));
-$('visibility-pill').addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();chooseVisibility(e.key==='ArrowLeft'?'all':'released');}});
-$('preview-date').addEventListener('change',()=>{if(!$('preview-date').value)return;asOf=$('preview-date').value;history.replaceState(null,'','?'+new URLSearchParams({preview:'released',asOf})+location.hash);loadCatalog().catch(displayError);});
-function chooseCodec(value){if(codec===value)return;const time=audio.currentTime,playing=!audio.paused;codec=value;saved.codec=codec;persist();syncPill('codec-pill',codec,'codec');if(week){setAudio(time);if(playing)audio.play().catch(displayPlaybackError);}}
+function chooseCodec(value){if(codec===value||!week)return;const time=bookTime(),playing=!audio.paused;codec=value;saved.codec=codec;persist();syncPill('codec-pill',codec,'codec');setAudio(time);if(playing)audio.play().catch(displayPlaybackError);}
 $('codec-pill').addEventListener('click',()=>chooseCodec(codec==='opus'?'mp3':'opus'));
 $('codec-pill').addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();chooseCodec(e.key==='ArrowLeft'?'opus':'mp3');}});
 $('follow').addEventListener('click',()=>{follow=!follow;saved.follow=follow;persist();$('follow').textContent=follow?'On':'Off';$('follow').setAttribute('aria-pressed',String(follow));attached=follow;returnControl();});
 $('play').addEventListener('click',togglePlay);$('back').addEventListener('click',()=>seek(audio.currentTime-15));$('forward').addEventListener('click',()=>seek(audio.currentTime+15));$('time').addEventListener('click',()=>{showRemaining=!showRemaining;updatePlayback();});
 let wasPlaying=false;$('seek').addEventListener('pointerdown',()=>{wasPlaying=!audio.paused;audio.pause();});$('seek').addEventListener('input',()=>seek(Number($('seek').value)));$('seek').addEventListener('change',()=>{if(wasPlaying)audio.play().catch(displayPlaybackError);wasPlaying=false;});$('seek').addEventListener('pointercancel',()=>{wasPlaying=false;});
 $('return-audio').addEventListener('click',()=>{attached=true;scrollToNode(activeWord);$('return-audio').hidden=true;});
-$('mark-done').addEventListener('click',()=>{progress().done=!progress().done;persist();updateDone();renderSchedule();});
-$('next-week').addEventListener('click',()=>{const next=catalog.weeks[week.number];if(next?.available)loadWeek(next.id).catch(displayError);});
-$('share').addEventListener('click',()=>{if(week)copy(new URL(location.pathname+location.search+'#'+week.id+'@'+audio.currentTime.toFixed(2),location.origin).href);});
+$('share').addEventListener('click',()=>{if(week)copy(new URL(location.pathname+'#t='+bookTime().toFixed(2),location.origin).href);});
 $('copy-feed').addEventListener('click',()=>copy($('copy-feed').dataset.feed));
 let textDown=null;
 $('reader').addEventListener('pointerdown',e=>{textDown={x:e.clientX,y:e.clientY};});
-$('reader').addEventListener('click',e=>{const word=e.target.closest('.timed');if(!word||!textDown||Math.hypot(e.clientX-textDown.x,e.clientY-textDown.y)>8||window.getSelection()?.toString())return;const timing=times.find(row=>row[0]===Number(word.dataset.w));if(timing){attached=true;seek(timing[1]/1000);}});
+$('reader').addEventListener('click',e=>{const word=e.target.closest('.timed');if(!word||e.target.closest('a')||!textDown||Math.hypot(e.clientX-textDown.x,e.clientY-textDown.y)>8||window.getSelection()?.toString())return;const t=cueByWord.get(+word.dataset.w);if(t!==undefined){attached=true;seek(t/1000);audio.play().catch(displayPlaybackError);}});
 for(const event of ['wheel','touchmove'])window.addEventListener(event,()=>{userScrollIntent=performance.now()+600;if(follow)attached=false;},{passive:true});
 window.addEventListener('scroll',()=>{if(performance.now()>programmaticUntil&&performance.now()<userScrollIntent)attached=false;returnControl();clearTimeout(scrollTimer);scrollTimer=setTimeout(()=>{const el=document.elementFromPoint(Math.min(innerWidth-20,Math.max(20,innerWidth/2)),Math.min(innerHeight/2,200));const block=el?.closest('#reader [id]');if(block){readingBlock=block.id;savePosition();}},300);},{passive:true});
 window.addEventListener('keydown',e=>{const editing=e.target.closest('textarea,[contenteditable=true],input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button])');if(editing||document.querySelector('dialog[open]'))return;if(e.code==='Space'){e.preventDefault();e.stopPropagation();if(!e.repeat)togglePlay();}else if(e.target===document.body&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();seek(audio.currentTime+(e.key==='ArrowLeft'?-15:15));}},{capture:true});
 document.addEventListener('pointerup',e=>{const b=e.target.closest('button');if(b)queueMicrotask(()=>b.blur());});
 audio.addEventListener('timeupdate',()=>{if(!document.hidden)updatePlayback();});
 audio.addEventListener('play',syncPlay);audio.addEventListener('pause',()=>{syncPlay();savePosition();});
-audio.addEventListener('ended',()=>{syncPlay();savePosition();toast('Assignment finished. Audio stopped here.');});
+audio.addEventListener('ended',()=>{syncPlay();savePosition();});
 audio.addEventListener('error',()=>{if(audio.getAttribute('src')){$('status').textContent='Audio could not load. Try the other format in Reader settings, or reload after encoding finishes.';syncPlay();}});
 document.addEventListener('visibilitychange',()=>{savePosition();if(!document.hidden)updatePlayback();});window.addEventListener('pagehide',savePosition);
-window.addEventListener('hashchange',()=>{const m=location.hash.match(/^#(week-\d\d)(?:@([\d.]+))?$/);if(m&&catalog)loadWeek(m[1],m[2]===undefined?null:Number(m[2])).catch(displayError);});
-window.addEventListener('resize',()=>{syncPill('visibility-pill',previewMode,'mode');if($('settings-dialog').open)syncPill('codec-pill',codec,'codec');});
+window.addEventListener('hashchange',()=>{if(week){const p=readLink();if(p)goToPosition(p).catch(displayError);}});
+window.addEventListener('resize',()=>{if($('settings-dialog').open)syncPill('codec-pill',codec,'codec');});
 if('mediaSession'in navigator){for(const[action,handler]of Object.entries({play:()=>audio.play().catch(displayPlaybackError),pause:()=>audio.pause(),seekbackward:d=>seek(audio.currentTime-(d.seekOffset||15)),seekforward:d=>seek(audio.currentTime+(d.seekOffset||15)),seekto:d=>seek(d.seekTime)})){try{navigator.mediaSession.setActionHandler(action,handler);}catch{}}}
 bindDrag('speed',()=>rate,setRate,.05,6,.5,3);bindDrag('font-size',()=>fontSize,setFont,1,8,14,28);setRate(rate);setFont(fontSize);$('follow').textContent=follow?'On':'Off';$('follow').setAttribute('aria-pressed',String(follow));
 // Keep all four stops reachable downward from the bottom toolbar on a phone.

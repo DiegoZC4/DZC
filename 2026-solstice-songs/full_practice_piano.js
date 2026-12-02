@@ -5,7 +5,8 @@ const letters='CDEFGAB',natural=[0,2,4,5,7,9,11],mod=(n,m)=>(n%m+m)%m;
 const keys=['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'],fifths=[0,-5,2,-3,4,-1,6,1,-4,3,-2,5];
 const parts={
  'auld-lang-syne':{file:'auld-piano-intro',title:'Piano intro',label:'James Taylor piano intro',offset:{'james-taylor':2,playlist:-1},score:scoreFrom},
- 'losing-it':{file:'losing-it-piano-intro',title:'Synth intro · RH',label:'Losing It right-hand synth intro',offset:{concert:0,playlist:0},score:ostinatoScore,minor:true}
+ 'losing-it':{file:'losing-it-piano-intro',title:'Synth intro · RH',label:'Losing It right-hand synth intro',offset:{concert:0,playlist:0},score:ostinatoScore,minor:true},
+ 'timber-hearth':{file:'timber-hearth-guitar',title:'Guitar · intro and outro',label:'Timber Hearth guitar notation',offset:{playlist:0},score:guitarScore,guitar:true}
 };
 const available=s=>!!parts[s?.id]&&Object.hasOwn(parts[s.id].offset,s.referenceId||'playlist');
 const text=(n,tag)=>n.querySelector(tag)?.textContent;
@@ -108,6 +109,25 @@ function ostinatoScore(A,source,delta,settings){
  }
  return score;
 }
+function guitarScore(A,source,delta,settings){
+ const doc=new DOMParser().parseFromString(source,'application/xml'),bars=[...doc.querySelectorAll('part > measure')];
+ if(doc.querySelector('parsererror')||bars.length!==18)throw Error('Invalid Timber Hearth score');
+ doc.querySelector('key > fifths').textContent=fifths[mod(delta,12)];
+ const marks=bars.map(bar=>{
+  let beat=0;const chords=[];
+  for(const e of [...bar.children]){
+   if(e.tagName==='harmony'){chords.push([beat,harmony(e,delta)]);e.remove();}
+   if(e.tagName==='note'){shiftNote(e,delta);if(!e.querySelector('chord'))beat++;}
+  }
+  return chords;
+ });
+ const score=A.importer.ScoreLoader.loadScoreFromBytes(new TextEncoder().encode(new XMLSerializer().serializeToString(doc)),settings);
+ const staff=score.tracks[0].staves[0];
+ for(const [i,chords] of marks.entries())for(const [j,name] of chords){
+  const c=new A.model.Chord();c.name=name;c.showDiagram=false;staff.addChord(name,c);staff.bars[i].voices[0].beats[j].chordId=name;
+ }
+ return score;
+}
 let lib;const sources=new Map();
 function assets(file){
  lib??=root.alphaTab?Promise.resolve(root.alphaTab):new Promise((resolve,reject)=>{
@@ -122,12 +142,13 @@ function bind(body,ink,key,status){
  function clear(){generation++;api?.destroy();api=null;last='';delta=null;part=null;ink.replaceChildren();status.textContent='';body.removeAttribute('aria-busy');delete body.dataset.renderedKey;}
  async function draw(){
   if(delta===null||body.hidden||!body.clientWidth)return;
-  const width=body.clientWidth,p=part,columns=p.minor?(width<620?2:5):(width<560?1:width<1220?2:4);
+  const width=body.clientWidth,p=part,columns=p.minor?(width<620?2:5):p.guitar?(width<500?2:width<820?3:4):(width<560?1:width<1220?2:4);
   const color=getComputedStyle(body).color,stamp=[p.file,delta,color,columns].join(':');
   if(last===stamp)return;
   const run=++generation;last=stamp;const d=delta;
   const tonic=p.minor?spelled(pitch('D',1,3,d,6)):keys[mod(d,12)];
   body.querySelector('header strong').textContent=p.title;body.setAttribute('aria-label',p.label);
+  const xml=body.querySelector('.part-xml');xml.hidden=!p.guitar;if(p.guitar)xml.href='scores/'+p.file+'.musicxml';
   key.textContent=tonic.replace('#','♯').replace('b','♭')+(p.minor?' minor':' major');body.setAttribute('aria-busy','true');delete body.dataset.renderedKey;
   if(!api)status.textContent='Loading notation…';
   const fail=()=>{if(run===generation){last='';body.removeAttribute('aria-busy');status.textContent='Could not load piano notation. ';const retry=document.createElement('button');retry.textContent='Retry';retry.onclick=draw;status.append(retry);}};

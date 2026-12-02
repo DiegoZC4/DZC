@@ -619,7 +619,7 @@ body[data-pitch-cue] .lyric-heading{justify-content:flex-end}
 .cue-caption{display:inline-flex;align-items:center;gap:8px;white-space:pre;font-variant-numeric:tabular-nums}
 .cue-caption svg{width:16px;height:16px}
 .cue-error:not(:empty){display:block;color:var(--muted)}
-body.has-singer-edition[data-pitch-cue] :is(#readerViewTools,#lyricView):not([hidden]){display:flex}
+body[data-pitch-cue] :is(#readerViewTools,#lyricView):not([hidden]){display:flex}
 #melodyTools:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 #melodyTools .melody-mode{display:inline-flex;align-items:center;gap:1px;padding:2px;border:1px solid var(--line);border-radius:20px;cursor:pointer;background:var(--page,#fafcfb);color:var(--lyric-ink,#202825)}
 .melody-mode span{padding:3px 8px;border-radius:15px}

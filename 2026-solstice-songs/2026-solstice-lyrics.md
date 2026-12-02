@@ -78,6 +78,32 @@ Lights unborn, for you we keep
 will and hope, though dark the hour.  
 **Circle, circle, grow and grow.**
 
+# Autumn
+<!-- Choir only. -->
+
+Feel the falling air,  
+The light becoming golden;  
+Trees their colors wear,  
+Deep and all-enfolding.
+
+The autumn leaves embracing;  
+But soon they all must fall,  
+The summer green erasing,  
+To answer winter’s call.
+
+And here once again  
+Familiar paths I wander;  
+Through the westmark wend  
+The living earth I ponder.
+
+Though fading days are colder,  
+And soon the darkness long,  
+My spirit-fire grows bolder,  
+And in my heart a song.
+
+Even when shadows lengthen,  
+I’m here where I belong.
+
 # Old Devil Time
 <!-- Sing along throughout. -->
 
@@ -407,6 +433,46 @@ When the last light fades, our lives stay lived.
 **And all we do may be undone,**  
 **But love stays loved and songs stay sung;**  
 **Love stays loved and songs stay sung.**
+
+# The Seed
+<!-- Choir only. -->
+
+Planted deep down in my soul,  
+I could feel the roots take hold.  
+Through the years I watched it grow  
+From the earth I dug and the seed I sowed.
+
+Let the heavens fall and the fire rain down.  
+I swear that I will hold my ground.  
+Let the oceans try and wash me out.  
+I swear that I will hold my ground.  
+I swear that I will hold my ground.
+
+Before I saw the light of day  
+I was buried deeper than a grave,  
+But I broke my way through rock and clay  
+To feel the sunlight on my face.
+
+Let the heavens fall and the fire rain down.  
+I swear that I will hold my ground.  
+Let the oceans try and wash me out.  
+I swear that I will hold my ground.  
+I swear that I will hold my ground.
+
+I will hold my, I will hold my ground.  
+I swear that I will hold my ground.
+
+Risin’ up into the blue,  
+I thought my heart would break in two.  
+When the thunder rolled and the storm came through,  
+Yeah, I was swayed, but my roots stayed true  
+To the earth I dug and the seed I grew.
+
+Let the heavens fall and the fire rain down.  
+I swear that I will hold my ground.  
+Let the oceans try and wash me out.  
+I swear that I will hold my ground.  
+I’ll hold my ground.
 
 # Ballad of Smallpox Gone
 <!-- Sing along on bold lines. -->

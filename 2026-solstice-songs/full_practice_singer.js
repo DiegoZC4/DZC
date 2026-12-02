@@ -1,7 +1,7 @@
 /* One paragraph per slide; the same markup is used for the reader and rich copy. */
 (function(root){
 'use strict';
-const audience={mixed:'Sing along on bold lines',all:'Sing along throughout',solo:'Solo throughout',reference:'Section cues'};
+const audience={mixed:'Sing along on bold lines',all:'Sing along throughout',solo:'Solo throughout',choir:'Choir only',reference:'Section cues'};
 const escape=text=>text.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const md=text=>text.replace(/[\\*_`<>\[\]]/g,'\\$&');
 function slideText(slide,format){

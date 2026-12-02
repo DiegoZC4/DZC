@@ -34,7 +34,7 @@ function timing(catalog,prefs){
  for(const s of catalog.songs){
   const duration=seconds(reference(s,catalog.references?.[s.id],catalog.showRecordings?.[s.id]??prefs[s.id]?.referenceId));
   songs.set(s.id,duration);
-  if(s.season==='Reserve')continue;
+  if(s.season==='Reserve'||s.season==='Walk-out')continue;
   if(duration==null)unknownSongs++;else music+=duration;
   for(const [,,cue] of breaks[s.id]||[]){
    const d=cueSeconds(cue);if(d==null)unknownSpeeches++;else spoken+=d;

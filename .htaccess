@@ -78,6 +78,11 @@ RewriteRule ^lsrg/$ sequences-audio.html [L]
   Header always set CDN-Cache-Control "no-store"
   Header always set LiteSpeed-Cache-Control "no-cache"
 </FilesMatch>
+# Only versioned read-along requests, not unversioned RSS enclosures or other audio.
+RewriteCond %{QUERY_STRING} "(^|&)sa=[0-9a-f]{16}(&|$)"
+RewriteCond %{QUERY_STRING} "(^|&)bytes=[1-9][0-9]*(&|$)"
+RewriteRule ^audio/lsrg-[0-9]+[-a-z0-9]*\.(m4a|mp3)$ - [E=LSRG_READER_AUDIO:1]
+Header always set Cache-Control "no-store" env=LSRG_READER_AUDIO
 # END LSRG reader routes
 
 # Vowel Lab: one public page; the on-disk directory only serves its assets.

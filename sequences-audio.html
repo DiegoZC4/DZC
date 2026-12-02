@@ -7,7 +7,7 @@
   <meta name="dzc-annotations" content="sequences">
   <link rel="stylesheet" href="/account/site-account.css?v=20261023-1">
   <script type="module" src="/account/site-account.js?v=20261023-1"></script>
-  <script type="application/json" id="offline-manifest">{"version":1,"week":"lsrg-109","date":"2026-12-01","audio":"/audio/lsrg-109-weekly.m4a?sa=147a7f7b9ff7f0cd&bytes=31216446"}</script>
+  <script type="application/json" id="offline-manifest">{"version":2,"week":"lsrg-109","date":"2026-12-01","audio":"/audio/lsrg-109-weekly.m4a?sa=147a7f7b9ff7f0cd&bytes=31216446","revision":1}</script>
   <script>// A legacy offline worker can serve HTML without reaching the server redirect.
 // Replace only the address, preserving the episode, timestamp and query string.
 (() => {
@@ -3857,6 +3857,7 @@ const offlineCopyQueue = [];
 let audioCacheReady;
 let audioCacheListening = false;
 const offlineBook = globalThis.readerData?.bookId === 'antimemetics';
+const offlineRevision = !offlineBook && JSON.parse(document.querySelector('#offline-manifest')?.textContent || '{}').revision;
 const offlineCurrent = offlineBook ? '#audio' : '.current-week audio';
 const offlineWorkerPath = offlineBook ? '/antimemetics/offline-worker.js' : '/sequences-audio-worker.js';
 const offlinePrefKey = offlineBook ? 'antimemetics.reader.v1.autoDownload' : 'sequencesAudio.autoDownload';
@@ -3892,6 +3893,7 @@ function offlineCopyState(audio) {
 }
 
 function formatMegabytes(bytes) {
+  if (offlineBook) return `${Number((bytes / 1e6).toFixed(1))} MB`;
   const value = bytes / 1048576;
   return `${value >= 10 ? Math.round(value) : value.toFixed(1)} MB`;
 }
@@ -3918,7 +3920,7 @@ function renderOfflineCopy(audio) {
   progress.textContent = progress.hidden ? '' : `${percent}%`;
   badge.title = `${label}. ${detail}`;
   badge.setAttribute('aria-label', badge.title);
-  if (offlineBook) badge.querySelector('.offline-label').textContent = label.split(' (')[0];
+  if (offlineBook) renderBookCopy(badge, copy, percent, detail);
   renderDownloadRemoval();
 }
 
@@ -3927,7 +3929,8 @@ function renderDownloadRemoval() {
   if (!button) return;
   const audio = document.querySelector(offlineCurrent);
   const copy = audio && offlineCopyState(audio);
-  button.disabled = !copy?.eligible || !copy.received;
+  button.disabled = !copy?.eligible || !(copy.received || (!offlineBook && copy.wanted));
+  if (offlineBook) button.hidden = button.disabled;
   button.querySelector('.download-size').textContent = copy?.eligible && copy.received
     ? formatMegabytes(copy.received) : '';
 }
@@ -3937,11 +3940,13 @@ function applyOfflinePolicy(policy) {
   if (!policy || new URL(policy.id).pathname !== pagePath) return;
   for (const audio of document.querySelectorAll('audio')) {
     const copy = offlineCopyState(audio);
+    if (!offlineBook && copy.epoch > policy.epoch) continue;
+    copy.epoch = policy.epoch;
     const eligible = copy.url === policy.url;
     if (!eligible || (policy.disabled && copy.enabling !== copy.generation)) {
       pauseOfflineCopy(audio);
-      copy.received = 0;
-      copy.state = 'idle';
+      if (!eligible || policy.consent !== 'paused') copy.received = 0;
+      copy.state = copy.received ? 'partial' : 'idle';
     }
     copy.eligible = eligible;
     renderOfflineCopy(audio);
@@ -3972,7 +3977,7 @@ function cacheWorker() {
   return worker && new URL(worker.scriptURL).pathname === offlineWorkerPath ? worker : null;
 }
 
-function cacheMessage(url, touch = false, type = 'audio-cache-status') {
+function cacheMessage(url, touch = false, type = 'audio-cache-status', options = {}) {
   return new Promise((resolve, reject) => {
     const worker = cacheWorker();
     if (!worker) return reject(new Error('Offline cache is not available'));
@@ -3982,16 +3987,19 @@ function cacheMessage(url, touch = false, type = 'audio-cache-status') {
       clearTimeout(timer);
       channel.port1.close();
       if (data.error) reject(new Error(data.error));
-      else if (data.protocol !== 2 || (location.pathname === '/lsrg/' && data.routeVersion !== 1)) reject(new Error('Offline cache needs a page reload'));
+      else if (data.protocol !== (offlineBook ? 2 : 3) || (location.pathname === '/lsrg/' && data.routeVersion !== 1)) reject(new Error('Offline cache needs a page reload'));
       else resolve(data);
     };
-    worker.postMessage({ type, url, touch }, [channel.port2]);
+    worker.postMessage({ type, url, touch, protocol:offlineBook ? 2 : 3, revision:offlineRevision, ...options }, [channel.port2]);
   });
 }
 
 async function refreshOfflineCopy(audio, touch = false) {
   const copy = offlineCopyState(audio);
   const status = await cacheMessage(copy.url, touch);
+  if (!offlineBook && status.policy && copy.epoch > status.policy.epoch)
+    throw new Error('Download state changed while checking progress');
+  if (status.policy) copy.epoch = status.policy.epoch;
   copy.eligible = status.eligible;
   copy.received = status.received;
   copy.total = status.total;
@@ -4000,7 +4008,7 @@ async function refreshOfflineCopy(audio, touch = false) {
     copy.wanted = false;
     clearTimeout(copy.timer);
   }
-  else if (copy.state === 'ready') copy.state = 'idle'; // Evicted by another week/tab.
+  else if (copy.state === 'ready' || (!copy.received && copy.state === 'partial')) copy.state = 'idle';
   if (copy.state === 'idle' && copy.received) copy.state = 'partial';
   renderOfflineCopy(audio);
   return status;
@@ -4120,7 +4128,8 @@ async function requestOfflineCopy(audio, manual = false, automatic = false) {
   clearTimeout(copy.timer);
   if (manual || automatic) { copy.automatic = automatic; copy.storageError = ''; copy.generation += 1; }
   const generation = copy.generation;
-  if (manual) copy.enabling = generation;
+  const clickedEpoch = copy.epoch;
+  if (manual || (!offlineBook && automatic)) copy.enabling = generation;
   copy.wanted = true;
   copy.state = 'queued';
   renderOfflineCopy(audio);
@@ -4134,7 +4143,18 @@ async function requestOfflineCopy(audio, manual = false, automatic = false) {
     renderOfflineCopy(audio); return;
   }
   try {
-    if (manual) await cacheMessage(copy.url, false, 'audio-cache-enable');
+    if (manual || (!offlineBook && automatic)) {
+      const status = clickedEpoch == null && !offlineBook ? await cacheMessage(copy.url) : null;
+      if (!offlineBook && (!copy.wanted || generation !== copy.generation || status?.policy?.blockAuto)) {
+        pauseOfflineCopy(audio);return;
+      }
+      const epoch = clickedEpoch ?? status?.policy?.epoch;
+      if (!offlineBook && automatic && (localStorage.getItem(offlinePrefKey)!=='true'
+          || localStorage.getItem(offlinePrefKey+'.skip')===copy.url)) {
+        pauseOfflineCopy(audio);return;
+      }
+      await cacheMessage(copy.url, false, 'audio-cache-enable', {epoch,automatic});
+    }
   } catch (error) {
     copy.wanted = false; copy.state = 'failed'; copy.storageError = error.message;
     renderOfflineCopy(audio); return;
@@ -4161,7 +4181,10 @@ function pauseOfflineCopy(audio) {
 
 function toggleOfflineCopy(audio) {
   if (!offlineBook) recordUsage('offline', {w:usageWeek(audio),a:offlineCopyState(audio).wanted?'pause':'start'});
-  if (offlineCopyState(audio).wanted) { skipAutoFor(audio); pauseOfflineCopy(audio); }
+  if (offlineCopyState(audio).wanted) {
+    skipAutoFor(audio);pauseOfflineCopy(audio);
+    if (!offlineBook) cacheMessage(offlineCopyState(audio).url,false,'audio-cache-pause').catch(error=>logPlayback(audio,'download-pause-failed',error.message));
+  }
   else { skipAutoFor(null); requestOfflineCopy(audio, true); }
 }
 
@@ -4170,13 +4193,24 @@ function skipAutoFor(audio) {
   try { localStorage.setItem(offlinePrefKey + '.skip', autoSkip); } catch {}
 }
 
+function sameOfflinePacket(saved, current) {
+  if (saved === current) return true;
+  if (!offlineBook || !saved || !current) return false;
+  // A deliberate pause applies to the week's recording, even after a re-encode.
+  const week = /^\/audio\/antimemetics-w(\d+)-[a-f0-9]{12}\.(?:m4a|webm)$/;
+  try {
+    const a = new URL(saved), b = new URL(current), id = week.exec(a.pathname)?.[1];
+    return a.origin === b.origin && !!id && id === week.exec(b.pathname)?.[1];
+  } catch { return false; }
+}
+
 function setupAutoDownload() {
   const toggle = document.querySelector('#auto-download-audio'), audio = document.querySelector(offlineCurrent);
   if (!toggle || !audio) return;
   const pref = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const allowed = () => navigator.onLine !== false && !navigator.connection?.saveData
     && navigator.connection?.type !== 'cellular' && !navigator.connection?.metered;
-  const permitted = () => toggle.checked && allowed() && autoSkip !== offlineCopyState(audio).url;
+  const permitted = () => toggle.checked && allowed() && !sameOfflinePacket(autoSkip, offlineCopyState(audio).url);
   let checking = false;
   async function sync() {
     const copy = offlineCopyState(audio);
@@ -4189,7 +4223,8 @@ function setupAutoDownload() {
     try {
       if (!await setupOfflineCache()) return;
       const status = await refreshOfflineCopy(audio);
-      if (!document.hidden && permitted() && status.eligible && !status.policy?.disabled && !copy.wanted && copy.state !== 'ready')
+      if (!document.hidden && permitted() && status.eligible && !(offlineBook ? status.policy?.disabled : status.policy?.blockAuto)
+          && !copy.wanted && copy.state !== 'ready')
         await requestOfflineCopy(audio, false, true);
     } catch (error) { logPlayback(audio, 'auto-download-unavailable', error.message); }
     finally { checking = false; }
@@ -4197,13 +4232,21 @@ function setupAutoDownload() {
   toggle.checked = pref(offlinePrefKey) === 'true';
   toggle.addEventListener('change', () => {
     try { localStorage.setItem(offlinePrefKey, String(toggle.checked)); } catch {}
+    if (!offlineBook) {
+      if (!toggle.checked) { removeOfflineAudio();return; }
+      // Turning this setting back on is a new affirmative choice after Remove.
+      if (sameOfflinePacket(autoSkip,offlineCopyState(audio).url)) {
+        skipAutoFor(null);
+        if (allowed()) { requestOfflineCopy(audio,true);return; }
+      }
+    }
     sync();
   });
   addEventListener('storage', e => {
     if (e.key === offlinePrefKey) toggle.checked = e.newValue === 'true';
     if (e.key === offlinePrefKey + '.skip') {
       autoSkip = e.newValue || '';
-      if (autoSkip === offlineCopyState(audio).url && offlineCopyState(audio).wanted) pauseOfflineCopy(audio);
+      if (sameOfflinePacket(autoSkip, offlineCopyState(audio).url) && offlineCopyState(audio).wanted) pauseOfflineCopy(audio);
     }
     if (e.key === offlinePrefKey || e.key === offlinePrefKey + '.skip') sync();
   });

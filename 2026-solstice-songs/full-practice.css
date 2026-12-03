@@ -554,6 +554,11 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 .lead-bar:has(.lead-lyrics[data-score-timed]) .lead-chord{padding-inline-end:0}
 .lead-chord .sheet-name{font-size:var(--lead-chord-size,16px);line-height:1.35;letter-spacing:0}
 .lead-sheet[data-for^="ballad-of-smallpox-gone/"] :is(.sheet-name,.lyric-chord)[data-display-chord="G"]{color:light-dark(#176b36,#86df9c)}
+/* The D shape on "no" is a rehearsal cue, regardless of capo or concert display. */
+.lead-sheet[data-for="ballad-of-smallpox-gone/bay-2024"] :is(
+ .lead-bar[data-measure="38"] .lead-slot[data-beat="3"] .sheet-name,
+ .lyric-chord[data-measure="38"][data-beat="3"]
+){color:#ff0000}
 .lead-lyrics{position:relative;height:calc(var(--lead-lyric-size,13px)*1.4 + 2px)}
 .lead-underlay{display:grid;grid-auto-rows:calc(var(--lead-lyric-size,13px)*1.4 + 2px)}
 .lead-underlay .lead-lyrics{grid-column:1}

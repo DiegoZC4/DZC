@@ -83,6 +83,7 @@ function taylorGrip(chord,intro=false){
  return taylorFrets[name]||guitar(name===chord.symbol?chord:parse(name));
 }
 function taylorIntro(target){
+ if(target.matches?.('.lyric-chord[data-measure]'))return Number(target.dataset.measure)<=4;
  const bar=target.closest('.sheet-bar,.lead-bar');
  return bar?Number(bar.dataset.bar??bar.dataset.measure)<=4:target.closest('.lyric-bars')?.dataset.barGroup==='Intro';
 }

@@ -61,7 +61,8 @@ function words(text,cue){
  const anchors=new Map();
  for(const [i,c] of (cue.chords||[]).entries()){
   const list=anchors.get(c.at)||[];
-  list.push({chord:c.symbol,time:c.time,open:cue.barPipes?.before?.includes(i),close:cue.barPipes?.after?.includes(i)});
+  list.push({chord:c.symbol,time:c.time,open:cue.barPipes?.before?.includes(i),close:cue.barPipes?.after?.includes(i),
+   ...(c.measure!=null?{measure:c.measure,beat:c.beat}:{})});
   anchors.set(c.at,list);
  }
  const groups=[...text.matchAll(/\S+\s*/g)].map(match=>{
@@ -72,6 +73,7 @@ function words(text,cue){
   return points.slice(0,-1).flatMap((from,i)=>(anchors.get(from)||[{chord:''}]).map((c,j)=>({...c,
    text:j?'':text.slice(from,points[i+1]),role:cue.spans?.find(s=>from>=s.from&&from<s.to)?.role||cue.role})));
  });
+ if(anchors.has(-1))groups.unshift(anchors.get(-1).map(c=>({text:'',...c})));
  for(const c of anchors.get(text.length)||[])groups.push([{text:'',...c}]);
  return groups;
 }
@@ -96,6 +98,7 @@ function line(el,text,cue){
   for(const bit of bits){
    const cell=doc.createElement('span');cell.className='lyric-bit';
    const chord=chordNode(doc,bit.chord,bit.time);chord.setAttribute('aria-hidden','true');
+   if(bit.measure!=null){chord.dataset.measure=bit.measure;chord.dataset.beat=bit.beat;}
    if(bit.open)chord.dataset.barOpen='';if(bit.close)chord.dataset.barClose='';
    const lyric=doc.createElement('span');lyric.className='lyric-word';
    if(roles[bit.role]){lyric.dataset.role=bit.role;lyric.title=roles[bit.role];}lyric.textContent=bit.text;
@@ -135,7 +138,10 @@ function legend(el,chart){
 }
 const unchanged=s=>s;
 function transpose(el,shift,key,keyLabel,shapeName=unchanged){
- for(const chord of el.querySelectorAll('[data-chord]'))chord.textContent=shapeName(transposeChord(chord.dataset.chord,shift,key),chord);
+ for(const chord of el.querySelectorAll('[data-chord]')){
+  if(!chord.dataset.chord)continue;
+  const name=shapeName(transposeChord(chord.dataset.chord,shift,key),chord);chord.textContent=name;chord.dataset.displayChord=name;
+ }
  for(const label of el.querySelectorAll('[data-chart-key]'))label.textContent=keyLabel||'Concert '+transposeChord(label.dataset.chartKey,shift,key);
  describe(el);
 }

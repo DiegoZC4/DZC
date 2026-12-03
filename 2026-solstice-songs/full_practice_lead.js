@@ -218,6 +218,7 @@ function printedForm(sheet,entry,compact=false){
 }
 function markForm(body,time){
  const form=songForms.get(body);if(!form)return;
+ if(form.chords){form.chords(time);return;}
  const active=form.items.findLast(item=>item.at<=time),pass=form.starts.findLast(t=>t<=time);
  if(active===form.active&&pass===form.pass&&form.initialized)return;
  form.initialized=true;form.pass=pass;
@@ -432,7 +433,13 @@ function fit(body,spacingPercent=100){
  verticalLanes(layout);
  return {min,max,percent,auto,ppq,limit};
 }
-function render(body,sheet,entry,seek,seekSection=seek,compact=false){
+function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false){
+ body.dataset.format=prose?'chords':'grid';
+ if(prose){
+  measurements.delete(body);body.dataset.compact='false';
+  const rows=root.MeleteChordLyrics.render(body,sheet,entry,seek);
+  songForms.set(body,{chords:root.MeleteFullPracticeChart.chordClock(body)});return rows;
+ }
  const doc=body.ownerDocument,frag=doc.createDocumentFragment(),rows=[],layout=[],bindings=[];
  const songbook=sheet.songbook,beatSeek=new Set(songbook?.beatSeek),extraByMeasure=new Map();
  for(const note of songbook?.inserts||[]){

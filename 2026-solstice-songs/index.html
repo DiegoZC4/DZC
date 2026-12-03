@@ -41,9 +41,10 @@
 <script defer src="full_practice_melodies.js?v=18ec350419a7"></script>
 <script defer src="full_practice_program.js?v=c6d174c0fc6f"></script>
 <script defer src="full_practice_edits.js?v=78676bc85c62"></script>
+<script defer src="full_practice_chord_lyrics.js?v=280afe1465ac"></script>
 <script defer src="full_practice_guitar_frets.js?v=7c01c870a61e"></script>
 <script defer src="full_practice_piano.js?v=c8ca02a0e83b"></script>
-<link rel="stylesheet" href="full-practice.css?v=30e6c48ab73c"><script defer src="full_practice_audio.js?v=5ffb1fe6247c"></script><script defer src="full_practice_recording.js?v=92fc7901040d"></script><script defer src="full_practice_tracks.js?v=c0e3743ae8dc"></script><script defer src="full_practice_loader.js?v=71613ddf0706"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=4455f4c984c6"></script><script defer src="full_practice_lead.js?v=df2edc035f23"></script><script defer src="full_practice_singer.js?v=5b3d0dcd6a34"></script><script defer src="full_practice_entrances.js?v=b3652e26ac77"></script><script defer src="full_practice_voicings.js?v=26d12192cad1"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=d0ebabc289c6"></script></head>
+<link rel="stylesheet" href="full-practice.css?v=67bc8b1730b4"><script defer src="full_practice_audio.js?v=5ffb1fe6247c"></script><script defer src="full_practice_recording.js?v=92fc7901040d"></script><script defer src="full_practice_tracks.js?v=c0e3743ae8dc"></script><script defer src="full_practice_loader.js?v=71613ddf0706"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=ccc6c2245a07"></script><script defer src="full_practice_lead.js?v=eb9d0832e02a"></script><script defer src="full_practice_singer.js?v=5b3d0dcd6a34"></script><script defer src="full_practice_entrances.js?v=3e356ffb5660"></script><script defer src="full_practice_voicings.js?v=9492e1be160a"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=a8c949bfe4c6"></script></head>
 <body>
   <div class="workspace" id="practiceView">
     <header id="pocketNav" class="pocket-only">
@@ -201,6 +202,7 @@
           </div>
           <div id="songRehearsalCue" role="note" aria-label="Rehearsal note" hidden></div>
           <div id="leadDisplay" class="lyric-display lead-display" role="group" aria-label="Lead sheet display" hidden>
+            <button type="button" class="setting-toggle" id="leadChordLyrics" aria-pressed="false" aria-controls="leadBody" title="Read chords above normally spaced lyric lines. Pipes group multiple chord hits in one bar.">Chords over lyrics</button>
             <button type="button" class="setting-toggle" id="leadCompact" aria-pressed="false" aria-controls="leadBody" title="Stack matching verses and choruses">Compact</button>
             <button type="button" class="setting-toggle" id="leadNumbers" aria-pressed="true" aria-controls="leadBody">Bar numbers</button>
             <div class="lead-layer"><button type="button" class="setting-toggle" id="leadChords" aria-pressed="true" aria-controls="leadBody">Chords</button>

@@ -130,6 +130,15 @@ function passGrid(doc,chart,rows,title){
  }
  return table;
 }
+function prelude(doc,phases){
+ if(!phases?.length)return null;
+ const list=doc.createElement('ol');list.className='lead-prelude';list.setAttribute('aria-label','Before the written music');
+ for(const row of phases){
+  const li=doc.createElement('li'),details=doc.createElement('details'),summary=doc.createElement('summary'),phase=doc.createElement('strong');
+  phase.textContent=row.phase;summary.append(phase);summary.title=row.text;details.append(summary,doc.createTextNode(row.text));li.append(details);list.append(li);
+ }
+ return list;
+}
 function bind({body,position,fit}){
  const doc=body.ownerDocument,$=id=>doc.getElementById(id),dialog=$('entranceEditor'),button=$('leadAnnotate');
  const measure=$('entranceMeasure'),beat=$('entranceBeat'),choices=$('entranceChoices'),status=$('entranceStatus');
@@ -154,14 +163,7 @@ function bind({body,position,fit}){
    pair.append(who,what);roster.append(pair);
   }
   group.append(roster);
-  if(plan.prelude.length){
-   const list=doc.createElement('ol');list.className='lead-prelude';list.setAttribute('aria-label','Before the written music');
-   for(const row of plan.prelude){
-    const li=doc.createElement('li'),details=doc.createElement('details'),summary=doc.createElement('summary'),phase=doc.createElement('strong');
-    phase.textContent=row.phase;summary.append(phase);summary.title=row.text;details.append(summary,doc.createTextNode(row.text));li.append(details);list.append(li);
-   }
-   group.append(list);
-  }
+  const list=prelude(doc,plan.prelude);if(list)group.append(list);
   body.querySelector('.lead-overview').after(group);
  }
  function items(){
@@ -264,5 +266,5 @@ function bind({body,position,fit}){
   redraw();button.disabled=false;
  }};
 }
-const api={bind,playingChart,passGrid,barEntrances};root.MeleteFullPracticeEntrances=api;if(typeof module!=='undefined')module.exports=api;
+const api={bind,playingChart,passGrid,barEntrances,prelude};root.MeleteFullPracticeEntrances=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

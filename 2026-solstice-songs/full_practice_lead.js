@@ -724,6 +724,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
   const i=section.indices[0],bar=sheet.bars[i],heading=headings.get(i),at=barSeek(bar);
   if(at==null)continue;
   const item=el('li',''),b=button(section.label,'lead-form-step',at,section.label+', measure '+bar.number);
+  b.dataset.bandMeasure=bar.number;
   if(compact&&section.kind)b.dataset.formKind=section.kind;
   b.onclick=()=>{
    heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});

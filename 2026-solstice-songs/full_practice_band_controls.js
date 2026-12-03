@@ -9,6 +9,42 @@ async function post(op,fields){
   const data=await r.json();if(!r.ok)throw Object.assign(Error(data.error||'Pairing unavailable.'),{status:r.status});return data;
  }finally{clearTimeout(timer);}
 }
+function bindChartGestures({panes,enabled,point,verse}){
+ let drag=null,block=null;
+ const paneOf=t=>panes.find(p=>p.contains(t));
+ const selected=()=>document.getSelection()?.isCollapsed===false;
+ const ui='a,input,select,textarea,summary,.lead-entrance,.lead-pass-grid,[data-route]';
+ function cancel(){if(drag){block={pane:drag.pane,until:performance.now()+600};drag=null;}}
+ function track(e){
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(Math.max(Math.abs(dx),Math.abs(dy))>10)drag.moved=true;
+  if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx))drag.cancelled=true;
+  return {dx,dy};
+ }
+ document.addEventListener('pointerdown',e=>{
+  if(drag&&drag.id!==e.pointerId){drag.cancelled=true;return;}
+  block=null;
+  if(!enabled()||!e.isPrimary||!['touch','pen'].includes(e.pointerType)||e.button!==0||e.target.closest(ui))return;
+  const pane=paneOf(e.target);if(!pane||e.clientX<20||e.clientX>innerWidth-20)return;
+  drag={pane,id:e.pointerId,x:e.clientX,y:e.clientY};
+ },true);
+ document.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId)track(e);},true);
+ document.addEventListener('pointerup',e=>{
+  if(drag?.id!==e.pointerId)return;
+  const {dx,dy}=track(e),d=drag;
+  if(d.cancelled||d.moved)cancel();else drag=null;
+  if(!d.cancelled&&enabled()&&!selected()&&Math.abs(dx)>=52&&Math.abs(dx)>=1.6*Math.abs(dy)){
+   e.preventDefault();verse(dx<0?1:-1);
+  }
+ },true);
+ document.addEventListener('pointercancel',e=>{if(drag?.id===e.pointerId)cancel();},true);
+ document.addEventListener('contextmenu',cancel,true);window.addEventListener('blur',cancel);
+ for(const pane of panes)pane.addEventListener('click',e=>{
+  const suppressed=e.detail!==0&&block?.pane===pane&&performance.now()<block.until;
+  if(!suppressed&&(!enabled()||selected()||e.button!==0||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.closest(ui)||!point(e.target,pane)))return;
+  e.preventDefault();e.stopImmediatePropagation();block=null;
+ },true);
+}
 function bind({canLead,start,step,receive,leave}){
  const dialog=$('bandDialog'),dock=$('bandDock'),msg=t=>{$('bandMessage').textContent=t;};
  const roomPattern=/^#band-room=([0-9a-f]{32})\.([0-9a-f]{48})(?:&lan=([\d.]{7,15}))?$/,u=new URL(location.href);
@@ -32,6 +68,7 @@ function bind({canLead,start,step,receive,leave}){
    (follow&&lost?' · Use the same private Wi-Fi, allow local network access, and ask the leader to reopen pairing.':'');
   $('bandOpen').title='Band sync: '+state;$('bandOpen').setAttribute('aria-label',$('bandOpen').title);
   dock.dataset.role=session.role;dock.toggleAttribute('data-link-warning',lost||missed);
+  document.body.toggleAttribute('data-band-leading',lead);
   $('bandLost').hidden=!lost&&!missed;$('bandLost').textContent=lost?'Link lost':'Cue missed';
   $('bandKeys').hidden=!lead;
   const keyName=k=>k===' '?'Space':k;
@@ -130,5 +167,5 @@ function bind({canLead,start,step,receive,leave}){
  window.addEventListener('pagehide',()=>{cancelPoll();session.stop();leave();});
  paint();return {session,label,stepKey:e=>MeleteBandSync.stepKey(e,keys),ready(){ready=true;paint();if(invite||new URLSearchParams(location.search).get('band')==='lead')show();}};
 }
-root.MeleteBandControls={bind};
+root.MeleteBandControls={bind,bindChartGestures};
 })(globalThis);

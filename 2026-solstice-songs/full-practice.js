@@ -111,7 +111,7 @@ const singerFollow=new MeleteFullPracticeLyricFollow.Follower(singerBody,$('sing
 let singerRequest,singerBook,singerEdition,singerRun=0;
 const entrances=MeleteFullPracticeEntrances.bind({body:$('leadBody'),position:()=>playToScore(position()),fit:refitLead});
 let leadRequest,leadMaterial,leadRun=0;
-let band,bandClock,bandHere,bandMark;
+let band,bandClock,bandHere,bandMark,bandLane;
 const leadBook=()=>leadRequest??=fetch('full-practice-lead-sheets.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Lead sheet unavailable.');return r.json();}).catch(e=>{leadRequest=null;throw e;});
 const melodyModule=globalThis.MeleteSingerMelodies;
 const Piano=MeleteFullPracticePiano,piano=Piano.bind($('pianoBody'),$('pianoNotation'),$('pianoKey'),$('pianoState'));
@@ -196,26 +196,33 @@ async function getBandChart(){
  let plan;
  if(selected.pitchCue)plan={bars:[{n:0,label:'Starting pitches',t:null}],signature:'00000000'};
  else{
-  const raw=(await leadBook()).recordings?.[sheetKey(selected)];
+  const [book,entry]=await Promise.all([leadBook(),lyricsFor(selected).catch(()=>null)]);
+  const raw=book.recordings?.[sheetKey(selected)];
   if(token!==revision)return null;
   if(!raw||raw.sourceVersion!==selected.tracks.map(t=>t.sha256).join(':'))throw Error('No matching measure map for this recording.');
-  plan=MeleteBandSync.chart(form&&!form.rendered&&!edit?raw:MeleteFullPracticeLead.displaySheet(raw,true),edit);
+  plan=MeleteBandSync.chart(form&&!form.rendered&&!edit?raw:MeleteFullPracticeLead.displaySheet(raw,true),edit,entry);
   if(!plan.bars.length)throw Error('This recording has no mapped measures.');
  }
  return bandClock={...plan,token,song:selected.id,ref:formKey||'playlist',edited:!!edit};
 }
-function clearBandCue(){bandHere=null;bandMark?.removeAttribute('data-band-current');bandMark=null;}
+function clearBandCue(){bandHere=null;bandMark?.removeAttribute('data-band-current');bandLane?.removeAttribute('data-band-stanza');bandMark=bandLane=null;}
 function paintBandCue(){
  if(!bandHere||bandHere.plan.token!==revision)return;
  const b=bandHere.plan.bars[bandHere.index],body=$('leadBody'),selector='[data-measures~="'+b.n+'"]';
  const at=(rows)=>b.t==null?null:MeleteFullPracticeLyricFollow.activeRow(rows,b.t+.001)?.el;
- let next=null;
+ let next=null,lane=null;
  if(lyricView==='lead'){
   const timeRow=b.t==null?null:leadFollow.rows.find(r=>Number.isFinite(r.number)&&Math.abs(r.at-b.t)<.015);
   next=song.pitchCue?body.querySelector('.choir-cue'):body.dataset.format==='chords'?
-   body.querySelector('.lyric-chord[data-measure="'+b.n+'"]')||at(leadFollow.rows):
-   timeRow?.el||body.querySelector(selector)||leadFollow.rows.find(r=>r.number===b.n)?.el;
- }else if(lyricView==='lyrics')next=at(singerFollow.rows);
+   body.querySelector('.prose-measure[data-bar="'+b.n+'"]')||at(leadFollow.rows):
+   body.querySelector(selector)||timeRow?.el||leadFollow.rows.find(r=>r.number===b.n)?.el;
+  if(next?.querySelectorAll('.lead-lyrics[data-passes]').length>1)
+   lane=next.querySelector('.lead-lyrics[data-passes="'+b.n+'"]')||next.querySelector('.lead-lyrics[data-passes~="'+b.n+'"]');
+ }else if(lyricView==='lyrics'){
+  const end=bandHere.plan.bars.slice(bandHere.index+1).find(bar=>bar.t!=null)?.t??Infinity;
+  next=b.t==null?null:singerFollow.rows.find(r=>r.el&&r.at>=b.t-.001&&r.at<end)?.el||at(singerFollow.rows);
+ }
+ if(lane!==bandLane){bandLane?.removeAttribute('data-band-stanza');bandLane=lane;if(lane)lane.dataset.bandStanza='';}
  if(next===bandMark)return;
  bandMark?.removeAttribute('data-band-current');bandMark=next;
  if(next){next.dataset.bandCurrent='';next.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});}
@@ -236,11 +243,30 @@ async function leaderHere(first){
  const plan=await getBandChart();if(!plan||band.session.role!=='lead')return;
  applyBandBar(plan,first?0:MeleteBandSync.nearest(plan.bars,pendingLyric?.token===revision?pendingLyric.t:playToScore(position())),true);
 }
-async function stepBand(delta){
+async function stepBand(delta,byVerse=false){
  if(band?.session.role!=='lead'||locked())return;
  const plan=await getBandChart();if(!plan||band.session.role!=='lead')return;
  const i=bandHere?.plan===plan?bandHere.index:MeleteBandSync.nearest(plan.bars,playToScore(position()));
- applyBandBar(plan,Math.min(plan.bars.length-1,Math.max(0,i+delta)),true);
+ const to=byVerse?MeleteBandSync.verseStep(plan,i,delta):Math.min(plan.bars.length-1,Math.max(0,i+delta));
+ if(!byVerse||to!==i)applyBandBar(plan,to,true);
+}
+function pointBand(target,pane){
+ const plan=bandClock;if(plan?.token!==revision)return false;
+ let n,time;
+ if(pane===$('lyricBody')){
+  time=target.closest('[data-time]')?.dataset.time;
+ }else{
+  const cell=target.closest('.lead-bar'),lane=target.closest('.lead-lyrics[data-passes]');
+  const pass=target.closest('[data-performance-measure]')?.dataset.performanceMeasure;
+  const lanes=lane?.dataset.passes.split(' ');
+  if(cell)n=pass??(lanes&&!lanes.includes(cell.dataset.currentMeasure)?lanes[0]:cell.dataset.currentMeasure)??cell.dataset.measure;
+  else n=target.closest('.prose-measure')?.dataset.bar??target.closest('.lead-form-step')?.dataset.bandMeasure??
+   target.closest('.lead-counted-rest')?.dataset.measures.split(' ')[0];
+  if(n==null&&target.closest('h3.lead-section'))n=target.closest('.prose-opening')?.querySelector('.prose-measure')?.dataset.bar;
+  if(n==null)time=target.closest('.lead-form-step')?.dataset.time;
+ }
+ const i=n!=null?plan.bars.findIndex(b=>b.n===Number(n)):time!=null&&Number.isFinite(Number(time))?MeleteBandSync.nearest(plan.bars,Number(time)):-1;
+ return i>=0&&applyBandBar(plan,i,true);
 }
 async function followBand(c,active){
  if(!active()||!catalog||locked()||playing||waitingPlay||!catalog.songs.some(s=>s.id===c.song)||
@@ -1552,7 +1578,7 @@ async function choose(id,requested,transition=null,bandEdit){
  libraryReady=false;libraryError='';recordingEdits={};clearTimeout(undoTimer);$('undoDelete').hidden=true;
  buffers=[];peaks=[];previewDuration=0;$('mixer').classList.remove('streaming');deck?.clear();layerAudio?.clear();clickTrack?.setMap(null,0);$('clickQuality').textContent='';
  const selected=song=selectRecording(catalog.songs.find(s=>s.id===id)||catalog.songs[0],requested,bandEdit);
- bandClock=bandHere=null;bandMark?.removeAttribute('data-band-current');bandMark=null;
+ bandClock=null;clearBandCue();
  if(band?.session.role==='lead')void leaderHere(true).catch(e=>band.label(e.message));
  const credit=catalog.soloists?.[song.id],byline=$('songSoloist');
  byline.textContent=credit?.names.length
@@ -2090,12 +2116,7 @@ window.addEventListener('pageshow',e=>{
  if(e.persisted&&song&&!recording&&!finishing&&!recorder.recovery()){busy=false;void choose(song.id,song.referenceId||'playlist');}
 });
 band=MeleteBandControls.bind({canLead:()=>!!song&&!locked()&&!playing&&!waitingPlay,start:()=>leaderHere(false),step:stepBand,receive:followBand,leave:clearBandCue});
-$('leadBody').addEventListener('click',e=>{
- if(band.session.role!=='lead'||locked())return;
- const bar=e.target.closest('[data-measure],.lead-bar[data-current-measure]');
- if(!bar||e.target.closest('.lead-entrance,.lead-pass-grid,[data-route]'))return;
- const n=Number(bar.dataset.measure??bar.dataset.currentMeasure),plan=bandClock;
- if(plan?.token===revision)applyBandBar(plan,plan.bars.findIndex(b=>b.n===n),true);
-});
+MeleteBandControls.bindChartGestures({panes:[$('leadBody'),$('lyricBody')],enabled:()=>band.session.role==='lead'&&!locked()&&!$('bandDialog').open,
+ point:pointBand,verse:d=>void stepBand(d,true).catch(e=>status(e.message,true))});
 void boot();void refreshMicrophones().catch(()=>{});
 })();

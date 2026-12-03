@@ -2,21 +2,31 @@
 (function(root){'use strict';
 const protocol='solstice-bars-v1',slug=/^[a-z0-9]+(?:-[a-z0-9]+)*$/,ticket=/^[0-9a-f]{24}$/;
 const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>v.toString(16).padStart(2,'0')).join('');
-function chart(sheet,edit){
- const bars=[];
+function chart(sheet,edit,entry){
+ const bars=[],sections=[],verses=[];let heading=null;
  for(const b of sheet.bars){
+  if(b.sections?.length||b.label)heading=[...(b.sections||[]).map(s=>sheet.songbook?.labels?.[s]??entry?.sections?.[s]?.label),b.label].filter(Boolean);
   let t=b.liveOnly?null:b.seekAt??b.start+(b.pickupAt??0)/b.beats*(b.end-b.start);
   if(Number.isFinite(t)&&edit&&!edit.rendered&&!edit.contains(t)){
    const start=edit.spans.map(s=>s.a/edit.rate).find(a=>a>=t&&a<b.end);
    if(start==null)continue;t=start;
   }
+  if(heading||!bars.length){
+   sections.push(bars.length);
+   if(heading?.some(s=>/^(?:(?:final|last|opening)\s+)?(?:verse|stanza)\b/i.test(s)))verses.push(bars.length);
+   heading=null;
+  }
   bars.push({n:b.number,label:String(b.pickupAt!=null?'Pickup':b.printNumber??b.number),t});
  }
  let hash=2166136261;
  for(const c of JSON.stringify([sheet.vocalSha256,sheet.id,bars]))hash=Math.imul(hash^c.charCodeAt(0),16777619);
- return {bars,signature:(hash>>>0).toString(16).padStart(8,'0')};
+ return {bars,sections,verses,signature:(hash>>>0).toString(16).padStart(8,'0')};
 }
 function nearest(bars,t){let i=0;for(let k=0;k<bars.length;k++)if(Number.isFinite(bars[k].t)&&bars[k].t<=t+.001)i=k;return i;}
+function verseStep(plan,index,dir){
+ const starts=plan.verses?.length?plan.verses:plan.sections||[];
+ return (dir>0?starts.find(i=>i>index):starts.findLast(i=>i<index))??index;
+}
 function stepKey(e,custom={}){
  if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.isComposing||e.target?.isContentEditable||
   e.target?.closest?.('textarea,select,input:not(#readerSeek),[role=spinbutton],[contenteditable=true]'))return 0;
@@ -146,5 +156,5 @@ class Session{
   }catch(e){this.stop();throw e;}
  }
 }
-const api={Session,chart,nearest,stepKey,validCue,privateV4};root.MeleteBandSync=api;if(typeof module!=='undefined')module.exports=api;
+const api={Session,chart,nearest,verseStep,stepKey,validCue,privateV4};root.MeleteBandSync=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

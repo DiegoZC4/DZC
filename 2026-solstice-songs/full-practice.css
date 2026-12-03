@@ -420,6 +420,9 @@ html:has(#chartReader[open]){overflow:hidden}
 #bandDock:not([data-role=off]) #bandOpen,#bandBar{color:var(--accent)}
 #bandDock[data-link-warning] #bandOpen,#bandDock[data-link-warning] #bandBar{color:var(--danger,#cf5940)}
 [data-band-current]{outline:2px solid var(--accent);outline-offset:-2px;background-color:color-mix(in srgb,var(--accent) 14%,transparent)}
+[data-band-stanza]{box-shadow:inset 3px 0 var(--accent);background-color:color-mix(in srgb,var(--accent) 18%,transparent)}
+body[data-band-leading] :is(#leadBody,#lyricBody,.prose-measure){touch-action:pan-y pinch-zoom}
+body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer-events:none}
 #bandDialog{box-sizing:border-box;width:min(22rem,calc(100vw - 24px));max-height:90dvh;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--surface,#fff);color:inherit;padding:14px}
 #bandDialog header,.band-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #bandDialog header{justify-content:space-between}#bandDialog h2{font-size:18px;margin:0}

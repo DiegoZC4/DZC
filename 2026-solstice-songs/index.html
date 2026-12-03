@@ -42,12 +42,13 @@
 <script defer src="full_practice_program.js?v=c6d174c0fc6f"></script>
 <script defer src="full_practice_edits.js?v=78676bc85c62"></script>
 <script defer src="vendor/qrcode-local.js?v=cc6ae25e9b1d"></script>
+<script defer src="full_practice_layouts.js?v=b2da1bdef1fb"></script>
 <script defer src="full_practice_band_sync.js?v=ecebd33ad461"></script>
 <script defer src="full_practice_band_controls.js?v=3bb069cf8486"></script>
 <script defer src="full_practice_chord_lyrics.js?v=a79118c868c0"></script>
 <script defer src="full_practice_guitar_frets.js?v=7c01c870a61e"></script>
 <script defer src="full_practice_piano.js?v=c8ca02a0e83b"></script>
-<link rel="stylesheet" href="full-practice.css?v=f220a5b058d7"><script defer src="full_practice_audio.js?v=5ffb1fe6247c"></script><script defer src="full_practice_recording.js?v=92fc7901040d"></script><script defer src="full_practice_tracks.js?v=c0e3743ae8dc"></script><script defer src="full_practice_loader.js?v=71613ddf0706"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=7033218c501a"></script><script defer src="full_practice_lead.js?v=cb521abbf1ef"></script><script defer src="full_practice_singer.js?v=5b3d0dcd6a34"></script><script defer src="full_practice_entrances.js?v=3e356ffb5660"></script><script defer src="full_practice_voicings.js?v=9492e1be160a"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=671ef9d03d2e"></script></head>
+<link rel="stylesheet" href="full-practice.css?v=7cd76503938c"><script defer src="full_practice_audio.js?v=5ffb1fe6247c"></script><script defer src="full_practice_recording.js?v=92fc7901040d"></script><script defer src="full_practice_tracks.js?v=c0e3743ae8dc"></script><script defer src="full_practice_loader.js?v=71613ddf0706"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=7033218c501a"></script><script defer src="full_practice_lead.js?v=cb521abbf1ef"></script><script defer src="full_practice_singer.js?v=5b3d0dcd6a34"></script><script defer src="full_practice_entrances.js?v=3e356ffb5660"></script><script defer src="full_practice_voicings.js?v=9492e1be160a"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=bb3b7832d553"></script></head>
 <body>
   <div class="workspace" id="practiceView">
     <header id="pocketNav" class="pocket-only">
@@ -194,7 +195,8 @@
         </div>
         <section id="lyricSheet" class="lyric-sheet" aria-labelledby="lyricHeading">
           <div class="lyric-heading"><h2 id="lyricHeading">Lead sheet</h2>
-            <div id="bandDock" role="group" aria-label="Band measure cues">
+            <div id="bandDock" role="group" aria-label="Tablet layouts and band measure cues">
+              <button id="layoutOpen" type="button" aria-label="Transfer chart layouts" title="Transfer chart layouts" aria-haspopup="dialog" disabled><i data-lucide="qr-code"></i></button>
               <button id="bandOpen" type="button" aria-label="Band sync" title="Band sync" aria-haspopup="dialog"><i data-lucide="radio"></i></button>
               <button id="bandBack" type="button" aria-label="Previous band measure" title="Previous measure" hidden><i data-lucide="chevron-left"></i></button>
               <output id="bandBar" aria-label="Band measure" hidden></output>
@@ -216,9 +218,9 @@
             <button type="button" class="setting-toggle" id="leadCompact" aria-pressed="false" aria-controls="leadBody" title="Stack matching verses and choruses">Compact</button>
             <button type="button" class="setting-toggle" id="leadNumbers" aria-pressed="true" aria-controls="leadBody">Bar numbers</button>
             <div class="lead-layer"><button type="button" class="setting-toggle" id="leadChords" aria-pressed="true" aria-controls="leadBody">Chords</button>
-              <button id="leadChordSize" type="button" class="scale-number" aria-label="Chord font size" title="Chord size: drag, scroll, or click for +1 px.">16 px</button></div>
+              <button id="leadChordSize" type="button" class="scale-number" aria-label="Chord font size" title="Chord size for this song: drag, scroll, or click for +1 px.">16 px</button></div>
             <div class="lead-layer"><button type="button" class="setting-toggle" id="leadLyrics" aria-pressed="true" aria-controls="leadBody">Lyrics</button>
-              <button id="leadLyricSize" type="button" class="scale-number" aria-label="Lyric font size" title="Lyric size: drag, scroll, or click for +1 px.">13 px</button></div>
+              <button id="leadLyricSize" type="button" class="scale-number" aria-label="Lyric font size" title="Lyric size for this song: drag, scroll, or click for +1 px.">13 px</button></div>
             <div class="lead-layer lead-spacing"><label for="leadBeatSpacing">Beat spacing</label>
               <button id="leadBeatSpacing" type="button" class="scale-number" aria-label="Beat spacing" aria-controls="leadBody" aria-describedby="beatSpacingTip" disabled>Auto</button>
               <span id="beatSpacingTip" role="tooltip" hidden></span></div>
@@ -238,7 +240,7 @@
           <button id="leadReturn" class="lyric-return" type="button" hidden tabindex="-1" aria-hidden="true" aria-label="Return to current measure"><i data-lucide="arrow-up"></i></button>
           <div id="singerTools" class="singer-tools" role="group" aria-label="Soloist lyrics" hidden>
             <span id="audienceCue"></span>
-            <button type="button" id="singerSize" class="scale-number" aria-label="Soloist lyric size" title="Lyric size: drag, scroll, or click for +1 px.">20 px</button>
+            <button type="button" id="singerSize" class="scale-number" aria-label="Soloist lyric size" title="Lyric size for this song: drag, scroll, or click for +1 px.">20 px</button>
             <button type="button" id="copySongLyrics" class="icon" title="Copy this song with slide breaks and bold" aria-label="Copy formatted song lyrics" disabled><i data-lucide="copy"></i></button>
             <button type="button" id="downloadAllLyrics" class="icon" title="Download all songs as Markdown" aria-label="Download all songs as Markdown" disabled><i data-lucide="file-down"></i></button>
             <output id="singerFeedback" class="sr-only" aria-live="polite"></output>
@@ -258,7 +260,7 @@
           <button id="singerReturn" class="lyric-return" type="button" hidden tabindex="-1" aria-hidden="true" aria-label="Return to current lyric"><i data-lucide="arrow-up"></i></button>
         <div id="guitarTab" class="guitar-tab" aria-label="Guitar tablature" hidden>
           <div id="tabDisplay" class="lyric-heading" hidden>
-            <label for="tabSize">Tab size</label><button id="tabSize" type="button" class="scale-number" aria-label="Tab font size" title="Fret size: drag vertically, scroll, or click for +1 px.">15 px</button>
+            <label for="tabSize">Tab size</label><button id="tabSize" type="button" class="scale-number" aria-label="Tab font size" title="Fret size for this song: drag vertically, scroll, or click for +1 px.">15 px</button>
             <button type="button" class="setting-toggle tab-fingers-choice" id="tabFingers" aria-pressed="true" title="Picking hand: t = thumb, i = index, m = middle, r = ring">Fingering</button>
             <span id="tabTuning"></span>
             <a id="tabPdf" download hidden title="Download printable tab" aria-label="Download printable tab"><i data-lucide="file-down"></i></a>
@@ -310,6 +312,20 @@
         <div id="readerTransport" hidden></div>
       </div>
     </div>
+  </dialog>
+  <dialog id="layoutDialog" aria-labelledby="layoutTitle">
+    <header><h2 id="layoutTitle">Chart layouts</h2><button id="layoutClose" type="button" class="icon" aria-label="Close chart layouts"><i data-lucide="x"></i></button></header>
+    <section id="layoutSend">
+      <canvas id="layoutQR" role="img" aria-label="Scan on another tablet to import song layouts" hidden></canvas>
+      <p id="layoutCount"></p>
+      <div class="band-actions"><button id="layoutCopy" type="button"><i data-lucide="copy"></i>Copy JSON</button><button id="layoutPaste" type="button"><i data-lucide="clipboard-paste"></i>Import JSON</button></div>
+      <output id="layoutHint" role="status"></output><button id="layoutUndo" type="button" hidden><i data-lucide="undo-2"></i>Undo import</button><textarea id="layoutManualCopy" aria-label="Layout JSON to copy" readonly hidden></textarea>
+    </section>
+    <section id="layoutReceive" hidden>
+      <label id="layoutJSONLabel">Paste layout JSON<textarea id="layoutJSON" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="65536"></textarea></label>
+      <output id="layoutReview" role="status"></output>
+      <div class="band-actions"><button id="layoutApply" type="button" disabled><i data-lucide="check"></i>Apply layouts</button><button id="layoutCancel" type="button">Cancel</button></div>
+    </section>
   </dialog>
   <dialog id="bandDialog" aria-labelledby="bandTitle">
     <header><h2 id="bandTitle">Band sync</h2><button type="button" class="icon" id="bandClose" aria-label="Close band sync"><i data-lucide="x"></i></button></header>

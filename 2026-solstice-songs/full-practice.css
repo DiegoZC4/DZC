@@ -423,10 +423,14 @@ html:has(#chartReader[open]){overflow:hidden}
 [data-band-stanza]{box-shadow:inset 3px 0 var(--accent);background-color:color-mix(in srgb,var(--accent) 18%,transparent)}
 body[data-band-leading] :is(#leadBody,#lyricBody,.prose-measure){touch-action:pan-y pinch-zoom}
 body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer-events:none}
-#bandDialog{box-sizing:border-box;width:min(22rem,calc(100vw - 24px));max-height:90dvh;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--surface,#fff);color:inherit;padding:14px}
-#bandDialog header,.band-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-#bandDialog header{justify-content:space-between}#bandDialog h2{font-size:18px;margin:0}
-#bandDialog output{display:block;margin:8px 0;font-size:13px}#bandDialog output:empty{display:none}
+:is(#bandDialog,#layoutDialog){box-sizing:border-box;width:min(22rem,calc(100vw - 24px));max-height:90dvh;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--surface,#fff);color:inherit;padding:14px}
+:is(#bandDialog,#layoutDialog) header,.band-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+:is(#bandDialog,#layoutDialog) header{justify-content:space-between}:is(#bandDialog,#layoutDialog) h2{font-size:18px;margin:0}
+:is(#bandDialog,#layoutDialog) output{display:block;margin:8px 0;font-size:13px}:is(#bandDialog,#layoutDialog) output:empty{display:none}
+#layoutDialog [hidden]{display:none}
+#layoutDialog textarea{box-sizing:border-box;width:100%;min-height:5rem;margin:5px 0;resize:vertical;font:14px monospace}
+#layoutDialog section{margin-top:10px}#layoutQR{display:block;width:min(100%,320px);height:auto;margin-inline:auto;image-rendering:pixelated}
+#layoutCount{margin:6px 0 12px;color:var(--muted);font-size:13px}#layoutApply:not(:disabled){color:var(--accent)}
 #bandSignal{margin-top:10px}#bandQR{display:block;width:min(180px,100%);height:auto;margin:0 auto 8px}
 #bandCode{box-sizing:border-box;width:100%;margin-bottom:6px}
 #bandLost{font-size:11px;color:var(--pink)}

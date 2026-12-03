@@ -103,7 +103,7 @@ const shapeFormatter=()=>taylorShapes()&&prefs.concertPitch===false?MeleteFullPr
 const guitarScore=()=>song?.id==='timber-hearth';
 const concertOn=()=>guitarScore()?config().concertPitch===true:prefs.concertPitch!==false;
 function saveConcert(on){if(guitarScore())prefs.songs[song.id]={...config(),concertPitch:on};else prefs.concertPitch=on;}
-const pitchDisplay=(key,concert=concertOn())=>C.pitchDisplay(song.id,key,shift(),concert,config().guitarCapos?.[C.recordingKey(song)],song.referenceId);
+const pitchDisplay=(key,concert=concertOn())=>C.pitchDisplay(song.id,key,shift(),concert,config().guitarCapos?.[C.recordingKey(song)],song.referenceId,song.bandPitch);
 const chordShapes=()=>taylorShapes()||!!leadGuitarGrips&&pitchDisplay($('leadBody').dataset.key,false).shapeKey===leadGuitarGrips.key;
 const scoreShift=()=>guitarScore()?3+pitchDisplay('Eb').shift:shift();
 function guitarTabPosition(){
@@ -718,6 +718,27 @@ const locked=()=>busy||recording||finishing||!!recorder.recovery();
 const setError=e=>status(e.message||String(e),true);
 let saved={},prefs={songs:{},device:'',deviceExplicit:false,sing:false,loop:false,click:true,clickLevel:50,countInBeats:4,scale:100,stretch:100,lyricHarmony:true,lyricChords:true};
 try{saved=JSON.parse(localStorage.getItem(KEY)||'{}');prefs={...prefs,...JSON.parse(localStorage.getItem(PREF)||'{}')};}catch{}
+let pendingBandKeys=null;
+function readBandKeyReset(raw){
+ try{
+  const fresh=MeleteBandKeyReset.prefs(raw===undefined?localStorage.getItem(PREF):raw);
+  if(MeleteBandKeyReset.sync(prefs,fresh).includes(song?.id)){
+   pendingBandKeys=song.id;queueMicrotask(settleBandKeyReset);
+  }
+ }catch{}
+}
+function settleBandKeyReset(){
+ if(!pendingBandKeys||playing||waitingPlay||locked()||loading||booting)return;
+ const id=pendingBandKeys;pendingBandKeys=null;
+ if(song?.id!==id||linkedBandKey===id)return;
+ const n=C.recordingShift(config(),song);
+ if(selectedKeyPath!==MeleteFullPracticeAudio.keyAudioPath(song,n)){
+  void choose(id,song.referenceId,{at:waveTime(position()),resume:false,target:targetId,shift:n});return;
+ }
+ restoreControls();transposeLyrics();pitchView.settings(prefs.scale,prefs.stretch,shift());
+}
+window.addEventListener('storage',e=>{if(e.key===PREF)readBandKeyReset(e.newValue);});
+window.addEventListener('pageshow',()=>readBandKeyReset());
 // The old length menu stored Off as zero. Keep that choice on upgrade.
 if(typeof prefs.countIn!=='boolean')prefs.countIn=prefs.countInBeats!==0;
 delete prefs.countInBeats;
@@ -914,7 +935,7 @@ function renderRuler(){
 }
 function status(text='',error=false){$('status').textContent=text;$('status').classList.toggle('error',error);
  $('readerError').textContent=error?text:'';$('readerError').hidden=!error;}
-function persist(){if(song)saved[song.id]=[...mix,...(saved[song.id]||[]).filter(s=>!mix.some(v=>v.id===s.id))];try{localStorage.setItem(KEY,JSON.stringify(saved));localStorage.setItem(PREF,JSON.stringify(prefs));}catch{}}
+function persist(){if(song)saved[song.id]=[...mix,...(saved[song.id]||[]).filter(s=>!mix.some(v=>v.id===s.id))];try{readBandKeyReset();localStorage.setItem(KEY,JSON.stringify(saved));localStorage.setItem(PREF,JSON.stringify(prefs));}catch{}}
 bindToggle('leadChordLyrics',on=>{
  saveLayout('leadChordLyrics',on);
  const url=new URL(location.href);url.searchParams.set('format',on?'chords':'grid');
@@ -984,7 +1005,7 @@ bindToggle('interlinearTab',on=>{
  if(lyricView==='guitars')void showGuitarSets();else if(inScoreView())showInstrumentScore();
 });
 const capo=practiceNumber($('capoFret'),{values:Array.from({length:12},(_,i)=>i),clickStep:1,pixelsPerStep:12,format:String,
- defaultValue:()=>song&&displayedChartKey()?C.pitchDisplay(song.id,displayedChartKey(),shift(),true,undefined,song.referenceId).fret:0,aria:v=>v?'Fret '+v:'No capo'});
+ defaultValue:()=>song?.bandPitch?.capo??(song&&displayedChartKey()?C.pitchDisplay(song.id,displayedChartKey(),C.recordingShift({},song),true,undefined,song.referenceId).fret:0),aria:v=>v?'Fret '+v:'No capo'});
 function saveCapo(fret,keepShapes){
  const cfg=config();
  prefs.songs[song.id]={...cfg,guitarCapos:{...cfg.guitarCapos,[C.recordingKey(song)]:{fret,atShift:shift(),keepShapes}}};
@@ -1157,6 +1178,7 @@ $('clearHarmony').onclick=()=>{
 };
 $('followHarmony').onclick=()=>pitchView.move(presentationPosition(),playing,true);
 function update(){
+ if(pendingBandKeys)queueMicrotask(settleBandKeyReset);
  const ready=buffers.length>0,blocked=loading||busy||finishing,hold=blocked||recording||!!recorder.recovery();
  syncEdges(hold||!ready);
  rangeControl.setDisabled(locked(),loading||!ready);
@@ -1485,6 +1507,8 @@ function selectRecording(base,requested,bandEdit){
  const selected=alt?{id:base.id,title:base.title,season:base.season,soloistKey:base.soloistKey,...alt,referenceId:ref}:base;
  // An edited performance can share its source video without sharing its saved key or trim.
  if(alt&&alt.url===base.url)selected.preferenceKey=base.id+'/'+ref;
+  const pitchId=sheetKey(selected),bandPitch=catalog.bandPitchDefaults?.[pitchId];
+ if(bandPitch&&bandPitch.native===catalog.recordingKeys?.[pitchId])selected.bandPitch=bandPitch;
  const old=prefs.songs[base.id];
  if(old){const migrated=C.migrateCapo(C.migrateShift(old,base,alts),selected);if(migrated!==old){prefs.songs[base.id]=migrated;persist();}}
  if(select.dataset.song!==base.id){
@@ -1639,7 +1663,7 @@ async function choose(id,requested,transition=null,bandEdit){
   const cfg=config();prefs.songs[song.id]={...cfg,shifts:{...cfg.shifts,[C.recordingKey(song)]:transition.shift}};
   targetId=transition.target??null;
  }
- $('soloistKey').textContent=song.pitchCue?'':'Soloist key: '+(song.soloistKey||'TBD')+(song.soloistKeyTrial?' (trial)':'');
+ $('soloistKey').textContent=song.pitchCue?'':song.bandPitch?'Band key: '+C.transposeChord(song.bandPitch.native,song.bandPitch.shift,song.bandPitch.native):'Soloist key: '+(song.soloistKey||'TBD')+(song.soloistKeyTrial?' (trial)':'');
  if(!song.pitchCue&&keysLevelGroup.closest('.choir-cue'))placeKeysLevel();
  rangeControl.cancel();pitchView.cancelPreview();keys.choose(song.id,song.pitchCue?.midi);
  document.body.toggleAttribute('data-pitch-cue',!!song.pitchCue);

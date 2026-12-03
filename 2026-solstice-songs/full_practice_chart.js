@@ -20,9 +20,9 @@ const validCapo=p=>p&&validFret(p.fret)&&Number.isInteger(p.atShift)&&Math.abs(p
 const signatureShapes={'the-circle':'D','here-comes-the-sun':'D','bold-orion':'Dm','who-by-fire':'Am','auld-lang-syne/james-taylor':'C','ballad-of-smallpox-gone/bay-2024':'Am','losing-it':'Am','timber-hearth':'C'};
 const openShapes={'auld-lang-syne/playlist':'G','ballad-of-smallpox-gone/playlist':'Am','ballad-of-smallpox-gone/ohio-valley':'Am','a-toast-for-unknown-heroes/playlist':'Em'};
 function signatureKey(song,ref){return signatureShapes[song+'/'+(ref||'playlist')]||signatureShapes[song];}
-function pitchDisplay(song,key,shift,concert=true,saved,ref){
+function pitchDisplay(song,key,shift,concert=true,saved,ref,band){
  const signature=signatureKey(song,ref),initial=signature||openShapes[song+'/'+(ref||'playlist')]||key;
- const plan=validCapo(saved)?saved:{keepShapes:!!signature,fret:fretClass(keyNumber(key)-keyNumber(initial)),atShift:0};
+ const plan=validCapo(saved)?saved:{keepShapes:!!signature,fret:band?.capo??fretClass(keyNumber(key)-keyNumber(initial)),atShift:band?.shift??0};
  const requested=plan.fret+(plan.keepShapes?shift-plan.atShift:0);
  // Beyond the physical range, revoice the remainder instead of jumping across the neck.
  const fret=Math.max(0,Math.min(11,requested)),shapeShift=shift-fret,shapeKey=transposeChord(key,shapeShift,key);
@@ -54,7 +54,7 @@ function migrateShift(cfg,base,alternatives){
 }
 function recordingKey(rec){return rec.preferenceKey||rec.url;}
 function recordingShift(cfg,rec){
- const value=cfg.shifts?.[recordingKey(rec)]??rec.defaultShift??0;
+ const value=cfg.shifts?.[recordingKey(rec)]??rec.bandPitch?.shift??rec.defaultShift??0;
  return Number.isInteger(value)&&Math.abs(value)<=12?value:0;
 }
 function words(text,cue){

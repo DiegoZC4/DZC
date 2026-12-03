@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="robots" content="noindex">
+<title>Reset band keys and capos | Solstice</title>
+<style>
+ :root{font:16px/1.5 system-ui,sans-serif;color-scheme:light dark;--line:light-dark(#c3ccc7,#49544d);--accent:light-dark(#1d614a,#97dcbb)}
+ *{box-sizing:border-box}body{margin:0;color:light-dark(#1b241e,#e8efe9);background:light-dark(#fafbf9,#171c18)}
+ main{max-width:43rem;margin:clamp(2rem,8vh,5rem) auto;padding:0 1rem 3rem}h1,h2{line-height:1.2}h1{font-size:1.65rem;margin:.45rem 0}h2{font-size:1.2rem}
+ p{margin:.7rem 0}a{color:var(--accent)}button{font:inherit;font-weight:600;cursor:pointer;padding:.45rem .85rem;min-height:44px;color:inherit;border:1px solid var(--line);border-radius:5px;background:transparent}
+ button:disabled{opacity:.5;cursor:default}button.primary{color:light-dark(white,#10261a);background:var(--accent);border-color:transparent}
+ :focus-visible{outline:3px solid var(--accent);outline-offset:3px}table{width:100%;border-collapse:collapse;margin:1rem 0}th,td{padding:.45rem .3rem;text-align:left;border-bottom:1px solid var(--line)}
+ td:not(:first-child){font-variant-numeric:tabular-nums;white-space:nowrap}small{display:block;opacity:.8}.actions{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin:1rem 0}
+ dialog{max-width:min(28rem,calc(100% - 2rem));border:1px solid var(--line);border-radius:6px;padding:1.3rem;background:light-dark(#fafbf9,#202821);color:inherit}dialog::backdrop{background:#0008}
+ [hidden]{display:none!important}
+</style></head><body><main>
+ <span>Solstice band player</span><h1>Reset band keys and capos</h1>
+ <p>Only the concert keys and guitar capos on <strong>this browser</strong> will change. Recordings, mixer settings and chart layouts stay as they are.</p>
+ <p id="status" role="status">Checking this tablet…</p>
+ <table id="preview" hidden><thead><tr><th scope="col">Recording</th><th scope="col">This tablet</th><th scope="col">Band default</th></tr></thead><tbody></tbody></table>
+ <div class="actions"><button class="primary" id="review" type="button" hidden>Review reset…</button><button id="undo" type="button" hidden>Undo reset</button><a id="player" href="./">Open band player</a></div>
+ <dialog id="confirm" aria-labelledby="confirmTitle"><h2 id="confirmTitle">Apply the band defaults?</h2>
+ <p id="scope"></p><div class="actions"><button id="cancel" type="button" autofocus>Cancel</button><button class="primary" id="apply" type="button">Reset keys and capos</button></div></dialog>
+</main>
+<script src="full_practice_chart.js?v=8c5e5f5b9889"></script><script src="full_practice_key_reset.js?v=523e4426f80d"></script>
+<script>
+'use strict';
+const R=MeleteBandKeyReset,C=MeleteFullPracticeChart,$=id=>document.getElementById(id);
+const status=$('status'),preview=$('preview'),review=$('review'),dialog=$('confirm'),undo=$('undo');
+let book,seen,receipt,armTimer;
+const undoKey='melete-band-key-reset-undo-v1';
+if(location.pathname.endsWith('/auditions/reset-keys.html'))$('player').href='full-practice.html';
+const read=()=>R.prefs(localStorage.getItem(R.store)),plan=p=>R.plan(book,p,C);
+const same=(a,b)=>JSON.stringify(a.changes)===JSON.stringify(b.changes)&&JSON.stringify(a.rows)===JSON.stringify(b.rows);
+const songs=x=>new Set(x.rows.map(r=>r.id)).size;
+const qty=(n,word)=>n+' '+word+(n===1?'':'s');
+function show(p=read()){
+ seen=plan(p);const body=preview.tBodies[0];body.replaceChildren();
+ const counts=new Map();for(const row of seen.rows)counts.set(row.id,(counts.get(row.id)||0)+1);
+ for(const r of seen.rows){
+  const tr=body.insertRow(),name=tr.insertCell();name.textContent=r.title;
+  if(r.label||counts.get(r.id)>1){const line=document.createElement('small');line.textContent=r.label||r.ref;name.append(line);}
+  for(const [key,shift,fret] of [[r.from,r.shift,r.fret],[r.to,r.target,r.capo]]){
+   const cell=tr.insertCell();cell.textContent=key.replace('#','♯').replace('b','♭');
+   if(r.from===r.to&&r.shift!==r.target)cell.append(' ('+(shift>=0?'+':'')+shift+')');
+   const c=document.createElement('small');c.textContent=fret?'Capo '+fret:'No capo';cell.append(c);
+  }
+ }
+ const n=songs(seen);review.hidden=preview.hidden=!n;
+ status.textContent=n?qty(n,'song')+' with saved overrides. Nothing has changed.':'All '+seen.count+' songs already use the agreed keys and capos.';
+}
+function fail(e){status.textContent=e.message||'Could not read rehearsal settings.';review.hidden=preview.hidden=true;}
+review.onclick=()=>{
+ try{const previous=seen;show();if(!seen.changes.length)return;
+  if(!same(previous,seen)){status.textContent='The settings changed. Check the updated list before continuing.';return;}
+  $('scope').textContent='Reset '+qty(songs(seen),'song')+' on this tablet? This does not affect any other device.';
+  $('apply').disabled=true;dialog.showModal();$('cancel').focus();
+  armTimer=setTimeout(()=>{if(dialog.open)$('apply').disabled=false;},600);
+ }catch(e){fail(e);}
+};
+$('cancel').onclick=()=>dialog.close();
+dialog.onclose=()=>{if(!dialog.open)clearTimeout(armTimer);};
+$('apply').onclick=()=>{
+ if(!dialog.open||$('apply').disabled)return;dialog.close();
+ try{const p=read(),now=plan(p);
+  if(!same(seen,now)){show(p);status.textContent='The settings changed. Review the updated list; nothing was reset.';return;}
+  const next=R.apply(p,now.changes);localStorage.setItem(R.store,JSON.stringify(next));
+  receipt={revision:next.bandKeyResetId,changes:now.changes};
+  try{sessionStorage.setItem(undoKey,JSON.stringify(receipt));}catch{}
+  show(next);undo.hidden=false;undo.focus();status.textContent='Band keys and capos restored for '+qty(songs(now),'song')+'.';
+ }catch(e){status.textContent=e.message;}
+};
+undo.onclick=()=>{
+ try{const p=read();
+  if(p.bandKeyResetId!==receipt.revision)throw Error('There was a newer reset on this tablet.');
+  const restored=R.apply(p,receipt.changes,true);localStorage.setItem(R.store,JSON.stringify(restored));
+  try{sessionStorage.removeItem(undoKey);}catch{}
+  receipt=null;undo.hidden=true;show(restored);status.textContent='Reset undone. Your previous keys and capos are back.';
+ }catch(e){status.textContent='Undo did not change anything. '+e.message;}
+};
+(async()=>{try{const r=await fetch('full-practice.json',{cache:'no-store'});if(!r.ok)throw Error('Could not load the verified band defaults. Reload to try again.');
+ book=await r.json();const p=read();show(p);
+ try{const last=JSON.parse(sessionStorage.getItem(undoKey));
+  if(last?.revision&&last.revision===p.bandKeyResetId&&Array.isArray(last.changes)&&last.changes.length){receipt=last;undo.hidden=false;}
+ }catch{}
+}catch(e){fail(e);}})();
+</script></body></html>

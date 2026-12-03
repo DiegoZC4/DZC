@@ -3,12 +3,12 @@
   "kind": "melete-player",
   "nativeProtocol": 1,
   "player": "melete-portable.html",
-  "bytes": 12042995,
-  "sha256": "d5c4e94fed98707595968decfdf7d9d8a2b7495cda17d8bc538c16d7b8e5d505",
+  "bytes": 12048174,
+  "sha256": "9322ebe0b6d58b0325ded79f65c671abb0254b8e9ae70e93f678a17e31c69389",
   "hosted": {
     "player": "index.html",
-    "bytes": 3605642,
-    "sha256": "e0b0812b047fc4d3abdd4a30348712747d5f319425429e92001d1ab6b7629af7",
+    "bytes": 3610821,
+    "sha256": "715e1c8af309bf9a65ae4c454b7d382a8409aa2f5c005cf3d1fb1a2a029d2def",
     "media": [
       {
         "mp3": "9b89a1150a2ac5773d3c03c95e3bbc0d8c26fbc9a4fa6f35c4dba4e4787c3d58",
@@ -20,5 +20,5 @@
       }
     ]
   },
-  "sourceCommit": "9569da25f6dc82b76fae01ca17c0aed989fda775"
+  "sourceCommit": "496fc95875b4b69c7f046be477d9235255a24c80"
 }

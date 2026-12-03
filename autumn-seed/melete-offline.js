@@ -1,6 +1,6 @@
 /* Cache only the checked release document and its immutable reference MP3s. */
 "use strict";
-const BUILD = "977fe1f016cf63fed4aadd69218da20d0be5af692b7e9592a2053eb77ac92527", SHA = "e0b0812b047fc4d3abdd4a30348712747d5f319425429e92001d1ab6b7629af7", BYTES = 3605642;
+const BUILD = "1ac00dd2149ec5b00c185c09df826f0faf13ea70862d84144e1d5933e8bc8129", SHA = "715e1c8af309bf9a65ae4c454b7d382a8409aa2f5c005cf3d1fb1a2a029d2def", BYTES = 3610821;
 const scope = new URL(self.registration.scope);
 const shell = new URL("index.html", scope).href;
 const prefix = "melete:offline-player:v1:" + encodeURIComponent(scope.pathname) + ":";

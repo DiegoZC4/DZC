@@ -41,10 +41,13 @@
 <script defer src="full_practice_melodies.js?v=18ec350419a7"></script>
 <script defer src="full_practice_program.js?v=c6d174c0fc6f"></script>
 <script defer src="full_practice_edits.js?v=78676bc85c62"></script>
+<script defer src="vendor/qrcode-local.js?v=cc6ae25e9b1d"></script>
+<script defer src="full_practice_band_sync.js?v=c3e13cf5867e"></script>
+<script defer src="full_practice_band_controls.js?v=05c90a89e6bb"></script>
 <script defer src="full_practice_chord_lyrics.js?v=280afe1465ac"></script>
 <script defer src="full_practice_guitar_frets.js?v=7c01c870a61e"></script>
 <script defer src="full_practice_piano.js?v=c8ca02a0e83b"></script>
-<link rel="stylesheet" href="full-practice.css?v=67bc8b1730b4"><script defer src="full_practice_audio.js?v=5ffb1fe6247c"></script><script defer src="full_practice_recording.js?v=92fc7901040d"></script><script defer src="full_practice_tracks.js?v=c0e3743ae8dc"></script><script defer src="full_practice_loader.js?v=71613ddf0706"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=ccc6c2245a07"></script><script defer src="full_practice_lead.js?v=eb9d0832e02a"></script><script defer src="full_practice_singer.js?v=5b3d0dcd6a34"></script><script defer src="full_practice_entrances.js?v=3e356ffb5660"></script><script defer src="full_practice_voicings.js?v=9492e1be160a"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=a8c949bfe4c6"></script></head>
+<link rel="stylesheet" href="full-practice.css?v=1a51069f84a5"><script defer src="full_practice_audio.js?v=5ffb1fe6247c"></script><script defer src="full_practice_recording.js?v=92fc7901040d"></script><script defer src="full_practice_tracks.js?v=c0e3743ae8dc"></script><script defer src="full_practice_loader.js?v=71613ddf0706"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=ccc6c2245a07"></script><script defer src="full_practice_lead.js?v=eb9d0832e02a"></script><script defer src="full_practice_singer.js?v=5b3d0dcd6a34"></script><script defer src="full_practice_entrances.js?v=3e356ffb5660"></script><script defer src="full_practice_voicings.js?v=9492e1be160a"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=0707bbfb3409"></script></head>
 <body>
   <div class="workspace" id="practiceView">
     <header id="pocketNav" class="pocket-only">
@@ -191,6 +194,13 @@
         </div>
         <section id="lyricSheet" class="lyric-sheet" aria-labelledby="lyricHeading">
           <div class="lyric-heading"><h2 id="lyricHeading">Lead sheet</h2>
+            <div id="bandDock" role="group" aria-label="Band measure cues">
+              <button id="bandOpen" type="button" aria-label="Band sync" title="Band sync" aria-haspopup="dialog"><i data-lucide="radio"></i></button>
+              <button id="bandBack" type="button" aria-label="Previous band measure" title="Previous measure" hidden><i data-lucide="chevron-left"></i></button>
+              <output id="bandBar" aria-label="Band measure" hidden></output>
+              <small id="bandLost" role="status" hidden>Link lost</small>
+              <button id="bandForward" type="button" aria-label="Next band measure" title="Next measure" hidden><i data-lucide="chevron-right"></i></button>
+            </div>
             <div id="lyricView" class="source-pill lyric-view" role="tablist" aria-label="Practice chart view"><span class="pill-thumb" aria-hidden="true"></span><button type="button" role="tab" data-view="lead" aria-selected="true" aria-controls="leadBody">Lead sheet</button><button type="button" role="tab" data-view="melodies" aria-selected="false" aria-controls="melodyBody" tabindex="-1" hidden>Melodies</button><button type="button" role="tab" data-view="lyrics" aria-selected="false" aria-controls="lyricBody" tabindex="-1">Lyrics</button><button type="button" role="tab" data-view="piano" aria-selected="false" aria-controls="pianoBody" tabindex="-1" hidden>Piano</button><button type="button" role="tab" data-view="guitars" aria-selected="false" aria-controls="guitarParts" tabindex="-1" hidden>Guitar parts</button><button type="button" role="tab" data-view="violin" aria-selected="false" aria-controls="pianoBody" tabindex="-1" hidden>Violin</button><button type="button" role="tab" data-view="pitch" aria-selected="false" aria-controls="bassBody" tabindex="-1" hidden>Vocal pitch</button><button type="button" role="tab" data-view="bass" aria-selected="false" aria-controls="bassBody" tabindex="-1" hidden>Bass</button><button type="button" role="tab" data-view="tabs" aria-selected="false" aria-controls="guitarTab" tabindex="-1" hidden>Tabs</button></div>
             <small id="songSoloist" hidden></small>
             <button id="openChartReader" class="icon" type="button" aria-haspopup="dialog" aria-controls="chartReader" title="Fullscreen reader" aria-label="Fullscreen reader"><i data-lucide="maximize-2"></i></button>
@@ -298,6 +308,19 @@
         <div id="readerTransport" hidden></div>
       </div>
     </div>
+  </dialog>
+  <dialog id="bandDialog" aria-labelledby="bandTitle">
+    <header><h2 id="bandTitle">Band sync</h2><button type="button" class="icon" id="bandClose" aria-label="Close band sync"><i data-lucide="x"></i></button></header>
+    <output id="bandStatus" role="status">Not connected</output>
+    <div class="band-actions"><button type="button" id="bandLead">Lead from this tablet</button><button type="button" id="bandJoin" hidden>Join band</button><button type="button" id="bandInvite" hidden>Open pairing</button><button type="button" id="bandLeave" hidden>Leave session</button></div>
+    <div id="bandSignal" hidden><canvas id="bandQR" aria-label="Scan to join this band room"></canvas>
+      <input id="bandCode" aria-label="Shared room link" readonly>
+      <div class="band-actions"><button type="button" id="bandCopy">Copy room link</button><button type="button" id="bandShare">Share</button></div>
+      <details id="bandDirect"><summary>Local network fallback</summary><label for="bandAddress">Leader tablet's Wi-Fi IPv4</label><input id="bandAddress" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.1.12"><button id="bandUseAddress" type="button">Update room link</button></details>
+    </div>
+    <details id="bandKeys" hidden><summary>Pedal keys</summary><div class="band-actions"><button id="bandPrevKey" type="button"></button><button id="bandNextKey" type="button"></button><button id="bandResetKeys" type="button">Reset</button></div></details>
+    <details id="bandGuestNet" hidden><summary>Local network fallback</summary><label for="bandGuestAddress">This tablet's Wi-Fi IPv4</label><input id="bandGuestAddress" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.1.13" title="Optional: include your own private Wi-Fi address in the temporary pairing reply."></details>
+    <output id="bandMessage" role="status"></output>
   </dialog>
   <dialog id="entranceEditor" aria-labelledby="entranceTitle">
     <div class="entrance-heading"><h3 id="entranceTitle">Instrument entrances</h3><button type="button" id="entranceClose" aria-label="Close entrance editor"><i data-lucide="x"></i></button></div>

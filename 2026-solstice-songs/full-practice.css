@@ -79,6 +79,8 @@
 #bassBody{min-width:0;width:100%;max-width:100%}
 #bassBody .harmony-practice{border-block-start:0;margin:0}
 #bassState:empty{display:none}
+#pitchPart{align-self:flex-start;max-width:100%;height:28px;font:600 12px system-ui}
+#bassBody #pitchPart[hidden],#bassBody .harmony-practice[hidden]{display:none}
 #readerContent #bassBody{overflow-y:auto}
 #readerContent #bassBody:not([hidden]),#readerContent #bassBody .harmony-practice{display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden}
 #readerContent #bassBody .harmony-viewport[data-wrapped]{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}

@@ -76,6 +76,15 @@ async function waveformIndex(s,signal){
 let recordEndAt=0,clickTrack=null,beatCatalog={},rangeCueBook={},leadIn=null,cueGain=null,normalListeningEnd=0;
 let bars=[],loopState={},playLoopStart=0;
 let harmonyRequest,harmonyReady,pitchJob,singInput=null,singGeneration=0;
+const openingPitchLink=new URL(location.href);
+let linkedBandKey=openingPitchLink.searchParams.get('key')==='band'?openingPitchLink.hash.slice(1):null;
+let firstPitchEntry=openingPitchLink.searchParams.get('entry')==='first'?openingPitchLink.hash.slice(1):null;
+let pitchPartSong=null,pitchPart='harmony';
+const hasHarmony=s=>s?.id==='here-comes-the-sun';
+function clearLinkedBandKey(){
+ if(!linkedBandKey)return;
+ linkedBandKey=null;const u=new URL(location.href);u.searchParams.delete('key');history.replaceState(history.state,'',u);
+}
 const P=MeleteFullPracticePitch,I=MeleteFullPracticeInput;
 const L=MeleteFullPracticeLoop;
 const T=MeleteFullPracticeTracks;
@@ -432,7 +441,7 @@ function referencePitch(s){
  const ref=s?.referencePitch;
  return ref&&ref.vocalSha256===s.tracks.find(t=>t.id==='vocals')?.playback?.sha256?ref:null;
 }
-function viewOptions(){const base=song?.instrumental?['lead']:['lead',...(melodyModule?['melodies']:[]),'lyrics'];return song?.pitchCue?base:[...base,...(referencePitch(song)?['pitch']:[]),...(Piano.available(song)?['piano']:[]),...(guitarScore()?['guitars']:[]),...(staffPart?[staffPart.view]:[]),...(bassPart?['bass']:[]),...(tabPart?['tabs']:[])];}
+function viewOptions(){const base=song?.instrumental?['lead']:['lead',...(melodyModule?['melodies']:[]),'lyrics'];return song?.pitchCue?base:[...base,...(hasHarmony(song)||referencePitch(song)?['pitch']:[]),...(Piano.available(song)?['piano']:[]),...(guitarScore()?['guitars']:[]),...(staffPart?[staffPart.view]:[]),...(bassPart?['bass']:[]),...(tabPart?['tabs']:[])];}
 function setLyricView(view,remember=false){
  voicings.hide();
  queueMicrotask(paintBandCue);
@@ -478,6 +487,8 @@ function setLyricView(view,remember=false){
  if(remember){preferredView=prefs.lyricView=lyricView;persist();}
  const url=new URL(location.href);
  url.searchParams.delete('part');url.searchParams.set('view',keysView&&guitarScore()?'score':lyricView);
+ if(pitch&&hasHarmony(song)&&pitchPart==='reference')url.searchParams.set('pitch','reference');else url.searchParams.delete('pitch');
+ if(!pitch||!hasHarmony(song)||pitchPart!=='harmony')url.searchParams.delete('entry');
  if(url.href!==location.href)history.replaceState(history.state,'',url);
 }
 function syncViewPill(){
@@ -633,7 +644,7 @@ function lyricJump(t,token,{preload=true}={}){
   if(lyricView==='lead')MeleteFullPracticeLead.markForm($('leadBody'),t);
   if(lyricView==='melodies')melodies?.mark(t,false);
   if(lyricView==='guitars')guitarInk?.mark(t);
-  if(lyricView==='bass'&&pitchView.wrapped||lyricView==='pitch'&&pitchView.reference){
+  if((lyricView==='bass'||lyricView==='pitch')&&pitchView.available){
    current=scoreToPlay(t);pitchView.move(current,false,true);
   }
   if(deferredAudio&&preload)void resumeAudioLoad();
@@ -1013,7 +1024,7 @@ async function previewPitch(note,interrupt=true,minimum=0){
   if(quickTap){notePreview.stop(quickTap);notePreview=null;quickTap=0;}
  }catch(e){setError(e);}
 }
-const pitchView=new P.View({root:$('harmonyPractice'),viewport:$('harmonyViewport'),stage:$('harmonyStage'),score:$('harmonyScore'),canvas:$('harmonyTrace'),cursor:$('harmonyCursor'),phrases:$('harmonyPhrase'),stats:$('harmonyStats'),seek:t=>lyricJump(playToScore(t),revision,{preload:!reader.open}),preview:previewPitch,canPreview:()=>!locked()&&!loading,chordName:C.transposeChord});
+const pitchView=new P.View({root:$('harmonyPractice'),viewport:$('harmonyViewport'),stage:$('harmonyStage'),score:$('harmonyScore'),canvas:$('harmonyTrace'),cursor:$('harmonyCursor'),phrases:$('harmonyPhrase'),stats:$('harmonyStats'),seek:t=>lyricJump(playToScore(t),revision,{preload:!reader.open}),preview:previewPitch,canPreview:()=>!locked(),chordName:C.transposeChord});
 const sampler=new P.Sampler({observe:f=>pitchView.observe(f),wrap:()=>pitchView.begin(playLoopStart),fail:e=>{stopPitch();micCheck.fail(e.message);setError(e);}});
 setPressed('harmonySing',prefs.sing);
 function syncReferenceContour(){
@@ -1029,16 +1040,25 @@ $('harmonySing').dataset.help='Trace your microphone against your harmony while 
 $('harmonyStats').dataset.help='Current pass only, excluding gaps between targets. Mean and median absolute error in cents; octaves count as the same pitch class. Tracked is separate from accuracy. Attack times are approximate, so transitions can contribute error.';
 function syncPitchMode(forVocalTake=false){
  if(!song)return;
+ if(pitchPartSong!==song.id){
+  pitchPartSong=song.id;
+  pitchPart=revision===1&&hasHarmony(song)&&openingPitchLink.searchParams.get('pitch')==='reference'?'reference':'harmony';
+  if(linkedBandKey!==song.id)clearLinkedBandKey();
+  if(firstPitchEntry!==song.id)firstPitchEntry=null;
+ }
  const keepLoaded=pitchJob?.revision===revision&&pitchJob.mode==='reference';
- const useReference=lyricView==='pitch'||!bassPart&&song.id!=='here-comes-the-sun'&&
+ const useReference=hasHarmony(song)?pitchPart==='reference':lyricView==='pitch'||!bassPart&&
   (forVocalTake||prefs.sing||keepLoaded||song.id==='old-devil-time');
  const mode=referencePitch(song)&&useReference?'reference':
-  bassPart?'bass':song.id==='here-comes-the-sun'?'harmony':'none';
+  bassPart?'bass':hasHarmony(song)?'harmony':'none';
  if(pitchJob?.revision===revision&&pitchJob.mode===mode)return;
  const job=pitchJob={revision,mode};
  sampler.stop();placePitch(mode);syncReferenceContour();
  harmonyReady=loadHarmony(song,job);
 }
+$('pitchPart').onchange=e=>{
+ pitchPart=e.target.value;firstPitchEntry=null;setLyricView('pitch');
+};
 async function loadHarmony(selected,job){
  pitchView.setData(null);$('harmonySing').disabled=true;
  const active=()=>pitchJob===job&&job.revision===revision;
@@ -1076,15 +1096,21 @@ async function loadHarmony(selected,job){
     data.sourceType==='stereo consensus'?'Stereo vocal estimate; harmonies may overlap.':data.sourceType==='vocal stem'?'Predominant voice; harmonies may overlap.':'';
   }
   pitchView.setData(data,selected.tracks.find(t=>t.id==='vocals')?.playback?.sha256,lyrics?.performance,core,ref?edit:null);
-  if(ref)$('bassState').textContent='';
+  if(job.mode==='harmony'&&!pitchView.notes.length)throw Error('Harmony targets do not match this recording.');
+  if(!$('pitchPart').hidden)$('harmonyHeading').after($('pitchPart'));
+  if(ref||job.mode==='harmony')$('bassState').textContent='';
   if(part){if(!pitchView.notes.length)throw Error('Bass part does not match this recording.');$('bassState').textContent='';}
   if(pitchView.available)$('note').textContent=(selected.note||'').replace(' No full-song notation or pitch scoring.','');
   pitchView.settings(prefs.scale,prefs.stretch,shift());pitchView.move(current,false,true);syncLoop();update();
+  if(firstPitchEntry===selected.id&&job.mode==='harmony'&&lyricView==='pitch'){
+   firstPitchEntry=null;
+   if(!playing&&!current&&!pendingLyric)lyricJump(playToScore(Math.max(0,pitchView.notes[0].start-.8)),revision,{preload:false});
+  }
   if(playing&&(prefs.sing||recording&&sampler.input)){
    if(!sampler.input&&!singInput&&!recording){try{await preparePitch();}catch{return;}}
    if(active()&&sampler.input&&playing){pitchView.begin(Math.max(leadIn?.target??0,presentationPosition()));sampler.start(pitchTransport());}
   }
- }catch(e){if(active()){if(part||ref)$('bassState').textContent=e.message;else if(selected.id==='here-comes-the-sun')setError(e);pitchJob=null;}}
+ }catch(e){if(active()){$('bassState').textContent=e.message;pitchJob=null;}}
 }
 function pitchTransport(){return {anchor:started,from:current,rate:playRate,end:playEnd,loop:playLoop,loopStart:playLoopStart};}
 function presentationPosition(){return playing&&ctx?P.sourceTime(P.outputTime(ctx),pitchTransport()):current;}
@@ -1149,8 +1175,9 @@ function update(){
  $('checkMicrophone').disabled=hold;document.querySelectorAll('#songList button').forEach(b=>b.disabled=locked());
  $('openTimingCheck').disabled=locked()||playing||!!waitingPlay||!!leadIn;
  $('referenceRecording').disabled=hold;$('referenceRecording').setAttribute('aria-busy',String(loading));
- $('harmonySing').disabled=blocked||!ready||!pitchView.available||recording&&!!pitchView.comp;
  const chartSeek=reader.open&&pitchView.available&&(lyricView==='pitch'||lyricView==='bass');
+ $('harmonySing').disabled=!pitchView.available||busy||finishing||(!ready||loading)&&!chartSeek||recording&&!!pitchView.comp;
+ $('pitchPart').disabled=locked();
  $('harmonyPhrase').disabled=locked()||(!ready||loading)&&!chartSeek;$('micDevice').disabled=hold||!!singInput;
  for(const id of ['all','reharm','noVocals'])$(id).disabled=loading||!ready;
  $('metronome').disabled=loading||!clickTrack?.times.length||clickTrack.unavailable;$('metronome').setAttribute('aria-pressed',String(pulseOn('click')));$('clickLevel').disabled=loading||!ready;
@@ -1269,8 +1296,9 @@ function applyBeatSteps(steps){
  seek(steps.reduce((at,n)=>MeleteFullPracticeClick.stepBeats(grid,at,n,end),position()));
 }
 function showSoloRange(){rangeControl.show(song.url,shift(),rangeCueBook[sheetKey(song)]??rangeCueBook[song.url],song.tracks.find(t=>t.id==='vocals'));}
-function restoreControls(){speed.setValue(config().rate??1,false);transpose.setValue(C.recordingShift(config(),song));beatCount.setValue(config().countInBeats??defaultCount(),false);showSoloRange();}
+function restoreControls(){speed.setValue(config().rate??1,false);transpose.setValue(C.recordingShift(linkedBandKey===song.id?{}:config(),song));beatCount.setValue(config().countInBeats??defaultCount(),false);showSoloRange();}
 function changed(e){if(recording||busy||finishing||!song){if(song)restoreControls();return;}const resume=playing||!!waitingPlay;stop();const cfg=config();
+ if(e?.target.id==='transpose')clearLinkedBandKey();
  prefs.songs[song.id]=e?.target.id==='transpose'?{...cfg,shifts:{...cfg.shifts,[C.recordingKey(song)]:transpose.value()}}:{...cfg,rate:speed.value()};
  if(e?.target.id==='transpose')showSoloRange();
  persist();
@@ -1311,7 +1339,7 @@ function draw(){
 const rehearsalNames={
  'the-circle':'Circle','autumn':'Autumn','the-seed':'Seed','hymn-to-breaking-strain':'Strain','bold-orion':'Orion','who-by-fire':'Fire',
  'no-one-survives':'Survives','auld-lang-syne':'Auld','songs-stay-sung':'Stay','ballad-of-smallpox-gone':'Smallpox',
- 'here-comes-the-sun':'Sun','a-toast-for-unknown-heroes':'Heroes','brighter-than-today':'Brighter','old-devil-time':'Devil','losing-it':'Losing'
+ 'here-comes-the-sun':'Sun','a-toast-for-unknown-heroes':'Heroes','brighter-than-today':'Brighter','old-devil-time':'Devil','losing-it':'Losing','timber-hearth':'Hearth'
 };
 // These follow a song in the live program; they are not playable catalog entries.
 const stageBreaks=Program.breaks;
@@ -1475,7 +1503,7 @@ function selectRecording(base,requested,bandEdit){
  return selected;
 }
 let tabPart=null,bassPart=null,staffPart=null;
-const pitchHome=document.createComment('default pitchbar');$('harmonyPractice').before(pitchHome);
+$('bassBody').append($('harmonyPractice'));
 const tabBody=$('tabBody'),tabSize=readerNumber('tabSize',{values:Array.from({length:23},(_,i)=>10+i),
  defaultValue:15,clickStep:1,pixelsPerStep:6,format:v=>v+' px',aria:v=>v+' pixels'},null,fitTab);
 function fitTab(){if(lyricView==='tabs'&&tabPart)MeleteFullPracticeTab.fit(tabBody,tabSize.value());}
@@ -1494,10 +1522,11 @@ bindToggle('tabFingers',on=>{
  if(!tabPart)return;saveLayout('tabFingers',on);drawTab();
 });
 function placePitch(mode){
- const ref=mode==='reference',bass=mode==='bass';
- if(ref||bass)$('bassBody').append($('harmonyPractice'));else pitchHome.after($('harmonyPractice'));
- $('bassState').textContent=bass?'Loading bass part…':ref?'Loading vocal pitch…':'';
- $('bassBody').setAttribute('aria-label',ref?'Vocal pitch':'Bass vocal and concert-pitch strings chords');
+ const ref=mode==='reference',bass=mode==='bass',pick=$('pitchPart');
+ $('bassState').before(pick);pick.hidden=!hasHarmony(song)||!referencePitch(song);pick.value=ref?'reference':'harmony';
+ $('harmonyHeading').classList.toggle('sr-only',!pick.hidden);
+ $('bassState').textContent=bass?'Loading bass part…':ref?'Loading vocal pitch…':mode==='harmony'?'Loading harmony…':'';
+ $('bassBody').setAttribute('aria-label',bass?'Bass vocal and concert-pitch strings chords':'Vocal pitch');
  $('harmonyViewport').setAttribute('aria-label',ref?'Vocal pitch against the selected key':'Harmony pitchbar; numbered recording measures');
  $('harmonyPhrase').setAttribute('aria-label',ref?'Jump to vocal entry':'Jump to harmony phrase');
  $('harmonyHeading').textContent=bass?'Choir bass':ref?'Vocal pitch':'Your part';

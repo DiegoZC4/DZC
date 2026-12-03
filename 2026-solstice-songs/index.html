@@ -48,7 +48,7 @@
 <script defer src="full_practice_chord_lyrics.js?v=a79118c868c0"></script>
 <script defer src="full_practice_guitar_frets.js?v=7c01c870a61e"></script>
 <script defer src="full_practice_piano.js?v=c8ca02a0e83b"></script>
-<link rel="stylesheet" href="full-practice.css?v=7cd76503938c"><script defer src="full_practice_audio.js?v=5ffb1fe6247c"></script><script defer src="full_practice_recording.js?v=92fc7901040d"></script><script defer src="full_practice_tracks.js?v=c0e3743ae8dc"></script><script defer src="full_practice_loader.js?v=71613ddf0706"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=7033218c501a"></script><script defer src="full_practice_lead.js?v=cb521abbf1ef"></script><script defer src="full_practice_singer.js?v=5b3d0dcd6a34"></script><script defer src="full_practice_entrances.js?v=3e356ffb5660"></script><script defer src="full_practice_voicings.js?v=9492e1be160a"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=bb3b7832d553"></script></head>
+<link rel="stylesheet" href="full-practice.css?v=26d56c844330"><script defer src="full_practice_audio.js?v=5ffb1fe6247c"></script><script defer src="full_practice_recording.js?v=92fc7901040d"></script><script defer src="full_practice_tracks.js?v=c0e3743ae8dc"></script><script defer src="full_practice_loader.js?v=71613ddf0706"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=7033218c501a"></script><script defer src="full_practice_lead.js?v=cb521abbf1ef"></script><script defer src="full_practice_singer.js?v=5b3d0dcd6a34"></script><script defer src="full_practice_entrances.js?v=3e356ffb5660"></script><script defer src="full_practice_voicings.js?v=9492e1be160a"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=22916212b6e2"></script></head>
 <body>
   <div class="workspace" id="practiceView">
     <header id="pocketNav" class="pocket-only">
@@ -236,7 +236,10 @@
             <a id="melodyChoirPlayer" hidden data-base="/autumn-seed/" target="_blank" rel="noopener" title="Open the choir score with all practice tracks">Choir player</a>
           </div>
           <div id="melodyBody" tabindex="0" role="region" aria-label="Singalong melodies" hidden></div>
-          <div id="bassBody" role="region" aria-label="Bass vocal and concert-pitch strings chords" hidden><output id="bassState" role="status"></output></div>
+          <div id="bassBody" role="region" aria-label="Vocal pitch" hidden>
+            <select id="pitchPart" aria-label="Vocal pitch part" aria-controls="harmonyViewport" hidden><option value="harmony">Harmony</option><option value="reference">Recorded vocal</option></select>
+            <output id="bassState" role="status"></output>
+          </div>
           <button id="leadReturn" class="lyric-return" type="button" hidden tabindex="-1" aria-hidden="true" aria-label="Return to current measure"><i data-lucide="arrow-up"></i></button>
           <div id="singerTools" class="singer-tools" role="group" aria-label="Soloist lyrics" hidden>
             <span id="audienceCue"></span>

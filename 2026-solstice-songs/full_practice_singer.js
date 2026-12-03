@@ -22,7 +22,7 @@ function setMarkdown(book,choices={}){
   return '# '+s.title+'\n<!-- '+audience[e.mode]+'. -->\n\n'+songText(e,'md');
  }).join('\n\n')+'\n';
 }
-function render(body,edition,seek,clockMatches){
+function render(body,edition,seek,clockMatches,optionalEnding){
  const doc=body.ownerDocument,fragment=doc.createDocumentFragment(),rows=[];
  function recordingCues(lyricsVisible){
   const parent=lyricsVisible?doc.createElement('details'):fragment;
@@ -73,6 +73,12 @@ function render(body,edition,seek,clockMatches){
    p.append(line);
   });
   columns.append(p);
+ }
+ if(optionalEnding&&columns.lastElementChild){
+  const words=doc.createElement('span'),note=doc.createElement('small');
+  words.className='singer-line';words.textContent=optionalEnding.words;
+  note.className='singer-ending-note';note.setAttribute('role','note');note.textContent=optionalEnding.note;
+  columns.lastElementChild.append(doc.createElement('br'),words,note);
  }
  fragment.append(columns);
  if(edition.sourceLyrics)recordingCues(true);

@@ -22,7 +22,8 @@
   <script defer src="full_practice_input.js?v=a8ef0ccd95b1"></script>
   <script defer src="full_practice_loop.js?v=e2cf2902feae"></script>
   <script defer src="full_practice_pitch_rows.js?v=56f4f083d3cb"></script>
-  <script defer src="full_practice_pitch.js?v=9b5ca1fef615"></script>
+  <script defer src="full_practice_f0.js?v=d5026c795e92"></script>
+  <script defer src="full_practice_pitch.js?v=7a2f9f47aad8"></script>
   <script defer src="full_practice_range_art.js?v=4780b0513ef2"></script>
   <script defer src="full_practice_range.js?v=f2c8df07fc86"></script>
   <script defer src="full_practice_tab.js?v=cdbb1894a4df"></script>
@@ -37,11 +38,12 @@
   
   
 <script defer src="full_practice_choir_cues.js?v=b76282db22e6"></script><script defer src="full_practice_keys.js?v=7de578b304fc"></script><script defer src="full_practice_stream.js?v=7fe2695c7b71"></script>
-<script defer src="full_practice_melodies.js?v=1a8545b3866a"></script>
+<script defer src="full_practice_melodies.js?v=18ec350419a7"></script>
 <script defer src="full_practice_program.js?v=c6d174c0fc6f"></script>
 <script defer src="full_practice_edits.js?v=78676bc85c62"></script>
-<script defer src="full_practice_piano.js?v=051499b2615a"></script>
-<link rel="stylesheet" href="full-practice.css?v=4a88d415604c"><script defer src="full_practice_audio.js?v=b73d7f2f2c65"></script><script defer src="full_practice_recording.js?v=c865d8376889"></script><script defer src="full_practice_tracks.js?v=92625c5678c1"></script><script defer src="full_practice_loader.js?v=71613ddf0706"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=4455f4c984c6"></script><script defer src="full_practice_lead.js?v=62549a873070"></script><script defer src="full_practice_singer.js?v=b0f8578a01c3"></script><script defer src="full_practice_entrances.js?v=b3652e26ac77"></script><script defer src="full_practice_voicings.js?v=ee6b5406a522"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=fe14c64db13a"></script></head>
+<script defer src="full_practice_guitar_frets.js?v=7c01c870a61e"></script>
+<script defer src="full_practice_piano.js?v=c8ca02a0e83b"></script>
+<link rel="stylesheet" href="full-practice.css?v=30e6c48ab73c"><script defer src="full_practice_audio.js?v=5ffb1fe6247c"></script><script defer src="full_practice_recording.js?v=92fc7901040d"></script><script defer src="full_practice_tracks.js?v=c0e3743ae8dc"></script><script defer src="full_practice_loader.js?v=71613ddf0706"></script><script defer src="full_practice_click.js?v=3bb0e4c17ecc"></script><script defer src="full_practice_chart.js?v=4455f4c984c6"></script><script defer src="full_practice_lead.js?v=df2edc035f23"></script><script defer src="full_practice_singer.js?v=5b3d0dcd6a34"></script><script defer src="full_practice_entrances.js?v=b3652e26ac77"></script><script defer src="full_practice_voicings.js?v=26d12192cad1"></script><script defer src="full_practice_lyric_follow.js?v=f67fd014c4bd"></script><script defer src="full-practice.js?v=d0ebabc289c6"></script></head>
 <body>
   <div class="workspace" id="practiceView">
     <header id="pocketNav" class="pocket-only">
@@ -133,7 +135,7 @@
           <output id="keysStatus" role="status" hidden></output>
         </div>
         <div class="rehearsal-layout"><div class="rehearsal-mix">
-        <section id="harmonyPractice" class="harmony-practice" aria-labelledby="harmonyHeading" hidden>
+        <section id="harmonyPractice" class="harmony-practice" data-intonation="shared/intonation-core.js?v=44490eacc8cc" aria-labelledby="harmonyHeading" hidden>
           <div class="harmony-heading"><h2 id="harmonyHeading">Your part</h2>
             <button type="button" class="setting-toggle" id="harmonySing" aria-pressed="false">Sing</button>
             <button id="clearHarmony" class="icon" type="button" aria-label="Clear pitch contour" data-help="Erase this pass's pitch contour and statistics; recorded tracks stay untouched."><i data-lucide="eraser"></i></button>
@@ -145,6 +147,20 @@
             <span>Mean <output data-stat="mean">&#8212;</output> &#162;</span>
             <span>Median <output data-stat="median">&#8212;</output> &#162;</span>
             <span>Within 50&#162; <output data-stat="within">&#8212;</output></span>
+            <div class="f0-comparison">
+              <table>
+                <caption>Whole song &middot; <span data-f0-key></span> &middot; A440</caption>
+                <thead><tr><th scope="col">Singer</th><th scope="col">Voiced</th><th scope="col">Mean &#162;</th><th scope="col">Median &#162;</th><th scope="col">Within 50&#162;</th></tr></thead>
+                <tbody>
+                  <tr data-f0-singer="reference"><th scope="row"><button type="button" id="referenceContour" class="setting-toggle" aria-label="Reference pitch contour" aria-controls="f0Reference" aria-pressed="true" data-help="Show or hide the reference line. Playback and both singers' scores stay the same."><i data-lucide="eye" aria-hidden="true"></i><i data-lucide="eye-off" aria-hidden="true"></i><span data-f0-name>Reference</span></button></th><td data-metric="voicedSeconds"></td><td data-metric="mean"></td><td data-metric="median"></td><td data-metric="within"></td></tr>
+                  <tr data-f0-singer="you"><th scope="row"><span class="f0-you">You</span></th><td data-metric="voicedSeconds"></td><td data-metric="mean"></td><td data-metric="median"></td><td data-metric="within"></td></tr>
+                </tbody>
+              </table>
+              <div class="f0-match"><span>Both voiced: <b data-f0-overlap></b></span><span>Matched mean (You &#8722; <span data-f0-name>reference</span>): <b data-f0-delta></b></span></div>
+              <div>Whole-song 10&#162; goal: mean &#8804; <b data-f0-goal></b></div>
+              <div data-f0-source hidden></div>
+            </div>
+            <span class="f0-unsaved" role="status" hidden>Contour not saved on this device</span>
           </div>
           <div id="harmonyViewport" class="harmony-viewport" tabindex="0" role="region" aria-label="Harmony pitchbar; numbered recording measures">
             <div id="harmonyStage" class="harmony-stage"><svg id="harmonyScore" aria-label="User-supplied harmony notes"></svg><canvas id="harmonyTrace" aria-label="Live microphone pitch contour"></canvas><div id="harmonyCursor" class="harmony-cursor"></div></div>
@@ -163,6 +179,8 @@
             <label for="trackKind">My tracks</label>
             <select id="trackKind" aria-label="New track instrument"><option value="voice">Voice</option><option value="piano">Piano</option><option value="guitar">Guitar</option><option value="other">Other</option></select>
             <button id="addTrack" type="button" disabled><i data-lucide="plus"></i>Add track</button>
+            <button id="undoRecording" class="recording-history" type="button" aria-label="Undo recording" title="Undo recording" aria-keyshortcuts="Meta+Z Control+Z" disabled><i data-lucide="undo-2"></i></button>
+            <button id="redoRecording" class="recording-history" type="button" aria-label="Redo recording" title="Redo recording" aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z" disabled><i data-lucide="redo-2"></i></button>
             <button id="undoDelete" type="button" hidden><i data-lucide="undo-2"></i>Undo delete</button>
           </div>
           <div id="layers" aria-label="My recorded tracks"></div>
@@ -172,7 +190,8 @@
         </div>
         <section id="lyricSheet" class="lyric-sheet" aria-labelledby="lyricHeading">
           <div class="lyric-heading"><h2 id="lyricHeading">Lead sheet</h2>
-            <div id="lyricView" class="source-pill lyric-view" role="tablist" aria-label="Practice chart view"><span class="pill-thumb" aria-hidden="true"></span><button type="button" role="tab" data-view="lead" aria-selected="true" aria-controls="leadBody">Lead sheet</button><button type="button" role="tab" data-view="melodies" aria-selected="false" aria-controls="melodyBody" tabindex="-1" hidden>Melodies</button><button type="button" role="tab" data-view="lyrics" aria-selected="false" aria-controls="lyricBody" tabindex="-1">Lyrics</button><button type="button" role="tab" data-view="piano" aria-selected="false" aria-controls="pianoBody" tabindex="-1" hidden>Piano</button><button type="button" role="tab" data-view="bass" aria-selected="false" aria-controls="bassBody" tabindex="-1" hidden>Bass</button><button type="button" role="tab" data-view="tabs" aria-selected="false" aria-controls="guitarTab" tabindex="-1" hidden>Tabs</button></div>
+            <div id="lyricView" class="source-pill lyric-view" role="tablist" aria-label="Practice chart view"><span class="pill-thumb" aria-hidden="true"></span><button type="button" role="tab" data-view="lead" aria-selected="true" aria-controls="leadBody">Lead sheet</button><button type="button" role="tab" data-view="melodies" aria-selected="false" aria-controls="melodyBody" tabindex="-1" hidden>Melodies</button><button type="button" role="tab" data-view="lyrics" aria-selected="false" aria-controls="lyricBody" tabindex="-1">Lyrics</button><button type="button" role="tab" data-view="piano" aria-selected="false" aria-controls="pianoBody" tabindex="-1" hidden>Piano</button><button type="button" role="tab" data-view="guitars" aria-selected="false" aria-controls="guitarParts" tabindex="-1" hidden>Guitar parts</button><button type="button" role="tab" data-view="violin" aria-selected="false" aria-controls="pianoBody" tabindex="-1" hidden>Violin</button><button type="button" role="tab" data-view="pitch" aria-selected="false" aria-controls="bassBody" tabindex="-1" hidden>Vocal pitch</button><button type="button" role="tab" data-view="bass" aria-selected="false" aria-controls="bassBody" tabindex="-1" hidden>Bass</button><button type="button" role="tab" data-view="tabs" aria-selected="false" aria-controls="guitarTab" tabindex="-1" hidden>Tabs</button></div>
+            <small id="songSoloist" hidden></small>
             <button id="openChartReader" class="icon" type="button" aria-haspopup="dialog" aria-controls="chartReader" title="Fullscreen reader" aria-label="Fullscreen reader"><i data-lucide="maximize-2"></i></button>
             <div id="chordPitchControls" class="chord-pitch-controls" role="group" aria-label="Written chord pitch">
               <button type="button" class="setting-toggle" id="concertPitch" aria-pressed="true" title="Show sounding chords instead of guitar shapes">Concert pitch</button>
@@ -180,6 +199,7 @@
                 <button id="keepShapes" type="button" aria-pressed="false" title="Keep guitar shapes when transposing the recording" disabled>Keep shapes</button></div>
             </div>
           </div>
+          <div id="songRehearsalCue" role="note" aria-label="Rehearsal note" hidden></div>
           <div id="leadDisplay" class="lyric-display lead-display" role="group" aria-label="Lead sheet display" hidden>
             <button type="button" class="setting-toggle" id="leadCompact" aria-pressed="false" aria-controls="leadBody" title="Stack matching verses and choruses">Compact</button>
             <button type="button" class="setting-toggle" id="leadNumbers" aria-pressed="true" aria-controls="leadBody">Bar numbers</button>
@@ -187,6 +207,9 @@
               <button id="leadChordSize" type="button" class="scale-number" aria-label="Chord font size" title="Chord size: drag, scroll, or click for +1 px.">16 px</button></div>
             <div class="lead-layer"><button type="button" class="setting-toggle" id="leadLyrics" aria-pressed="true" aria-controls="leadBody">Lyrics</button>
               <button id="leadLyricSize" type="button" class="scale-number" aria-label="Lyric font size" title="Lyric size: drag, scroll, or click for +1 px.">13 px</button></div>
+            <div class="lead-layer lead-spacing"><label for="leadBeatSpacing">Beat spacing</label>
+              <button id="leadBeatSpacing" type="button" class="scale-number" aria-label="Beat spacing" aria-controls="leadBody" aria-describedby="beatSpacingTip" disabled>Auto</button>
+              <span id="beatSpacingTip" role="tooltip" hidden></span></div>
             <button type="button" class="setting-toggle" id="leadHarmony" aria-pressed="true" aria-controls="leadBody" title="Red: harmony; blue: unison; muted: soloist only">Harmony colors</button>
             <button type="button" class="setting-toggle" id="leadInstruments" aria-pressed="true" aria-controls="leadBody" title="Show the instrument table above each section">Instrument table</button>
             <button type="button" id="leadAnnotate" aria-haspopup="dialog" aria-controls="entranceEditor" title="Annotate instrument entrances" disabled><i data-lucide="pencil"></i>Annotate</button>
@@ -209,6 +232,13 @@
             <output id="singerFeedback" class="sr-only" aria-live="polite"></output>
           </div>
           <div id="lyricBody" tabindex="0" role="region" aria-label="Soloist lyrics" hidden></div>
+          <section id="guitarParts" tabindex="0" aria-label="Left and right guitar scores" hidden>
+            <header><span id="guitarSetKey"></span><button type="button" class="setting-toggle" id="interlinearTab" aria-pressed="false" title="Show frets below each staff. Fret 0 is the capo." hidden>Tablature</button><div id="guitarChannel" role="group" aria-label="Listen to recording mix or guitar channel">
+              <button type="button" data-channel="mix" aria-pressed="true">Mix</button><button type="button" data-channel="left" aria-pressed="false" title="Solo the left guitar channel in both ears">Left</button><button type="button" data-channel="right" aria-pressed="false" title="Solo the right guitar channel in both ears">Right</button>
+            </div><a class="part-xml" href="scores/timber-hearth-left.musicxml" download aria-label="Download left guitar MusicXML" title="Download left guitar in C shapes, capo 3"><i data-lucide="download"></i></a></header>
+            <div id="guitarSetsState" role="status"></div>
+            <div id="guitarPartScores" data-notation="full_practice_guitars.js?v=1d0b7169ad8c"></div>
+          </section>
           <section id="pianoBody" tabindex="0" aria-label="James Taylor piano intro" hidden>
             <header><strong>Piano intro</strong><span id="pianoKey"></span><button id="pianoLoop" class="setting-toggle" type="button" aria-label="Loop intro, measures 1 to 10" title="Loop the ten-bar intro" aria-pressed="false" hidden><i data-lucide="repeat"></i>1–10</button><a class="part-xml" hidden download title="Download capo-3 guitar score for MuseScore" aria-label="Download capo-3 guitar score for MuseScore"><i data-lucide="download"></i></a></header>
             <div id="pianoState" role="status"></div><div id="pianoNotation"></div>

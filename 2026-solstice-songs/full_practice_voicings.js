@@ -142,13 +142,19 @@ function bind({tip,enabled,shapeFor}){
   if(!enabled()||!target)return hide();
   const raw=target.dataset.chord??target.closest('[data-sheet-chord]')?.dataset.sheetChord;
   if(!raw)return hide();
-  const {symbol,capo}=shapeFor(raw,target),intro=taylorIntro(target),chord=parse(symbol);
-  const grip=chord&&taylorGrip(chord,intro);if(!grip)return hide();
-  const name=taylorGuitarSymbol(symbol,intro);
+  const {symbol,capo,shapes}=shapeFor(raw,target),intro=taylorIntro(target);
+  let name=symbol,grip,fingers;
+  if(shapes){
+   const tab=shapes[symbol];if(!/^[0-9x]{6}$/.test(tab||''))return hide();
+   grip=[...tab].map(f=>f==='x'?null:Number(f));
+  }else{
+   const chord=parse(symbol);grip=chord&&taylorGrip(chord,intro);if(!grip)return hide();
+   name=taylorGuitarSymbol(symbol,intro);fingers=taylorFingers[name];
+  }
   hide();active=target;target.setAttribute('aria-describedby',tip.id);
   const header=node('div');header.className='grip-heading';
   header.append(node('strong',pretty(name)),node('small',capo?'Capo '+capo:'Nut'));
-  tip.replaceChildren(header,fretboard(grip,taylorFingers[name],capo));
+  tip.replaceChildren(header,fretboard(grip,fingers,capo));
   (target.closest('#readerPanel')||document.body).append(tip);tip.hidden=false;
   const r=target.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
   tip.style.left=Math.max(5,Math.min(innerWidth-w-5,r.left+r.width/2-w/2))+'px';
@@ -169,10 +175,10 @@ function bind({tip,enabled,shapeFor}){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!tip.hidden){e.preventDefault();e.stopPropagation();hide();}},true);
  document.addEventListener('scroll',hide,true);window.addEventListener('resize',hide);
  return {hide,focusable(body){
-  if(!enabled())return;
+  const available=enabled();
   const seen=new Set();
   for(const name of body.querySelectorAll('.sheet-name')){
-   const s=name.textContent;if(seen.has(s))continue;seen.add(s);name.tabIndex=0;
+   const s=name.textContent;if(!available||seen.has(s)){name.removeAttribute('tabindex');continue;}seen.add(s);name.tabIndex=0;
    name.closest('.sheet-beats')?.removeAttribute('aria-hidden');
   }
  }};

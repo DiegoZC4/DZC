@@ -250,7 +250,20 @@ function registerWorkletProcessor(Module, audioNodeKey) {
 			let currentMapSegment = this.timeMap[0];
 
 			let wasmModule = this.wasmModule;
-			wasmModule._setTransposeSemitones(currentMapSegment.semitones, currentMapSegment.tonalityHz/sampleRate);
+			let inputTime, semitones = currentMapSegment.semitones;
+			if (currentMapSegment.active && !inputList[0]?.length) {
+				inputTime = currentMapSegment.input + (outputTime - currentMapSegment.output)*currentMapSegment.rate;
+				let loopLength = currentMapSegment.loopEnd - currentMapSegment.loopStart;
+				if (loopLength > 0 && inputTime >= currentMapSegment.loopEnd) {
+					currentMapSegment.input -= loopLength;
+					inputTime -= loopLength;
+				}
+				// A concert-pitch insert can follow a detuned recording. Follow the wrapped source clock.
+				if (currentMapSegment.tuningUntil != null && inputTime >= currentMapSegment.tuningUntil) {
+					semitones = currentMapSegment.afterSemitones;
+				}
+			}
+			wasmModule._setTransposeSemitones(semitones, currentMapSegment.tonalityHz/sampleRate);
 			wasmModule._setFormantSemitones(currentMapSegment.formantSemitones, currentMapSegment.formantCompensation);
 			wasmModule._setFormantBase(currentMapSegment.formantBaseHz/sampleRate);
 
@@ -285,13 +298,6 @@ function registerWorkletProcessor(Module, audioNodeKey) {
 				})
 				wasmModule._process(outputBlockSize, outputBlockSize);
 			} else {
-				let inputTime = currentMapSegment.input + (outputTime - currentMapSegment.output)*currentMapSegment.rate;
-				let loopLength = currentMapSegment.loopEnd - currentMapSegment.loopStart;
-				if (loopLength > 0 && inputTime >= currentMapSegment.loopEnd) {
-					currentMapSegment.input -= loopLength;
-					inputTime -= loopLength;
-				}
-				
 				inputTime += this.inputLatencySeconds;
 				let inputSamplesEnd = Math.round(inputTime*sampleRate);
 

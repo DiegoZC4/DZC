@@ -326,9 +326,9 @@ function verticalLanes(layout){
   else bar.style.removeProperty('--lead-entrance-height');
  }
 }
-function fit(body){
+function fit(body,spacingPercent=100){
  const layout=measurements.get(body);
- if(!layout||!body.contains(layout[0].bar)||!body.clientWidth)return;
+ if(!layout?.length||!body.contains(layout[0].bar)||!body.clientWidth)return;
  const css=getComputedStyle(body),pane=layout[0].bar.parentNode.getBoundingClientRect().width;
  const lyrics=body.dataset.lyrics!=='false',chords=body.dataset.chords!=='false';
  const font=parseFloat(css.getPropertyValue('--lead-lyric-size'))||13,edge=Math.max(2.5,font*.17);
@@ -341,9 +341,14 @@ function fit(body){
   if(b.words.length===1)b.words[0].el.style.removeProperty('width');
  }
  const gap=font*.26,trimLimit=Math.max(0,Math.min(gap-2,font*.105)),scaleFloor=.95;
- let minimum=12,tightMinimum=12,densest=0;
+ let minimum=body.hasAttribute('data-measure-chart')?8:12,tightMinimum=minimum,densest=0;
+ let limit={layer:'grid'};
+ const constrain=(width,layer,measure,printed=measure)=>{
+  if(width<=tightMinimum)return;
+  tightMinimum=width;limit={layer,measure,printed};
+ };
  const scoreScaleFloor=.8,longest=Math.max(...layout.map(b=>b.quarters)),available=pane-.06;
- let scoreMinimum=0,scoreTight=0;
+ let scoreMinimum=0,scoreTight=0,scoreLane,tightScoreLane;
  for(const b of lanes){
   b.left=b.scoreTimed?3:b.joinLeft?0:edge;b.right=b.joinRight?0:edge;
   if(lyrics&&b.words.length){
@@ -355,33 +360,42 @@ function fit(body){
    const ink=b.left+b.right+b.ink+b.gaps*gap;
    const tight=b.left+b.right+(b.ink-b.innerSpaces*trimLimit)*scaleFloor+b.gaps*(gap-trimLimit);
    b.density=ink/b.quarters;densest=Math.max(densest,b.density);minimum=Math.max(minimum,b.density);
-   tightMinimum=Math.max(tightMinimum,tight/b.quarters);
+   constrain(tight/b.quarters,'lyrics',b.measure,b.printed);
    if(b.scoreTimed)for(const [i,w] of b.words.entries()){
     // A written attack stays on its beat even when a long word precedes a short note.
     const next=b.words[i+1],span=((next?.fraction??1)-w.fraction)*b.quarters;
     w.after=next?next.gap:b.left+b.right;w.span=span;
-    scoreMinimum=Math.max(scoreMinimum,(w.ink+w.after)/span);
-    scoreTight=Math.max(scoreTight,(w.ink*scoreScaleFloor+w.after)/span);
+    const normal=(w.ink+w.after)/span,tight=(w.ink*scoreScaleFloor+w.after)/span;
+    if(normal>scoreMinimum){scoreMinimum=normal;scoreLane=b;}
+    if(tight>scoreTight){scoreTight=tight;tightScoreLane=b;}
    }
   }
  }
  if(chords)for(const b of layout)for(const [i,c] of b.chords.entries()){
    const span=(b.chords[i+1]?.fraction??1)-c.fraction;
-   const needed=(c.el.getBoundingClientRect().width+1)/(span*b.quarters);
-   minimum=Math.max(minimum,needed);tightMinimum=Math.max(tightMinimum,needed);
+   for(const symbol of c.symbols){
+    const needed=(symbol.el.getBoundingClientRect().width+1)/(span*b.quarters);
+    minimum=Math.max(minimum,needed);constrain(needed,'chords',symbol.measure,b.measure);
+   }
  }
  // Only narrow individual syllables if a whole measure otherwise won't fit the viewport.
  const barCap=available/longest;
  const scoreWidth=Math.max(scoreTight,Math.min(scoreMinimum,barCap-.08));
- minimum=Math.max(minimum,scoreWidth);tightMinimum=Math.max(tightMinimum,scoreWidth);
+ minimum=Math.max(minimum,scoreWidth);
+ if(scoreWidth>0){
+  const lane=scoreWidth===scoreTight?tightScoreLane:scoreLane;
+  constrain(scoreWidth,'lyrics',lane.measure,lane.printed);
+ }
  const rounded=n=>Math.ceil((n+.05)*64)/64,base=rounded(minimum);
- const natural=wrap(layout,base,available),compact=wrap(layout,rounded(tightMinimum),available);
+ const floor=rounded(tightMinimum),natural=wrap(layout,base,available),compact=wrap(layout,floor,available);
  const snapped=natural.fill||base;
- const fillWidth=css.getPropertyValue('--lead-fill-lines').trim()==='1'&&base*longest<=available;
- let ppq=snapped>=base&&(fillWidth||(snapped-base)*longest<=4)?snapped:base;
- // Tightening the lyrics can save a whole line.
- if(compact.fill&&(compact.lines<natural.lines||!natural.fill)){
-  ppq=compact.fill;
+ const fillWidth=!body.hasAttribute('data-measure-chart')&&css.getPropertyValue('--lead-fill-lines').trim()==='1'&&base*longest<=available;
+ const saveLine=compact.fill&&(compact.lines<natural.lines||!natural.fill);
+ const auto=saveLine?compact.fill:snapped>=base&&(fillWidth||(snapped-base)*longest<=4)?snapped:base;
+ // Keep a single ruler. Never shrink past the measured ink or widen an otherwise fitting bar offscreen.
+ const min=Math.min(100,Math.ceil(100*floor/auto-1e-8)),max=Math.max(100,Math.min(300,Math.floor(100*barCap/auto+1e-8)));
+ const percent=Math.max(min,Math.min(max,spacingPercent)),ppq=auto*(percent/100);
+ if(saveLine||percent<100){
   for(const b of lanes){
    const width=ppq*b.quarters;
    if(!lyrics||b.scoreTimed||!b.words.length||b.density*b.quarters<=width)continue;
@@ -416,6 +430,7 @@ function fit(body){
   }
  }
  verticalLanes(layout);
+ return {min,max,percent,auto,ppq,limit};
 }
 function render(body,sheet,entry,seek,seekSection=seek,compact=false){
  const doc=body.ownerDocument,frag=doc.createDocumentFragment(),rows=[],layout=[],bindings=[];
@@ -432,7 +447,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
  const button=(text,cls,t,label)=>{
   const b=el('button',cls,text);b.type='button';b.title=label;b.setAttribute('aria-label',label);bindSeek(b,t);return b;
  };
- function addMusic(box,indices){
+ function addMusic(box,indices,repeat=false){
   const bar=sheet.bars[indices[0]],first=bar.pickupAt??0,duration=bar.beats-first;
   const music=el('div','lead-music'),events=new Map(chordChoices(sheet.bars,indices).map(e=>[e.beat,e.choices]));
   const columns=[...new Set([first,bar.beats,...events.keys()])].sort((a,b)=>a-b);
@@ -440,7 +455,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
   music.style.gridTemplateColumns=lengths.map(n=>'minmax(0,'+(n/unit)+'fr)').join(' ');
   box.chordRows=1;
   const ruler=el('span','lead-beat-ruler');ruler.setAttribute('aria-hidden','true');
-  for(let tick=Math.ceil(first);tick<bar.beats;tick++){
+  for(let tick=Math.ceil(first);!sheet.measureChart&&tick<bar.beats;tick++){
    const mark=el('i','lead-tick');mark.style.insetInlineStart=(tick-first)/duration*100+'%';ruler.append(mark);
   }
   box.bar.querySelector('.lead-meta').append(ruler);
@@ -448,7 +463,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
    const beat=columns[k],slot=el('div','lead-slot');slot.dataset.beat=beat;
    const choices=events.get(beat);
    if(choices){
-    const group=el('div','lead-harmony');box.chordRows=Math.max(box.chordRows,choices.length);
+    const group=el('div','lead-harmony'),symbols=[];box.chordRows=Math.max(box.chordRows,choices.length);
     for(const {raw,passes} of choices){
      const chord=el('span','lead-chord');chord.dataset.sheetChord=raw;
      if(passes.length!==indices.length){
@@ -456,14 +471,22 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
       badge.title=(passes.length===1?'Pass ':'Passes ')+passes.join(', ');chord.append(badge);
      }
      const name=el('span','sheet-name',raw);
+     if(repeat){
+      name.classList.add('sr-only');
+      const simile=el('span','lead-simile','\uE500');simile.setAttribute('aria-hidden','true');
+      chord.append(el('span','sr-only','Repeat previous measure: '),simile);chord.title='Repeat previous measure';
+     }
      if(passes.some(k=>sheet.bars[indices[k-1]].fermata?.includes(beat))){
       const held=el('span','lead-held-chord'),hold=el('span','lead-hold');hold.title='Fermata on beat '+(beat+1);
       hold.setAttribute('role','img');hold.setAttribute('aria-label',hold.title);
       hold.append(root.MeleteFullPracticeChart.fermataIcon(doc));held.append(name,hold);chord.append(held);box.fermata=true;
      }else chord.append(name);
-     group.append(chord);
+     const source=sheet.bars[indices[passes[0]-1]];
+     symbols.push({el:chord,measure:source.printNumber??source.number});group.append(chord);
     }
-    slot.append(group);box.chords.push({el:group,fraction:(beat-first)/duration});
+    slot.append(group);box.chords.push({symbols,fraction:(beat-first)/duration});
+   }else if(sheet.measureChart&&!events.size){
+    const hold=el('span','lead-sustain','\u2013');hold.title='Let the previous chord ring';slot.append(hold);
    }
    music.append(slot);
   }
@@ -497,7 +520,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
   const title=bar.liveOnly?'Measure '+label+' (live only; not in the recording)':'Jump to '+(bar.pickupAt!=null?'pickup':'measure '+label);
   const num=button(bar.pickupAt!=null?'PU':label,'lead-number',barSeek(bar),title);
   m.dataset.pickup=String(bar.pickupAt!=null);m.style.setProperty('--bar-quarters',quarters);
-  const box={bar:m,quarters,meter:bar.meter||meter||'4/4',words:[],chords:[],num,title,scoreTimed:Array.isArray(bar.bandLyricTimes)};boxes.push(box);
+  const box={bar:m,measure:bar.printNumber??bar.number,quarters,meter:bar.meter||meter||'4/4',words:[],chords:[],num,title,scoreTimed:Array.isArray(bar.bandLyricTimes)};boxes.push(box);
   m.dataset.measure=bar.number;m.setAttribute('role','group');m.setAttribute('aria-label',bar.pickupAt!=null?'Pickup':'Measure '+label);head.append(num);
   if(bar.meter&&bar.meter!==meter){head.append(el('span','lead-meter',bar.meter));meter=bar.meter;}
   const cueLane=el('div','lead-entrance-lane');box.cueItems=el('div','lead-entrance-items');
@@ -536,7 +559,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
    lyricLine.append(b);box.words.push({el:b,fraction:(beat-first)/duration,continuation,spaces});
    previous={s,l,to,box,index:i,el:b};
   }
-  rows.push({at:bar.start,number:bar.number,el:m});
+  rows.push({at:bar.bandRest?barSeek(bar):bar.start,number:bar.number,el:m});
  }
  function select(choices,fn){
   const update=time=>fn(choices.findLast(c=>c.pass.at<=time)||choices[0]);
@@ -558,9 +581,21 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
    frag.append(grid);
   }
   if(block.phraseAt)grid.dataset.phraseAt=block.phraseAt;
+  else if(sheet.measureChart&&block.columns.length===16)grid.dataset.phraseAt='8';
   endingRow=block.volta?{grid,heading}:null;
   previousRow={grid,heading};
   inlineRow=block.inline?{grid,heading,family:block.inline}:null;
+  if(block.passes.length===1&&block.passes[0].indices.every(i=>sheet.bars[i].bandRest)){
+   const indices=block.passes[0].indices,first=sheet.bars[indices[0]],last=sheet.bars[indices.at(-1)];
+   const description='Band rest: '+indices.length+' bars, measures '+first.number+' to '+last.number;
+   const rest=button(null,'lead-counted-rest',barSeek(first),description);
+   rest.dataset.measures=indices.map(i=>sheet.bars[i].number).join(' ');
+   const count=el('span','lead-rest-count',indices.length),sign=el('span','lead-rest-sign','\uE4EE');
+   count.setAttribute('aria-hidden','true');sign.setAttribute('aria-hidden','true');
+   rest.append(count,sign);grid.append(rest);
+   for(const i of indices){rows[i].el=rest;headings.set(i,heading);}
+   continue;
+  }
   const matrixPasses=block.gridPasses??(block.gridSection?[block.gridSection]:block.inline?form.sections.filter(s=>s.family===block.inline):block.passes);
   const endingOnly=matrixPasses.length===1&&/^(?:(?:closing |ending )?tag|outro|ending)\b/i.test(block.label)&&
    !playing?.directions(matrixPasses[0].indices).length;
@@ -591,7 +626,9 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
     if(call.kind){note.dataset.formKind=call.kind;note.title='Next: '+call.label+' (m'+call.to+')';}
     m.querySelector('.lead-meta').append(note);
    }
-   addMusic(b,indices);
+   const repeat=sheet.measureChart&&col>0&&indices.every(i=>i>0&&writtenChords(sheet.bars[i]).length===1&&
+    writtenChords(sheet.bars[i])[0][1]===0&&JSON.stringify(writtenChords(sheet.bars[i]))===JSON.stringify(writtenChords(sheet.bars[i-1])));
+   addMusic(b,indices,repeat);
    if(printedMeter!==b.meter&&!m.querySelector('.lead-meter'))b.num.after(el('span','lead-meter',b.meter));
    printedMeter=b.meter;
    if(playing)m.querySelector('.lead-meta').append(stage.barEntrances(doc,playing,choices,!!block.gridPasses?.length));
@@ -641,7 +678,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
     const source=boxes[choice.i],start=k?shared:0;
     if(start===source.words.length)continue;
     // A separately wrapped, single-pass ending has no sibling verses to align with.
-    const lane={...source,line:source.line.cloneNode(false),words:source.words.slice(start),
+    const lane={...source,printed:b.measure,line:source.line.cloneNode(false),words:source.words.slice(start),
      rank:block.volta&&(block.coda||block.newLine)&&block.passes.length===1?0:verseRanks.get(choice.pass)};
     const passes=!k&&shared?vocal:[choice];
     lane.line.style.gridRow=String(1+lane.rank);
@@ -682,7 +719,14 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false){
   };
   item.append(b);list.append(item);items.push({at,button:b});
  }
+ if(sheet.introCue){
+  const {label,start}=sheet.introCue,step=button(label,'lead-form-step',start,label);
+  step.onclick=()=>seekSection(start);
+  const item=el('li','');item.append(step);list.prepend(item);
+  items.unshift({at:start,button:step});rows.unshift({at:start,number:null,el:step});
+ }
  body.dataset.key=sheet.key;body.dataset.quality=sheet.status;body.dataset.compact=String(compact);
+ body.toggleAttribute('data-measure-chart',!!sheet.measureChart);
  body.toggleAttribute('data-roadmap',compact&&!!sheet.printRoadmap);
  const starts=[...new Set(form.blocks.flatMap(b=>b.passes.length>1?b.passes.map(p=>p.at):[]))].sort((a,b)=>a-b);
  nav.hidden=items.length===0;songForms.set(body,{items,bindings,starts});

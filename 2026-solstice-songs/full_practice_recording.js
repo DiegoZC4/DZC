@@ -3,6 +3,28 @@
 'use strict';
 const DB='melete-full-song-takes-v1';
 const clone=value=>JSON.parse(JSON.stringify(value));
+// Journal only clip IDs. Raw recordings stay independently available for WAV export.
+function recordingHistory(rows,version,saved={past:[],future:[]},move){
+ const clips=new Map(rows.filter(c=>c.type!=='track'&&c.frames>0&&c.finalized&&c.sourceVersion===version).map(c=>[c.id,c]));
+ let past=saved.past.filter(id=>clips.has(id)),future=saved.future.filter(id=>clips.has(id));
+ const writes=new Map(),patch=(c,fields)=>{const next={...c,...fields};writes.set(c.id,next);clips.set(c.id,next);};
+ const fresh=[...clips.values()].filter(c=>!c.recordingJournaled).sort((a,b)=>a.createdAt-b.createdAt||a.number-b.number);
+ if(fresh.length){
+  future=[];for(const c of fresh){past.push(c.id);patch(c,{recordingJournaled:true});}
+  past=past.slice(-R.COMP_HISTORY_LIMIT);
+ }
+ const last=ids=>clips.get(ids.findLast(id=>!clips.get(id).deleteAfter))||null;
+ let moved=null;
+ if(move){
+  if(!['undo','redo'].includes(move.direction))throw Error('Unknown recording edit');
+  const undo=move.direction==='undo',from=undo?past:future,to=undo?future:past;
+  moved=last(from);
+  if(!moved||moved.id!==move.expected)throw Error('The recordings changed. Check the latest pass and try again.');
+  from.splice(from.lastIndexOf(moved.id),1);to.push(moved.id);patch(moved,{recordingUndone:undo});
+ }
+ return {past,future,writes,changed:!!(writes.size||past.length!==saved.past.length||future.length!==saved.future.length),
+  history:{undo:last(past),redo:last(future)},moved};
+}
 function snapshot(o){
  if(typeof o.songId!=='string'||!o.songId||!Number.isFinite(o.sourcePosition)||o.sourcePosition<0||!Number.isFinite(o.rate)||o.rate<=0||!Number.isFinite(o.shift))throw Error('Invalid full-song recording setup');
  return {song:o.songId,sourceVersion:String(o.sourceVersion||''),sourcePosition:o.sourcePosition,rate:o.rate,transpose:o.shift,shift:o.shift,mix:clone(o.mix||[]),...(o.trackId?{trackId:o.trackId,trackName:o.trackName,instrument:o.instrument}:{})};
@@ -124,6 +146,23 @@ class Recorder{
  async cancel(){const o=this.owned;++this.generation;if(this.state==='recording'||this.state==='saving')return this.stop({complete:false});this.owned=null;if(o)await this.release(o);this.setState('idle');return null;}
  async release(o){if(!o)return;try{await o.capture?.stop();}catch{}try{o.source?.disconnect();}catch{}o.stream?.getTracks().forEach(t=>{t.onended=null;t.stop();});if(o.context){o.context.onstatechange=null;if(o.context.state!=='closed')try{await o.context.close();}catch{}}}
  async load(songId){await this.store.purgeDeleted(songId);return (await this.store.list(songId)).sort((a,b)=>b.createdAt-a.createdAt);}
+ async trackLibrary(song,version,move){
+  if(move&&(this.state!=='idle'||this.recoverable))throw Error('Finish saving the current recording first.');
+  const key=['recording-history',song,version];
+  return this.store.transaction(['takes','counters'],'readwrite',(tx,done,fail)=>{
+   const takes=tx.objectStore('takes'),journal=tx.objectStore('counters');
+   journal.get(key).onsuccess=({target:{result:saved}})=>{
+    takes.index('song').getAll(song).onsuccess=({target:{result:rows}})=>{
+     try{
+      const result=recordingHistory(rows,version,saved,move);
+      for(const c of result.writes.values())takes.put(c);
+      if(result.changed)journal.put({past:result.past,future:result.future},key);
+      done({rows:rows.map(c=>result.writes.get(c.id)||c),history:result.history,moved:result.moved});
+     }catch(e){fail(e);}
+    };
+   };
+  });
+ }
  async saveTrack(track,patch={},expectedTiming){
   const retime=Object.hasOwn(patch,'latencyOverrideMs');
   if(retime&&patch.latencyOverrideMs!==null&&!timing.validTrackMs(patch.latencyOverrideMs))throw Error('Track timing is outside the allowed range.');
@@ -179,5 +218,5 @@ class Recorder{
  async recoveryWav(){if(!this.recoverable)throw Error('No recovery recording');return this.recoverable.recoveryWav();}
  async retry(){if(!this.recoverable)return null;const r=await this.recoverable.retry();this.recoverable=null;this.setState('idle');return r;}
 }
-return {DB,snapshot,Envelope,ChunkWriter,Recorder};
+return {DB,snapshot,recordingHistory,Envelope,ChunkWriter,Recorder};
 });

@@ -476,5 +476,5 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,shift,jump,prev
  new ResizeObserver(()=>{if(body.clientWidth&&lastWidth!==body.clientWidth&&!body.hidden){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>void draw());}}).observe(body);
  return {show,clear,mark,cancelPreview:release,transpose:()=>{if(shift()!==lastShift)void draw();}};
 }
-return {bind,rowsFor,abc,systems,soloSections,layout,pitchbar:(...args)=>pitchSystem(...args).svg,shiftedKey};
+return {bind,rowsFor,abc,systems,soloSections,layout,pitchbar:(...args)=>pitchSystem(...args).svg,shiftedKey,spelling,engraver};
 });

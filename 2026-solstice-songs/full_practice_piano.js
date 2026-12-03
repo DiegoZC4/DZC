@@ -1,4 +1,4 @@
-/* Rehearsal keyboard parts, transposed from written concert pitch, never capo shapes. */
+/* Engraved rehearsal parts, transposed from their written pitch. */
 (function(root){
 'use strict';
 const letters='CDEFGAB',natural=[0,2,4,5,7,9,11],mod=(n,m)=>(n%m+m)%m;
@@ -111,7 +111,7 @@ function ostinatoScore(A,source,delta,settings){
 }
 function guitarScore(A,source,delta,settings){
  const doc=new DOMParser().parseFromString(source,'application/xml'),bars=[...doc.querySelectorAll('part > measure')];
- if(doc.querySelector('parsererror')||bars.length!==18)throw Error('Invalid Timber Hearth score');
+ if(doc.querySelector('parsererror')||bars.length!==25||!bars[8].querySelector('time'))throw Error('Invalid Timber Hearth score');
  doc.querySelector('key > fifths').textContent=fifths[mod(delta,12)];
  const marks=bars.map(bar=>{
   let beat=0;const chords=[];
@@ -128,30 +128,93 @@ function guitarScore(A,source,delta,settings){
  }
  return score;
 }
+function engraveGuitarTab(A,score,displayShift,position){
+ const staff=score.tracks[0].staves[0],plan=[];
+ // The written score was authored in capo-3 shapes; concert-pitch display
+ // changes the staff, never the string/fret used for the sounding note.
+ const shapeMinusWritten=3+position.shift-displayShift;
+ for(const bar of staff.bars)for(const beat of bar.voices[0].beats){
+  const spots=root.MeleteGuitarFrets.grip(beat.notes.map(n=>n.realValue+shapeMinusWritten),position.capo);
+  if(!spots)return false;
+  plan.push([beat,spots]);
+ }
+ staff.stringTuning=A.model.Tuning.getDefaultTuningFor(6);staff.capo=position.capo;
+ staff.displayTranspositionPitch+=position.capo+shapeMinusWritten;
+ staff.showStandardNotation=staff.showTablature=true;
+ for(const [beat,spots] of plan){
+  for(const [i,n] of beat.notes.entries()){
+   n.string=6-spots[i].line;n.fret=spots[i].fret;beat.noteStringLookup.set(n.string,n);
+  }
+  beat.minStringNote=beat.notes.reduce((best,n)=>!best||n.string<best.string?n:best,null);
+  beat.maxStringNote=beat.notes.reduce((best,n)=>!best||n.string>best.string?n:best,null);
+ }
+ return true;
+}
+function staffScore(A,source,delta,settings,part){
+ const doc=new DOMParser().parseFromString(source,'application/xml');
+ const staves=[...doc.querySelectorAll('part-list > score-part > part-name')].map(n=>n.textContent);
+ if(doc.querySelector('parsererror')||doc.querySelectorAll('score-partwise > part').length!==part.staves.length||
+    staves.some((s,i)=>s!==part.staves[i])||staves.length!==part.staves.length)throw Error('Score parts do not match the rehearsal edition');
+ // Reflow for the available width, keeping authored section breaks as layout hints.
+ for(const m of doc.querySelectorAll('part > measure')){
+  m.removeAttribute('width');m.querySelector('print')?.remove();
+  if(m.querySelector('rehearsal')&&m.querySelector('note > pitch')){
+   const start=doc.createElement('print');start.setAttribute('new-system','yes');m.prepend(start);
+  }
+ }
+ // alphaTab reads lyric text but drops MusicXML's syllabic continuations.
+ for(const lyric of doc.querySelectorAll('note > lyric')){
+  const syllable=lyric.querySelector('text:last-of-type');
+  if(syllable&&['begin','middle'].includes(text(lyric,'syllabic'))&&!syllable.textContent.endsWith('-'))syllable.textContent+='-';
+ }
+ if(delta){
+  for(const k of doc.querySelectorAll('key > fifths'))k.textContent=fifths[mod(7*Number(k.textContent)+delta,12)];
+  for(const p of doc.querySelectorAll('part > measure > note > pitch'))shiftNote(p.parentElement,delta,part.relativeMajor);
+  for(const el of doc.querySelectorAll('harmony > root, harmony > bass')){
+   const prefix=el.tagName,step=el.querySelector(prefix+'-step'),alter=el.querySelector(prefix+'-alter');
+   const next=pitch(step.textContent,Number(alter?.textContent||0),4,delta,part.relativeMajor);
+   step.textContent=next.step;
+   if(next.alter){const a=alter||doc.createElement(prefix+'-alter');a.textContent=next.alter;step.after(a);}else alter?.remove();
+  }
+ }
+ const score=A.importer.ScoreLoader.loadScoreFromBytes(new TextEncoder().encode(new XMLSerializer().serializeToString(doc)),settings);
+ // Restore known missing syllables for display only when this edition still has the original gaps.
+ for(const fix of part.lyricRepairs||[]){
+  const staff=score.tracks.find(t=>t.name===fix.staff)?.staves[0];
+  const notes=staff?.bars[fix.measure-1]?.voices[0].beats.filter(b=>b.notes.length);
+  if(!notes||notes.length!==fix.before.length||notes.length!==fix.after.length||
+     !notes.every((b,i)=>(b.lyrics?.[0]||'')===fix.before[i]))continue;
+  notes.forEach((b,i)=>{b.lyrics=[fix.after[i],...(b.lyrics||[]).slice(1)];});
+ }
+ if(staves.length===1)score.stylesheet.perTrackMultiBarRest=new Set([0]);
+ return score;
+}
 let lib;const sources=new Map();
 function assets(file){
  lib??=root.alphaTab?Promise.resolve(root.alphaTab):new Promise((resolve,reject)=>{
   const s=document.createElement('script');s.src='vendor/alphaTab.min.js';
   s.onload=()=>resolve(root.alphaTab);s.onerror=()=>{s.remove();reject(Error('alphaTab unavailable'));};document.head.append(s);
  }).catch(e=>{lib=null;throw e;});
- if(!sources.has(file))sources.set(file,fetch('scores/'+file+'.musicxml').then(r=>{if(!r.ok)throw Error('Piano intro unavailable');return r.text();}).catch(e=>{sources.delete(file);throw e;}));
+ if(!sources.has(file))sources.set(file,fetch('scores/'+file+'.musicxml').then(r=>{if(!r.ok)throw Error('Instrument part unavailable');return r.text();}).catch(e=>{sources.delete(file);throw e;}));
  return Promise.all([lib,sources.get(file)]);
 }
 function bind(body,ink,key,status){
- let api,generation=0,last='',delta=null,part;
- function clear(){generation++;api?.destroy();api=null;last='';delta=null;part=null;ink.replaceChildren();status.textContent='';body.removeAttribute('aria-busy');delete body.dataset.renderedKey;}
+ let api,generation=0,last='',delta=null,part,tab=null;
+ function clear(){generation++;api?.destroy();api=null;last='';delta=null;part=null;ink.replaceChildren();status.textContent='';body.removeAttribute('aria-busy');delete body.dataset.renderedKey;delete body.dataset.renderedTab;}
  async function draw(){
   if(delta===null||body.hidden||!body.clientWidth)return;
-  const width=body.clientWidth,p=part,columns=p.minor?(width<620?2:5):p.guitar?(width<500?2:width<820?3:4):(width<560?1:width<1220?2:4);
-  const color=getComputedStyle(body).color,stamp=[p.file,delta,color,columns].join(':');
+  const width=body.clientWidth,p=part,instrument=p.kind==='staff-score',columns=instrument?(width<500?2:width<850?4:6):p.minor?(width<620?2:5):p.guitar?(width<500?2:width<820?3:4):(width<560?1:width<1220?2:4);
+  const color=getComputedStyle(body).color,position=p.guitar?tab:null,stamp=[p.file,delta,color,columns,position?.shift,position?.capo].join(':');
   if(last===stamp)return;
   const run=++generation;last=stamp;const d=delta;
-  const tonic=p.minor?spelled(pitch('D',1,3,d,6)):keys[mod(d,12)];
-  body.querySelector('header strong').textContent=p.title;body.setAttribute('aria-label',p.label);
-  const xml=body.querySelector('.part-xml');xml.hidden=!p.guitar;if(p.guitar)xml.href='scores/'+p.file+'.musicxml';
-  key.textContent=tonic.replace('#','♯').replace('b','♭')+(p.minor?' minor':' major');body.setAttribute('aria-busy','true');delete body.dataset.renderedKey;
+  const tonic=instrument?spelled(pitch(p.tonic[0],p.tonic.endsWith('#')?1:p.tonic.endsWith('b')?-1:0,4,d,p.relativeMajor)):p.minor?spelled(pitch('D',1,3,d,6)):keys[mod(d,12)];
+  body.querySelector('header strong').textContent=p.heading||p.title;body.setAttribute('aria-label',p.label);
+  const xml=body.querySelector('.part-xml');xml.hidden=!p.guitar&&!instrument;
+  if(!xml.hidden){xml.href='scores/'+p.file+'.musicxml';xml.title=instrument?'Download '+p.staves.join(' and ').toLowerCase()+' score for MuseScore':'Download capo-3 guitar score for MuseScore';xml.setAttribute('aria-label',xml.title);}
+  else xml.removeAttribute('href');
+  key.textContent=tonic.replace('#','♯').replace('b','♭')+(p.minor?' minor':' major');body.setAttribute('aria-busy','true');delete body.dataset.renderedKey;delete body.dataset.renderedTab;
   if(!api)status.textContent='Loading notation…';
-  const fail=()=>{if(run===generation){last='';body.removeAttribute('aria-busy');status.textContent='Could not load piano notation. ';const retry=document.createElement('button');retry.textContent='Retry';retry.onclick=draw;status.append(retry);}};
+  const fail=()=>{if(run===generation){last='';body.removeAttribute('aria-busy');status.textContent='Could not load notation. ';const retry=document.createElement('button');retry.textContent='Retry';retry.onclick=draw;status.append(retry);}};
   try{
    const [A,xml]=await assets(p.file);if(run!==generation)return;
    const cfg=new A.Settings();Object.assign(cfg.core,{useWorkers:false,enableLazyLoading:false});
@@ -165,17 +228,34 @@ function bind(body,ink,key,status){
    const tones=cfg.display.resources;tones.mainGlyphColor=tones.scoreInfoColor=tones.secondaryGlyphColor=new C(...rgb);
    tones.staffLineColor=tones.barSeparatorColor=dark?new C(147,161,152):new C(113,125,119);
    tones.barNumberColor=dark?new C(201,215,205):new C(76,89,82);
-   const score=p.score(A,xml,d,cfg);
+   if(instrument){
+    cfg.notation.elements.set(A.NotationElement.EffectDynamics,true);
+    if(p.barsPerRow)cfg.display.barsPerRow=Math.min(columns,p.barsPerRow);
+    if(p.staves.length>1){cfg.notation.elements.set(A.NotationElement.TrackNames,true);Object.assign(cfg.display,{barsPerRow:-1,systemPaddingTop:27,firstSystemPaddingTop:17});}
+   }
+   if(p.guitar)Object.assign(cfg.display,{systemPaddingTop:22,firstSystemPaddingTop:22});
+   const score=(instrument?staffScore:p.score)(A,xml,d,cfg,p);
+   const withTab=!!position&&engraveGuitarTab(A,score,d,position);
+   if(withTab){
+    cfg.display.staveProfile=A.StaveProfile.ScoreTab;
+    for(const name of ['GuitarTuning','EffectCapo'])cfg.notation.elements.set(A.NotationElement[name],false);
+   }
+   const raisedMarks=p.guitar||instrument&&p.staves.length>1?new Set(score.masterBars.filter(b=>b.section).map(b=>'['+b.section.marker+']')):null;
    api?.destroy();ink.replaceChildren();api=new A.AlphaTabApi(ink,cfg);api.error.on(fail);
    api.renderFinished.on(()=>{if(run!==generation)return;
-    for(const t of ink.querySelectorAll('svg text'))if(t.textContent.trim()==='rendered by alphaTab')t.remove();
-    body.dataset.renderedKey=tonic+(p.minor?'m':'');body.removeAttribute('aria-busy');status.textContent='';
+    for(const t of ink.querySelectorAll('svg text')){
+     const label=t.textContent.trim();if(label==='rendered by alphaTab')t.remove();
+     // alphaTab shares the row for a first-beat chord and a section at the same beat.
+     else if(raisedMarks?.has(label))t.setAttribute('dy','-17');
+    }
+    body.dataset.renderedKey=tonic+(p.minor?'m':'');body.dataset.renderedTab=String(withTab);body.removeAttribute('aria-busy');
+    status.textContent=position&&!withTab?'This score extends outside the playable frets at this key and capo.':'';
    });
-   api.renderScore(score,[0]);
-  }catch(e){console.warn('Piano notation:',e);fail();}
+   api.renderScore(score,instrument?score.tracks.map(t=>t.index):[0]);
+  }catch(e){console.warn('Instrument notation:',e);fail();}
  }
  new ResizeObserver(draw).observe(body);matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
- return {clear,refresh:draw,show(s,shift){part=parts[s.id];delta=part.offset[s.referenceId||'playlist']+shift;void draw();}};
+ return {clear,refresh:draw,show(s,shift,entry,position=null){part=entry||parts[s.id];tab=position;delta=part.offset[s.referenceId||'playlist']+shift;void draw();}};
 }
-root.MeleteFullPracticePiano={available,bind,scoreFrom,ostinatoScore};
+root.MeleteFullPracticePiano={available,bind,scoreFrom,ostinatoScore,staffScore,engraveGuitarTab};
 })(globalThis);

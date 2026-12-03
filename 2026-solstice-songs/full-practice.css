@@ -94,14 +94,16 @@
 .transport-readout #count{font-size:16px;font-weight:700;color:var(--accent);white-space:nowrap}.counting-in #time{visibility:hidden}
 body:has(#player.counting-in) #status:not(.error){clip-path:inset(50%)}
 #record{min-width:80px}
-.full-mixer{overflow-x:auto;--names:195px;--cursor:0%}
+.full-mixer{overflow-x:auto;--names:214px;--mix-switch:28px;--mix-level:48px;--cursor:0%}
 .mixer-stem,.local-track{display:grid;grid-template-columns:var(--names) minmax(114px,1fr);align-items:center;gap:8px;min-width:100%;margin-bottom:2px}
-.mixer-stem .track-controls{grid-template-columns:minmax(0,1fr) 48px 25px;gap:2px}
-.mixer-stem .track-controls>button:first-child{min-width:0;justify-content:flex-start;padding:4px}
-.mixer-stem .track-level,.local-track .track-level{width:48px;min-width:0;padding:2px}
-.mixer-stem .solo,.local-track .solo{padding:2px;font-size:11px}
-.full-mixer .mute[aria-pressed=false]{opacity:.5}
-.solo-muted .wave-bed canvas{opacity:.45}.full-mixer .solo[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.mixer-stem .track-controls,.local-track .local-controls{display:grid;align-items:center;min-width:0;grid-template-columns:minmax(0,1fr) repeat(2,var(--mix-switch)) var(--mix-level);gap:2px 3px}
+.stem-name{padding-inline:3px;overflow-wrap:anywhere;font-weight:600;font-size:12px;line-height:1.15}
+.mixer-stem .track-level,.local-track .track-level{width:100%;min-width:0;padding:2px}
+.full-mixer :is(.mute,.solo){width:100%;min-width:0;height:28px;min-height:28px;justify-content:center;padding:0;font-size:12px;font-weight:700;line-height:1}
+.full-mixer .mute{--mix-ink:var(--pink)}.full-mixer .solo{--mix-ink:var(--accent)}
+.full-mixer :is(.mute,.solo)[aria-pressed=true]{border-color:var(--mix-ink);color:var(--mix-ink);background:color-mix(in srgb,var(--mix-ink) 15%,var(--surface))}
+.full-mixer :is(.track-muted,.solo-muted) .wave-bed canvas{opacity:.45}
+@media(pointer:coarse){.full-mixer :is(.mute,.solo){height:36px;min-height:36px}}
 .wave-bed{position:relative;min-width:0}
 .wave-bed::after{content:"";position:absolute;top:0;bottom:0;left:clamp(0px,var(--cursor),calc(100% - 2px));width:2px;background:#d88e36;pointer-events:none}
 .wave-bed canvas{display:block;width:100%;height:40px;background:color-mix(in srgb,var(--muted) 7%,transparent);cursor:crosshair}
@@ -115,9 +117,10 @@ body:has(#player.counting-in) #status:not(.error){clip-path:inset(50%)}
 #metronome{min-width:30px}#metronome svg{width:18px;height:18px;display:block;fill:currentColor;stroke:none}#clickLevel{min-width:44px}
 .track-tools{padding:8px 0 5px;margin-top:12px;border-top:1px solid var(--line)}
 .track-tools label{font-weight:650;margin-right:4px}.track-tools select,.track-tools button{font-size:12px}
+.track-tools .recording-history{width:32px;padding-inline:0;justify-content:center}
+@media(pointer:coarse){.track-tools .recording-history{min-width:40px;min-height:40px}}
 .local-track{--lane:#378674;border-block-end:1px solid var(--line);padding:3px 0}
 .local-track[data-kind=piano]{--lane:#387baf}.local-track[data-kind=guitar]{--lane:#aa6d2e}.local-track[data-kind=other]{--lane:#966990}
-.local-track .local-controls{min-width:0;display:grid;grid-template-columns:26px minmax(0,1fr) 48px;gap:2px 3px;align-items:center}
 .local-controls button,.local-controls input{height:26px;min-height:26px;font-size:12px}
 .local-controls button{padding:2px 5px}.local-controls button svg{width:14px;height:14px}
 .track-name{width:100%;min-width:0;color:inherit;background:transparent;border:1px solid transparent;border-radius:3px;font-weight:600;padding:0 3px}
@@ -155,6 +158,31 @@ button.setting-toggle[hidden]{display:none}
 #harmonyPhrase{flex:1 1 170px;min-width:0;max-width:340px;font-size:12px;height:28px}
 .harmony-stats{display:flex;gap:5px 16px;flex-wrap:wrap;font-size:11px;color:var(--muted);padding:8px 0 6px;font-variant-numeric:tabular-nums}
 .harmony-stats span{white-space:nowrap}.harmony-stats output{font-weight:650;color:var(--ink);margin-left:3px}
+.f0-comparison{display:none}
+.harmony-practice[data-reference]{--f0-ink:light-dark(#28549a,#8eb8f2);--f0-stripe:light-dark(#e0eeed,#233b39);--f0-tonic:light-dark(#c7dfdc,#2f504a)}
+.harmony-practice[data-reference] .f0-comparison{display:grid;gap:3px;max-width:100%;font-size:12px}
+.harmony-practice[data-reference] .harmony-stats>span:has([data-stat]){display:none}
+.f0-comparison table{width:fit-content;max-width:100%;border-collapse:collapse}
+.f0-comparison caption{text-align:left;font-weight:650;color:var(--ink);padding-bottom:3px}
+.f0-comparison :is(th,td){text-align:right;padding:2px 0 2px 10px;font-variant-numeric:tabular-nums}
+.f0-comparison th:first-child{text-align:left;padding-left:0}
+.f0-comparison thead{border-bottom:1px solid var(--line);font-size:11px}
+.f0-comparison :is(td,b,tbody th){color:var(--ink)}
+.f0-match{display:flex;flex-wrap:wrap;gap:2px 12px}
+.f0-syllable{font:italic 14px Georgia,serif;fill:var(--ink);cursor:pointer}
+.f0-syllable.is-current{fill:var(--f0-ink);text-decoration:underline;text-decoration-thickness:2px}
+#referenceContour{gap:5px}
+#referenceContour[aria-pressed=true]{background:var(--f0-ink);border-color:var(--f0-ink);color:var(--bg)}
+#referenceContour [data-lucide]{width:14px;height:14px;flex:none}
+#referenceContour [data-f0-name]{white-space:normal}
+#referenceContour[aria-pressed=true] [data-lucide=eye-off],#referenceContour[aria-pressed=false] [data-lucide=eye],
+.harmony-practice:has(#referenceContour[aria-pressed=false]) .f0-reference{display:none}
+.f0-you{display:inline-flex;align-items:center;gap:5px}
+.f0-you:before{content:"";width:16px;height:3px;background:linear-gradient(to right,#198447 0 55%,#d24f3a 55%)}
+.f0-lane{fill:var(--f0-stripe)}.f0-lane.tonic{fill:var(--f0-tonic)}
+.f0-center{stroke:var(--muted);opacity:.32;stroke-width:.65}
+.f0-reference{fill:none;stroke:var(--f0-ink);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+#bassBody .harmony-practice[data-reference] .harmony-viewport{overflow:auto;min-height:85px}
 .harmony-viewport{position:relative;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-gutter:stable;cursor:crosshair}
 .harmony-viewport:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .harmony-stage{position:relative}
@@ -189,6 +217,7 @@ button.setting-toggle[hidden]{display:none}
 .singer-line[role=button]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .singer-line.is-recording-line{background:color-mix(in srgb,currentColor 12%,transparent)}
 .singer-line strong{font-weight:750}
+.singer-ending-note{display:block;color:var(--muted);font-size:.78em}
 .singer-entrances{font:normal 13px/1.4 system-ui}
 .singer-entrances summary{cursor:pointer;padding-block:4px}
 .singer-entrances ol{padding-inline-start:2em}
@@ -280,9 +309,13 @@ body[data-chord-shapes] :is(.lyric-chord:not([data-chord=""]),.sheet-name){curso
 @media(max-width:800px){.transport-row{display:flex;flex-wrap:wrap;gap:8px 12px}.transport-controls{flex:1 1 100%;min-width:0}.transport-controls .transport{flex-wrap:wrap}.transport-row>a{font-size:12px}}
 @media(max-width:600px){.harmony-heading{display:grid;grid-template-columns:auto auto 28px 28px;justify-content:start}#harmonyPhrase{grid-row:2;grid-column:1/-1;max-width:none;width:100%}#followHarmony{grid-column:4;grid-row:1}}
 @media(max-width:1110px){.rehearsal-layout{grid-template-columns:minmax(0,1fr);gap:16px}.lyric-sheet{border-inline-start:0;padding:0;max-width:65ch}.lyric-heading{justify-content:flex-start}#lyricBody{max-height:none;overflow:visible;padding-inline:0;scrollbar-gutter:auto}#jumpLyrics{display:inline-flex}}
-@media(max-width:600px){.full-mixer{--names:146px}.mixer-stem .track-controls{grid-template-columns:minmax(0,1fr) 37px 19px}.mixer-stem .track-controls>button:first-child{font-size:11px;gap:2px}.mixer-stem .track-level,.local-track .track-level{width:37px;font-size:11px}.local-track .local-controls{grid-template-columns:23px minmax(0,1fr) 37px}.track-tools{gap:4px}}
+@media(max-width:600px){.full-mixer{--names:174px;--mix-switch:30px;--mix-level:38px}.mixer-stem .track-level,.local-track .track-level{font-size:11px}.track-tools{gap:4px}}
 /* Chord chart view (iReal-style): bars, barlines and repeats from full-practice-charts.json */
 .lyric-heading .lyric-view{margin:0 auto 0 0}
+#songSoloist{align-self:center;max-width:100%;color:var(--muted);font:500 13px/1.35 system-ui;overflow-wrap:anywhere}
+#songRehearsalCue:not([hidden]){display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;flex-basis:100%;padding:2px 4px;color:var(--muted);font:500 13px/1.4 system-ui}
+#songRehearsalCue :is(button,a){color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+#songRehearsalCue button{background:none;border:0;padding:3px 0;min-height:0;font:inherit;cursor:pointer}
 #lyricSheet[data-view=tabs] #leadReturn,#chartReader[data-view=tabs] #leadReturn{display:none}
 #lyricView button[hidden],.tab-fingers-choice[hidden],#tabPdf[hidden]{display:none}
 .chord-pitch-controls,#capoChoice{display:inline-flex;align-items:center;white-space:nowrap}
@@ -539,6 +572,9 @@ html:has(#chartReader[open]){overflow:hidden}
 .lead-display[hidden],.lead-display [hidden]{display:none}
 .lead-display .lead-layer{display:inline-flex;align-items:center;gap:4px}
 .lead-display .scale-number{font:600 12px/1 system-ui;font-variant-numeric:tabular-nums;min-width:43px;height:25px;min-height:25px;padding:2px 5px}
+.lead-spacing label{font-size:12px;white-space:nowrap}
+#leadBeatSpacing{width:49px;cursor:ns-resize;touch-action:none}
+#beatSpacingTip{position:fixed;z-index:30;max-width:min(240px,calc(100vw - 16px));padding:5px 8px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--lyric-ink,currentColor);font:500 12px/1.4 system-ui;pointer-events:none}
 #readerViewTools{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:4px max(6px,env(safe-area-inset-right)) 4px max(6px,env(safe-area-inset-left));border-bottom:1px solid var(--line)}
 #readerViewTools :is(#lyricView,#leadDisplay){margin:0}
 #readerViewTools #tabDisplay{flex:1 1 auto;margin:0;border:0;padding:0}
@@ -632,6 +668,30 @@ body[data-pitch-cue] :is(#readerViewTools,#lyricView):not([hidden]){display:flex
 #pianoKey,#pianoState{color:var(--muted);font-size:13px}
 #pianoState:not(:empty){padding:6px 8px}
 #pianoNotation{width:100%;min-width:0}
+#guitarParts{min-width:0;width:100%;min-height:0;overflow:auto;overscroll-behavior:contain}
+#guitarParts header{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:5px 2px;background:var(--page);font-size:13px}
+#guitarChannel{display:inline-flex;overflow:hidden;border:1px solid var(--line);border-radius:4px}
+#guitarChannel button{font:inherit;min-height:26px;border:0;border-radius:0;background:transparent;color:inherit}
+#guitarChannel button[aria-pressed=true]{background:var(--accent);color:var(--page)}
+#guitarPartScores h2{display:flex;gap:12px;align-items:center;margin:5px 2px;font-size:17px;scroll-margin-top:40px}
+#guitarPartScores h2 button{color:var(--muted);background:none;border:none;font:500 12px/1.3 system-ui;padding:4px}
+#guitarPartScores h3{margin:8px 2px 0;font-size:13px;color:var(--accent)}
+#guitarPartScores h3 small{margin-inline-start:8px;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
+#guitarPartScores [data-guitar]+[data-guitar]{margin-top:16px;border-top:1px solid var(--line)}
+.guitar-system [data-measure]{cursor:pointer}
+.guitar-system [data-tentative]{color:var(--muted)}
+.guitar-system [data-measure]:is([data-current],:hover,:focus-visible){color:var(--accent)}
+.guitar-tab-lane{display:block;width:100%;height:auto;margin-bottom:6px;overflow:visible}
+.guitar-tab-lane line{stroke:var(--muted);stroke-width:.65;pointer-events:none}
+.guitar-tab-lane text{font:600 13px ui-monospace,monospace;fill:currentColor;pointer-events:none}
+.guitar-tab-lane .string-name{font-size:10px;fill:var(--muted)}
+.guitar-tab-lane .tab-frets{paint-order:stroke;stroke:var(--page);stroke-width:3;stroke-linejoin:round}
+.guitar-tab-lane [data-tab-measure]{cursor:pointer}
+.guitar-tab-lane [data-held]{color:var(--muted)}
+.guitar-tab-lane [data-tab-measure]:is([data-current],:hover){color:var(--accent)}
+.guitar-system [data-pick],.guitar-tab-lane [data-tab-pick]{cursor:pointer}
+.guitar-system [data-measure][data-pick][data-current]:not([data-active-pick]),.guitar-tab-lane [data-tab-measure]:has([data-tab-pick]){color:inherit}
+.guitar-system [data-pick]:is([data-active-pick],:hover,:focus-visible),.guitar-tab-lane [data-tab-pick]:is([data-active-pick],:hover){color:var(--accent)}
 #readerContent #pianoBody{min-height:0;overflow:auto;overscroll-behavior:contain}
 #resetNotice:not([hidden]){position:fixed;z-index:30;inset:auto max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) auto;display:flex;align-items:center;gap:12px;background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:5px;padding:5px 7px 5px 11px;font-size:13px;box-shadow:0 2px 8px #0003}
 #resetNotice button{padding:3px 7px}
@@ -671,7 +731,19 @@ body[data-pitch-cue] :is(#readerViewTools,#lyricView):not([hidden]){display:flex
 #melodyBody .singer-probing,#melodyBody .singer-probing [data-name^="noteheads."]{fill:#369af5;color:#369af5;opacity:1}
 #melodyTools #soundKeyControl{display:inline-flex;align-items:center;gap:4px}
 
-@font-face{font-family:SolsticeSigns;src:url("vendor/Bravura.woff2") format("woff2");font-display:block;unicode-range:U+E041,U+E048,U+E4E3}
+@font-face{font-family:SolsticeSigns;src:url("vendor/Bravura.woff2") format("woff2");font-display:block;unicode-range:U+E041,U+E048,U+E4E3,U+E4EE,U+E500}
+.lead-sheet[data-measure-chart] .lead-section{margin:6px 0 1px}
+.lead-sheet[data-measure-chart] .lead-bars{row-gap:2px}
+.lead-sheet[data-measure-chart] .lead-meta{min-height:13px}
+.lead-sheet[data-measure-chart] .lead-bar{--bar-bottom:1px}
+.lead-sheet[data-measure-chart] .lead-meta{gap:2px}
+.lead-simile{font:normal var(--lead-chord-size,16px)/1.35 SolsticeSigns;color:var(--muted)}
+.lead-sustain{padding-inline-start:var(--beat-inset);color:var(--muted)}
+.lead-counted-rest{display:inline-grid;justify-items:center;align-content:center;min-width:64px;min-height:36px;padding:2px 5px;border:0;background:transparent;color:inherit}
+.lead-section:has(+ .lead-bars > .lead-counted-rest){color:light-dark(#006875,#7fe4eb)}
+.lead-rest-count{font:700 13px/1 system-ui;font-variant-numeric:tabular-nums}
+.lead-rest-sign{font:normal 28px/16px SolsticeSigns;transform:translateY(-.45em)}
+.lead-counted-rest:is(:hover,:focus-visible,.is-recording-line){color:var(--accent)}
 .lead-sign{display:inline-flex;align-items:center;font:normal 21px/1 SolsticeSigns;height:20px}
 .lead-coda{display:flex;align-items:center;gap:6px}
 .lead-meta:has(.lead-route){align-items:center;flex-wrap:wrap;gap:1px 4px}

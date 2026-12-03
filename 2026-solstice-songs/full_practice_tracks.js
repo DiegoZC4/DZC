@@ -5,6 +5,9 @@ const spec={
  voice:{name:'Voice',icon:'mic'},piano:{name:'Piano',icon:'piano'},
  guitar:{name:'Guitar',icon:'guitar'},other:{name:'Audio',icon:'audio-lines'}
 };
+function soloMix(tracks,soloIds,prefix=''){
+ return soloIds.size?tracks.map(t=>({...t,on:t.on&&soloIds.has(prefix+t.id)})):tracks;
+}
 function createTrack(song,instrument,lanes){
  const base=spec[instrument].name,names=new Set(lanes.map(l=>l.name));let name=base;
  for(let n=2;names.has(name);n++)name=base+' '+n;
@@ -36,7 +39,8 @@ function punch(previous,clip,duration,overrideMs){
  }
  spans.push({from,to,clip,latency});return spans.sort((a,b)=>a.from-b.from);
 }
-function segments(lane,version,duration){return lane.clips.filter(c=>c.sourceVersion===version).reduce((s,c)=>punch(s,c,duration,lane.latencyOverrideMs),[]);}
+function activeClips(lane,version){return lane.clips.filter(c=>!c.recordingUndone&&c.sourceVersion===version);}
+function segments(lane,version,duration){return activeClips(lane,version).reduce((s,c)=>punch(s,c,duration,lane.latencyOverrideMs),[]);}
 function trimGain(clip){return Number.isFinite(clip.gainDb)?10**(Math.max(-30,Math.min(30,clip.gainDb))/20):1;}
 function wave(ctx,spans,duration,width,height){
  if(!duration)return;
@@ -79,7 +83,7 @@ class Mixer{
  clear(){this.stop();this.entries.forEach(e=>this.discard(e));this.entries.clear();}
  stop(){this.run=null;for(const e of this.entries.values())for(const g of e.groups)g.deck.stop();}
  async entry(lane,opt){
-  const key=JSON.stringify([opt.rate,opt.shift,opt.loop,opt.loopStart,opt.end,opt.version,lane.latencyOverrideMs??null,lane.clips.map(c=>[c.id,c.frames,c.gainDb||0])]);
+  const key=JSON.stringify([opt.rate,opt.shift,opt.loop,opt.loopStart,opt.end,opt.version,lane.latencyOverrideMs??null,activeClips(lane,opt.version).map(c=>[c.id,c.frames,c.gainDb||0])]);
   let e=this.entries.get(lane.id);if(e?.key===key){await e.ready;return e;}
   if(e)this.discard(e);
   e={key,gain:this.ctx.createGain(),groups:[],disposed:false};this.entries.set(lane.id,e);
@@ -125,5 +129,5 @@ class Mixer{
   }
  }
 }
-return {spec,createTrack,collect,clipEnd,punch,segments,wave,groupSpans,copySpan,Mixer};
+return {spec,soloMix,createTrack,collect,clipEnd,punch,segments,wave,groupSpans,copySpan,Mixer};
 });

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Export Solstice rehearsal keys</title>
+<style>
+ body{font:1rem/1.5 system-ui,sans-serif;max-width:34rem;margin:10vh auto;padding:0 1rem}
+ h1{font-size:1.5rem}button{font:inherit;padding:.45rem .8rem;cursor:pointer}#result{min-height:1.5em}
+ textarea{box-sizing:border-box;width:100%;height:6rem;font:14px/1.35 monospace}
+</style>
+<main id="bandKeyExporter">
+ <h1>Solstice rehearsal keys</h1>
+ <p>Open this in the browser you use for rehearsal, then paste your settings into Discord.</p>
+ <button type="button" id="copy" disabled>Copy keys and capos</button>
+ <p id="result" role="status">Reading rehearsal settings…</p>
+ <textarea id="manual" hidden readonly aria-label="Rehearsal keys and capos"></textarea>
+</main>
+<script src="full_practice_chart.js"></script>
+<script>
+'use strict';
+const output=document.querySelector('#result'),copy=document.querySelector('#copy'),manual=document.querySelector('#manual');
+async function prepare(){
+ try{
+  const raw=localStorage.getItem('melete-full-song-mix-v1-controls');
+  if(!raw)throw Error('No rehearsal settings found. Use the same website and browser profile as at rehearsal.');
+  const prefs=JSON.parse(raw),saved=prefs.songs||{};
+  const read=async name=>{
+   const r=await fetch(new URL(name,document.baseURI),{cache:'no-store'});
+   if(!r.ok)throw Error('The recording keys could not be loaded. Try again on the band player.');
+   return r.json();
+  };
+  const book=await read('full-practice.json');let keys=book.recordingKeys;
+  if(!keys){const charts=await read('full-practice-charts.json');
+   keys=Object.fromEntries(Object.entries(charts.recordings).map(([k,id])=>[k,charts.charts[id]?.key]));}
+  const chart=globalThis.MeleteFullPracticeChart,songs={};let tuned=false;
+  if(!chart)throw Error('Could not load the band player settings. Reload to try again.');
+  for(const base of book.songs){
+   const id=base.id,group=book.references?.[id],alts=group?.alternatives||{};
+   const cfg=chart.migrateShift(saved[id]||{},base,alts);
+   const reference=[cfg.referenceId,book.showRecordings?.[id],group?.preferredReference,'playlist']
+    .find(r=>r==='playlist'||Object.hasOwn(alts,r));
+   const recordings={};
+   for(const [ref,item] of Object.entries({playlist:base,...alts})){
+    const path=id+'/'+ref,native=keys[path];
+    if(!native)throw Error('Missing chart key for '+path+'. No settings exported.');
+    const rec={...item,id,referenceId:ref};
+    if(ref!=='playlist'&&item.url===base.url)rec.preferenceKey=path;
+    const band=book.bandPitchDefaults?.[path];if(band?.native===native)rec.bandPitch=band;
+    const k=chart.recordingKey(rec),state=chart.migrateCapo(cfg,rec);
+    const local=Object.hasOwn(state.shifts||{},k)||Object.hasOwn(state.guitarCapos||{},k);
+    tuned||=local||!!state.bandPitchApplied?.[k];
+    if(ref!==reference&&!local&&(!rec.bandPitch||rec.bandPitch.from))continue;
+    const shift=chart.recordingShift(state,rec);
+    const capo=chart.pitchDisplay(id,native,shift,false,state.guitarCapos?.[k],ref,rec.bandPitch).fret;
+    recordings[ref]=[ref,native,shift,capo];
+   }
+   songs[id]=[recordings[reference],...Object.entries(recordings).filter(([r])=>r!==reference).map(([,v])=>v)];
+  }
+  if(!tuned||!Object.keys(songs).length)throw Error('No saved key or capo adjustments found. Check the rehearsal website and browser profile before exporting.');
+  manual.value=JSON.stringify({v:1,songs});
+  output.textContent=Object.keys(songs).length+' songs. No audio, takes, or other settings.';
+  copy.disabled=false;
+ }catch(error){output.textContent=error.message;}
+}
+copy.onclick=async()=>{
+ try{
+  // The packet is already prepared, so this runs inside the click gesture on Safari too.
+  await navigator.clipboard.writeText(manual.value);
+  manual.hidden=true;output.textContent='Copied. Paste into Discord.';
+ }catch{
+  manual.hidden=false;manual.focus();manual.select();
+  output.textContent='Clipboard unavailable. Copy the selected text and paste it into Discord.';
+ }
+};
+void prepare();
+</script>
+</html>

@@ -62,7 +62,7 @@ function words(text,cue){
  for(const [i,c] of (cue.chords||[]).entries()){
   const list=anchors.get(c.at)||[];
   list.push({chord:c.symbol,time:c.time,open:cue.barPipes?.before?.includes(i),close:cue.barPipes?.after?.includes(i),
-   ...(c.measure!=null?{measure:c.measure,beat:c.beat}:{})});
+   ...(c.measure!=null?{measure:c.measure,beat:c.beat}:{}),...(c.closesMeasure!=null?{closesMeasure:c.closesMeasure}:{})});
   anchors.set(c.at,list);
  }
  const groups=[...text.matchAll(/\S+\s*/g)].map(match=>{
@@ -100,6 +100,7 @@ function line(el,text,cue){
    const chord=chordNode(doc,bit.chord,bit.time);chord.setAttribute('aria-hidden','true');
    if(bit.measure!=null){chord.dataset.measure=bit.measure;chord.dataset.beat=bit.beat;}
    if(bit.open)chord.dataset.barOpen='';if(bit.close)chord.dataset.barClose='';
+   if(bit.closesMeasure!=null)chord.dataset.closesMeasure=bit.closesMeasure;
    const lyric=doc.createElement('span');lyric.className='lyric-word';
    if(roles[bit.role]){lyric.dataset.role=bit.role;lyric.title=roles[bit.role];}lyric.textContent=bit.text;
    cell.append(chord,lyric);word.append(cell);

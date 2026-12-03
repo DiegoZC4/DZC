@@ -178,7 +178,7 @@ function placeKeysLevel(){
 }
 // The same controls and music move into the reader so their settings and listeners stay shared.
 const readerHomes=new Map(['lyricView','songSoloist','songRehearsalCue','leadDisplay','tabDisplay','singerTools','melodyTools','melodyBody','leadBody','leadReturn','lyricBody','singerReturn','pianoBody','guitarParts','bassBody','guitarTab',
- 'loopDock','countInControls','vocalEdges','chordPitchControls','soundKeyControl','bandDock'].map(id=>{
+ 'loopDock','countInControls','metronome','vocalEdges','chordPitchControls','soundKeyControl','bandDock'].map(id=>{
  const home=document.createComment(id);$(id).before(home);return [id,home];
 }));
 function placePianoKey(){
@@ -499,6 +499,16 @@ function readerControls(){
  const bar=$('readerSeek'),length=waveDuration()||Program.seconds(song);
  bar.hidden=$('readerTime').hidden=cue;bar.max=length||1;bar.disabled=cue||locked()||!length||!!retryAudio;
 }
+function setReaderFocus(on,focusButton=true){
+ const panel=$('readerPanel'),url=new URL(location.href);
+ panel.toggleAttribute('data-focus',on);$('readerFocusExit').hidden=!on;
+ if(on)url.searchParams.set('focus','1');else url.searchParams.delete('focus');
+ if(url.href!==location.href)history.replaceState(history.state,'',url);
+ if(focusButton)$(on?'readerFocusExit':'readerFocus').focus({preventScroll:true});
+ if(!on)syncViewPill();
+}
+$('readerFocus').onclick=()=>setReaderFocus(true);
+$('readerFocusExit').onclick=()=>setReaderFocus(false);
 function openReader(native){
  if(reader.open||!song)return;
  rangeControl.cancel();
@@ -506,12 +516,14 @@ function openReader(native){
  $('readerViewTools').append($('lyricView'),$('songSoloist'),$('leadDisplay'),$('tabDisplay'),$('singerTools'),$('melodyTools'),$('songRehearsalCue'));
  $('readerContent').append($('leadBody'),$('leadReturn'),singerBody,$('singerReturn'),$('melodyBody'),$('pianoBody'),$('guitarParts'),$('bassBody'),$('guitarTab'));
  $('readerTransport').append($('loopDock'),$('countInControls'),$('vocalEdges'));$('readerOptions').append($('chordPitchControls'));
+ $('readerPlay').after($('metronome'));
  $('readerFooter').querySelector('.reader-scrub').append($('bandDock'));
  reader.showModal();placeKeysLevel();placePianoKey();readerControls();syncViewPill();piano.refresh();
  $('readerError').textContent=$('status').classList.contains('error')?$('status').textContent:'';
  $('readerError').hidden=!$('readerError').textContent;
  const url=new URL(location.href);url.searchParams.set('reader','1');history.replaceState(history.state,'',url);
- $('readerClose').focus({preventScroll:true});if(lyricView==='lead')refitLead();else if(lyricView==='bass')pitchView.move(presentationPosition(),playing,true);else fitTab();
+ if(url.searchParams.get('focus')==='1')setReaderFocus(true);else $('readerClose').focus({preventScroll:true});
+ if(lyricView==='lead')refitLead();else if(lyricView==='bass')pitchView.move(presentationPosition(),playing,true);else fitTab();
  if(native&&document.fullscreenEnabled&&!document.fullscreenElement)
   $('readerPanel').requestFullscreen?.().catch(()=>{}); // The dialog also fills the viewport on iOS.
 }
@@ -532,19 +544,24 @@ async function readerPlayback(){
 $('openChartReader').onclick=()=>openReader(true);
 function closeReader(){if(reader.open)reader.close();finishReaderClose();}
 $('readerClose').onclick=closeReader;
-reader.oncancel=e=>{e.preventDefault();closeReader();};
+reader.oncancel=e=>{
+ e.preventDefault();
+ if($('readerPanel').hasAttribute('data-focus')){setReaderFocus(false);return;}
+ closeReader();
+};
 reader.onclose=()=>{if(!reader.open)finishReaderClose();};
 function finishReaderClose(){
  if(!$('readerContent').childElementCount)return;
  if(document.fullscreenElement===$('readerPanel'))void document.exitFullscreen().catch(()=>{});
  readerNative=false;pendingReaderSteps.length=0;
+ $('readerPanel').removeAttribute('data-focus');$('readerFocusExit').hidden=true;
  for(const [id,home] of readerHomes)home.after($(id));
  piano.refresh();clearResetNotice();
  placeKeysLevel();
  if(lyricView==='lead')refitLead();else if(lyricView==='bass')pitchView.move(presentationPosition(),playing,true);else fitTab();
  syncViewPill();$('openChartReader').focus({preventScroll:true});
  const url=new URL(location.href),pop=history.state?.chartReaderEntry&&url.searchParams.has('reader');
- url.searchParams.delete('reader');url.searchParams.set('view',lyricView);url.hash=song.id;
+ url.searchParams.delete('reader');url.searchParams.delete('focus');url.searchParams.set('view',lyricView);url.hash=song.id;
  if(pop){readerExitUrl=url.href;history.back();}else history.replaceState(history.state,'',url);
  void resumeAudioLoad();
 }
@@ -552,6 +569,7 @@ window.addEventListener('popstate',()=>{
  if(readerExitUrl){history.replaceState(history.state,'',readerExitUrl);readerExitUrl=null;return;}
  const url=new URL(location.href);
  if(reader.open&&!url.searchParams.has('reader'))closeReader();
+ else if(reader.open)setReaderFocus(url.searchParams.get('focus')==='1',false);
  else if(!reader.open&&url.searchParams.get('reader')==='1'&&song){
   preferredView=url.searchParams.get('view')||preferredView;
   setLyricView(preferredView||lyricView);
@@ -562,7 +580,10 @@ window.addEventListener('popstate',()=>{
 });
 document.addEventListener('fullscreenchange',()=>{
  if(document.fullscreenElement===$('readerPanel'))readerNative=true;
- else if(readerNative&&reader.open)closeReader();
+ else if(readerNative&&reader.open){
+  readerNative=false;
+  if($('readerPanel').hasAttribute('data-focus'))setReaderFocus(false);else closeReader();
+ }
 });
 function stepReader(d){const s=catalog.songs,i=s.findIndex(v=>v.id===song.id);void choose(s[(i+d+s.length)%s.length].id);}
 $('readerPrev').onclick=()=>stepReader(-1);$('readerNext').onclick=()=>stepReader(1);

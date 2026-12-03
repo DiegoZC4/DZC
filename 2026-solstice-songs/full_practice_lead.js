@@ -15,6 +15,10 @@ function spans(text,detail,from,to){
  const roles=detail?.spans||[],bounds=[...new Set([from,to,...roles.flatMap(s=>[s.from,s.to]).filter(n=>n>from&&n<to)])].sort((a,b)=>a-b);
  return bounds.slice(0,-1).map((n,i)=>[text.slice(n,bounds[i+1]),roles.find(s=>s.from<=n&&n<s.to)?.role||detail?.role]);
 }
+function lyricDetail(songbook,entry,s,l){
+ const recorded=entry.performance?.sections[s]?.lines[l],overrides=songbook?.spans?.[s+':'+l];
+ return overrides?{...recorded,spans:overrides}:recorded;
+}
 const measurements=new WeakMap();
 const songForms=new WeakMap();
 const writtenChords=bar=>bar.bandChords||bar.chords;
@@ -328,6 +332,7 @@ function verticalLanes(layout){
  }
 }
 function fit(body,spacingPercent=100){
+ if(body.dataset.format==='chords'){root.MeleteChordLyrics.fit(body);return;}
  const layout=measurements.get(body);
  if(!layout?.length||!body.contains(layout[0].bar)||!body.clientWidth)return;
  const css=getComputedStyle(body),pane=layout[0].bar.parentNode.getBoundingClientRect().width;
@@ -433,11 +438,11 @@ function fit(body,spacingPercent=100){
  verticalLanes(layout);
  return {min,max,percent,auto,ppq,limit};
 }
-function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false){
+function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false,keepLyric=()=>true){
  body.dataset.format=prose?'chords':'grid';
  if(prose){
   measurements.delete(body);body.dataset.compact='false';
-  const rows=root.MeleteChordLyrics.render(body,sheet,entry,seek);
+  const rows=root.MeleteChordLyrics.render(body,sheet,entry,seek,keepLyric);
   songForms.set(body,{chords:root.MeleteFullPracticeChart.chordClock(body)});return rows;
  }
  const doc=body.ownerDocument,frag=doc.createDocumentFragment(),rows=[],layout=[],bindings=[];
@@ -536,8 +541,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
   if(box.scoreTimed)lyricLine.dataset.scoreTimed='';
   for(const [j,[beat,s,l,from,to]] of (bar.bandText??bar.text??[]).entries()){
    const id=s+':'+l,text=songbook?.lines?.[id]??entry.sections[s].lines[l];
-   const recorded=entry.performance?.sections[s]?.lines[l],overrides=songbook?.spans?.[id];
-   const detail=overrides?{...recorded,spans:overrides}:recorded;
+   const detail=lyricDetail(songbook,entry,s,l);
    if(!text.slice(from,to).trim())continue;
    const lineTime=sheet.lineTimes?.[id]??entry.timing.lines[s][l];
    const times=bar.bandLyricTimes??bar.lyricSeekTimes;
@@ -545,6 +549,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
    const t=times?times[j]:from===0&&!beatSeek.has(id)&&Number.isFinite(lineTime)?lineTime:
     bar.start+beat/(bar.referenceBeats??bar.beats)*(bar.end-bar.start);
    const recordedWord=Number.isFinite(t);
+   if(recordedWord&&!keepLyric(t))continue;
    const b=button(null,'lead-words',recordedWord?Math.max(0,t-.15):null,
     text+(recordedWord?'; jump to this phrase':'; not sung on this recording'));
    const call=directions?.words.get(i+':'+j);
@@ -741,6 +746,6 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
  if(rows.length)measurements.set(body,layout);else measurements.delete(body);
  return rows.filter(row=>Number.isFinite(row.at));
 }
-const api={matches,textId,spans,render,fit,pack,markForm,printedForm,printedCues,chordChoices,displaySheet,compactDirections};
+const api={matches,textId,spans,lyricDetail,render,fit,pack,markForm,printedForm,printedCues,chordChoices,displaySheet,compactDirections};
 root.MeleteFullPracticeLead=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

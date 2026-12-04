@@ -59,12 +59,12 @@ class Loader{
   const buffers=new Array(song.tracks.length);let next=0,done=0;const controller=new AbortController(),cancel=()=>controller.abort();signal?.addEventListener('abort',cancel,{once:true});
   try{await Promise.all(Array.from({length:Math.min(3,song.tracks.length)},async()=>{while(next<song.tracks.length){check();const i=next++,t=song.tracks[i];const decoded=await context.decodeAudioData(await this.audioBytes(song,t,controller.signal));check();buffers[i]=t.audioUrl?placeGuide(context,t,decoded):decoded;onProgress(++done,false);}}));check();
    if(Math.max(...buffers.map(b=>b.duration))-Math.min(...buffers.map(b=>b.duration))>.12)throw Error('Stem durations differ; playback withheld.');
-   const peaks=buffers.map(waveform);
    const edit=song.audioEdit;
+   const originalPeaks=buffers.map(waveform),peaks=edit?.tail?edit.preview(originalPeaks,song.tracks):originalPeaks;
    if(edit)buffers.forEach((b,i)=>{
     if(b.sampleRate!==edit.rate||Math.abs(b.duration-edit.full)>.12)throw Error('Concert edit does not match the full audio.');
     const dest=context.createBuffer(b.numberOfChannels,edit.frames,edit.rate);
-    for(let c=0;c<b.numberOfChannels;c++)edit.copy(b.getChannelData(c),0,dest.getChannelData(c));
+    for(let c=0;c<b.numberOfChannels;c++)edit.copy(b.getChannelData(c),0,dest.getChannelData(c),song.tracks[i].id,c);
     buffers[i]=dest;
    });
    const bytes=buffers.reduce((n,b)=>n+b.length*b.numberOfChannels*4,0),entry={buffers,peaks,bytes};

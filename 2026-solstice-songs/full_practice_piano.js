@@ -150,6 +150,7 @@ function engraveGuitarTab(A,score,displayShift,position){
  }
  return true;
 }
+const pickupBarLabels=new WeakMap();
 function staffScore(A,source,delta,settings,part){
  const doc=new DOMParser().parseFromString(source,'application/xml');
  const staves=[...doc.querySelectorAll('part-list > score-part > part-name')].map(n=>n.textContent);
@@ -178,6 +179,9 @@ function staffScore(A,source,delta,settings,part){
   }
  }
  const score=A.importer.ScoreLoader.loadScoreFromBytes(new TextEncoder().encode(new XMLSerializer().serializeToString(doc)),settings);
+ const measures=doc.querySelector('score-partwise > part').querySelectorAll(':scope > measure');
+ if(measures[0]?.getAttribute('implicit')==='yes'&&measures[0].getAttribute('number')==='0')
+  pickupBarLabels.set(score,Array.from(measures,m=>m.getAttribute('number')));
  // Restore known missing syllables for display only when this edition still has the original gaps.
  for(const fix of part.lyricRepairs||[]){
   const staff=score.tracks.find(t=>t.name===fix.staff)?.staves[0];
@@ -241,10 +245,15 @@ function bind(body,ink,key,status){
     for(const name of ['GuitarTuning','EffectCapo'])cfg.notation.elements.set(A.NotationElement[name],false);
    }
    const raisedMarks=p.guitar||instrument&&p.staves.length>1?new Set(score.masterBars.filter(b=>b.section).map(b=>'['+b.section.marker+']')):null;
+   const labels=pickupBarLabels.get(score);
    api?.destroy();ink.replaceChildren();api=new A.AlphaTabApi(ink,cfg);api.error.on(fail);
    api.renderFinished.on(()=>{if(run!==generation)return;
     for(const t of ink.querySelectorAll('svg text')){
      const label=t.textContent.trim();if(label==='rendered by alphaTab')t.remove();
+     // alphaTab numbers from its array index even when the first bar is a pickup.
+     else if(labels&&/^\d+$/.test(label)&&t.getAttribute('fill')===tones.barNumberColor.rgba&&!t.hasAttribute('data-score-measure')){
+      const authored=labels[Number(label)-1];if(authored!=null){t.dataset.scoreMeasure=authored;t.textContent=authored==='0'?'':authored+'  ';}
+     }
      // alphaTab shares the row for a first-beat chord and a section at the same beat.
      else if(raisedMarks?.has(label))t.setAttribute('dy','-17');
     }

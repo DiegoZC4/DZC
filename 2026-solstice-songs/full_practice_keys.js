@@ -6,6 +6,8 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
  let book,bookTask,slug,program=0,mode='off',epoch=0,ctx,synth,synthTask,midi,accessTask,source,dest,portEpoch=0;
  let timers=[],cueNotes=null,previewRequest=0,keysGain,bridgePort=null,playedPort=null,bent=false;
  const held=new Set(),pedals=new Set();
+ const cueHolds=new Set(),cueVoices=new Map();
+ function cancelCues(){for(const c of cueHolds)c.abort();}
  const foreground=()=>!document.hidden&&document.hasFocus();
  let tab=0,control=null,session=null,coordinated=false,claimTimer=0;
  const ownsKeys=()=>coordinated?session?.state==='connected':foreground();
@@ -92,10 +94,10 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
   patch.value=String(program);patch.disabled=ids.length<2;apply();
  }
  function choose(id,notes=null){
-  ++previewRequest;slug=id;cueNotes=notes;
+  cancelCues();++previewRequest;slug=id;cueNotes=notes;
   if(book){choices();return;}
   bookTask??=fetch('full-practice-keys.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Keyboard patch list unavailable');return r.json();})
-   .then(b=>{book=b;choices();}).catch(e=>{bookTask=null;info(e.message);});
+   .then(b=>{book=b;choices();return b;}).catch(e=>{bookTask=null;info(e.message);});
  }
  async function browserSound(){
   if(!ctx||ctx.state==='closed')ctx=new AudioContext({latencyHint:'interactive'});
@@ -141,7 +143,7 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
   if(control)coordinated=true;
   session=control&&named(sessionPrefix+tab);
   if(oldSession!==session||coordinated!==hadCoordinator){
-   if(oldSession||!session){++previewRequest;release();detach();}
+   if(oldSession||!session){cancelCues();++previewRequest;release();detach();}
    if(session)cancelClaim();
    if(mode==='browser')keyboardGain();
   }
@@ -149,8 +151,9 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
   bridgePort=coordinated?session:named(focusBridge);
   if(mode==='logic'){
    const logic=named(logicName),port=coordinated?session:logic;
-   if(!port||!logic){++portEpoch;release();dest=null;detach();if(!logic)info('Logic MIDI input is offline');return;}
+   if(!port||!logic){cancelCues();++portEpoch;release();dest=null;detach();if(!logic)info('Logic MIDI input is offline');return;}
    if(dest!==port){
+    if(dest)cancelCues();
     const token=++portEpoch;await port.open();if(token!==portEpoch||mode!=='logic')return;
     dest=port;info('');apply();
    }
@@ -187,11 +190,11 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
   }catch(e){if(token===epoch){info(e.message);if(mode==='logic'){mode=route.value='off';}}}
  }
  route.onchange=()=>{
-  manualRoute=true;
+  cancelCues();manualRoute=true;
   if(route.value!=='browser')remember('browser','off');
   void activate(route.value,route.value==='browser');
  };
- patch.onchange=()=>{++previewRequest;program=Number(patch.value);save(slug,program);apply();};
+ patch.onchange=()=>{cancelCues();++previewRequest;program=Number(patch.value);save(slug,program);apply();};
  connect.onclick=()=>{void access().then(()=>{if(mode==='browser')remember('browser','on');}).catch(e=>info(e.message));};
  input.onchange=()=>{lastInput=input.value;remember('input',lastInput);attach(ownsKeys()?midi?.inputs.get(lastInput)||null:null);};
  async function regain(){
@@ -207,7 +210,7 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
  }
  function handoff(){
   if(foreground()){void regain().catch(e=>info(e.message));return;}
-  cancelClaim();
+  cancelCues();cancelClaim();
   if(coordinated)return; // A neutral window or tab leaves the last instrument playing.
   ++previewRequest;
   release();if(mode==='browser')keyboardGain();
@@ -221,16 +224,41 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
  window.addEventListener('pointerdown',resume,{capture:true});
  window.addEventListener('keydown',resume,{capture:true});
  void regain().catch(e=>info(e.message));
- async function audition(single=null){
+ async function holdCue(single,controller){
+  if(controller.signal.aborted||!cueNotes?.length||single!==null&&!cueNotes.includes(single)){controller.abort();return;}
+  const notes=single===null?cueNotes:[single],voices=[];
+  cueHolds.add(controller);
+  controller.signal.addEventListener('abort',()=>{
+   cueHolds.delete(controller);
+   for(const [n,v] of voices)if(--v.users===0){cueVoices.delete(n);v.send([0x80,n,0]);}
+  },{once:true});
+  try{
+   if(mode==='off')await activate('browser');
+   else if(mode==='browser'&&(!synth||ctx.state!=='running'))await browserSound();
+   if(!book)await bookTask;
+   if(controller.signal.aborted)return; // A cold sound bank may finish loading after release.
+   const port=bridgePort||dest;
+   const wire=mode==='browser'&&synth?b=>synth.sendMessage(b):
+    mode==='logic'&&port?.state==='connected'?b=>{if(port.state==='connected')port.send(b);}:null;
+   if(!wire||!ownsKeys()||!book?.patches[program]?.zones.length){controller.abort();return;}
+   for(const n of notes){
+    let v=cueVoices.get(n);
+    if(!v){wire([0x90,n,64]);v={users:0,send:wire};cueVoices.set(n,v);}
+    v.users++;voices.push([n,v]);
+   }
+  }catch(e){info(e.message);controller.abort();}
+ }
+ async function audition(){
+  if(cueNotes)return; // Choir controls use holdCue; only patch demonstrations are timed.
   const request=++previewRequest,n=book?program:null;
   try{await Promise.all([mode==='off'?activate('browser'):mode==='browser'?browserSound():null,bookTask]);}
   catch(e){info(e.message);return;}
   if(request!==previewRequest||(n!==null&&program!==n)||!book?.patches[program]?.zones.length||
      (mode==='browser'&&!synth)||mode==='off'||(mode==='logic'&&!dest))return;
   release();
-  const selected=book.patches[program],notes=cueNotes?.includes(single)?[single]:cueNotes||selected.previewChord;
+  const selected=book.patches[program],notes=selected.previewChord;
   if(notes){
-   notes.forEach(key=>play([0x90,key,cueNotes?64:90]));
+   notes.forEach(key=>play([0x90,key,90]));
    timers.push(setTimeout(()=>notes.forEach(key=>play([0x80,key,0])),1500));return;
   }
   const phrase=book.previews?.[slug];
@@ -248,8 +276,8 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
   splitNotes.forEach((key,i)=>{timers.push(setTimeout(()=>play([0x90,key,90]),i*420),setTimeout(()=>play([0x80,key,0]),i*420+340));});
  }
  preview.onclick=()=>audition();
- window.addEventListener('pagehide',()=>{void activate('off');});
- return {choose,audition,setLevel};
+ window.addEventListener('pagehide',()=>{cancelCues();void activate('off');});
+ return {choose,holdCue,cancelCues,setLevel,get catalog(){return book||bookTask;}};
 }
 root.MeleteFullPracticeKeys={bind};
 })(globalThis);

@@ -16,7 +16,7 @@ class Stream{
   this.frames=edit?.frames??row.frames;this.rate=row.rate;this.available=0;this.complete=false;this.error=null;
   this.listeners=new Set();this.ends=row.tracks.map(t=>t.start);
   this.buffers=row.tracks.map(t=>ctx.createBuffer(t.channels,this.frames,row.rate));
-  this.peaks=previews(row);this.bytes=this.buffers.reduce((n,b)=>n+4*b.length*b.numberOfChannels,0);
+  const originalPeaks=previews(row);this.peaks=edit?.tail?edit.preview(originalPeaks,song.tracks):originalPeaks;this.bytes=this.buffers.reduce((n,b)=>n+4*b.length*b.numberOfChannels,0);
   const worker=this.worker=new Worker('full_practice_stream_worker.js');
   let idle;
   const watch=()=>{clearTimeout(idle);idle=setTimeout(()=>void fallback(Error('Stream stalled')),idleMs);};
@@ -39,7 +39,7 @@ class Stream{
    for(const {i,at,channels,last} of data.batch){
     if(at!==this.ends[i]||channels.length!==this.buffers[i].numberOfChannels)throw Error('Invalid stem block.');
     for(let c=0;c<channels.length;c++){
-     if(edit)edit.copy(channels[c],at,this.buffers[i].getChannelData(c));else this.buffers[i].copyToChannel(channels[c],c,at);
+     if(edit)edit.copy(channels[c],at,this.buffers[i].getChannelData(c),song.tracks[i].id,c);else this.buffers[i].copyToChannel(channels[c],c,at);
     }
     this.ends[i]=last?row.frames:at+channels[0].length;
    }

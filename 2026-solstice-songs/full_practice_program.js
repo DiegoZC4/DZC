@@ -17,6 +17,9 @@ function reference(base,group,choice){
  const id=choice??group?.preferredReference;
  return group?.alternatives&&Object.hasOwn(group.alternatives,id)?group.alternatives[id]:base;
 }
+function rehearsalRecording(catalog,id){
+ return catalog.showRecordings?.[id]??catalog.references?.[id]?.preferredReference??'playlist';
+}
 function seconds(rec){
  const p=rec.tracks?.find(t=>t.id==='vocals')?.playback;
  if(p?.frames>0&&p.sampleRate>0)return p.frames/p.sampleRate;
@@ -28,11 +31,11 @@ function clock(s){
  const t=Math.round(s),h=Math.floor(t/3600),m=Math.floor(t/60)%60,ss=String(t%60).padStart(2,'0');
  return h?h+':'+String(m).padStart(2,'0')+':'+ss:m+':'+ss;
 }
-function timing(catalog,prefs){
+function timing(catalog){
  let music=0,spoken=0,unknownSongs=0,unknownSpeeches=0;
  const songs=new Map();
  for(const s of catalog.songs){
-  const duration=seconds(reference(s,catalog.references?.[s.id],catalog.showRecordings?.[s.id]??prefs[s.id]?.referenceId));
+  const duration=seconds(reference(s,catalog.references?.[s.id],rehearsalRecording(catalog,s.id)));
   songs.set(s.id,duration);
   if(s.season==='Reserve'||s.season==='Walk-out')continue;
   if(duration==null)unknownSongs++;else music+=duration;
@@ -42,6 +45,6 @@ function timing(catalog,prefs){
  }
  return {songs,music,spoken,total:music+spoken,unknownSongs,unknownSpeeches};
 }
-const api={wpm,breaks,reference,seconds,cueSeconds,clock,timing};
+const api={wpm,breaks,reference,rehearsalRecording,seconds,cueSeconds,clock,timing};
 root.MeleteFullPracticeProgram=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

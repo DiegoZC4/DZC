@@ -18,22 +18,34 @@ function keyedAudio(song,index,shift){
  });
  return {...song,tracks};
 }
-function vocalSplit(song,book){
- const row=book?.[song.id+'/'+(song.referenceId||'playlist')],original=song.tracks.find(t=>t.id==='vocals');
+function matchesSplit(row,original,ids){
  return row&&original&&row.source===original.sha256&&row.clock===original.playback?.sha256&&
-  row.lanes?.length===2&&row.lanes.every((l,i)=>l.index.id===['vocals','harmony-vocals'][i]&&
+  row.lanes?.length===ids.length&&row.lanes.every((l,i)=>l.index.id===ids[i]&&
   l.index.frames===original.playback.frames&&l.index.start===0&&l.src.includes(l.index.digest.slice(0,16)))?row:null;
 }
-function mixerTracks(song,split){
- return [...song.tracks.flatMap(t=>t.id!=='vocals'||!split?[t]:split.lanes.map(({label,src,index:x})=>({
-  id:x.id,label,sha256:x.digest,playback:{src,sha256:x.digest,frames:x.frames,sampleRate:24000,channels:x.channels}
- }))),...(song.guides||[])];
+function vocalSplit(song,book){
+ return matchesSplit(book?.[song.id+'/'+(song.referenceId||'playlist')],song.tracks.find(t=>t.id==='vocals'),['vocals','harmony-vocals']);
+}
+function instrumentSplit(song,parts){
+ const row=parts?.[song.id]?.find(p=>p.kind==='stem-split'&&p.ref===(song.referenceId||'playlist'));
+ if(!row)return null;
+ const ids=row.instruments||[row.parent,row.instrument];
+ if(!Array.isArray(ids)||ids.length<2||new Set(ids).size!==ids.length||
+    ids.some(id=>typeof id!=='string'||id!==row.parent&&song.tracks.some(t=>t.id===id)))return null;
+ return matchesSplit(row,song.tracks.find(t=>t.id===row.parent),ids);
+}
+function laneGroups(splits){return new Map(splits.filter(Boolean).map(s=>[s.parent||s.lanes[0].index.id,s]));}
+function mixerTracks(song,...splits){
+ const groups=laneGroups(splits);
+ return [...song.tracks.flatMap(t=>groups.get(t.id)?.lanes.map(({label,description,src,index:x})=>({
+  id:x.id,label,description,inheritMix:groups.get(t.id).parent,sha256:x.digest,playback:{src,sha256:x.digest,frames:x.frames,sampleRate:24000,channels:x.channels}
+ }))??[t]),...(song.guides||[])];
 }
 function splitIndex(index,song){
- const key=song.id+'/'+(song.referenceId||'playlist'),row=index?.recordings?.[key],split=song.vocalSplit;
- if(!split||!row)return index;
- if(!row.tracks.some(t=>t.id==='vocals'&&t.source===split.clock))return null;
- return {...index,recordings:{[key]:{...row,tracks:row.tracks.flatMap(t=>t.id==='vocals'?split.lanes.map(l=>l.index):[t])}}};
+ const key=song.id+'/'+(song.referenceId||'playlist'),row=index?.recordings?.[key],groups=laneGroups([song.vocalSplit,song.instrumentSplit]);
+ if(!groups.size||!row)return index;
+ for(const [id,s] of groups)if(!row.tracks.some(t=>t.id===id&&t.source===s.clock&&(!s.delivery||t.digest===s.delivery)))return null;
+ return {...index,recordings:{[key]:{...row,tracks:row.tracks.flatMap(t=>groups.get(t.id)?.lanes.map(l=>l.index)??[t])}}};
 }
 function vocalEdges(rec){
  const e=rec?.vocalBoundaries,v=rec?.tracks?.find(t=>t.id==='vocals')?.playback;
@@ -98,12 +110,13 @@ class Deck{
    control.start(at,offset*CLOCK_RATIO);if(!loop)control.stop(at+(duration-offset)/this.rate);this.nodes.push(control);
   }
   const growing=this.stream&&(!this.stream.complete||this.canFeed&&this.uploaded<this.stream.frames);
-  this.routes=[];
+  this.routes=[];const scheduled=[];
   this.gains=this.buffers.map((buffer,i)=>{const g=this.context.createGain();g.gain.value=mix[i].on?mix[i].level:0;
    this.routes[i]={gain:g,out:isVocal(this.ids[i])?gate:band};this.route(i,mix[i].channel);
    if(growing&&!this.worklets[i])return g;
-   const n=this.worklets[i]||this.context.createBufferSource();n.connect(g);if(this.worklets[i]){void n.start({active:true,output:at,input:offset,rate:this.rate,semitones:this.semitones(this.ids[i]),tuningUntil:this.tuningUntil,afterSemitones:this.ids[i]==='drums'?0:this.keyShift,formantSemitones:0,formantCompensation:isVocal(this.ids[i])&&this.shift!==0,formantBaseHz:0,loopStart,loopEnd:loop?duration:0});}else{n.buffer=buffer;n.loop=loop;n.loopStart=loopStart;n.loopEnd=duration;n.start(at,offset);if(!loop)n.stop(at+(duration-offset)/this.rate);this.nodes.push(n);}return g;});
+   const n=this.worklets[i]||this.context.createBufferSource();n.connect(g);if(this.worklets[i]){scheduled.push(n.start({active:true,output:at,input:offset,rate:this.rate,semitones:this.semitones(this.ids[i]),tuningUntil:this.tuningUntil,afterSemitones:this.ids[i]==='drums'?0:this.keyShift,formantSemitones:0,formantCompensation:isVocal(this.ids[i])&&this.shift!==0,formantBaseHz:0,loopStart,loopEnd:loop?duration:0}));}else{n.buffer=buffer;n.loop=loop;n.loopStart=loopStart;n.loopEnd=duration;n.start(at,offset);if(!loop)n.stop(at+(duration-offset)/this.rate);this.nodes.push(n);}return g;});
   if(growing){this.job={at,offset,end:duration,loop,loopStart,next:offset};this.extend();}
+  return Promise.all(scheduled);
  }
  clearLimit(){
   if(this.sentinel){this.sentinel.onended=null;try{this.sentinel.stop();}catch{}this.sentinel.disconnect();this.sentinel=null;}
@@ -146,5 +159,5 @@ class Deck{
  closeWorklets(){this.canFeed=false;this.uploaded=0;this.feeding=null;this.worklets.forEach(n=>{n.disconnect();n.port.close();});this.worklets=[];this.prepared=null;}
  clear(){this.token++;this.unlisten?.();this.unlisten=null;this.stream=null;this.stop();this.closeWorklets();this.buffers=[];this.envelope=null;}
 }
-root.MeleteFullPracticeAudio={Deck,vocalEdges,listenEnd,isVocal,vocalSplit,mixerTracks,splitIndex,keyAudioPath,keyedAudio};
+root.MeleteFullPracticeAudio={Deck,vocalEdges,listenEnd,isVocal,vocalSplit,instrumentSplit,mixerTracks,splitIndex,keyAudioPath,keyedAudio};
 })(globalThis);

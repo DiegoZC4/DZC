@@ -48,12 +48,26 @@ function stepBeats(grid,position,amount,duration){
  return Math.max(0,Math.min(duration,at(whole)+(at(whole+1)-at(whole))*fraction));
 }
 class Click{
- constructor(context,output){this.context=context;this.output=output;this.gain=context.createGain();this.gain.gain.value=0;this.gain.connect(output);this.node=null;this.times=[];this.enabled=false;this.level=.5;}
+ constructor(context,output){this.context=context;this.output=output;this.gain=context.createGain();this.gain.gain.value=0;this.gain.connect(output);this.node=null;this.times=[];this.downbeats=[];this.enabled=false;this.level=.5;}
  async prepare(){if(!this.module)this.module=this.context.audioWorklet.addModule('full_practice_click_worklet.js').catch(e=>{this.module=null;throw e;});await this.module;}
  setMap(data,duration){this.stop();this.grid=pulseGrid(data,duration);this.times=this.grid.aligned?this.grid.times:[];this.unavailable=false;}
- mix(enabled,level){this.enabled=enabled;this.level=level;this.gain.gain.setTargetAtTime(enabled?level:0,this.context.currentTime,.005);}
- start(at,offset,end,rate,loop,loopStart=0){this.stop();if(!this.times.length||this.unavailable)return;this.node=new AudioWorkletNode(this.context,'recording-click',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[1],processorOptions:{times:this.times,accents:this.grid.accents,at,offset,end,rate,loop,loopStart}});this.node.connect(this.gain);}
- stop(){if(this.node){this.node.port.postMessage('stop');this.node.disconnect();this.node.port.close();this.node=null;}}
+ mix(enabled,level){this.enabled=enabled;if(!enabled)this.downbeats.length=0;this.level=level;this.gain.gain.setTargetAtTime(enabled?level:0,this.context.currentTime,.005);}
+ downbeatLit(heard){
+  while(this.downbeats.length&&heard>=this.downbeats[0]+.14)this.downbeats.shift();
+  return this.enabled&&this.downbeats.length>0&&heard>=this.downbeats[0];
+ }
+ start(at,offset,end,rate,loop,loopStart=0){
+  this.stop();if(!this.times.length||this.unavailable)return;
+  const node=this.node=new AudioWorkletNode(this.context,'recording-click',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[1],processorOptions:{times:this.times,accents:this.grid.accents,at,offset,end,rate,loop,loopStart}});
+  node.port.onmessage=({data})=>{
+   if(this.node!==node||!this.enabled||!Number.isFinite(data))return;
+   // Audio can continue while a background tab isn't painting.
+   if(this.downbeats.length>=8)this.downbeats.shift();
+   this.downbeats.push(data);
+  };
+  node.connect(this.gain);
+ }
+ stop(){this.downbeats.length=0;if(this.node){this.node.port.onmessage=null;this.node.port.postMessage('stop');this.node.disconnect();this.node.port.close();this.node=null;}}
 }
 root.MeleteFullPracticeClick={Click,validTimes,pulseGrid,countPlan,stepBeats};if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeClick;
 })(globalThis);

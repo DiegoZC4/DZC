@@ -19,12 +19,14 @@ function spelling(key){
   return acc+(octave>=5?name.toLowerCase()+"'".repeat(octave-5):name+','.repeat(4-octave));
  }};
 }
-function rowsFor(p,book,entry){
+function rowsFor(p,book,entry,keepLyric=()=>true){
  const seen=new Map(),out=[];
  for(const r of p.rows){
+  if(Number.isFinite(r.at)&&!keepLyric(r.at))continue;
   const get=(s,l)=>book.edits?.[s+':'+l]??entry?.sections?.[s]?.lines?.[l];
   const text=r.text??(r.parts?r.parts.map(([s,l])=>get(s,l)??'').join(' '):get(r.s,r.l));
   if(text==null)throw Error('Lyrics do not match this edition.');
+  if(!text.trim())continue;
   const k=text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
   if(seen.has(k)){seen.get(k).times.push(r.at);continue;}
   const chunks=new Map();
@@ -40,7 +42,7 @@ function rowsFor(p,book,entry){
 }
 // Assemble the solo part on the recording's bar grid before making ANY screen-width decisions.
 // A lyric break is only an underlay reference. It does not create a pickup, barline or system.
-function soloSections(book,entry,pulse){
+function soloSections(book,entry,pulse,keepLyric=()=>true){
  let total=0;
  const beats=new Map(pulse.times.map((v,i)=>[v,i]));
  const bars=pulse.meterReview.bars.map(({meter},i)=>{
@@ -61,7 +63,10 @@ function soloSections(book,entry,pulse){
   for(const [a,b] of p.slurs)slurs.push([offset+a,offset+b]);
   for(const t of p.eighthTriplets||[])eighthTriplets.push(offset+t);
   const row=rowsFor(p,book,entry)[0],times=p.rows[0].clock;
-  for(const [t,s] of row.chunks)chunks.set(offset+t,{...s,seek:mapped(times,t)});
+  for(const [t,s] of row.chunks){
+   const seek=mapped(times,t);
+   if(keepLyric(seek))chunks.set(offset+t,{...s,seek});
+  }
   for(const [tick,sec] of times)clock.set(offset+tick,sec);
   previousEnd=end;
  }
@@ -312,7 +317,7 @@ function cursorSystem(surface,a,z){
  const line=svg('line',{class:'melody-playhead',visibility:'hidden',x1:0,x2:0,y1:top,y2:bottom,'aria-hidden':'true','vector-effect':'non-scaling-stroke'});
  root.append(line);return {a,z,points,line};
 }
-function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,shift,jump,preview,onMode}){
+function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,shift,jump,preview,onMode}){
  let book,entry,pulse,key,gen=0,epoch=0,lastWidth=-1,lastShift,active,raf,clockRows=[],latest,song;
  const books=new Map(),occurrences=new WeakMap();
  let press,hover,cursor,blockClick;
@@ -394,21 +399,22 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,shift,jump,prev
   const frag=document.createDocumentFragment(),timed=[],cells=[];active=cursor=null;
   const all=b.sections.flatMap(s=>s.phrases.flatMap(p=>p.n)),register=b.ref==='choir'?undefined:all.reduce((s,v)=>s+v[2]*v[1],0)/all.reduce((s,v)=>s+v[1],0)+trans<59;
   const solo=b.layout==='solo';body.classList.toggle('solo-edition',solo);
-  for(const sec of solo?soloSections(b,entry,pulse):b.sections){
+  for(const sec of solo?soloSections(b,entry,pulse,keepLyric):b.sections){
    const block=node('section',null,'melody-section'),heading=node('h3',sec.label);
    const numbered=sec.passes?.map(x=>x.match(/\d+$/)?.[0]).filter(Boolean);
    if(numbered?.length>1)heading.append(node('small',numbered.join(', ')));
    const allDraft=sec.phrases.every(p=>p.src.includes('draft'));
    if(allDraft)heading.append(node('small','Vocal-stem draft'));
-   const grid=node('div',null,'melody-phrases');block.append(heading,grid);frag.append(block);
+   const grid=node('div',null,'melody-phrases');block.append(heading,grid);
    for(const p of sec.phrases){
-    const rows=p.under||rowsFor(p,b,entry),cell=node('div',null,'melody-phrase');
+    const rows=p.under||rowsFor(p,b,entry,keepLyric),cell=node('div',null,'melody-phrase');
+    if(!rows.length)continue;
     cell.title=[p.src,p.check].filter(Boolean).join(' · ');cell.dataset.source=p.src;
     if(p.mark)cell.append(node('small',p.mark,'melody-mark'));
     if(p.check)cell.append(node('small',p.check,'melody-mark'));
     if(!allDraft&&p.src.includes('draft'))cell.append(node('small','Vocal-stem draft','melody-mark'));
     grid.append(cell);
-    const systemsForCell=[],visits=p.rows.filter(r=>Number.isFinite(r.at)).map(r=>({t:r.at,end:r.to,el:cell,systems:systemsForCell,
+    const systemsForCell=[],visits=p.rows.filter(r=>Number.isFinite(r.at)&&rows.some(x=>x.times.includes(r.at))).map(r=>({t:r.at,end:r.to,el:cell,systems:systemsForCell,
      clock:r.clock||[[0,r.at],[p.len,r.to]],verse:rows.findIndex(x=>x.times.includes(r.at))}));
     occurrences.set(cell,visits);timed.push(...visits);
     if(!p.solo&&!p.n.length&&!Object.keys(p.h).length){cell.append(node('small',p.src,'melody-mark'),...rows.map(r=>node('p',r.text)));continue;}
@@ -416,6 +422,7 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,shift,jump,prev
     if(primary){cell.tabIndex=0;cell.setAttribute('role','button');cell.setAttribute('aria-label','Seek to '+primary.text);cell.onclick=e=>jump(Number(e.target.closest('[data-rest-at]')?.dataset.restAt??e.target.closest('[data-lyric-at]')?.dataset.lyricAt??primary.at));cell.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();jump(primary.at);}};}
     cells.push({cell,p,rows,systemsForCell,h:prefs.melodyHarmony?p.h[part.value]||[]:[]});
    }
+   if(grid.childElementCount)frag.append(block);
   }
   body.replaceChildren(frag);clockRows=timed.sort((x,y)=>x.t-y.t);
   let previousSigs;

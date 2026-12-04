@@ -110,23 +110,25 @@ class Mixer{
  async prepare(lanes,opt){this.stop();this.options=opt;for(const l of lanes)if(l.on&&l.id!==opt.exclude&&l.clips.length)await this.entry(l,opt);}
  schedule(e,run){
   if(e.disposed||this.run!==run)return;
-  const {at,offset,rate,end,loop,loopStart=0}=run,when=Math.max(at,this.ctx.currentTime+.012);
+  const {at,offset,rate,end,loop,loopStart=0}=run,when=this.ctx.startRendering?at:Math.max(at,this.ctx.currentTime+.012);
   let pos=offset+(when-at)*rate;if(loop&&pos>=end)pos=loopStart+(pos-end)%(end-loopStart);
-  for(const g of e.groups){
+  const scheduled=[];for(const g of e.groups){
    if(pos>=g.to)continue;const from=Math.max(pos,g.from);
-   g.deck.start(when+(from-pos)/rate,(from-g.from)/g.rate,(g.to-g.from)/g.rate,[{on:true,level:1}],loop,loop?(loopStart-g.from)/g.rate:0);
+   scheduled.push(g.deck.start(when+(from-pos)/rate,(from-g.from)/g.rate,(g.to-g.from)/g.rate,[{on:true,level:1}],loop,loop?(loopStart-g.from)/g.rate:0));
   }
+  return Promise.all(scheduled);
  }
- start(at,offset,lanes){this.run={...this.options,at,offset,started:new Set()};this.mix(lanes);}
+ start(at,offset,lanes){this.run={...this.options,at,offset,started:new Set()};return this.mix(lanes);}
  mix(lanes){
-  const run=this.run;
+  const run=this.run,scheduled=[];
   for(const l of lanes){
    const e=this.entries.get(l.id),on=l.on&&l.id!==run?.exclude;
    e?.gain.gain.setTargetAtTime(on?l.level:0,this.ctx.currentTime,.008);
    if(!run||!on||!l.clips.length||run.started.has(l.id))continue;
    run.started.add(l.id);
-   void this.entry(l,run).then(entry=>{if(this.run===run)this.schedule(entry,run);}).catch(err=>{if(this.run===run){run.started.delete(l.id);this.onError(err);}});
+   scheduled.push(this.entry(l,run).then(entry=>{if(this.run===run)return this.schedule(entry,run);}).catch(err=>{if(this.run===run){run.started.delete(l.id);this.onError(err);}}));
   }
+  return Promise.all(scheduled);
  }
 }
 return {spec,soloMix,createTrack,collect,clipEnd,punch,segments,wave,groupSpans,copySpan,Mixer};

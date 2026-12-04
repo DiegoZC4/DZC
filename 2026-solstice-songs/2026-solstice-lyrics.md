@@ -125,6 +125,7 @@ And help me rise to fight you one more time.
 No storm or fire can ever beat us down  
 No wind that blows but carries us further on  
 And you who fear, all lovers gather round  
+And we can rise and sing it one more time  
 And we can rise and sing it one more time
 
 # Hymn to Breaking Strain
@@ -161,20 +162,7 @@ What traffic wrecks macadam
 What concrete should endure  
 But we, poor sons of Adam  
 Have no such literature  
-**To warn us or make sure!**  
 **To warn us or make sure!**
-
-We hold all Earth to plunder  
-All time and space as well -  
-Too wonder-stale to wonder  
-At each new miracle
-
-Till in the mid-illusion  
-Of Godhood 'neath our hand  
-Falls multiple confusion  
-On all we did or planned  
-**The mighty works we planned**  
-**The mighty works we planned**
 
 We only in Creation  
 How much luckier the bridge and rail!  
@@ -184,8 +172,7 @@ To fail and know we failed
 Yet we by which sole token  
 We know we once were gods  
 Take shame in being broken  
-However great the odds  
-**The burden of the odds**
+However great the odds
 
 Oh, veiled and secret power  
 Whose paths we seek in vain  
@@ -325,7 +312,8 @@ Who in solitude, who in this mirror
 
 Who by his lady's command, who by his own hand  
 Who in mortal chains, who in power  
-**And who shall I say is calling?**
+**And who shall I say is calling?**  
+Who, who, who?\*
 
 # No One Survives
 <!-- Solo throughout. -->
@@ -488,8 +476,8 @@ To all the doctors, nurses too
 And all the lab technicians who
 
 Drove it into the ground  
-If the whole UN does nothing else,  
-it cut this terror down
+If the human race does nothing else,  
+we cut this terror down
 
 Now scarce the headlines said  
 The ancient plague was dead  
@@ -515,8 +503,7 @@ but at least this one is gone
 # Here Comes the Sun
 <!-- Sing along on bold lines. -->
 
-Here comes the sun  
-Doo doo doo doo  
+Here comes the sun, doo doo doo doo  
 Here comes the sun, and I say  
 It's all right
 
@@ -525,8 +512,7 @@ it's been a long cold, lonely winter
 Little darling,  
 it feels like years since it's been here
 
-**Here comes the sun**  
-**Doo doo doo doo**  
+**Here comes the sun, doo doo doo doo**  
 **Here comes the sun, and I say**  
 **It's all right**
 
@@ -535,8 +521,7 @@ the smiles returning to their faces
 Little darling,  
 it seems like years since it's been here
 
-**Here comes the sun**  
-**Doo doo doo doo**  
+**Here comes the sun, doo doo doo doo**  
 **Here comes the sun, and I say**  
 **It's all right**
 
@@ -551,13 +536,11 @@ I feel that ice is slowly melting
 Little darling,  
 it seems like years since it's been clear
 
-**Here comes the sun**  
-**Doo doo doo doo**  
+**Here comes the sun, doo doo doo doo**  
 **Here comes the sun, and I say**  
 **It's all right**
 
-**Here comes the sun**  
-**Doo doo doo doo**  
+**Here comes the sun, doo doo doo doo**  
 **Here comes the sun, and I say**  
 **It's all right**  
 **It's all right**

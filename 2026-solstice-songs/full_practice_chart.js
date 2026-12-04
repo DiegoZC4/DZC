@@ -57,6 +57,17 @@ function recordingShift(cfg,rec){
  const value=cfg.shifts?.[recordingKey(rec)]??rec.bandPitch?.shift??rec.defaultShift??0;
  return Number.isInteger(value)&&Math.abs(value)<=12?value:0;
 }
+function adoptBandPitch(cfg,rec){
+ const p=rec.bandPitch;if(!p)return cfg;
+ const key=recordingKey(rec),stamp=[p.native,p.shift,p.capo].join(':');
+ if(cfg.bandPitchApplied?.[key]===stamp)return cfg;
+ // Discard an older device's pitch override once, not every time the song opens.
+ const next={...cfg,bandPitchApplied:{...cfg.bandPitchApplied,[key]:stamp}};
+ if(Object.hasOwn(cfg.shifts||{},key)){next.shifts={...cfg.shifts};delete next.shifts[key];}
+ const old=cfg.guitarCapos?.[key];
+ if(validCapo(old))next.guitarCapos={...cfg.guitarCapos,[key]:{fret:p.capo,atShift:p.shift,keepShapes:old.keepShapes}};
+ return next;
+}
 function words(text,cue){
  const anchors=new Map();
  for(const [i,c] of (cue.chords||[]).entries()){
@@ -341,7 +352,7 @@ function sheetFit(el){
   }
  }
 }
-root.MeleteFullPracticeChart={roles,words,hasRoles,transposeChord,pitchDisplay,tabPitch,migrateCapo,migrateShift,recordingKey,recordingShift,line,bars,legend,transpose,display,chordClock,
+root.MeleteFullPracticeChart={roles,words,hasRoles,transposeChord,pitchDisplay,tabPitch,migrateCapo,migrateShift,adoptBandPitch,recordingKey,recordingShift,line,bars,legend,transpose,display,chordClock,
  chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,fermataIcon:doc=>icon(doc,'fermata')};
 if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeChart;
 })(globalThis);

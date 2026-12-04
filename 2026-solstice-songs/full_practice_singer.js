@@ -4,25 +4,63 @@
 const audience={mixed:'Sing along on bold lines',all:'Sing along throughout',solo:'Solo throughout',choir:'Choir only',reference:'Section cues'};
 const escape=text=>text.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const md=text=>text.replace(/[\\*_`<>\[\]]/g,'\\$&');
+function visualLines(slide){
+ const lines=[];
+ for(const row of slide){
+  if(!row[4]?.inline||row[4].beat===1.5||!lines.length)lines.push([]);
+  lines.at(-1).push(row);
+ }
+ return lines;
+}
 function slideText(slide,format){
- return slide.flatMap(([text,,join])=>text.split('\n').map(line=>{
-  if(format==='html')return join?'<strong>'+escape(line)+'</strong>':escape(line);
-  if(format==='md')return join?'**'+md(line)+'**':md(line);
-  return line;
- })).join(format==='html'?'<br>':format==='md'?'  \n':'\n');
+ const br=format==='html'?'<br>':format==='md'?'  \n':'\n';
+ return visualLines(slide).map(group=>{
+  const runs=[];
+  for(const [text,,join] of group){
+   if(runs.length&&runs.at(-1)[1]===!!join)runs.at(-1)[0]+=' '+text;
+   else runs.push([text,!!join]);
+  }
+  return runs.map(([text,join])=>text.split('\n').map(line=>{
+   if(format==='html')return join?'<strong>'+escape(line)+'</strong>':escape(line);
+   if(format==='md')return join?'**'+md(line)+'**':md(line);
+   return line;
+  }).join(br)).join(' ');
+ }).join(br);
 }
 function songText(edition,format){
  if(edition.externalLyrics)return format==='md'?'[Official lyrics]('+edition.externalLyrics+')':edition.externalLyrics;
  return edition.slides.map(s=>format==='html'?'<p>'+slideText(s,format)+'</p>':slideText(s,format)).join('\n\n');
 }
-function setMarkdown(book,choices={}){
+function editionFor(song,ref){
+ if(!song)return null;
+ const master=song.editions[song.default],clock=song.editions[ref];
+ if(!master||!clock)return null;
+ if(!clock.times)return clock;
+ let i=0;
+ const slides=master.slides.map(slide=>slide.map(([text,,...flags])=>[text,clock.times[i++],...flags]));
+ if(i!==clock.times.length)throw Error('Lyric clock does not match the concert script');
+ return {...master,...clock,slides};
+}
+function hasRoles(edition){return !!edition?.slides.some(slide=>slide.some(row=>row[3]?.length));}
+const beatHint=beat=>beat==='1.5'?'Anticipate: enter on the & of 1':beat==='2'?'Enter on beat 2':'';
+function displayHarmony(body,on){
+ body.dataset.harmony=String(on);
+ for(const line of body.querySelectorAll('.singer-line[data-singing],.singer-line[data-entry-beat]')){
+  const rhythm=beatHint(line.dataset.entryBeat),description=[rhythm,on&&line.dataset.singing].filter(Boolean).join('; ');
+  if(description)line.setAttribute('aria-description',description);else line.removeAttribute('aria-description');
+  for(const span of line.querySelectorAll('.singer-voice')){
+   const title=[rhythm,on&&root.MeleteFullPracticeChart.roles[span.dataset.role]].filter(Boolean).join('; ');
+   if(title)span.title=title;else span.removeAttribute('title');
+  }
+ }
+}
+function setMarkdown(book){
  return book.songs.map(s=>{
-  const ref=Object.hasOwn(s.editions,choices[s.id])?choices[s.id]:s.default;
-  const e=s.editions[ref];
+  const e=s.editions[s.default];
   return '# '+s.title+'\n<!-- '+audience[e.mode]+'. -->\n\n'+songText(e,'md');
  }).join('\n\n')+'\n';
 }
-function render(body,edition,seek,clockMatches,optionalEnding){
+function render(body,edition,seek,clockMatches,guideAt){
  const doc=body.ownerDocument,fragment=doc.createDocumentFragment(),rows=[];
  function recordingCues(lyricsVisible){
   const parent=lyricsVisible?doc.createElement('details'):fragment;
@@ -57,28 +95,58 @@ function render(body,edition,seek,clockMatches,optionalEnding){
  const columns=doc.createElement('div');columns.className='singer-columns';
  for(const slide of edition.slides){
   const p=doc.createElement('p');p.className='singer-slide';
-  slide.forEach(([text,at,join],i)=>{
-   if(i)p.append(doc.createElement('br'));
+  function segment([text,at,join,ranges=[],entry]){
+   if(text===edition.endingLine&&Number.isFinite(guideAt))at=guideAt;
    const line=doc.createElement('span');line.className='singer-line';
+   if(entry?.beat){line.dataset.entryBeat=entry.beat;line.title=beatHint(line.dataset.entryBeat);}
    const ink=join?doc.createElement('strong'):line;
-   text.split('\n').forEach((t,j)=>{if(j)ink.append(doc.createElement('br'));ink.append(t);});
+   let mark=entry?.beat===1.5;
+   const append=(target,piece)=>piece.split('\n').forEach((t,j)=>{
+    if(j)target.append(doc.createElement('br'));
+    const first=mark&&t.match(/^\S+/);
+    if(first){
+     const word=doc.createElement('span');word.className='singer-early-word';word.textContent=first[0];
+     target.append(word);t=t.slice(first[0].length);mark=false;
+    }
+    if(t)target.append(t);
+   });
+   let pos=0;const cues=[];
+   for(const [from,to,role] of ranges){
+    append(ink,text.slice(pos,from));
+    const span=doc.createElement('span'),part=text.slice(from,to);
+    span.className='singer-voice';span.dataset.role=role;append(span,part);ink.append(span);
+    const name=root.MeleteFullPracticeChart.roles[role];
+    cues.push(from===0&&to===text.length?name:name+': '+part.trim().replace(/\s+/g,' '));
+    pos=to;
+   }
+   append(ink,text.slice(pos));
+   if(cues.length)line.dataset.singing=cues.join('; ');
    if(join)line.append(ink);
    if(clockMatches&&Number.isFinite(at)){
     line.tabIndex=0;line.setAttribute('role','button');line.dataset.time=at;
-    line.title='Jump to this line';
+    line.title=[line.title,'Jump to this line'].filter(Boolean).join('. ');
     line.onclick=()=>{if(doc.getSelection()?.isCollapsed!==false)seek(at);};
     line.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();seek(at);}};
     rows.push({at,el:line});
    }
-   p.append(line);
+   return line;
+  }
+  visualLines(slide).forEach((group,i)=>{
+   if(i)p.append(doc.createElement('br'));
+   if(group[0][4]?.before){
+    const cue=doc.createElement('span');cue.className='singer-stage-cue';cue.setAttribute('role','note');
+    cue.textContent=group[0][4].before;p.append(cue,doc.createElement('br'));
+   }
+   if(group.length===1){p.append(segment(group[0]));return;}
+   const phrase=doc.createElement('span');phrase.className='singer-phrase';
+   group.forEach((row,j)=>{if(j)phrase.append(' ');phrase.append(segment(row));});
+   p.append(phrase);
   });
   columns.append(p);
  }
- if(optionalEnding&&columns.lastElementChild){
-  const words=doc.createElement('span'),note=doc.createElement('small');
-  words.className='singer-line';words.textContent=optionalEnding.words;
-  note.className='singer-ending-note';note.setAttribute('role','note');note.textContent=optionalEnding.note;
-  columns.lastElementChild.append(doc.createElement('br'),words,note);
+ if(edition.endingNote&&columns.lastElementChild){
+  const note=doc.createElement('small');note.className='singer-ending-note';
+  note.setAttribute('role','note');note.textContent=edition.endingNote;columns.lastElementChild.append(note);
  }
  fragment.append(columns);
  if(edition.sourceLyrics)recordingCues(true);
@@ -99,6 +167,6 @@ async function copyLyrics(edition,doc){
  doc.addEventListener('copy',handler);
  try{return doc.execCommand('copy')&&wrote;}finally{doc.removeEventListener('copy',handler);}
 }
-const api={audience,songText,setMarkdown,render,copyLyrics};
+const api={audience,songText,editionFor,hasRoles,displayHarmony,setMarkdown,render,copyLyrics};
 root.MeleteFullPracticeSinger=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

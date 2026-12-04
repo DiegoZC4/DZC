@@ -12,7 +12,30 @@ class Edit {
   if(last<row.frames)this.cuts.push([last/row.rate,this.full]);
   if(!this.frames||!this.cuts.length)throw Error('Empty concert edit');
   this.seconds=this.frames/this.rate;this.id=row.keep.map(x=>x.join('-')).join('.');
-  this.rendered=row.rendered;this.waves=row.waves;
+  this.rendered=row.rendered;this.waves=row.waves;this.tail=row.tail;
+  if(this.tail){
+   if(this.spans.length!==1||this.spans[0].a!==0||this.tail.end!==this.frames||
+      !Number.isSafeInteger(this.tail.start)||this.tail.start<0||this.tail.start>=this.frames)throw Error('Invalid concert ending');
+   this.id+=':'+Object.values(this.tail.tracks).map(t=>t.sha256).join('.');
+  }
+ }
+ async prepareTail(ctx,load){
+  if(!this.tail||this.guide)return;
+  const channels=await Promise.all(Object.entries(this.tail.tracks).map(async([id,t])=>{
+   const b=await ctx.decodeAudioData(await load(t.file));
+   if(b.sampleRate!==this.rate||b.length!==this.tail.end-this.tail.start)throw Error('Rehearsal ending does not match the recording clock.');
+   return [id,Array.from({length:b.numberOfChannels},(_,i)=>b.getChannelData(i))];
+  }));this.guide=Object.fromEntries(channels);
+ }
+ preview(peaks,tracks){
+  if(!this.tail||!this.guide)return peaks;
+  return peaks.map((p,i)=>{
+   const out=p.slice(),step=this.full*this.rate/p.length,tail=this.tail,data=this.guide[tracks[i].id]||[];
+   for(let k=Math.ceil(tail.start/step);k*step<tail.end;k++){
+    let v=0;for(const ch of data)for(let j=Math.floor(k*step-tail.start);j<Math.min(ch.length,(k+1)*step-tail.start);j++)v=Math.max(v,Math.abs(ch[j]));
+    out[k]=v;
+   }return out;
+  });
  }
  compactFrame(f){
   for(const {a,z,at} of this.spans)if(f<z)return at+Math.max(0,f-a);
@@ -34,7 +57,7 @@ class Edit {
  }
  // Write only kept samples, even for a decoder block straddling a cut. A 3 ms
  // taper on either side of internal joins removes clicks without shifting a beat.
- copy(src,from,dst){
+ copy(src,from,dst,track,channel=0){
   const fade=Math.round(this.rate*.003);
   for(const {a,z,at} of this.spans){
    const lo=Math.max(a,from),hi=Math.min(z,from+src.length);
@@ -42,6 +65,16 @@ class Edit {
    dst.set(src.subarray(lo-from,hi-from),at+lo-a);
    if(at)for(let f=lo;f<Math.min(hi,a+fade);f++)dst[at+f-a]*=(f-a)/fade;
    if(at+z-a<this.frames)for(let f=Math.max(lo,z-fade);f<hi;f++)dst[at+f-a]*=(z-1-f)/fade;
+   if(this.tail){
+    const start=this.tail.start,release=Math.round(this.rate*.04);
+    for(let f=Math.max(lo,start-release);f<Math.min(hi,start);f++)dst[f]*=(start-f)/release;
+    if(hi>start){
+     if(!this.guide)throw Error('Rehearsal ending not loaded');
+     const data=this.guide[track],p=Math.max(lo,start);
+     if(data)dst.set((data[channel]||data[0]).subarray(p-start,hi-start),p);
+     else dst.fill(0,p,hi);
+    }
+   }
   }
  }
  laneSpans(spans){

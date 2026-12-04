@@ -37,6 +37,12 @@
         </direction-type>
         <sound tempo="107" />
       </direction>
+      <harmony>
+        <root>
+          <root-step>F</root-step>
+        </root>
+        <kind text="">major</kind>
+      </harmony>
       <note>
         <pitch>
           <step>F</step>
@@ -102,6 +108,12 @@
         <voice>1</voice>
         <type>eighth</type>
       </note>
+      <harmony>
+        <root>
+          <root-step>C</root-step>
+        </root>
+        <kind text="">major</kind>
+      </harmony>
       <note>
         <pitch>
           <step>C</step>
@@ -196,6 +208,12 @@
       </note>
     </measure>
     <measure number="4">
+      <harmony>
+        <root>
+          <root-step>G</root-step>
+        </root>
+        <kind text="">major</kind>
+      </harmony>
       <note>
         <pitch>
           <step>C</step>
@@ -279,6 +297,12 @@
       </note>
     </measure>
     <measure number="5">
+      <harmony>
+        <root>
+          <root-step>F</root-step>
+        </root>
+        <kind text="">major</kind>
+      </harmony>
       <note>
         <pitch>
           <step>F</step>
@@ -326,6 +350,12 @@
       </note>
     </measure>
     <measure number="6">
+      <harmony>
+        <root>
+          <root-step>C</root-step>
+        </root>
+        <kind text="">major</kind>
+      </harmony>
       <note>
         <pitch>
           <step>D</step>
@@ -446,6 +476,12 @@
         <voice>1</voice>
         <type>16th</type>
       </note>
+      <harmony>
+        <root>
+          <root-step>E</root-step>
+        </root>
+        <kind text="m">minor</kind>
+      </harmony>
       <note>
         <pitch>
           <step>D</step>
@@ -455,6 +491,12 @@
         <voice>1</voice>
         <type>quarter</type>
       </note>
+      <harmony>
+        <root>
+          <root-step>A</root-step>
+        </root>
+        <kind text="m">minor</kind>
+      </harmony>
       <note>
         <pitch>
           <step>A</step>
@@ -484,6 +526,12 @@
         <type>quarter</type>
         <dot />
       </note>
+      <harmony>
+        <root>
+          <root-step>G</root-step>
+        </root>
+        <kind text="">major</kind>
+      </harmony>
       <note>
         <pitch>
           <step>G</step>
@@ -552,6 +600,12 @@
           <tied type="start" />
         </notations>
       </note>
+      <harmony>
+        <root>
+          <root-step>F</root-step>
+        </root>
+        <kind text="">major</kind>
+      </harmony>
       <note>
         <pitch>
           <step>E</step>
@@ -662,6 +716,11 @@
       </note>
     </measure>
     <measure number="10">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>F</step>
@@ -848,6 +907,11 @@
       </note>
     </measure>
     <measure number="13">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>C</step>
@@ -910,6 +974,11 @@
       </note>
     </measure>
     <measure number="14">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>C</step>
@@ -1096,6 +1165,11 @@
       </note>
     </measure>
     <measure number="17">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>F</step>
@@ -1158,6 +1232,11 @@
       </note>
     </measure>
     <measure number="18">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>F</step>
@@ -1344,10 +1423,15 @@
       </note>
     </measure>
     <measure number="21">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
-          <step>G</step>
-          <octave>4</octave>
+          <step>E</step>
+          <octave>3</octave>
         </pitch>
         <duration>2</duration>
         <voice>1</voice>
@@ -1406,6 +1490,11 @@
       </note>
     </measure>
     <measure number="22">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>E</step>
@@ -1471,7 +1560,7 @@
       <note>
         <pitch>
           <step>E</step>
-          <octave>4</octave>
+          <octave>3</octave>
         </pitch>
         <duration>2</duration>
         <voice>1</voice>
@@ -1532,8 +1621,8 @@
     <measure number="24">
       <note>
         <pitch>
-          <step>D</step>
-          <octave>4</octave>
+          <step>E</step>
+          <octave>3</octave>
         </pitch>
         <duration>2</duration>
         <voice>1</voice>
@@ -1592,6 +1681,11 @@
       </note>
     </measure>
     <measure number="25">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <direction placement="above">
         <direction-type>
           <rehearsal>Answer</rehearsal>
@@ -1600,7 +1694,7 @@
       <note>
         <pitch>
           <step>C</step>
-          <octave>4</octave>
+          <octave>3</octave>
         </pitch>
         <duration>2</duration>
         <voice>1</voice>
@@ -1659,6 +1753,11 @@
       </note>
     </measure>
     <measure number="26">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>C</step>
@@ -1721,14 +1820,9 @@
       </note>
     </measure>
     <measure number="27">
-      <direction placement="above">
-        <direction-type>
-          <words>?</words>
-        </direction-type>
-      </direction>
       <note>
         <pitch>
-          <step>F</step>
+          <step>C</step>
           <octave>3</octave>
         </pitch>
         <duration>2</duration>
@@ -1790,8 +1884,8 @@
     <measure number="28">
       <note>
         <pitch>
-          <step>G</step>
-          <octave>2</octave>
+          <step>C</step>
+          <octave>3</octave>
         </pitch>
         <duration>2</duration>
         <voice>1</voice>
@@ -1850,10 +1944,15 @@
       </note>
     </measure>
     <measure number="29">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
-          <step>G</step>
-          <octave>4</octave>
+          <step>D</step>
+          <octave>3</octave>
         </pitch>
         <duration>2</duration>
         <voice>1</voice>
@@ -1912,9 +2011,14 @@
       </note>
     </measure>
     <measure number="30">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
-          <step>E</step>
+          <step>D</step>
           <octave>3</octave>
         </pitch>
         <duration>2</duration>
@@ -1976,8 +2080,8 @@
     <measure number="31">
       <note>
         <pitch>
-          <step>E</step>
-          <octave>4</octave>
+          <step>D</step>
+          <octave>3</octave>
         </pitch>
         <duration>2</duration>
         <voice>1</voice>
@@ -2039,7 +2143,7 @@
       <note>
         <pitch>
           <step>D</step>
-          <octave>4</octave>
+          <octave>3</octave>
         </pitch>
         <duration>2</duration>
         <voice>1</voice>
@@ -2089,7 +2193,7 @@
       <note>
         <pitch>
           <step>F</step>
-          <octave>4</octave>
+          <octave>3</octave>
         </pitch>
         <duration>2</duration>
         <voice>1</voice>
@@ -2098,6 +2202,11 @@
       </note>
     </measure>
     <measure number="33">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>C</step>
@@ -2895,6 +3004,11 @@
       </note>
     </measure>
     <measure number="58">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>F</step>
@@ -3081,6 +3195,11 @@
       </note>
     </measure>
     <measure number="61">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>E</step>
@@ -3143,6 +3262,11 @@
       </note>
     </measure>
     <measure number="62">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>E</step>
@@ -3205,6 +3329,11 @@
       </note>
     </measure>
     <measure number="63">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>A</step>
@@ -3267,6 +3396,11 @@
       </note>
     </measure>
     <measure number="64">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>A</step>
@@ -3329,6 +3463,11 @@
       </note>
     </measure>
     <measure number="65">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>F</step>
@@ -3391,6 +3530,11 @@
       </note>
     </measure>
     <measure number="66">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>F</step>
@@ -3577,6 +3721,11 @@
       </note>
     </measure>
     <measure number="69">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>E</step>
@@ -3892,6 +4041,11 @@
       </note>
     </measure>
     <measure number="74">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>F</step>
@@ -3954,6 +4108,11 @@
       </note>
     </measure>
     <measure number="75">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>G</step>
@@ -4016,6 +4175,11 @@
       </note>
     </measure>
     <measure number="76">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>G</step>
@@ -4078,6 +4242,11 @@
       </note>
     </measure>
     <measure number="77">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>A</step>
@@ -4140,6 +4309,11 @@
       </note>
     </measure>
     <measure number="78">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>A</step>
@@ -4264,6 +4438,11 @@
       </note>
     </measure>
     <measure number="80">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>A</step>
@@ -4388,6 +4567,11 @@
       </note>
     </measure>
     <measure number="82">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>G</step>
@@ -4450,6 +4634,11 @@
       </note>
     </measure>
     <measure number="83">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>G</step>
@@ -4636,6 +4825,11 @@
       </note>
     </measure>
     <measure number="86">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>G</step>
@@ -4698,6 +4892,11 @@
       </note>
     </measure>
     <measure number="87">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>G</step>
@@ -4760,6 +4959,11 @@
       </note>
     </measure>
     <measure number="88">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>G</step>
@@ -4822,6 +5026,11 @@
       </note>
     </measure>
     <measure number="89">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <direction placement="above">
         <direction-type>
           <rehearsal>Return</rehearsal>
@@ -5075,6 +5284,11 @@
       </note>
     </measure>
     <measure number="95">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="start">1</measure-repeat>
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>E</step>
@@ -5137,6 +5351,11 @@
       </note>
     </measure>
     <measure number="96">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>F</step>

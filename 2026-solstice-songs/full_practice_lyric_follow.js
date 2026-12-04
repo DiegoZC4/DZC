@@ -50,6 +50,9 @@ class Follower{
  }
  direction(){
   if(!this.target)return null;
+  if(this.pages?.paper?.contains(this.target)){
+   const delta=this.pages.pageOf(this.target)-this.pages.index;return delta<0?'up':delta>0?'down':null;
+  }
   const rect=this.target.getBoundingClientRect(),{top,bottom}=this.bounds();
   if(rect.top<top)return 'up';if(rect.bottom>bottom)return 'down';return null;
  }
@@ -57,7 +60,7 @@ class Follower{
  updateReturn(){
   const direction=this.active&&this.detached&&this.direction();
   if(!direction){this.hideReturn();return;}
-  const where=direction==='up'?'above':'below',box=this.body.getBoundingClientRect();
+  const where=this.pages?.count>1?'on page '+(this.pages.pageOf(this.target)+1):direction==='up'?'above':'below',box=this.body.getBoundingClientRect();
   this.button.hidden=false;this.button.tabIndex=0;this.button.setAttribute('aria-hidden','false');
   this.button.dataset.direction=direction;
   this.button.title='Return to current lyrics '+where;this.button.setAttribute('aria-label',this.button.title);
@@ -65,6 +68,7 @@ class Follower{
  }
  pan(center=false,explicit=false){
   if(!this.target)return;
+  if(this.pages?.show(this.target))return;
   const rect=this.target.getBoundingClientRect();let {top,bottom}=this.bounds();
   const nested=this.nested(),box=this.body.getBoundingClientRect();
   // Listening should follow inside the lyric pane without pulling the mixer offscreen.

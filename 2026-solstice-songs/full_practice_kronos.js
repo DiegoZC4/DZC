@@ -1,0 +1,135 @@
+/* Physical KRONOS instructions. This view deliberately has no MIDI or audio controls. */
+window.MeleteFullPracticeKronos=(()=>{
+ 'use strict';
+ const voices={
+  grand:['I-C','000','KRONOS German Grand'], dark:['I-A','002','Berlin Dark Grand SW2 UC'],
+  wurli:['I-C','036','F.McComb Reed EP 200A'], clav:['I-C','057','Clav 1 STR-1'],
+  brass:['I-A','073','OB Four Voice Brass'], hymn:['I-E','013','Quiet Hymn V2'],
+  nova:['I-D','030','Harmonium'], bells:['U-B','010','Crystal Bells SW1'],
+  strings:['GM','050','Slow Strings'], vibes:['GM','012','Vibraphone'],
+  sine:['g(2)','081','Simple Sine'], reed:['GM','021','Reed Organ'],
+  accordion:['GM','022','Accordion 1'], violin:['GM','041','Violin'],
+  clarinet:['GM','072','Clarinet'], steel:['g(1)','027','Pedal Steel Gtr.'],
+  tine:['GM','005','Electric Piano 1'], marimba:['GM','013','Marimba'],
+  flute:['GM','074','Flute'], trumpet:['GM','060','Muted Trumpet 1'],
+  concertina:['GM','024','Bandoneon'], tack:['GM','004','Honkey-Tonk'],
+  harmonica:['GM','023','Harmonica']
+ };
+ // IDs are the browser rehearsal palette's keys, never KRONOS program numbers.
+ const recipes={
+  0:{name:'No keyboard'},
+  1:{name:'Wurli',one:'wurli'},3:{name:'Solo clarinet',one:'clarinet'},
+  4:{name:'Muted piano / vibes',low:'dark',high:'vibes',at:72,
+     check:'Keep the lower piano soft under the violin. Hold the upper note: aim for a steady bell decay, not a pulsing motor.'},
+  5:{name:'Mellow piano / accordion',low:'dark',high:'accordion',at:72},
+  6:{name:'Reed organ',one:'reed'},7:{name:'Dry clavinet',one:'clav',
+     extra:'For a dry attack, open Common → IFX → Insert FX and bypass any wah, chorus or delay in use. Under Common → MFX/TFX, set Return 1 and Return 2 to 0. Check that a short chord stops cleanly.'},
+  8:{name:'Soft organ / sine lead',low:'hymn',high:'sine',at:72,mono:true,
+     check:'Bring the lower organ down until the dyad sits behind the voices; the upper lead should be a plain, round note.'},
+  9:{name:'Drawbar / muted trumpet',low:'hymn',high:'trumpet',at:72},
+  10:{name:'Grand / warm organ',low:'grand',high:'hymn',at:76,
+     check:'Keep the upper organ a little quieter than the piano. Stay below the split for the solo piano intro.'},
+  11:{name:'Tack piano / harmonica',low:'tack',high:'harmonica',at:72},
+  16:{name:'Fiddle guide',one:'violin'},18:{name:'Steel guitar swell',one:'steel'},
+  20:{name:'Vibes only',one:'vibes'},21:{name:'Grand piano',one:'grand'},
+  22:{name:'Tine piano',one:'tine'},23:{name:'Wood marimba',one:'marimba'},
+  24:{name:'Flute',one:'flute'},25:{name:'Concertina-style reed',one:'concertina'},
+  26:{name:'Soft strings',one:'strings'},27:{name:'Crystal bells',one:'bells'},
+  28:{name:'Analog polysynth',one:'brass',extra:'Play D♯–F♯–A♯ together. If it is too bright, select RT KNOBS/KARMA and ease knob 1 (filter cutoff) just left of center. If the preload lacks OB Four Voice Brass, find “Power Ana Brass” by name for a substitute.'},
+  29:{name:'Choir pitch cue',one:'hymn',cue:true},30:{name:'Novachord-style harmonium',one:'nova'},
+  31:{name:'Pump reed organ',one:'reed'},32:{name:'Quiet drawbar organ',one:'hymn'}
+ };
+ const songs={
+  'the-circle':[0,'Diego plays violin; Mark plays steel-string guitar.'],
+  autumn:[29,'Buck gives the pitches. Release before the choir breathes; no accompaniment.'],
+  'old-devil-time':[0,'Diego sings and plays fingerstyle guitar.'],
+  'hymn-to-breaking-strain':[0,'Diego stays on violin. Mark plays steel-string guitar.'],
+  'losing-it':[28,'Set up the full keyboard before the opening D♯ minor figure in 5/8. No split.'],
+  'bold-orion':[0,'Diego starts on guitar and switches to fiddle for the chorus.'],
+  'who-by-fire':[0,'Diego starts on fingerpicked guitar and switches to violin before the first refrain. The clarinet is a rehearsal alternative, not the concert part.'],
+  'no-one-survives':[4,'Mark plays keys; Diego is on violin. Play one opening piano chord, release, and come back at m9. Use the upper vibes for the answers.'],
+  'auld-lang-syne':[21,'Diego: four bars of solo piano in concert C, then voice and piano for verse 1. Use the full keyboard for the James Taylor intro; no accordion split.'],
+  'songs-stay-sung':[26,'Give the soloist one starting note on soft strings, then release. No keyboard under the singing; Diego fingerpicks.'],
+  'the-seed':[29,'Buck gives the pitches. Release before the choir breathes; no accompaniment.'],
+  'ballad-of-smallpox-gone':[7,'Diego: switch from guitar to clavinet for the interlude answers. Leave space under the words.'],
+  'here-comes-the-sun':[8,'Diego: guitar for the opening riff, high synth answers in the bridge, keys out in verse 3, then a low organ dyad in the last chorus.'],
+  'a-toast-for-unknown-heroes':[27,'Diego: solo guitar intro, then high bell answers in the choruses. Let each answer ring; leave the verses to the storyteller and guitar.'],
+  'brighter-than-today':[10,'Diego opens on grand piano alone; bring in the upper organ in chorus 3.'],
+  'timber-hearth':[0,'Walkout for two guitars; no keyboard patch to load.'],
+  'song-of-the-artesian-water':[11,'Archive arrangement: tack piano for the pump rhythm; upper harmonica for the whistle answers.']
+ };
+ const voiceList='https://www.korg.com/download/global/kronos2/KRONOS_VNL_EFGSJ3.pdf';
+ const params='https://cdn.korg.com/us/support/download/files/74a6c3cb0399c4d733d5730cd4c4e7f8.pdf';
+ const format=([bank,no,name])=>bank+' '+no+' · '+name;
+ function dial([bank,no,name]){
+  const b=bank.startsWith('I-')||bank.startsWith('U-')?'press BANK '+bank:'press BANK I-G until the display reads '+bank;
+  return b+', type '+no+' on the numeric keypad, then press ENTER. Confirm “'+name+'”.';
+ }
+ function steps(r){
+  const main=voices[r.one||r.low];
+  if(!main)return [];
+  const a=['Press PROG. On Play → Main, touch the program number/name field; '+dial(main)];
+  if(r.cue)a.push(
+   'Open EXi 1 → Basic. Set Wheel Type and Gate Type to Clean, Noise Level to 0 and both Key-On and Key-Off Click Level to 0. Clean wheels have no leakage.',
+   'EXi 1 → Split & Drawbars: on Keyboard Split turn Split Enable off; on Drawbars set the nine Upper values from left to right to 0 0 8 6 4 2 1 0 0.',
+   'On Percussion turn Percussion off. On Amp & V/C set Upper Drawbars V/C off and Amp Type to Pre Amp to bypass the rotary speaker.',
+   'Common → MFX/TFX: set Return 1 and Return 2 to 0. Bypass any delay or reverb in IFX/TFX. Hold the cue for about one second, then release: listen for a steady center and a clean cutoff.',
+   'Page menu → Write Program. Name it “Choir cue”, choose an owner-approved empty EXi program slot, check the destination, then OK. Reuse that one program for both choir songs.'
+  );
+  if(r.low){
+   const pt=r.at===76?['E5','D♯5']:['C5','B4'];
+   a.push('On Program Play, tap Quick Split. Select Main / Upper: the current sound stays on the left.',
+    'Touch the program field under UPPER PROG; '+dial(voices[r.high]),
+    'Touch Split Point; hold ENTER and play '+pt[0]+' (MIDI '+r.at+'). Leave both Octave settings at +0. Play '+pt[1]+' then '+pt[0]+': only the second key should switch sounds.',
+    'Tap Write Combination. Name it for the song, choose an owner-approved empty USER combination, verify the destination, then OK.');
+   if(r.mono)a.push('In the saved COMBI open P2 Timbre Parameters → OSC. Set Force OSC Mode on the upper Simple Sine timbre (T02) to Mono; leave the organ on PRG. Page menu → Write Combination back to your new slot.');
+  }
+  if(r.extra)a.push(r.extra);
+  return a;
+ }
+ function element(tag,txt,cls){
+  const e=document.createElement(tag);if(txt)e.textContent=txt;if(cls)e.className=cls;return e;
+ }
+ function fold(summary){const d=element('details');d.append(element('summary',summary));return d;}
+ function source(label,href){const a=element('a',label);a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a;}
+ function recipe(node,r,withTitle=true){
+  node.replaceChildren();if(withTitle)node.append(element('h3',r.name));
+  if(r.low||r.one){
+   const dl=element('dl',null,'kronos-banks'),row=(label,key)=>dl.append(element('dt',label),element('dd',format(voices[key])));
+   if(r.low){row(r.at===76?'Through D♯5':'Through B4',r.low);row(r.at===76?'From E5':'From C5',r.high);}
+   else row(r.cue?'Start from':'Program',r.one);
+   node.append(dl);
+   const list=element('ol');for(const s of steps(r))list.append(element('li',s));node.append(list);
+   if(r.check)node.append(element('p',r.check,'kronos-check'));
+  }
+ }
+ function available(song){return !!songs[song?.id]?.[0];}
+ function show(panel,song,catalog){
+  if(!available(song)||panel.dataset.song===song.id)return;
+  panel.dataset.song=song.id;panel.replaceChildren();panel.scrollTop=0;
+  const entry=songs[song.id],body=element('div',null,'kronos-guide');panel.append(body);
+  body.append(element('div','KRONOS 88 · Concert','kronos-kicker'));
+  const [main,use]=entry;
+  body.append(element('h2',recipes[main].name),element('p',use,'kronos-role'));
+  if(song.pitchCue?.notes?.length)body.append(element('p','Starting pitches: '+song.pitchCue.notes.join(' · '),'kronos-pitches'));
+  if(recipes[main].cue)body.append(element('p','Short on soundcheck time? Step 1 gives a usable stock cue. Do the remaining steps once for the drier Melete-like sound.'));
+  const primary=element('div');recipe(primary,recipes[main],false);body.append(primary);
+  const alt=fold('Rehearsal alternatives');alt.hidden=true;body.append(alt);
+  Promise.resolve(catalog).then(book=>{
+   if(!body.isConnected)return;
+   const ids=(book?.songs[song.id]||[]).filter(id=>id!==main&&id!==0&&recipes[id]);if(!ids.length)return;
+   alt.hidden=false;
+   const choice=element('select'),out=element('div');choice.setAttribute('aria-label','Rehearsal patch instructions');
+   ids.forEach(id=>choice.add(new Option(book.patches[id].label,id)));
+   choice.onchange=()=>recipe(out,recipes[choice.value]);alt.querySelector('summary').after(choice,out);choice.onchange();
+  });
+  const recall=fold('Save for the show / recall on stage');
+  recall.append(element('p','From the desired Program or saved Combination, go to Play → top-right page menu → Add to Set List. Choose your own Set List and Insert Slot, then OK. In SET LIST, use the page menu → Write Set List. On stage, press SET LIST, choose that list, then tap the song slot. A slot points to a sound; it does not save edits to the sound itself.'),
+   element('p','On a borrowed board, confirm free destinations with its owner before writing. If none are available, audition the setup without saving. Do not reload the factory preload.'));
+  const help=fold('Bank numbers and manuals');
+  help.append(element('p','These are hardware matches for the concert sounds, not copies of the browser instruments. Locations use the 2014 KRONOS factory preload. If a name does not match, tap the magnifying glass on Program Play, enter part of the name, then Find. Step through matches with Next and press OK. User banks can be rearranged.'),
+   source('Korg factory voice list',voiceList),' · ',source('Quick Split',params+'#page=24'),' · ',source('CX-3 controls',params+'#page=249'),' · ',source('Add to Set List',params+'#page=168'));
+  body.append(recall,help);
+ }
+ return {available,show};
+})();

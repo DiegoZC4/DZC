@@ -73,6 +73,20 @@
     if (selected < 0) return;
     if (audio.paused) start(); else audio.pause();
   }
+  function playbackState(state){
+    if(!media)return;
+    try{
+      media.playbackState=state;
+      if(Number.isFinite(audio.duration)&&audio.duration>0)
+        media.setPositionState?.({duration:audio.duration,playbackRate:audio.playbackRate,position:Math.min(audio.duration,audio.currentTime)});
+    }catch{}
+  }
+  audio.addEventListener('playing',()=>{
+    try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch{}
+    playbackState('playing');
+  });
+  audio.addEventListener('pause',()=>playbackState('paused'));
+  audio.addEventListener('seeked',()=>playbackState(audio.paused?'paused':'playing'));
   audio.addEventListener('ended', () => {
     if (enabled().some(i => i > selected) || repeating()) skip(1, true);
   });
@@ -126,7 +140,8 @@
     e.preventDefault();
   });
   if (media) for (const [action, handler] of Object.entries({
-    previoustrack:() => skip(-1), nexttrack:() => skip(1), play:start, pause:() => audio.pause()
+    previoustrack:() => skip(-1), nexttrack:() => skip(1), play:start, pause:() => audio.pause(),
+    stop:()=>audio.pause(),seekto:e=>{if(Number.isFinite(e.seekTime)&&Number.isFinite(audio.duration))audio.currentTime=Math.min(audio.duration,Math.max(0,e.seekTime));}
   })) {
     try { media.setActionHandler(action, handler); } catch { /* Unsupported system transport action. */ }
   }

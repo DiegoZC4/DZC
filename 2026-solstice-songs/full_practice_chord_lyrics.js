@@ -109,8 +109,9 @@ function packSystems(parts,count,budget,loadLimit){
  return prev.get(parts.length)?.groups;
 }
 const sectionsFor=new WeakMap();
-function fit(body){
- const flow=body.querySelector('.prose-flow');if(!flow||!flow.clientWidth)return;
+function fit(body){fitFlow(body.querySelector('.prose-flow'));}
+function fitFlow(flow){
+ if(!flow||!flow.clientWidth)return;
  const css=getComputedStyle(flow),em=parseFloat(css.fontSize),floor=10*em,gap=parseFloat(css.columnGap);
  if(!sectionsFor.has(flow))sectionsFor.set(flow,[...flow.children].map(section=>({section,systems:[...section.children]})));
  const sections=sectionsFor.get(flow),parts=sections.flatMap(({section,systems})=>systems.map(el=>{
@@ -157,6 +158,44 @@ function fit(body){
   for(const {section,systems} of sections)section.replaceChildren(...systems);
   flow.replaceChildren(...sections.map(s=>s.section));delete flow.dataset.packed;flow.style.removeProperty('grid-template-columns');
  }
+}
+// Reuse the measured column fitter for each screen. A bar wider than an equal
+// column can keep its width without reducing the column count on every page.
+function spreads(flow,paper,height){
+ const sections=sectionsFor.get(flow);
+ if(!sections?.length)return null;
+ const parts=sections.flatMap(({section,systems})=>systems.map(el=>({section,el})));
+ const reset=()=>{
+  for(const {section,systems} of sections)section.replaceChildren(...systems);
+  flow.replaceChildren(...sections.map(s=>s.section));delete flow.dataset.packed;
+  flow.style.removeProperty('grid-template-columns');delete paper.dataset.spreads;
+ };
+ paper.dataset.spreads='';flow.replaceChildren();let start=0,count=0;
+ while(start<parts.length){
+  let spread,used;
+  const tryEnd=end=>{
+   if(end!==used){
+    const page=flow.ownerDocument.createElement('div');page.className='reader-prose-spread';
+    let last,group;
+    for(let i=start;i<end;i++){
+     const p=parts[i];
+     if(last!==p.section){last=p.section;group=last.cloneNode(false);page.append(group);}
+     group.append(p.el);
+    }
+    if(spread)spread.replaceWith(page);else flow.append(page);
+    spread=page;used=end;fitFlow(page);
+   }
+   return spread.offsetHeight<=height&&spread.scrollWidth<=spread.clientWidth+1;
+  };
+  let lo=start,hi=parts.length;
+  while(lo<hi){
+   const end=Math.ceil((lo+hi)/2);
+   if(tryEnd(end))lo=end;else hi=end-1;
+  }
+  if(lo===start){reset();return null;} // An oversized system needs native fragmentation.
+  tryEnd(lo);count++;start=lo;
+ }
+ return {count,reset};
 }
 function render(body,sheet,entry,seek,keepLyric){
  const doc=body.ownerDocument,C=root.MeleteFullPracticeChart,frag=doc.createDocumentFragment(),rows=[];
@@ -212,5 +251,5 @@ function render(body,sheet,entry,seek,keepLyric){
  body.replaceChildren(frag);body.scrollTop=body.scrollLeft=0;
  return rows.sort((a,b)=>a.at-b.at);
 }
-const api={model,render,fit};root.MeleteChordLyrics=api;if(typeof module!=='undefined')module.exports=api;
+const api={model,render,fit,spreads};root.MeleteChordLyrics=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

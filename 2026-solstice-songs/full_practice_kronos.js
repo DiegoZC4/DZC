@@ -42,7 +42,7 @@ window.MeleteFullPracticeKronos=(()=>{
  const songs={
   'the-circle':[0,'Diego plays violin; Mark plays steel-string guitar.'],
   autumn:[29,'Buck gives the pitches. Release before the choir breathes; no accompaniment.'],
-  'old-devil-time':[0,'Diego sings and plays fingerstyle guitar.'],
+  'old-devil-time':[0,'Zach sings. Diego fingerpicks verses 1 through 3 and strums verse 4.'],
   'hymn-to-breaking-strain':[0,'Diego stays on violin. Mark plays steel-string guitar.'],
   'losing-it':[28,'Set up the full keyboard before the opening D♯ minor figure in 5/8. No split.'],
   'bold-orion':[0,'Diego starts on guitar and switches to fiddle for the chorus.'],

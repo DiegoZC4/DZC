@@ -27,6 +27,10 @@ function displaySheet(source,compact){
  if(!edition)return source;
  const view={...source,...edition};
  if(edition.firstBar!=null)view.bars=source.bars.filter(b=>b.number>=edition.firstBar);
+ if(edition.sourceRanges){
+  view.bars=source.bars.filter(b=>edition.sourceRanges.some(([a,z])=>a<=b.number&&b.number<=z))
+   .map((b,i)=>({...b,referenceMeasure:b.number,number:i+1}));
+ }
  return view;
 }
 const barSeek=b=>b.liveOnly?null:b.seekAt??b.start+(b.pickupAt??0)/b.beats*(b.end-b.start);

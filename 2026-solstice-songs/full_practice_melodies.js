@@ -42,17 +42,22 @@ function rowsFor(p,book,entry,keepLyric=()=>true){
 }
 // Assemble the solo part on the recording's bar grid before making ANY screen-width decisions.
 // A lyric break is only an underlay reference. It does not create a pickup, barline or system.
-function soloSections(book,entry,pulse,keepLyric=()=>true){
+function soloSections(book,entry,pulse,keepLyric=()=>true,keepBar=()=>true){
  let total=0;
  const beats=new Map(pulse.times.map((v,i)=>[v,i]));
- const bars=pulse.meterReview.bars.map(({meter},i)=>{
+ const bars=[],bySource=new Map(),joins=[];
+ pulse.meterReview.bars.forEach(({meter},i)=>{
+  if(!keepBar(pulse.downbeats[i]))return;
   const [n,d]=meter.split('/').map(Number),t=total,beat=4*Q/d;total+=n*beat;
-  return {t,z:total,n,d,beat,bi:beats.get(pulse.downbeats[i])};
+  if(bars.length&&bars.at(-1).source+1!==i)joins.push(bars.length);
+  bySource.set(i,bars.length);bars.push({t,z:total,n,d,beat,bi:beats.get(pulse.downbeats[i]),source:i});
  });
  const notes=[],glyphs=[],slurs=[],eighthTriplets=[],chunks=new Map(),clock=new Map(),sections=new Map();
  let previousEnd=-1,lastLabel,lastKey;
  for(const sec of book.sections)for(const p of sec.phrases){
-  const i=p.firstBar-1,bar=bars[i],offset=bar.t+p.bars[0][3],end=offset+p.len;
+  const i=bySource.get(p.firstBar-1);
+  if(i==null)throw Error('Instrumental cut overlaps a sung phrase.');
+  const bar=bars[i],offset=bar.t+p.bars[0][3],end=offset+p.len;
   if(offset<previousEnd)throw Error('Overlapping solo melody');
   if(sec.label!==lastLabel||p.key!==lastKey){
    // The studio bridge and its refrain share a pickup measure. Print that bar only once.
@@ -72,16 +77,18 @@ function soloSections(book,entry,pulse,keepLyric=()=>true){
  }
  // Section boundaries partition the recording, including bars in which the singer only counts.
  if(!sections.has(0))sections.set(0,{label:'Intro',key:book.key});
+ // Break the notation clock at the splice instead of interpolating through omitted measures.
+ for(const j of joins)if(!sections.has(j))sections.set(j,sections.get(Math.max(...[...sections.keys()].filter(k=>k<j))));
  const starts=[...sections.keys()].sort((a,b)=>a-b),out=[];
  for(const [i,first] of starts.entries()){
   const last=(starts[i+1]??bars.length)-1,{label,key}=sections.get(first);
   const firstBar=first+1,a=bars[first].t,z=bars[last].z,local=bars.slice(first,last+1),c=new Map();
-  for(const [j,b] of local.entries()){
-   const down=pulse.downbeats[first+j],end=pulse.downbeats[first+j+1]??pulse.duration;
+  for(const b of local){
+   const down=pulse.downbeats[b.source],end=pulse.downbeats[b.source+1]??pulse.duration;
    c.set(b.t-a,down);
    for(let k=1;k<b.n;k++){const sec=pulse.times[b.bi+k];if(sec>down&&sec<end)c.set(b.t-a+k*b.beat,sec);}
   }
-  c.set(z-a,pulse.downbeats[last+1]??pulse.duration);
+  c.set(z-a,pulse.downbeats[bars[last].source+1]??pulse.duration);
   for(const [t,sec] of clock)if(a<=t&&t<=z)c.set(t-a,sec);
   const grid=[...c].sort((u,v)=>u[0]-v[0]);
   if(grid.some((v,i)=>i&&grid[i-1][1]>=v[1]))throw Error('Unordered solo recording clock');
@@ -317,7 +324,7 @@ function cursorSystem(surface,a,z){
  const line=svg('line',{class:'melody-playhead',visibility:'hidden',x1:0,x2:0,y1:top,y2:bottom,'aria-hidden':'true','vector-effect':'non-scaling-stroke'});
  root.append(line);return {a,z,points,line};
 }
-function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,shift,jump,preview,onMode}){
+function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,keepBar,shift,jump,preview,onMode}){
  let book,entry,pulse,key,gen=0,epoch=0,lastWidth=-1,lastShift,active,raf,clockRows=[],latest,song;
  const books=new Map(),occurrences=new WeakMap();
  let press,hover,cursor,blockClick;
@@ -399,7 +406,7 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,shift
   const frag=document.createDocumentFragment(),timed=[],cells=[];active=cursor=null;
   const all=b.sections.flatMap(s=>s.phrases.flatMap(p=>p.n)),register=b.ref==='choir'?undefined:all.reduce((s,v)=>s+v[2]*v[1],0)/all.reduce((s,v)=>s+v[1],0)+trans<59;
   const solo=b.layout==='solo';body.classList.toggle('solo-edition',solo);
-  for(const sec of solo?soloSections(b,entry,pulse,keepLyric):b.sections){
+  for(const sec of solo?soloSections(b,entry,pulse,keepLyric,keepBar):b.sections){
    const block=node('section',null,'melody-section'),heading=node('h3',sec.label);
    const numbered=sec.passes?.map(x=>x.match(/\d+$/)?.[0]).filter(Boolean);
    if(numbered?.length>1)heading.append(node('small',numbered.join(', ')));

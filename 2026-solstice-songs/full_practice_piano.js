@@ -207,7 +207,9 @@ function bind(body,ink,key,status){
  function clear(){generation++;api?.destroy();api=null;last='';delta=null;part=null;ink.replaceChildren();status.textContent='';body.removeAttribute('aria-busy');delete body.dataset.renderedKey;delete body.dataset.renderedTab;}
  async function draw(){
   if(delta===null||body.hidden||!body.clientWidth)return;
-  const width=body.clientWidth,p=part,instrument=p.kind==='staff-score',columns=instrument?(width<500?2:width<850?4:6):p.minor?(width<620?2:5):p.guitar?(width<500?2:width<820?3:4):(width<560?1:width<1220?2:4);
+  const width=body.clientWidth,p=part,instrument=p.kind==='staff-score';
+  const normalColumns=instrument?(width<500?2:width<850?4:6):p.minor?(width<620?2:5):p.guitar?(width<500?2:width<820?3:4):(width<560?1:width<1220?2:4);
+  const columns=p.minBarWidth?Math.min(normalColumns,Math.max(1,Math.floor(width/p.minBarWidth))):normalColumns;
   const color=getComputedStyle(body).color,position=p.guitar?tab:null,stamp=[p.file,delta,color,columns,position?.shift,position?.capo].join(':');
   if(last===stamp)return;
   const run=++generation;last=stamp;const d=delta;

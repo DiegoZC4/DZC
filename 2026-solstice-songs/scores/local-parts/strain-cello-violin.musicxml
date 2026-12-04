@@ -27,7 +27,7 @@
       </attributes>
       <direction placement="above">
         <direction-type>
-          <rehearsal>2:07 Buildup</rehearsal>
+          <rehearsal>V4 · buildup · uncut only</rehearsal>
         </direction-type>
       </direction>
       <direction placement="above">
@@ -47,6 +47,10 @@
         <duration>24</duration>
         <voice>1</voice>
         <type>half</type>
+        <lyric number="1" placement="below">
+          <syllabic>single</syllabic>
+          <text>(We) hold all Earth to</text>
+        </lyric>
       </note>
       <note>
         <pitch>
@@ -56,6 +60,10 @@
         <duration>24</duration>
         <voice>1</voice>
         <type>half</type>
+        <lyric number="1" placement="below">
+          <syllabic>single</syllabic>
+          <text>plunder</text>
+        </lyric>
       </note>
     </measure>
     <measure number="2">
@@ -68,6 +76,10 @@
         <duration>24</duration>
         <voice>1</voice>
         <type>half</type>
+        <lyric number="1" placement="below">
+          <syllabic>single</syllabic>
+          <text>(All) time and space as</text>
+        </lyric>
       </note>
       <note>
         <pitch>
@@ -77,6 +89,10 @@
         <duration>24</duration>
         <voice>1</voice>
         <type>half</type>
+        <lyric number="1" placement="below">
+          <syllabic>single</syllabic>
+          <text>well</text>
+        </lyric>
       </note>
     </measure>
     <measure number="3">
@@ -88,6 +104,10 @@
         <duration>24</duration>
         <voice>1</voice>
         <type>half</type>
+        <lyric number="1" placement="below">
+          <syllabic>single</syllabic>
+          <text>(Too) wonder-stale</text>
+        </lyric>
       </note>
       <note>
         <pitch>
@@ -97,6 +117,10 @@
         <duration>24</duration>
         <voice>1</voice>
         <type>half</type>
+        <lyric number="1" placement="below">
+          <syllabic>single</syllabic>
+          <text>to wonder</text>
+        </lyric>
       </note>
     </measure>
     <measure number="4">
@@ -113,6 +137,10 @@
         <duration>24</duration>
         <voice>1</voice>
         <type>half</type>
+        <lyric number="1" placement="below">
+          <syllabic>single</syllabic>
+          <text>(At) each new miracle</text>
+        </lyric>
       </note>
       <note>
         <pitch>
@@ -131,6 +159,10 @@
         <duration>12</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <lyric number="1" placement="below">
+          <syllabic>single</syllabic>
+          <text>Till…</text>
+        </lyric>
       </note>
       <barline location="right">
         <bar-style>light-light</bar-style>
@@ -140,7 +172,7 @@
       <print new-system="yes" />
       <direction placement="above">
         <direction-type>
-          <rehearsal>2:50 Upper figure</rehearsal>
+          <rehearsal>V5 · upper figure</rehearsal>
         </direction-type>
       </direction>
       <note>
@@ -160,6 +192,10 @@
         <notations>
           <tuplet type="start" number="1" />
         </notations>
+        <lyric number="1" placement="below">
+          <syllabic>single</syllabic>
+          <text>(We) only</text>
+        </lyric>
       </note>
       <note>
         <pitch>
@@ -194,6 +230,118 @@
         <notations>
           <tuplet type="stop" number="1" />
         </notations>
+      </note>
+      <note>
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <time-modification>
+          <actual-notes>3</actual-notes>
+          <normal-notes>2</normal-notes>
+        </time-modification>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+        <notations>
+          <tuplet type="start" number="1" />
+        </notations>
+        <lyric number="1" placement="below">
+          <syllabic>single</syllabic>
+          <text>in</text>
+        </lyric>
+      </note>
+      <note>
+        <pitch>
+          <step>C</step>
+          <alter>1</alter>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <time-modification>
+          <actual-notes>3</actual-notes>
+          <normal-notes>2</normal-notes>
+        </time-modification>
+        <beam number="1">continue</beam>
+        <beam number="2">continue</beam>
+      </note>
+      <note>
+        <pitch>
+          <step>B</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <time-modification>
+          <actual-notes>3</actual-notes>
+          <normal-notes>2</normal-notes>
+        </time-modification>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
+        <notations>
+          <tuplet type="stop" number="1" />
+        </notations>
+      </note>
+      <note>
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <time-modification>
+          <actual-notes>3</actual-notes>
+          <normal-notes>2</normal-notes>
+        </time-modification>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+        <notations>
+          <tuplet type="start" number="1" />
+        </notations>
+      </note>
+      <note>
+        <pitch>
+          <step>C</step>
+          <alter>1</alter>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <time-modification>
+          <actual-notes>3</actual-notes>
+          <normal-notes>2</normal-notes>
+        </time-modification>
+        <beam number="1">continue</beam>
+        <beam number="2">continue</beam>
+      </note>
+      <note>
+        <pitch>
+          <step>B</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <time-modification>
+          <actual-notes>3</actual-notes>
+          <normal-notes>2</normal-notes>
+        </time-modification>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
+        <notations>
+          <tuplet type="stop" number="1" />
+        </notations>
+        <lyric number="1" placement="below">
+          <syllabic>single</syllabic>
+          <text>Creation</text>
+        </lyric>
       </note>
       <note>
         <pitch>
@@ -402,6 +550,10 @@
         <notations>
           <tuplet type="stop" number="1" />
         </notations>
+        <lyric number="1" placement="below">
+          <syllabic>single</syllabic>
+          <text>How</text>
+        </lyric>
       </note>
       <note>
         <pitch>
@@ -436,110 +588,10 @@
         </time-modification>
         <beam number="1">continue</beam>
         <beam number="2">continue</beam>
-      </note>
-      <note>
-        <pitch>
-          <step>B</step>
-          <octave>4</octave>
-        </pitch>
-        <duration>2</duration>
-        <voice>1</voice>
-        <type>16th</type>
-        <time-modification>
-          <actual-notes>3</actual-notes>
-          <normal-notes>2</normal-notes>
-        </time-modification>
-        <beam number="1">end</beam>
-        <beam number="2">end</beam>
-        <notations>
-          <tuplet type="stop" number="1" />
-        </notations>
-      </note>
-      <note>
-        <pitch>
-          <step>D</step>
-          <octave>5</octave>
-        </pitch>
-        <duration>2</duration>
-        <voice>1</voice>
-        <type>16th</type>
-        <time-modification>
-          <actual-notes>3</actual-notes>
-          <normal-notes>2</normal-notes>
-        </time-modification>
-        <beam number="1">begin</beam>
-        <beam number="2">begin</beam>
-        <notations>
-          <tuplet type="start" number="1" />
-        </notations>
-      </note>
-      <note>
-        <pitch>
-          <step>C</step>
-          <alter>1</alter>
-          <octave>5</octave>
-        </pitch>
-        <duration>2</duration>
-        <voice>1</voice>
-        <type>16th</type>
-        <time-modification>
-          <actual-notes>3</actual-notes>
-          <normal-notes>2</normal-notes>
-        </time-modification>
-        <beam number="1">continue</beam>
-        <beam number="2">continue</beam>
-      </note>
-      <note>
-        <pitch>
-          <step>B</step>
-          <octave>4</octave>
-        </pitch>
-        <duration>2</duration>
-        <voice>1</voice>
-        <type>16th</type>
-        <time-modification>
-          <actual-notes>3</actual-notes>
-          <normal-notes>2</normal-notes>
-        </time-modification>
-        <beam number="1">end</beam>
-        <beam number="2">end</beam>
-        <notations>
-          <tuplet type="stop" number="1" />
-        </notations>
-      </note>
-      <note>
-        <pitch>
-          <step>D</step>
-          <octave>5</octave>
-        </pitch>
-        <duration>2</duration>
-        <voice>1</voice>
-        <type>16th</type>
-        <time-modification>
-          <actual-notes>3</actual-notes>
-          <normal-notes>2</normal-notes>
-        </time-modification>
-        <beam number="1">begin</beam>
-        <beam number="2">begin</beam>
-        <notations>
-          <tuplet type="start" number="1" />
-        </notations>
-      </note>
-      <note>
-        <pitch>
-          <step>C</step>
-          <alter>1</alter>
-          <octave>5</octave>
-        </pitch>
-        <duration>2</duration>
-        <voice>1</voice>
-        <type>16th</type>
-        <time-modification>
-          <actual-notes>3</actual-notes>
-          <normal-notes>2</normal-notes>
-        </time-modification>
-        <beam number="1">continue</beam>
-        <beam number="2">continue</beam>
+        <lyric number="1" placement="below">
+          <syllabic>single</syllabic>
+          <text>much</text>
+        </lyric>
       </note>
       <note>
         <pitch>

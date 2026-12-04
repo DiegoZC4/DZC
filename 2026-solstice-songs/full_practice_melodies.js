@@ -400,19 +400,35 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,keepB
   if(!book||body.hidden||!body.clientWidth)return;
   release();const run=++epoch,b=book;delete body.dataset.ready;controls();const pitch=!!prefs.melodyPitchbar;
   const px=body.clientWidth,trans=shift(),k=shiftedKey(b.key,trans);lastWidth=px;lastShift=trans;
+  const missing=b.sections.every(s=>s.phrases.every(p=>p.unscored));
   let eng;
-  try{if(!pitch)eng=await engraver();}catch(e){if(run===epoch){body.textContent=e.message;body.removeAttribute('aria-busy');}return;}
+  try{if(!pitch&&!missing)eng=await engraver();}catch(e){if(run===epoch){body.textContent=e.message;body.removeAttribute('aria-busy');}return;}
   if(run!==epoch||book!==b||body.hidden)return;
   const frag=document.createDocumentFragment(),timed=[],cells=[];active=cursor=null;
-  const all=b.sections.flatMap(s=>s.phrases.flatMap(p=>p.n)),register=b.ref==='choir'?undefined:all.reduce((s,v)=>s+v[2]*v[1],0)/all.reduce((s,v)=>s+v[1],0)+trans<59;
+  const all=b.sections.flatMap(s=>s.phrases.flatMap(p=>p.n)),register=b.ref==='choir'||!all.length?undefined:all.reduce((s,v)=>s+v[2]*v[1],0)/all.reduce((s,v)=>s+v[1],0)+trans<59;
   const solo=b.layout==='solo';body.classList.toggle('solo-edition',solo);
-  for(const sec of solo?soloSections(b,entry,pulse,keepLyric,keepBar):b.sections){
+  if(missing){
+   frag.append(node('p','No verified vocal score yet.','melody-mark'));
+   if(b.openingDegrees?.length)frag.append(node('p','Confirmed opening: scale degrees '+b.openingDegrees.join(', ')+'.','melody-mark'));
+  }
+  for(const sec of missing?[]:solo?soloSections(b,entry,pulse,keepLyric,keepBar):b.sections){
    const block=node('section',null,'melody-section'),heading=node('h3',sec.label);
    const numbered=sec.passes?.map(x=>x.match(/\d+$/)?.[0]).filter(Boolean);
    if(numbered?.length>1)heading.append(node('small',numbered.join(', ')));
    const allDraft=sec.phrases.every(p=>p.src.includes('draft'));
    if(allDraft)heading.append(node('small','Vocal-stem draft'));
    const grid=node('div',null,'melody-phrases');block.append(heading,grid);
+   if(sec.phrases.every(p=>p.unscored)){
+    if(sec.phrases.some(p=>rowsFor(p,b,entry,keepLyric).length)){
+     grid.append(node('p','No verified notation for this section.','melody-mark'));frag.append(block);
+    }
+    continue;
+   }
+   const sourceUrl=sec.phrases.find(p=>p.sourceUrl)?.sourceUrl;
+   if(sourceUrl){
+    const link=node('a','Printed score');link.href=sourceUrl;link.target='_blank';link.rel='noopener noreferrer';
+    heading.append(link);
+   }
    for(const p of sec.phrases){
     const rows=p.under||rowsFor(p,b,entry,keepLyric),cell=node('div',null,'melody-phrase');
     if(!rows.length)continue;
@@ -421,6 +437,7 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,keepB
     if(p.check)cell.append(node('small',p.check,'melody-mark'));
     if(!allDraft&&p.src.includes('draft'))cell.append(node('small','Vocal-stem draft','melody-mark'));
     grid.append(cell);
+    if(p.unscored){cell.append(node('small',p.src,'melody-mark'),...rows.map(r=>node('p',r.text)));continue;}
     const systemsForCell=[],visits=p.rows.filter(r=>Number.isFinite(r.at)&&rows.some(x=>x.times.includes(r.at))).map(r=>({t:r.at,end:r.to,el:cell,systems:systemsForCell,
      clock:r.clock||[[0,r.at],[p.len,r.to]],verse:rows.findIndex(x=>x.times.includes(r.at))}));
     occurrences.set(cell,visits);timed.push(...visits);

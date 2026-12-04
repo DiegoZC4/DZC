@@ -5,7 +5,8 @@ const names={bass:'Bass',drums:'Drums',piano:'Piano',guitar:'Guitar','guitar-die
 const columns=['guitar-diego','violin','piano','guitar-mark','bass','drums'];
 function instrumentIcon(doc,part){
  const i=doc.createElement('span');i.className='entrance-icon';i.setAttribute('aria-hidden','true');i.dataset.part=part;
- i.style.setProperty('--entrance-art','url("vendor/entrance-icons/'+(part.startsWith('guitar-')?'guitar':part)+'.svg")');return i;
+ const path='vendor/entrance-icons/'+(part.startsWith('guitar-')?'guitar':part)+'.svg';
+ i.style.setProperty('--entrance-art','url("'+(globalThis.SolsticeBook?.url(path)??path)+'")');return i;
 }
 // Resolve each performed pass before folding. A playing direction is not necessarily
 // a new entrance; an explicit off can also hand a player to a different instrument.
@@ -183,7 +184,7 @@ function bind({body,position,fit}){
   return found;
  }
  function save(){
-  try{if(cues.size)localStorage.setItem(storeKey,JSON.stringify(file()));else localStorage.removeItem(storeKey);status.value='';}
+  try{localStorage.setItem(storeKey,JSON.stringify(file()));status.value='';}
   catch{status.value='Not saved on this device. Download your cues.';}
  }
  function paint(){

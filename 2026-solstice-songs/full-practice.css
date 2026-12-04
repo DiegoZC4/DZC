@@ -858,6 +858,14 @@ body[data-pitch-cue] :is(#readerViewTools,#lyricView):not([hidden]){display:flex
 .lead-meta:has(.lead-cue[data-direction]){flex-wrap:wrap;gap:1px 4px}
 .lead-cue[data-direction]{font-weight:650;white-space:normal;color:var(--sheet-ink)}
 .pocket-only,#phoneSongTitle{display:none}
+#offlineTools:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;padding:3px 0 5px}
+#offlineTools button{min-height:34px;padding:3px 6px;background:transparent;color:inherit}
+#offlineTools svg{width:15px;height:15px}
+#offlineState{flex-basis:100%;font-size:12px;color:var(--muted)}
+html[data-songbook] :is(.play-set-link,#excerpts,.reference-tools,#keyboardPatches,.transport,#loopDock,#countInControls,#vocalEdges,.settings-groups,#player>.full-presets,.rehearsal-mix,#bandDock,#readerTransport,#readerPlay,.reader-scrub,#metronome,#harmonySing,#clearHarmony,#songRehearsalCue,#pocketNav [data-panel=mix],#melodyChoirPlayer,#jumpLyrics,#speedLabel,#speed){display:none!important}
+html[data-songbook] .rehearsal-layout{grid-template-columns:minmax(0,1fr)}
+html[data-songbook] #lyricSheet{max-width:none}
+html[data-songbook] #offlineTools .play-set-link{display:inline-flex!important}
 @media screen and (min-width:801px){
  #practiceView{grid-template-columns:max-content minmax(0,1fr)}
  #programList .song-name{white-space:nowrap;overflow-wrap:normal}

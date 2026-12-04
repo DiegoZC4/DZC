@@ -196,10 +196,10 @@ function staffScore(A,source,delta,settings,part){
 let lib;const sources=new Map();
 function assets(file){
  lib??=root.alphaTab?Promise.resolve(root.alphaTab):new Promise((resolve,reject)=>{
-  const s=document.createElement('script');s.src='vendor/alphaTab.min.js';
+  const s=document.createElement('script');s.src=SolsticeBook.url('vendor/alphaTab.min.js');
   s.onload=()=>resolve(root.alphaTab);s.onerror=()=>{s.remove();reject(Error('alphaTab unavailable'));};document.head.append(s);
  }).catch(e=>{lib=null;throw e;});
- if(!sources.has(file))sources.set(file,fetch('scores/'+file+'.musicxml').then(r=>{if(!r.ok)throw Error('Instrument part unavailable');return r.text();}).catch(e=>{sources.delete(file);throw e;}));
+ if(!sources.has(file))sources.set(file,SolsticeBook.read('scores/'+file+'.musicxml').then(r=>{if(!r.ok)throw Error('Instrument part unavailable');return r.text();}).catch(e=>{sources.delete(file);throw e;}));
  return Promise.all([lib,sources.get(file)]);
 }
 function bind(body,ink,key,status){
@@ -214,7 +214,7 @@ function bind(body,ink,key,status){
   const tonic=instrument?spelled(pitch(p.tonic[0],p.tonic.endsWith('#')?1:p.tonic.endsWith('b')?-1:0,4,d,p.relativeMajor)):p.minor?spelled(pitch('D',1,3,d,6)):keys[mod(d,12)];
   body.querySelector('header strong').textContent=p.heading||p.title;body.setAttribute('aria-label',p.label);
   const xml=body.querySelector('.part-xml');xml.hidden=!p.guitar&&!instrument;
-  if(!xml.hidden){xml.href='scores/'+p.file+'.musicxml';xml.title=instrument?'Download '+p.staves.join(' and ').toLowerCase()+' score for MuseScore':'Download capo-3 guitar score for MuseScore';xml.setAttribute('aria-label',xml.title);}
+  if(!xml.hidden){xml.href=SolsticeBook.url('scores/'+p.file+'.musicxml');xml.download=p.file.split('/').pop()+'.musicxml';xml.title=instrument?'Download '+p.staves.join(' and ').toLowerCase()+' score for MuseScore':'Download capo-3 guitar score for MuseScore';xml.setAttribute('aria-label',xml.title);}
   else xml.removeAttribute('href');
   key.textContent=tonic.replace('#','♯').replace('b','♭')+(p.minor?' minor':' major');body.setAttribute('aria-busy','true');delete body.dataset.renderedKey;delete body.dataset.renderedTab;
   if(!api)status.textContent='Loading notation…';
@@ -222,7 +222,7 @@ function bind(body,ink,key,status){
   try{
    const [A,xml]=await assets(p.file);if(run!==generation)return;
    const cfg=new A.Settings();Object.assign(cfg.core,{useWorkers:false,enableLazyLoading:false});
-   cfg.core.smuflFontSources=new Map([[A.FontFileFormat.Woff2,'vendor/Bravura.woff2']]);
+   cfg.core.smuflFontSources=new Map([[A.FontFileFormat.Woff2,SolsticeBook.url('vendor/Bravura.woff2')]]);
    cfg.player.enablePlayer=false;cfg.player.scrollMode=A.ScrollMode.Off;
    Object.assign(cfg.display,{layoutMode:A.LayoutMode.Page,staveProfile:A.StaveProfile.Score,scale:columns===1?.88:1,barsPerRow:columns,
     justifyLastSystem:true,padding:[14,6,10,8],firstSystemPaddingTop:0,notationStaffPaddingTop:2,notationStaffPaddingBottom:2});

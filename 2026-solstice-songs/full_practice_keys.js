@@ -96,7 +96,7 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
  function choose(id,notes=null){
   cancelCues();++previewRequest;slug=id;cueNotes=notes;
   if(book){choices();return;}
-  bookTask??=fetch('full-practice-keys.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Keyboard patch list unavailable');return r.json();})
+  bookTask??=SolsticeBook.read('full-practice-keys.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Keyboard patch list unavailable');return r.json();})
    .then(b=>{book=b;choices();return b;}).catch(e=>{bookTask=null;info(e.message);});
  }
  async function browserSound(){
@@ -198,6 +198,7 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
  connect.onclick=()=>{void access().then(()=>{if(mode==='browser')remember('browser','on');}).catch(e=>info(e.message));};
  input.onchange=()=>{lastInput=input.value;remember('input',lastInput);attach(ownsKeys()?midi?.inputs.get(lastInput)||null:null);};
  async function regain(){
+  if(globalThis.SolsticeBook?.portable)return;
   if(!foreground())return;
   if(mode!=='off'){
    if(mode==='browser'){keyboardGain();if(ctx?.state==='suspended')void ctx.resume().catch(()=>{});}
@@ -233,6 +234,11 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
    for(const [n,v] of voices)if(--v.users===0){cueVoices.delete(n);v.send([0x80,n,0]);}
   },{once:true});
   try{
+   if(globalThis.SolsticeBook?.portable){
+    ctx??=new AudioContext();await ctx.resume();if(controller.signal.aborted)return;
+    const tones=notes.map(n=>MeleteFullPracticeRange.tone(ctx,ctx.destination,n));
+    controller.signal.addEventListener('abort',()=>tones.forEach(v=>v.stop()),{once:true});return;
+   }
    if(mode==='off')await activate('browser');
    else if(mode==='browser'&&(!synth||ctx.state!=='running'))await browserSound();
    if(!book)await bookTask;

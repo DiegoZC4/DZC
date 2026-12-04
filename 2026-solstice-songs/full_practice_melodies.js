@@ -247,7 +247,7 @@ function pitchSystem(p,rows,h,a,b,w,shift,sigs){
 let engraving;
 function engraver(){
  if(globalThis.ABCJS)return Promise.resolve(globalThis.ABCJS);
- return engraving??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/abcjs/abcjs-basic-min.js';s.onload=()=>ok(globalThis.ABCJS);s.onerror=()=>{engraving=null;s.remove();no(Error('Could not load the music engraver.'));};document.head.append(s);});
+ return engraving??=new Promise((ok,no)=>{const s=document.createElement('script');s.src=SolsticeBook.url('vendor/abcjs/abcjs-basic-min.js');s.onload=()=>ok(globalThis.ABCJS);s.onerror=()=>{engraving=null;s.remove();no(Error('Could not load the music engraver.'));};document.head.append(s);});
 }
 function head(el){return el.querySelector('[data-name^="noteheads."],.abcjs-notehead')||el;}
 // Each responsive line is a separate ABC tune. Suppress courtesy signatures before layout,
@@ -379,7 +379,7 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,shift
   if(book&&key===id){if(lastShift!==shift()||lastWidth!==body.clientWidth||!body.dataset.ready)await draw();return;}
   release();const token=++gen;++epoch;book=entry=active=cursor=null;clockRows=[];key=id;delete body.dataset.ready;body.textContent='Loading melody…';body.setAttribute('aria-busy','true');
   try{
-   if(!books.has(id))books.set(id,fetch('singer-melodies/'+id+'.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Melody edition unavailable.');return r.json();}).catch(e=>{books.delete(id);throw e;}));
+   if(!books.has(id))books.set(id,SolsticeBook.read('singer-melodies/'+id+'.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Melody edition unavailable.');return r.json();}).catch(e=>{books.delete(id);throw e;}));
    const [b,l]=await Promise.all([books.get(id),s.pitchCue?null:lyrics(s)]);
    if(gen!==token)return;
    if(b.version!==1||b.id!==s.id||b.ref!==ref||(!s.pitchCue&&(b.vocal!==s.tracks.find(t=>t.id==='vocals')?.playback?.sha256||l.timing.vocalSha256!==b.vocal)))throw Error('This edition does not match the recording.');

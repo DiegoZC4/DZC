@@ -48,7 +48,7 @@ window.MeleteFullPracticeKronos=(()=>{
   'bold-orion':[0,'Diego starts on guitar and switches to fiddle for the chorus.'],
   'who-by-fire':[0,'Diego starts on fingerpicked guitar and switches to violin before the first refrain. The clarinet is a rehearsal alternative, not the concert part.'],
   'no-one-survives':[4,'Mark plays keys; Diego is on violin. Play one opening piano chord, release, and come back at m9. Use the upper vibes for the answers.'],
-  'auld-lang-syne':[21,'Diego: four bars of solo piano in concert C, then voice and piano for verse 1. Use the full keyboard for the James Taylor intro; no accordion split.'],
+  'auld-lang-syne':[21,'Diego: four-bar James Taylor intro in C, then accompany Leila on grand piano through the final tag. Use the full keyboard; no split.'],
   'songs-stay-sung':[26,'Give the soloist one starting note on soft strings, then release. No keyboard under the singing; Diego fingerpicks.'],
   'the-seed':[29,'Buck gives the pitches. Release before the choir breathes; no accompaniment.'],
   'ballad-of-smallpox-gone':[7,'Diego: switch from guitar to clavinet for the interlude answers. Leave space under the words.'],

@@ -677,30 +677,41 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
     b.num.setAttribute('aria-label',b.num.title);bindSeek(b.num,barSeek(bar));
    });
    const vocal=choices.filter(c=>vocalPasses.includes(c.pass));
-   const signatures=vocal.map(({i})=>boxes[i].words.map(w=>JSON.stringify([
+   // An identical lead-in to the next verse may be silent on the final pass.
+   const sounding=vocal.filter(({i})=>boxes[i].words.length);
+   const pickupOnly=sounding.length>1&&sounding.length<vocal.length&&sounding.every(({i})=>{
+    const b=sheet.bars[i],text=b.bandText??b.text??[];
+    return text.length===1&&text[0][0]>0&&text[0][3]===0&&sheet.bars[i+1]?.sections?.includes(text[0][1]);
+   });
+   const singers=pickupOnly?sounding:vocal;
+   const signatures=singers.map(({i})=>boxes[i].words.map(w=>JSON.stringify([
     w.fraction,w.continuation||false,w.el.hasAttribute('data-join-left'),w.el.hasAttribute('data-join-right'),
     w.el.dataset.nextMeasure,
     ...Array.from(w.el.children,s=>[s.textContent,s.dataset.role||''])
    ])));
    // Share an entire response (possibly followed by verse-specific pickups),
    // not incidental opening words in otherwise different lines.
-   const shortest=vocal.length?Math.min(...signatures.map(s=>s.length)):0;
+   const shortest=singers.length?Math.min(...signatures.map(s=>s.length)):0;
    const shared=signatures.every(s=>s.slice(0,shortest).every((v,j)=>v===signatures[0][j]))?shortest:0;
-   for(const [k,choice] of vocal.entries()){
+   for(const [k,choice] of singers.entries()){
     const source=boxes[choice.i],start=k?shared:0;
     if(start===source.words.length)continue;
     // A separately wrapped, single-pass ending has no sibling verses to align with.
     const lane={...source,printed:b.measure,line:source.line.cloneNode(false),words:source.words.slice(start),
      rank:block.volta&&(block.coda||block.newLine)&&block.passes.length===1?0:verseRanks.get(choice.pass)};
-    const passes=!k&&shared?vocal:[choice];
+    const passes=!k&&shared?singers:[choice];
     lane.line.style.gridRow=String(1+lane.rank);
     lane.line.title=passes.map(c=>c.pass.display||c.pass.label).join(' / ');
     lane.line.dataset.passes=passes.map(c=>sheet.bars[c.i].number).join(' ');
     lane.words.forEach((w,j)=>{
-     const idx=start+j,owners=idx<shared?vocal:[choice];
+     const idx=start+j,owners=idx<shared?singers:[choice];
      const targets=owners.map(c=>({...c,t:boxes[c.i].words[idx].el.dataset.time})); // Capture before rebinding shared buttons.
      w.el.dataset.lyricPasses=owners.map(c=>sheet.bars[c.i].number).join(' ');
-     select(targets,c=>{w.el.dataset.performanceMeasure=sheet.bars[c.i].number;bindSeek(w.el,c.t==null?null:Number(c.t));});
+     const bound=pickupOnly&&idx<shared?vocal.map(c=>targets.find(t=>t.i===c.i)??{...c,silent:true}):targets;
+     select(bound,c=>{
+      if(c.silent)delete w.el.dataset.performanceMeasure;else w.el.dataset.performanceMeasure=sheet.bars[c.i].number;
+      bindSeek(w.el,c.t==null?null:Number(c.t));
+     });
      lane.line.append(w.el);
     });
     lane.joinLeft=lane.words[0].el.hasAttribute('data-join-left');lane.joinRight=lane.words.at(-1).el.hasAttribute('data-join-right');

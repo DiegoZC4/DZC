@@ -312,8 +312,7 @@ Who in solitude, who in this mirror
 
 Who by his lady's command, who by his own hand  
 Who in mortal chains, who in power  
-**And who shall I say is calling?**  
-Who, who, who?\*
+**And who shall I say is calling?**
 
 # No One Survives
 <!-- Solo throughout. -->

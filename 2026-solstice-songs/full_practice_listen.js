@@ -47,7 +47,7 @@ class Output{
  constructor({pause,end,point,snapshot,handed}){
   Object.assign(this,{pause,end,point,snapshot,handed});this.audio=new Audio();this.serial=0;
   this.audio.setAttribute('playsinline','');this.audio.preload='auto';
-  this.audio.onpause=()=>{if(this.active&&this.audio.paused&&!this.audio.ended&&!this.switching)this.pause();};
+  this.audio.onpause=()=>{if(this.active&&(this.file||this.routed)&&this.audio.paused&&!this.audio.ended&&!this.switching)this.pause();};
   this.audio.onended=()=>{if(this.active&&this.file&&!this.audio.loop)this.end();};
  }
  arm(ctx,master){
@@ -108,6 +108,11 @@ class Output{
    this.audio.currentTime=(pos-file.from)/file.rate;
    await this.audio.play();
    if(!this.active||seq!==this.serial)return;
+   // A fader or Solo can change while the media decoder is opening the file.
+   // The live deck still owns transport until this handoff commits.
+   if(this.snapshot()?.key!==file.key){
+    this.stop();this.arm(this.ctx,this.master);this.queue(true);return false;
+   }
    this.file=file;this.handed();this.direct();return true;
   }catch{
    if(this.active&&seq===this.serial)this.direct();return false;

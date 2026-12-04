@@ -46,7 +46,7 @@ window.MeleteFullPracticeKronos=(()=>{
   'hymn-to-breaking-strain':[0,'Diego stays on violin. Mark plays steel-string guitar.'],
   'losing-it':[28,'Set up the full keyboard before the opening D♯ minor figure in 5/8. No split.'],
   'bold-orion':[0,'Diego starts on guitar and switches to fiddle for the chorus.'],
-  'who-by-fire':[0,'Diego picks the intro, switches to violin at the first refrain, and plays the outro alone. No concert keyboard part.'],
+  'who-by-fire':[0,'Mark picks the intro. Diego stays on violin from Orion, returns at the first refrain, and plays the outro alone. No concert keyboard part.'],
   'no-one-survives':[4,'Mark plays keys; Diego is on violin. Play one opening piano chord, release, and come back at m9. Use the upper vibes for the answers.'],
   'auld-lang-syne':[21,'Diego: four-bar James Taylor intro in C, then accompany Leila on grand piano through the final tag. Use the full keyboard; no split.'],
   'songs-stay-sung':[26,'Give the soloist one starting note on soft strings, then release. No keyboard under the singing; Diego fingerpicks.'],

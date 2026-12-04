@@ -734,6 +734,8 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
    frag.append(insert);
   }
  }
+ const exit=root.MeleteFullPracticeEntrances?.postlude(doc,sheet.band?.postlude);
+ if(exit)frag.append(exit);
  for(const section of form.stops||form.sections){
   if(!section.label)continue;
   const i=section.indices[0],bar=sheet.bars[i],heading=headings.get(i),at=barSeek(bar);

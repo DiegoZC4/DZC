@@ -247,6 +247,8 @@ function render(body,sheet,entry,seek,keepLyric){
   measure.append(b);
   if(!row.source.slice(row.hi).trim())breakAfter=true;
  }
+ const exit=root.MeleteFullPracticeEntrances?.postlude(doc,sheet.band?.postlude);
+ if(exit){const stanza=make('section','prose-stanza');stanza.append(exit);flow.append(stanza);}
  body.dataset.key=sheet.key;body.dataset.quality=sheet.status;body.removeAttribute('data-roadmap');body.removeAttribute('data-measure-chart');
  body.replaceChildren(frag);body.scrollTop=body.scrollLeft=0;
  return rows.sort((a,b)=>a.at-b.at);

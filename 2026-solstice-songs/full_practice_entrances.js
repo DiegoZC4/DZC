@@ -140,6 +140,12 @@ function prelude(doc,phases){
  }
  return list;
 }
+function postlude(doc,cue){
+ if(!cue)return null;
+ const group=doc.createElement('aside'),heading=doc.createElement('h3'),text=doc.createElement('div');
+ group.className='lead-postlude';heading.className='lead-section';heading.textContent=cue.label;
+ text.textContent=cue.text;group.append(heading,text);return group;
+}
 function bind({body,position,fit}){
  const doc=body.ownerDocument,$=id=>doc.getElementById(id),dialog=$('entranceEditor'),button=$('leadAnnotate');
  const measure=$('entranceMeasure'),beat=$('entranceBeat'),choices=$('entranceChoices'),status=$('entranceStatus');
@@ -267,5 +273,5 @@ function bind({body,position,fit}){
   redraw();button.disabled=false;
  }};
 }
-const api={bind,playingChart,passGrid,barEntrances,prelude};root.MeleteFullPracticeEntrances=api;if(typeof module!=='undefined')module.exports=api;
+const api={bind,playingChart,passGrid,barEntrances,prelude,postlude};root.MeleteFullPracticeEntrances=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

@@ -1533,16 +1533,21 @@ function songListTitle({id,title}){
  name.append(title.slice(0,at),strong,title.slice(at+cue.length));return name;
 }
 const programDialog=$('programDialog'),programList=$('programList');
+function dockProgram(){
+ if($('pocketNav').offsetWidth){
+  if(programList.parentNode!==programDialog)programDialog.append(programList);
+ }else if(programList.parentNode===programDialog)$('pocketNav').after(programList);
+}
 function closeProgram(){
  if(programDialog.open)programDialog.close();
- $('pocketNav').after(programList);
+ dockProgram();
  $('pickSong').setAttribute('aria-expanded','false');
  if($('pickSong').offsetWidth)$('pickSong').focus({preventScroll:true});
  else programList.querySelector('.selected')?.focus({preventScroll:true});
 }
 $('pickSong').onclick=()=>{
  if(!catalog||programDialog.open)return;
- programDialog.append(programList);programDialog.showModal();
+ dockProgram();programDialog.showModal();
  $('pickSong').setAttribute('aria-expanded','true');
  const active=programList.querySelector('.selected:not(:disabled)')||$('closeProgram');
  active.focus({preventScroll:true});active.scrollIntoView({block:'nearest'});
@@ -1550,7 +1555,11 @@ $('pickSong').onclick=()=>{
 $('closeProgram').onclick=closeProgram;
 programDialog.oncancel=e=>{e.preventDefault();closeProgram();};
 programDialog.onclick=e=>{if(e.target===programDialog)closeProgram();};
-new ResizeObserver(()=>{if(programDialog.open&&!$('pocketNav').offsetWidth)closeProgram();}).observe($('pocketNav'));
+dockProgram();
+new ResizeObserver(()=>{
+ if(programDialog.open&&!$('pocketNav').offsetWidth)closeProgram();
+ else if(!programDialog.open)dockProgram();
+}).observe($('pocketNav'));
 const panelButtons=[...document.querySelectorAll('button[data-panel]')];
 function showPanelState(){
  for(const b of panelButtons){
@@ -1567,7 +1576,11 @@ for(const b of panelButtons)b.onclick=()=>{
 showPanelState();
 function renderSongs(){
  let group,lastSeason;$('songList').replaceChildren();
- if(song){$('pocketTitle').replaceChildren(songListTitle(song));$('pickSong').setAttribute('aria-label','Open setlist: '+song.title);}
+ if(song){
+  $('pocketTitle').replaceChildren(songListTitle(song));
+  $('phoneSongTitle').textContent=rehearsalNames[song.id]||song.title;
+  $('pickSong').setAttribute('aria-label','Open setlist: '+song.title);
+ }
  const show=prefs.showRuntimes!==false,timing=Program.timing(catalog);
  const toggle=$('showRuntimes');toggle.disabled=false;setPressed('showRuntimes',show);
  toggle.title=show?'Hide program runtimes':'Show program runtimes';toggle.setAttribute('aria-label',toggle.title);

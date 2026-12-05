@@ -101,12 +101,12 @@ let leadGuitarGrips=null;
 const C=MeleteFullPracticeChart;
 const Program=MeleteFullPracticeProgram;
 const taylorShapes=()=>song?.id==='auld-lang-syne'&&song.referenceId==='james-taylor';
-const shapeFormatter=()=>taylorShapes()&&prefs.concertPitch===false?MeleteFullPracticeVoicings.taylorDisplaySymbol:undefined;
+const shapeFormatter=concert=>taylorShapes()&&!concert?MeleteFullPracticeVoicings.taylorDisplaySymbol:undefined;
 const guitarScore=()=>song?.id==='timber-hearth';
 const guitarSide=view=>view==='guitar1'?'left':view==='guitar2'?'right':null;
-const concertOn=()=>guitarScore()?config().concertPitch===true:prefs.concertPitch!==false;
+const concertChoice=()=>guitarScore()?config().concertPitch:prefs.concertPitch;
 function saveConcert(on){if(guitarScore())prefs.songs[song.id]={...config(),concertPitch:on};else prefs.concertPitch=on;}
-const pitchDisplay=(key,concert=concertOn(),at=shift())=>C.pitchDisplay(song.id,key,at,concert,config().guitarCapos?.[C.recordingKey(song)],song.referenceId,song.bandPitch);
+const pitchDisplay=(key,concert=concertChoice()??(guitarScore()?false:undefined),at=shift())=>C.pitchDisplay(song.id,key,at,concert,config().guitarCapos?.[C.recordingKey(song)],song.referenceId,song.bandPitch);
 const chordShapes=()=>taylorShapes()||!!leadGuitarGrips&&pitchDisplay($('leadBody').dataset.key,false).shapeKey===leadGuitarGrips.key;
 function guitarTabPosition(){
  if(!guitarScore()||!config().interlinearTab)return null;
@@ -147,17 +147,18 @@ function showMelodies(){
  return melodies.show(song);
 }
 function displayedChartKey(){
- return lyricView==='lead'?$('leadBody').dataset.key:guitarSide(lyricView)?'Eb':lyricView==='tabs'?(tabPart?.recordingKeys?.[song?.referenceId||'playlist']||tabPart?.key):null;
+ return lyricView==='lead'?($('leadBody').dataset.key||transposeKey):guitarSide(lyricView)?'Eb':lyricView==='tabs'?(tabPart?.recordingKeys?.[song?.referenceId||'playlist']||tabPart?.key):null;
 }
 function syncCapo(){
  const key=displayedChartKey(),d=song&&key?pitchDisplay(key):null,keep=$('keepShapes');
- setPressed('concertPitch',concertOn());
+ setPressed('concertPitch',lyricView==='tabs'?prefs.concertPitch!==false:d?.concert??concertChoice()??false);
  $('interlinearTab').hidden=!guitarSide(lyricView);
  setPressed('interlinearTab',!!guitarTabPosition());
- $('capoChoice').hidden=lyricView==='tabs';
+ $('capoChoice').hidden=!d||lyricView==='tabs';
  $('capoFret').disabled=keep.disabled=!d;
- capo.setValue(d?.fret??0,false);keep.setAttribute('aria-pressed',String(!!d?.keepShapes));
- if(d){const fret=song.bandPitch?.capo??C.pitchDisplay(song.id,key,C.recordingShift({},song),true,undefined,song.referenceId).fret;
+ keep.setAttribute('aria-pressed',String(!!d?.keepShapes));
+ if(d){capo.setValue(d.fret,false);
+  const fret=song.bandPitch?.capo??C.pitchDisplay(song.id,key,C.recordingShift({},song),true,undefined,song.referenceId).fret;
   $('capoFret').dataset.help=$('capoFret').title='Click +1 or drag. Right-click or hold to restore rehearsal capo '+fret+'.';}
  const info=d?.keepShapes?'On: transposing moves the capo to keep your guitar shapes.':'Off: transposing changes the guitar chords and leaves the capo in place.';
  keep.dataset.help=keep.title=info+(d?.atLimit?' At the fret limit, chord shapes change instead.':'');
@@ -170,7 +171,7 @@ function transposeLyrics(){
  if(guitarSide(lyricView))void showGuitarSets();
 }
 function transposeLead(){const body=$('leadBody');if(body.dataset.key){const d=pitchDisplay(body.dataset.key);
- (body.dataset.format==='chords'?C.transpose:C.sheetTranspose)(body,d.shift,body.dataset.key,d.label,shapeFormatter());refitLead();
+ (body.dataset.format==='chords'?C.transpose:C.sheetTranspose)(body,d.shift,body.dataset.key,d.label,shapeFormatter(d.concert));refitLead();
  document.body.toggleAttribute('data-chord-shapes',chordShapes());voicings.focusable(body);}}
 function syncHarmonyColors(){
  const singer=lyricView==='lyrics',on=layoutValue('lyricHarmony')!==false,button=$('leadHarmony');
@@ -1170,8 +1171,8 @@ for(const [id,css,initial] of [['leadChordSize','--lead-chord-size',16],['leadLy
 }
 readerNumber('singerSize',{values:Array.from({length:39},(_,i)=>14+i),defaultValue:20,clickStep:1,pixelsPerStep:6,format:v=>v+' px',aria:v=>v+' pixels'},
  v=>singerBody.style.setProperty('--singer-size',v+'px'),()=>singerFollow.pages.schedule(true));
-setPressed('concertPitch',prefs.concertPitch!==false);
 bindToggle('concertPitch',on=>{saveConcert(on);persist();transposeLyrics();});
+resettable($('concertPitch'),()=>concertChoice()??'auto',v=>{saveConcert(v==='auto'?undefined:v);persist();transposeLyrics();},'auto');
 bindToggle('interlinearTab',on=>{
  if(!guitarScore())return;
  prefs.songs[song.id]={...config(),interlinearTab:on};persist();
@@ -2371,7 +2372,7 @@ function preset(kind){
 }
 $('metronome').onclick=()=>{changePulse('click',!pulseOn('click'));clickTrack?.mix(pulseOn('click'),clickLevel.value()/100);persist();update();};$('clickLevel').oninput=()=>{prefs.clickLevel=clickLevel.value();clickTrack?.mix(pulseOn('click'),prefs.clickLevel/100);if(cueGain)cueGain.gain.setTargetAtTime(2*prefs.clickLevel/100,ctx.currentTime,.005);persist();};
 for(const [id,initial] of Object.entries({countIn:true,metronome:true,leadChordLyrics:false,leadCompact:false,leadNumbers:true,leadChords:true,
- leadLyrics:true,leadHarmony:true,leadInstruments:true,tabFingers:true,referenceContour:true,concertPitch:true,showRuntimes:true,includeIntro:true,includeOutro:()=>!song?.vocalBoundaries?.cutOutro,
+ leadLyrics:true,leadHarmony:true,leadInstruments:true,tabFingers:true,referenceContour:true,showRuntimes:true,includeIntro:true,includeOutro:()=>!song?.vocalBoundaries?.cutOutro,
  keepShapes:()=>!!(displayedChartKey()&&C.pitchDisplay(song.id,displayedChartKey(),shift(),true,undefined,song.referenceId).keepShapes)})){
  const el=$(id),read=()=>el.getAttribute('aria-pressed')==='true';
  resettable(el,read,v=>{if(v!==read())el.click();},initial);

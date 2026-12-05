@@ -20,13 +20,15 @@ const validCapo=p=>p&&validFret(p.fret)&&Number.isInteger(p.atShift)&&Math.abs(p
 const signatureShapes={'the-circle':'D','old-devil-time':'D','here-comes-the-sun':'D','bold-orion':'Dm','who-by-fire':'Am','auld-lang-syne/james-taylor':'C','ballad-of-smallpox-gone/bay-2024':'Am','losing-it':'Am','timber-hearth':'C'};
 const openShapes={'auld-lang-syne/playlist':'G','ballad-of-smallpox-gone/playlist':'Am','ballad-of-smallpox-gone/ohio-valley':'Am','a-toast-for-unknown-heroes/playlist':'Em'};
 function signatureKey(song,ref){return signatureShapes[song+'/'+(ref||'playlist')]||signatureShapes[song];}
-function pitchDisplay(song,key,shift,concert=true,saved,ref,band){
+function pitchDisplay(song,key,shift,concert,saved,ref,band){
  const signature=signatureKey(song,ref),initial=signature||openShapes[song+'/'+(ref||'playlist')]||key;
  const plan=validCapo(saved)?saved:{keepShapes:!!signature,fret:band?.capo??fretClass(keyNumber(key)-keyNumber(initial)),atShift:band?.shift??0};
  const requested=plan.fret+(plan.keepShapes?shift-plan.atShift:0);
  // Beyond the physical range, revoice the remainder instead of jumping across the neck.
  const fret=Math.max(0,Math.min(11,requested)),shapeShift=shift-fret,shapeKey=transposeChord(key,shapeShift,key);
- return {shift:concert?shift:shapeShift,shapeKey,fret,keepShapes:plan.keepShapes,atLimit:fret!==requested,
+ // With no explicit display choice, a capo means the player wants the shapes below it.
+ concert??=fret===0;
+ return {concert,shift:concert?shift:shapeShift,shapeKey,fret,keepShapes:plan.keepShapes,atLimit:fret!==requested,
   label:concert?'Concert '+transposeChord(key,shift,key):shapeKey+' shapes · '+(fret?'Capo '+fret:'No capo')};
 }
 function tabPitch(key,shapes,shift,concert){
@@ -63,8 +65,16 @@ function adoptBandPitch(cfg,rec){
  if(cfg.bandPitchApplied?.[key]===stamp)return cfg;
  // Discard an older device's pitch override once, not every time the song opens.
  const next={...cfg,bandPitchApplied:{...cfg.bandPitchApplied,[key]:stamp}};
- if(Object.hasOwn(cfg.shifts||{},key)){next.shifts={...cfg.shifts};delete next.shifts[key];}
+ const previous=String(cfg.bandPitchApplied?.[key]??'').split(':');
  const old=cfg.guitarCapos?.[key];
+ if(previous.length===3&&previous[0]===p.native&&previous[1]===String(p.shift)&&/^([0-9]|1[01])$/.test(previous[2])){
+  // Only the band's fret changed. Move followers of the old fret, not a musician's own key or fingering.
+  const oldDefault=Number(previous[2]);
+  if(validCapo(old)&&old.fret===Math.max(0,Math.min(11,oldDefault+(old.keepShapes?old.atShift-p.shift:0))))
+   next.guitarCapos={...cfg.guitarCapos,[key]:{...old,fret:p.capo,atShift:p.shift}};
+  return next;
+ }
+ if(Object.hasOwn(cfg.shifts||{},key)){next.shifts={...cfg.shifts};delete next.shifts[key];}
  if(validCapo(old))next.guitarCapos={...cfg.guitarCapos,[key]:{fret:p.capo,atShift:p.shift,keepShapes:old.keepShapes}};
  return next;
 }

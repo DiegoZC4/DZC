@@ -147,6 +147,9 @@ function words(text,cue){
  return groups;
 }
 function hasRoles(chart){return !!chart?.sections?.some(s=>s.lines.some(l=>l.role||l.spans?.length));}
+function tonicThreeTwo(meter,key,attacks){
+ return meter==='5/8'&&attacks.length===2&&attacks[0][0]===key&&attacks[1][0]===key&&attacks[0][1]===0&&attacks[1][1]===3;
+}
 function chordNode(doc,symbol,time){const el=doc.createElement('span');el.className='lyric-chord';el.dataset.chord=symbol;el.textContent=symbol;
  if(Number.isFinite(time))el.dataset.chordTime=time;return el;}
 function singleHit(chord){
@@ -416,6 +419,6 @@ function sheetFit(el){
  }
 }
 root.MeleteFullPracticeChart={roles,words,hasRoles,transposeChord,pitchDisplay,tabPitch,migrateCapo,migrateShift,adoptBandPitch,recordingKey,recordingShift,line,bars,legend,transpose,display,chordClock,
- pitchRecordings,migrateSongKey,setSongShift,validSongKey,nearestShift,chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,fermataIcon:doc=>icon(doc,'fermata')};
+ pitchRecordings,migrateSongKey,setSongShift,validSongKey,nearestShift,chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,tonicThreeTwo,fermataIcon:doc=>icon(doc,'fermata')};
 if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeChart;
 })(globalThis);

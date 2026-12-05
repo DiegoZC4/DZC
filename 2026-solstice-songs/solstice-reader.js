@@ -6621,7 +6621,7 @@ function render(body,sheet,entry,seek,keepLyric){
  const prelude=root.MeleteFullPracticeEntrances?.prelude(doc,sheet.band?.prelude);
  if(prelude)frag.append(prelude);
  const flow=make('div','prose-flow');frag.append(flow);
- let section=null,stanza=null,opening=null,system=null,measure=null,previous=null,breakAfter=false;
+ let section=null,stanza=null,opening=null,system=null,measure=null,previous=null,breakAfter=false,meter=null;
  for(const row of model(sheet,entry,true,keepLyric)){
   if(row.section!==section){
    stanza=make('section','prose-stanza');opening=make('div','prose-opening');
@@ -6634,6 +6634,12 @@ function render(body,sheet,entry,seek,keepLyric){
     system=make('div','prose-system');(opening||stanza).append(system);opening=null;
    }
    measure=make('div','prose-measure');measure.dataset.bar=row.measure;system.append(measure);
+   const bar=sheet.bars[row.barIndex],nextMeter=bar.meter||meter||'4/4';
+   if(meter&&meter!==nextMeter){
+    const mark=make('span','lead-meter meter-change',nextMeter);mark.title='Meter change to '+nextMeter;measure.append(mark);
+   }
+   meter=nextMeter;
+   if(body.dataset.for?.startsWith('losing-it/')&&C.tonicThreeTwo(meter,sheet.key,attacksOf(bar)))measure.dataset.tonicHits='';
    const joined=previous?.kind==='line'&&row.kind==='line'&&sameLine(previous,row)&&row.lo>0&&
     previous.hi===row.lo&&!/\s/.test(row.source[row.lo-1])&&!/\s/.test(row.source[row.lo]);
    if(joined)measure.dataset.joinLeft='';
@@ -7255,6 +7261,27 @@ function staffScore(A,source,delta,settings,part){
  if(staves.length===1)score.stylesheet.perTrackMultiBarRest=new Set([0]);
  return score;
 }
+function rehearsalInk(A,score,part,tonic,ink){
+ const M=A.model,staves=score.tracks.flatMap(track=>track.staves);
+ const paint=(item,Style,elements)=>{
+  item.style??=new Style();for(const e of elements)item.style.colors.set(e,ink);
+ };
+ let last=null;
+ for(const [i,master] of score.masterBars.entries()){
+  const meter=master.timeSignatureNumerator+'/'+master.timeSignatureDenominator;
+  if(last&&last!==meter)for(const staff of staves)
+   paint(staff.bars[i],M.BarStyle,[M.BarSubElement.StandardNotationTimeSignature,M.BarSubElement.GuitarTabsTimeSignature]);
+  last=meter;
+  if(!part.keyboardForm||meter!=='5/8')continue;
+  const eighth=master.calculateDuration()/5;
+  const attacks=staves[0].bars[i].voices[0].beats.filter(b=>b.chordId).map(b=>[b.chordId,b.playbackStart/eighth]);
+  if(!root.MeleteFullPracticeChart.tonicThreeTwo(meter,tonic+'m',attacks))continue;
+  for(const staff of staves)for(const beat of staff.bars[i].voices[0].beats){
+   paint(beat,M.BeatStyle,[M.BeatSubElement.Effects,M.BeatSubElement.StandardNotationStem,M.BeatSubElement.StandardNotationFlags]);
+   for(const note of beat.notes)paint(note,M.NoteStyle,[M.NoteSubElement.StandardNotationNoteHead,M.NoteSubElement.StandardNotationAccidentals]);
+  }
+ }
+}
 let lib;const sources=new Map();
 function assets(file){
  lib??=root.alphaTab?Promise.resolve(root.alphaTab):SolsticeBook.loadScript('vendor/alphaTab.min.js').then(()=>root.alphaTab).catch(e=>{lib=null;throw e;});
@@ -7272,7 +7299,8 @@ function bind(body,ink,key,status,preview,onLayout){
   const width=body.clientWidth,p=part,instrument=p.kind==='staff-score';
   const normalColumns=instrument?(width<500?2:width<850?4:6):p.minor?(width<620?2:5):p.guitar?(width<500?2:width<820?3:4):(width<560?1:width<1220?2:4);
   const columns=p.minBarWidth?Math.min(normalColumns,Math.max(1,Math.floor(width/p.minBarWidth))):normalColumns;
-  const color=getComputedStyle(body).color,position=p.guitar?tab:null,stamp=[p.file,delta,color,columns,position?.shift,position?.capo].join(':');
+  const style=getComputedStyle(body),color=style.color,cueInk=style.getPropertyValue('--lyric-harmony').trim();
+  const position=p.guitar?tab:null,stamp=[p.file,delta,color,cueInk,columns,position?.shift,position?.capo].join(':');
   if(last===stamp)return;
   const run=++generation;resetHits();last=stamp;const d=delta;
   const tonic=instrument?spelled(pitch(p.tonic[0],p.tonic.endsWith('#')?1:p.tonic.endsWith('b')?-1:0,4,d,p.relativeMajor)):p.minor?spelled(pitch('D',1,3,d,6)):keys[mod(d,12)];
@@ -7304,6 +7332,7 @@ function bind(body,ink,key,status,preview,onLayout){
    }
    if(p.guitar)Object.assign(cfg.display,{systemPaddingTop:22,firstSystemPaddingTop:22});
    const score=(instrument?staffScore:p.score)(A,scoreText,d,cfg,p);
+   rehearsalInk(A,score,p,tonic,C.fromJson(cueInk));
    const withTab=!!position&&engraveGuitarTab(A,score,d,position);
    if(withTab){
     cfg.display.staveProfile=A.StaveProfile.ScoreTab;
@@ -7321,9 +7350,11 @@ function bind(body,ink,key,status,preview,onLayout){
      if(!finishKeysSystem(svg,keysCues,String.fromCodePoint(A.model.MusicFontSymbol.GClef)))cutawayRows.add(svg);
     }
     for(const t of ink.querySelectorAll('svg text')){
-     const label=t.textContent.trim();if(label==='rendered by alphaTab')t.remove();
+     const label=t.textContent.trim();if(label==='rendered by alphaTab'){t.remove();continue;}
+     // alphaTab uses the chord's effect color for a rehearsal label on the same beat.
+     if(keysCues&&label.startsWith('[')&&t.getAttribute('fill')?.toLowerCase()===cueInk.toLowerCase())t.setAttribute('fill',tones.mainGlyphColor.rgba);
      // alphaTab numbers from its array index even when the first bar is a pickup.
-     else if(labels&&/^\d+$/.test(label)&&t.getAttribute('fill')===tones.barNumberColor.rgba&&!t.hasAttribute('data-score-measure')){
+     if(labels&&/^\d+$/.test(label)&&t.getAttribute('fill')===tones.barNumberColor.rgba&&!t.hasAttribute('data-score-measure')){
       const authored=labels[Number(label)-1];if(authored!=null){t.dataset.scoreMeasure=authored;t.textContent=authored==='0'?'':authored+'  ';}
      }
      // alphaTab shares the row for a first-beat chord and a section at the same beat.
@@ -8222,6 +8253,9 @@ function words(text,cue){
  return groups;
 }
 function hasRoles(chart){return !!chart?.sections?.some(s=>s.lines.some(l=>l.role||l.spans?.length));}
+function tonicThreeTwo(meter,key,attacks){
+ return meter==='5/8'&&attacks.length===2&&attacks[0][0]===key&&attacks[1][0]===key&&attacks[0][1]===0&&attacks[1][1]===3;
+}
 function chordNode(doc,symbol,time){const el=doc.createElement('span');el.className='lyric-chord';el.dataset.chord=symbol;el.textContent=symbol;
  if(Number.isFinite(time))el.dataset.chordTime=time;return el;}
 function singleHit(chord){
@@ -8491,7 +8525,7 @@ function sheetFit(el){
  }
 }
 root.MeleteFullPracticeChart={roles,words,hasRoles,transposeChord,pitchDisplay,tabPitch,migrateCapo,migrateShift,adoptBandPitch,recordingKey,recordingShift,line,bars,legend,transpose,display,chordClock,
- pitchRecordings,migrateSongKey,setSongShift,validSongKey,nearestShift,chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,fermataIcon:doc=>icon(doc,'fermata')};
+ pitchRecordings,migrateSongKey,setSongShift,validSongKey,nearestShift,chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,tonicThreeTwo,fermataIcon:doc=>icon(doc,'fermata')};
 if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeChart;
 })(globalThis);
 
@@ -9080,7 +9114,10 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
   m.dataset.pickup=String(bar.pickupAt!=null);m.style.setProperty('--bar-quarters',quarters);
   const box={bar:m,measure:bar.printNumber??bar.number,quarters,meter:bar.meter||meter||'4/4',words:[],chords:[],num,title,scoreTimed:Array.isArray(bar.bandLyricTimes)};boxes.push(box);
   m.dataset.measure=bar.number;m.setAttribute('role','group');m.setAttribute('aria-label',bar.pickupAt!=null?'Pickup':'Measure '+label);head.append(num);
-  if(bar.meter&&bar.meter!==meter){head.append(el('span','lead-meter',bar.meter));meter=bar.meter;}
+  if(bar.meter&&bar.meter!==meter)head.append(el('span','lead-meter',bar.meter));
+  box.meterChanged=i>0&&box.meter!==meter;
+  meter=box.meter;
+  if(body.dataset.for?.startsWith('losing-it/')&&root.MeleteFullPracticeChart.tonicThreeTwo(meter,sheet.key,writtenChords(bar)))m.dataset.tonicHits='';
   const cueLane=el('div','lead-entrance-lane');box.cueItems=el('div','lead-entrance-items');
   cueLane.append(box.cueItems);m.append(head,cueLane);
   const lyricLine=el('div','lead-lyrics');box.line=lyricLine;
@@ -9189,7 +9226,9 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
    const repeat=sheet.measureChart&&col>0&&indices.every(i=>i>0&&writtenChords(sheet.bars[i]).length===1&&
     writtenChords(sheet.bars[i])[0][1]===0&&JSON.stringify(writtenChords(sheet.bars[i]))===JSON.stringify(writtenChords(sheet.bars[i-1])));
    addMusic(b,indices,repeat,block.passes);
-   if(printedMeter!==b.meter&&!m.querySelector('.lead-meter'))b.num.after(el('span','lead-meter',b.meter));
+   let signature=m.querySelector('.lead-meter');
+   if(printedMeter!==b.meter&&!signature){signature=el('span','lead-meter',b.meter);b.num.after(signature);}
+   if(signature&&(b.meterChanged||printedMeter&&printedMeter!==b.meter)){signature.classList.add('meter-change');signature.title='Meter change to '+b.meter;}
    printedMeter=b.meter;
    if(playing)m.querySelector('.lead-meta').append(stage.barEntrances(doc,playing,choices,!!block.gridPasses?.length));
    const cues=printedCues(sheet.bars,indices,!compact||!col&&block.volta);

@@ -582,7 +582,10 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
   m.dataset.pickup=String(bar.pickupAt!=null);m.style.setProperty('--bar-quarters',quarters);
   const box={bar:m,measure:bar.printNumber??bar.number,quarters,meter:bar.meter||meter||'4/4',words:[],chords:[],num,title,scoreTimed:Array.isArray(bar.bandLyricTimes)};boxes.push(box);
   m.dataset.measure=bar.number;m.setAttribute('role','group');m.setAttribute('aria-label',bar.pickupAt!=null?'Pickup':'Measure '+label);head.append(num);
-  if(bar.meter&&bar.meter!==meter){head.append(el('span','lead-meter',bar.meter));meter=bar.meter;}
+  if(bar.meter&&bar.meter!==meter)head.append(el('span','lead-meter',bar.meter));
+  box.meterChanged=i>0&&box.meter!==meter;
+  meter=box.meter;
+  if(body.dataset.for?.startsWith('losing-it/')&&root.MeleteFullPracticeChart.tonicThreeTwo(meter,sheet.key,writtenChords(bar)))m.dataset.tonicHits='';
   const cueLane=el('div','lead-entrance-lane');box.cueItems=el('div','lead-entrance-items');
   cueLane.append(box.cueItems);m.append(head,cueLane);
   const lyricLine=el('div','lead-lyrics');box.line=lyricLine;
@@ -691,7 +694,9 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
    const repeat=sheet.measureChart&&col>0&&indices.every(i=>i>0&&writtenChords(sheet.bars[i]).length===1&&
     writtenChords(sheet.bars[i])[0][1]===0&&JSON.stringify(writtenChords(sheet.bars[i]))===JSON.stringify(writtenChords(sheet.bars[i-1])));
    addMusic(b,indices,repeat,block.passes);
-   if(printedMeter!==b.meter&&!m.querySelector('.lead-meter'))b.num.after(el('span','lead-meter',b.meter));
+   let signature=m.querySelector('.lead-meter');
+   if(printedMeter!==b.meter&&!signature){signature=el('span','lead-meter',b.meter);b.num.after(signature);}
+   if(signature&&(b.meterChanged||printedMeter&&printedMeter!==b.meter)){signature.classList.add('meter-change');signature.title='Meter change to '+b.meter;}
    printedMeter=b.meter;
    if(playing)m.querySelector('.lead-meta').append(stage.barEntrances(doc,playing,choices,!!block.gridPasses?.length));
    const cues=printedCues(sheet.bars,indices,!compact||!col&&block.volta);

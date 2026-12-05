@@ -208,7 +208,7 @@ function render(body,sheet,entry,seek,keepLyric){
  const prelude=root.MeleteFullPracticeEntrances?.prelude(doc,sheet.band?.prelude);
  if(prelude)frag.append(prelude);
  const flow=make('div','prose-flow');frag.append(flow);
- let section=null,stanza=null,opening=null,system=null,measure=null,previous=null,breakAfter=false;
+ let section=null,stanza=null,opening=null,system=null,measure=null,previous=null,breakAfter=false,meter=null;
  for(const row of model(sheet,entry,true,keepLyric)){
   if(row.section!==section){
    stanza=make('section','prose-stanza');opening=make('div','prose-opening');
@@ -221,6 +221,12 @@ function render(body,sheet,entry,seek,keepLyric){
     system=make('div','prose-system');(opening||stanza).append(system);opening=null;
    }
    measure=make('div','prose-measure');measure.dataset.bar=row.measure;system.append(measure);
+   const bar=sheet.bars[row.barIndex],nextMeter=bar.meter||meter||'4/4';
+   if(meter&&meter!==nextMeter){
+    const mark=make('span','lead-meter meter-change',nextMeter);mark.title='Meter change to '+nextMeter;measure.append(mark);
+   }
+   meter=nextMeter;
+   if(body.dataset.for?.startsWith('losing-it/')&&C.tonicThreeTwo(meter,sheet.key,attacksOf(bar)))measure.dataset.tonicHits='';
    const joined=previous?.kind==='line'&&row.kind==='line'&&sameLine(previous,row)&&row.lo>0&&
     previous.hi===row.lo&&!/\s/.test(row.source[row.lo-1])&&!/\s/.test(row.source[row.lo]);
    if(joined)measure.dataset.joinLeft='';

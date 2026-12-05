@@ -553,6 +553,8 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 .lead-number{padding:1px 0;font-size:10px;color:inherit}
 .lead-bar[data-pickup=true] .lead-meta{padding-inline:0}.lead-bar[data-pickup=true] .lead-number{font-size:9px}
 .lead-meter{font-size:10px;font-weight:650}
+.lead-sheet .meter-change,.lead-sheet [data-tonic-hits] :is(.sheet-name,.lyric-chord){color:var(--lyric-harmony)}
+.prose-measure>.meter-change{align-self:flex-start;margin-inline-end:.35em}
 .lead-meta:has(.lead-band-in){align-items:center;flex-wrap:wrap;column-gap:4px;row-gap:1px}
 .lead-band-in,.lead-band-entry{display:inline-flex;align-items:center;gap:2px;line-height:1;color:var(--sheet-ink)}
 .lead-band-in small,.lead-band-entry{font:650 9px/1 system-ui}

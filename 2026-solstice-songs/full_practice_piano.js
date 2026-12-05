@@ -268,6 +268,27 @@ function staffScore(A,source,delta,settings,part){
  if(staves.length===1)score.stylesheet.perTrackMultiBarRest=new Set([0]);
  return score;
 }
+function rehearsalInk(A,score,part,tonic,ink){
+ const M=A.model,staves=score.tracks.flatMap(track=>track.staves);
+ const paint=(item,Style,elements)=>{
+  item.style??=new Style();for(const e of elements)item.style.colors.set(e,ink);
+ };
+ let last=null;
+ for(const [i,master] of score.masterBars.entries()){
+  const meter=master.timeSignatureNumerator+'/'+master.timeSignatureDenominator;
+  if(last&&last!==meter)for(const staff of staves)
+   paint(staff.bars[i],M.BarStyle,[M.BarSubElement.StandardNotationTimeSignature,M.BarSubElement.GuitarTabsTimeSignature]);
+  last=meter;
+  if(!part.keyboardForm||meter!=='5/8')continue;
+  const eighth=master.calculateDuration()/5;
+  const attacks=staves[0].bars[i].voices[0].beats.filter(b=>b.chordId).map(b=>[b.chordId,b.playbackStart/eighth]);
+  if(!root.MeleteFullPracticeChart.tonicThreeTwo(meter,tonic+'m',attacks))continue;
+  for(const staff of staves)for(const beat of staff.bars[i].voices[0].beats){
+   paint(beat,M.BeatStyle,[M.BeatSubElement.Effects,M.BeatSubElement.StandardNotationStem,M.BeatSubElement.StandardNotationFlags]);
+   for(const note of beat.notes)paint(note,M.NoteStyle,[M.NoteSubElement.StandardNotationNoteHead,M.NoteSubElement.StandardNotationAccidentals]);
+  }
+ }
+}
 let lib;const sources=new Map();
 function assets(file){
  lib??=root.alphaTab?Promise.resolve(root.alphaTab):SolsticeBook.loadScript('vendor/alphaTab.min.js').then(()=>root.alphaTab).catch(e=>{lib=null;throw e;});
@@ -285,7 +306,8 @@ function bind(body,ink,key,status,preview,onLayout){
   const width=body.clientWidth,p=part,instrument=p.kind==='staff-score';
   const normalColumns=instrument?(width<500?2:width<850?4:6):p.minor?(width<620?2:5):p.guitar?(width<500?2:width<820?3:4):(width<560?1:width<1220?2:4);
   const columns=p.minBarWidth?Math.min(normalColumns,Math.max(1,Math.floor(width/p.minBarWidth))):normalColumns;
-  const color=getComputedStyle(body).color,position=p.guitar?tab:null,stamp=[p.file,delta,color,columns,position?.shift,position?.capo].join(':');
+  const style=getComputedStyle(body),color=style.color,cueInk=style.getPropertyValue('--lyric-harmony').trim();
+  const position=p.guitar?tab:null,stamp=[p.file,delta,color,cueInk,columns,position?.shift,position?.capo].join(':');
   if(last===stamp)return;
   const run=++generation;resetHits();last=stamp;const d=delta;
   const tonic=instrument?spelled(pitch(p.tonic[0],p.tonic.endsWith('#')?1:p.tonic.endsWith('b')?-1:0,4,d,p.relativeMajor)):p.minor?spelled(pitch('D',1,3,d,6)):keys[mod(d,12)];
@@ -317,6 +339,7 @@ function bind(body,ink,key,status,preview,onLayout){
    }
    if(p.guitar)Object.assign(cfg.display,{systemPaddingTop:22,firstSystemPaddingTop:22});
    const score=(instrument?staffScore:p.score)(A,scoreText,d,cfg,p);
+   rehearsalInk(A,score,p,tonic,C.fromJson(cueInk));
    const withTab=!!position&&engraveGuitarTab(A,score,d,position);
    if(withTab){
     cfg.display.staveProfile=A.StaveProfile.ScoreTab;
@@ -334,9 +357,11 @@ function bind(body,ink,key,status,preview,onLayout){
      if(!finishKeysSystem(svg,keysCues,String.fromCodePoint(A.model.MusicFontSymbol.GClef)))cutawayRows.add(svg);
     }
     for(const t of ink.querySelectorAll('svg text')){
-     const label=t.textContent.trim();if(label==='rendered by alphaTab')t.remove();
+     const label=t.textContent.trim();if(label==='rendered by alphaTab'){t.remove();continue;}
+     // alphaTab uses the chord's effect color for a rehearsal label on the same beat.
+     if(keysCues&&label.startsWith('[')&&t.getAttribute('fill')?.toLowerCase()===cueInk.toLowerCase())t.setAttribute('fill',tones.mainGlyphColor.rgba);
      // alphaTab numbers from its array index even when the first bar is a pickup.
-     else if(labels&&/^\d+$/.test(label)&&t.getAttribute('fill')===tones.barNumberColor.rgba&&!t.hasAttribute('data-score-measure')){
+     if(labels&&/^\d+$/.test(label)&&t.getAttribute('fill')===tones.barNumberColor.rgba&&!t.hasAttribute('data-score-measure')){
       const authored=labels[Number(label)-1];if(authored!=null){t.dataset.scoreMeasure=authored;t.textContent=authored==='0'?'':authored+'  ';}
      }
      // alphaTab shares the row for a first-beat chord and a section at the same beat.

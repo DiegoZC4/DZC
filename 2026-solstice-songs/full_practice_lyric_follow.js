@@ -2,11 +2,39 @@
 (function(root){
 'use strict';
 function activeRow(rows,time){return rows.findLast(row=>row.at<=time)||rows[0]||null;}
+function notationMeasure(part,plan,index){
+ const n=plan.bars[index]?.n;if(!Number.isInteger(n))return null;
+ if(part?.readingBars){
+  const range=part.readingBars.find(([first,last])=>first<=n&&n<=last);
+  return range?range[2]+n-range[0]:null;
+ }
+ if(part?.repeatAtVerse){
+  const i=plan.verses.findLast(i=>i<=index);if(i==null)return null;
+  const offset=n-plan.bars[i].n;
+  return offset<part.sections.reduce((sum,s)=>sum+s.bars.length,0)?(part.firstBar||1)+offset:null;
+ }
+ return n;
+}
 function scrollDelta(rect,top,bottom,center=false){
  const height=bottom-top;
  if(height<=0)return 0;
  if(!center&&rect.top>=top+8&&rect.bottom<=bottom-Math.min(48,height*.15))return 0;
  return rect.top-(top+Math.max(0,height-rect.height)*(center ? .5 : .28));
+}
+function revealInPane(pane,target,pages){
+ if(!target||pane.hidden||!pane.contains(target)||!target.getClientRects().length)return false;
+ if(pages){pages.fit();if(pages.show(target))return true;}
+ const win=pane.ownerDocument.defaultView;
+ let port=pane;
+ while(port&&!(port.scrollHeight>port.clientHeight+1&&/auto|scroll/.test(win.getComputedStyle(port).overflowY)))port=port.parentElement;
+ if(!port)return true;
+ const box=port.getBoundingClientRect(),header=pane.querySelector(':scope > header');
+ const inset=header&&win.getComputedStyle(header).position==='sticky'?header.offsetHeight:0;
+ const top=Math.max(0,box.top)+inset,bottom=Math.min(win.innerHeight,box.bottom);
+ if(bottom<=top)return false;
+ const delta=scrollDelta(target.getBoundingClientRect(),top,bottom);
+ if(Math.abs(delta)>1)port.scrollBy({top:delta,behavior:'instant'});
+ return true;
 }
 class Follower{
  constructor(body,button){
@@ -106,6 +134,6 @@ class Follower{
   if(start||now>=this.automaticUntil)this.pan(start);
  }
 }
-root.MeleteFullPracticeLyricFollow={Follower,activeRow,scrollDelta};
+root.MeleteFullPracticeLyricFollow={Follower,activeRow,scrollDelta,revealInPane,notationMeasure};
 if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeLyricFollow;
 })(globalThis);

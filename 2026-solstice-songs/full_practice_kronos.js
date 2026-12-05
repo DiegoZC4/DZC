@@ -13,7 +13,7 @@ window.MeleteFullPracticeKronos=(()=>{
   tine:['GM','005','Electric Piano 1'], marimba:['GM','013','Marimba'],
   flute:['GM','074','Flute'], trumpet:['GM','060','Muted Trumpet 1'],
   concertina:['GM','024','Bandoneon'], tack:['GM','004','Honkey-Tonk'],
-  harmonica:['GM','023','Harmonica']
+  harmonica:['GM','023','Harmonica'], clean:['GM','028','Clean Guitar']
  };
  // IDs are the browser rehearsal palette's keys, never KRONOS program numbers.
  const recipes={
@@ -35,23 +35,25 @@ window.MeleteFullPracticeKronos=(()=>{
   22:{name:'Tine piano',one:'tine'},23:{name:'Wood marimba',one:'marimba'},
   24:{name:'Flute',one:'flute'},25:{name:'Concertina-style reed',one:'concertina'},
   26:{name:'Soft strings',one:'strings'},27:{name:'Crystal bells',one:'bells'},
-  28:{name:'Analog polysynth',one:'brass',extra:'Play D♯–F♯–A♯ together. If it is too bright, select RT KNOBS/KARMA and ease knob 1 (filter cutoff) just left of center. If the preload lacks OB Four Voice Brass, find “Power Ana Brass” by name for a substitute.'},
+  28:{name:'Analog polysynth',one:'brass',extra:'If it is too bright, select RT KNOBS/KARMA and ease knob 1 (filter cutoff) just left of center. If the preload lacks OB Four Voice Brass, find “Power Ana Brass” by name for a substitute.'},
   29:{name:'Choir pitch cue',one:'hymn',cue:true},30:{name:'Novachord-style harmonium',one:'nova'},
-  31:{name:'Pump reed organ',one:'reed'},32:{name:'Quiet drawbar organ',one:'hymn'}
+  31:{name:'Pump reed organ',one:'reed'},32:{name:'Quiet drawbar organ',one:'hymn'},
+  33:{name:'Analog synth / clean electric guitar',low:'brass',high:'clean',at:65,upperOctave:-1,
+      check:'The right-hand staff shows the keys to press. Written A5 should sound A4 on guitar; left-hand E4 should still sound E4 on synth. Set the guitar a little quieter than the synth.'}
  };
  const songs={
   'the-circle':[0,'Diego plays violin; Mark plays steel-string guitar.'],
   autumn:[29,'Buck gives the pitches. Release before the choir breathes; no accompaniment.'],
   'old-devil-time':[0,'Zach sings. Guitar (player TBD): fingerpick verses 1 through 3 and strum verse 4.'],
   'hymn-to-breaking-strain':[0,'Diego stays on violin. Mark plays steel-string guitar.'],
-  'losing-it':[28,'Set up the full keyboard before the opening D♯ minor figure in 5/8. No split.'],
+  'losing-it':[33,'Left hand: 5/8 synth and sustained refrain chords. Right hand: electric guitar, sounding one octave below the printed keys. Split shown for concert F♯ minor.'],
   'bold-orion':[0,'Diego starts on guitar and switches to fiddle for the chorus.'],
   'who-by-fire':[0,'Mark picks the intro. Diego stays on violin from Orion, returns at the first refrain, and plays the outro alone. No concert keyboard part.'],
   'no-one-survives':[4,'Mark plays keys; Diego is on violin. Play one opening piano chord, release, and come back at m9. Use the upper vibes for the answers.'],
   'auld-lang-syne':[21,'Diego: four-bar James Taylor intro in C, then accompany Leila on grand piano through the final tag. Use the full keyboard; no split.'],
   'songs-stay-sung':[26,'Give the soloist one starting note on soft strings, then release. No keyboard under the singing; Diego fingerpicks.'],
   'the-seed':[29,'Buck gives the pitches. Release before the choir breathes; no accompaniment.'],
-  'ballad-of-smallpox-gone':[7,'Diego: switch from guitar to clavinet for the interlude answers. Leave space under the words.'],
+  'ballad-of-smallpox-gone':[0,'Diego plays steel-string guitar; fingerpick verse 3. No concert keyboard part.'],
   'here-comes-the-sun':[8,'Diego: guitar for the opening riff, high synth answers in the bridge, keys out in verse 3, then a low organ dyad in the last chorus.'],
   'a-toast-for-unknown-heroes':[27,'Diego: solo guitar intro, then high bell answers in the choruses. Let each answer ring; leave the verses to the storyteller and guitar.'],
   'brighter-than-today':[10,'Diego opens on grand piano alone; bring in the upper organ in chorus 3.'],
@@ -61,6 +63,7 @@ window.MeleteFullPracticeKronos=(()=>{
  const voiceList='https://www.korg.com/download/global/kronos2/KRONOS_VNL_EFGSJ3.pdf';
  const params='https://cdn.korg.com/us/support/download/files/74a6c3cb0399c4d733d5730cd4c4e7f8.pdf';
  const format=([bank,no,name])=>bank+' '+no+' · '+name;
+ const keyName=n=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][n%12]+(Math.floor(n/12)-1);
  function dial([bank,no,name]){
   const b=bank.startsWith('I-')||bank.startsWith('U-')?'press BANK '+bank:'press BANK I-G until the display reads '+bank;
   return b+', type '+no+' on the numeric keypad, then press ENTER. Confirm “'+name+'”.';
@@ -77,10 +80,10 @@ window.MeleteFullPracticeKronos=(()=>{
    'Page menu → Write Program. Name it “Choir cue”, choose an owner-approved empty EXi program slot, check the destination, then OK. Reuse that one program for both choir songs.'
   );
   if(r.low){
-   const pt=r.at===76?['E5','D♯5']:['C5','B4'];
+   const pt=[keyName(r.at),keyName(r.at-1)];
    a.push('On Program Play, tap Quick Split. Select Main / Upper: the current sound stays on the left.',
     'Touch the program field under UPPER PROG; '+dial(voices[r.high]),
-    'Touch Split Point; hold ENTER and play '+pt[0]+' (MIDI '+r.at+'). Leave both Octave settings at +0. Play '+pt[1]+' then '+pt[0]+': only the second key should switch sounds.',
+    'Touch Split Point; hold ENTER and play '+pt[0]+' (MIDI '+r.at+'). '+(r.upperOctave?'Set lower Octave to +0 and upper Octave to '+r.upperOctave+'.':'Leave both Octave settings at +0.')+' Play '+pt[1]+' then '+pt[0]+': only the second key should switch sounds.',
     'Tap Write Combination. Name it for the song, choose an owner-approved empty USER combination, verify the destination, then OK.');
    if(r.mono)a.push('In the saved COMBI open P2 Timbre Parameters → OSC. Set Force OSC Mode on the upper Simple Sine timbre (T02) to Mono; leave the organ on PRG. Page menu → Write Combination back to your new slot.');
   }
@@ -96,7 +99,7 @@ window.MeleteFullPracticeKronos=(()=>{
   node.replaceChildren();if(withTitle)node.append(element('h3',r.name));
   if(r.low||r.one){
    const dl=element('dl',null,'kronos-banks'),row=(label,key)=>dl.append(element('dt',label),element('dd',format(voices[key])));
-   if(r.low){row(r.at===76?'Through D♯5':'Through B4',r.low);row(r.at===76?'From E5':'From C5',r.high);}
+   if(r.low){row('Through '+keyName(r.at-1),r.low);row('From '+keyName(r.at),r.high);}
    else row(r.cue?'Start from':'Program',r.one);
    node.append(dl);
    const list=element('ol');for(const s of steps(r))list.append(element('li',s));node.append(list);

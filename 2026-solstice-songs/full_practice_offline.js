@@ -5,12 +5,48 @@
  const portable=!!files, original=portable?'<!doctype html>\n'+document.documentElement.outerHTML:null;
  const prefKey='melete-full-song-mix-v1-controls',filename='solstice-songbook.html';
  const localPath=p=>String(p).split(/[?#]/,1)[0],data=p=>files?.[localPath(p)];
- function url(p){const a=data(p);return a?'data:'+a[0]+';base64,'+a[1]:p;}
+ const features=JSON.parse($('practiceFeatures')?.textContent||'{}'),scripts=new Map(),urls=new Map();
+ function url(p){const a=data(p);if(a?.[2])throw Error('Expected a synchronous songbook asset: '+p);return a?'data:'+a[0]+';base64,'+a[1]:p;}
  async function read(p,opts){
   if(!files)return fetch(p,opts);
   opts?.signal?.throwIfAborted();
-  const a=data(p);return a?new Response(Uint8Array.from(atob(a[1]),c=>c.charCodeAt(0)),{headers:{'Content-Type':a[0]}}):new Response(null,{status:404});
+  const a=data(p);if(!a)return new Response(null,{status:404});
+  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(a[1]):Uint8Array.from(atob(a[1]),c=>c.charCodeAt(0));
+  const body=a[2]==='gz'?new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')):bytes;
+  return new Response(body,{headers:{'Content-Type':a[0]}});
  }
+ function assetUrl(p){
+  if(portable&&!data(p))return Promise.reject(Error('Not in the offline songbook: '+localPath(p)));
+  if(!data(p)?.[2])return Promise.resolve(url(p));
+  if(!urls.has(p))urls.set(p,read(p).then(r=>r.blob()).then(b=>URL.createObjectURL(b)).catch(e=>{urls.delete(p);throw e;}));
+  return urls.get(p);
+ }
+ function loadScript(p){
+  if(!scripts.has(p))scripts.set(p,assetUrl(p).then(src=>new Promise((ok,no)=>{
+   const s=document.createElement('script');s.onload=()=>ok();s.onerror=()=>{s.remove();no(Error('Could not load '+localPath(p)));};
+   s.src=src;document.head.append(s);
+  })).catch(e=>{scripts.delete(p);throw e;}));
+  return scripts.get(p);
+ }
+ async function feature(name){for(const p of features[name])await loadScript(p);}
+ let firstChart;
+ function afterChart(){
+  return firstChart??=new Promise(ok=>{
+   let frame=0;
+   const finish=()=>{clearTimeout(timer);observer.disconnect();cancelAnimationFrame(frame);ok();};
+   const scan=()=>{frame=0;
+    const marks=document.querySelectorAll('.singer-line,.lead-bar,.choir-cue,.tab-systems,.guitar-system,#melodyBody svg,#pianoNotation svg,#clapsBody img,#harmonyScore,#kronosBody:not([hidden])');
+    if(Array.from(marks).some(e=>e.getClientRects().length&&e.clientHeight))finish();
+   };
+   const queue=()=>{if(!frame)frame=requestAnimationFrame(scan);};
+   const observer=new MutationObserver(queue);observer.observe(document.body,{childList:true,subtree:true});
+   // A missing score or a hidden tab must not strand playback or an installed tablet's update.
+   const timer=setTimeout(finish,4500);queue();
+  });
+ }
+ const afterPaint=()=>afterChart().then(()=>new Promise(ok=>{
+  if(document.hidden)ok();else requestAnimationFrame(()=>requestAnimationFrame(ok));
+ }));
  function writeHistory(method,state,unused,target){
   // file: and Android content: documents cannot rewrite their path or query.
   if(portable&&!/^https?:$/.test(location.protocol)){const u=new URL(location.href);u.hash=new URL(target,location.href).hash;target=u.href;}
@@ -62,7 +98,12 @@
    }
   }catch{}
  }
- globalThis.SolsticeBook={portable,read,url,writeHistory,seed};
+ globalThis.SolsticeBook={portable,read,url,assetUrl,loadScript,feature,afterPaint,writeHistory,seed};
+ if($('offline-startup'))(async()=>{
+  const css=document.querySelector('style[data-songbook-font]');
+  if(css)css.textContent=css.textContent.replaceAll('local("songbook-Bravura")',()=>'url("'+url(css.dataset.songbookFont)+'")');
+  for(const p of JSON.parse($('offline-startup').textContent))await loadScript(p);
+ })().catch(e=>{const out=$('status');if(out)out.textContent='Could not open the offline songbook: '+e.message;});
  const manifest=document.querySelector('link[rel=manifest][data-songbook]');
  if(!portable&&!manifest)return;
  const tools=$('offlineTools'),status=$('offlineState'),save=$('saveBook'),install=$('installBook'),retry=$('retryOffline');
@@ -120,5 +161,6 @@
    if(!r.active&&!r.installing&&!r.waiting)await r.update();
   }catch{failed();}
  }
- retry.onclick=prepare;void prepare();
+ retry.onclick=prepare;
+ void afterPaint().then(()=>{if(window.requestIdleCallback)requestIdleCallback(prepare,{timeout:2200});else setTimeout(prepare,100);});
 })();

@@ -1,8 +1,8 @@
 /* Left: the performed picking line. Right: measured pitch collections, not simultaneous grips. */
 (function(root,factory){
- if(typeof module==='object'&&module.exports)module.exports=factory(require('./full_practice_melodies.js'),require('./full_practice_guitar_frets.js'));
- else root.MeleteGuitarParts=factory(root.MeleteSingerMelodies,root.MeleteGuitarFrets);
-})(globalThis,function(notation,frets){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('./full_practice_melodies.js'),require('./full_practice_guitar_frets.js'),require('./full_practice_chart.js').transposeChord,require('./full_practice_note_preview.js'));
+ else root.MeleteGuitarParts=factory(root.MeleteSingerMelodies,root.MeleteGuitarFrets,(...args)=>root.MeleteFullPracticeChart.transposeChord(...args),root.MeleteScorePreview);
+})(globalThis,function(notation,frets,transposeChord,notes){
 'use strict';
 const {shiftedKey,spelling}=notation;
 const ns='http://www.w3.org/2000/svg',label=s=>s==='left'?'Guitar 1':'Guitar 2';
@@ -17,43 +17,64 @@ function part(rows,side,shift,picking){
    if(!bars.length)bars.push({number:row.number,at:row.start,restCount:0,pitches:[],meter:picking.bars[row.number-1].meter});
    bars[0].restCount++;continue;
   }
-  if(picking&&side==='left'){
-   const bar=picking.bars[row.number-1];
+  const bar=picking?.bars[row.number-1],chord=bar?.concertChord&&transposeChord(bar.concertChord,shift,'Eb');
+  if(bar&&(side==='left'||bar.rightPicking)){
    if(bar?.number!==row.number||bar.start!==row.start||bar.end!==row.end)throw Error('Left guitar and recording barlines do not match.');
-   const events=bar.notes.map(e=>({...e,pitches:e.p.map(n=>n+shift+12),chord:e.shapeChord&&shiftedKey(e.shapeChord,3+shift)}));
-   sections.at(-1).bars.push({number:row.number,at:row.start,meter:bar.meter,tempo:bar.tempo,events,review:bar.review,held:events.length===1&&events[0].held,repeatOf:bar.repeatOf});
+   const left=side==='left';
+   const notes=left?bar.notes:bar.rightPicking.map((p,j)=>({p:[p],d:2,t:bar.start+j*(bar.end-bar.start)/6}));
+   const events=notes.map(e=>({...e,pitches:e.p.map(n=>n+shift+12),chord:e.shapeChord&&transposeChord(e.shapeChord,3+shift,'C')}));
+   sections.at(-1).bars.push({number:row.number,at:row.start,meter:bar.meter,tempo:left?bar.tempo:null,events,chord,review:left?bar.review:null,trialStart:left&&bar.trialStart,held:events.length===1&&events[0].held,repeatOf:left?bar.repeatOf:bar.rightRepeatOf});
    continue;
   }
   const possible=row[side+'Possible'],tentative=!row[side].length&&possible.length>0;
   const pitches=(tentative?possible:row[side]).map(p=>p+shift+12);
-  sections.at(-1).bars.push({number:row.number,at:row.start,section:row.section,pitches,tentative,possible:possible.map(p=>p+shift+12)});
+  sections.at(-1).bars.push({number:row.number,at:row.start,section:row.section,pitches,chord,tentative,possible:possible.map(p=>p+shift+12)});
  }
  return {key,sections};
 }
-function score(section,key,width){
- const bars=section.bars,capacity=Math.max(1,Math.floor((width-48)/(bars[0].events?125:65)));
- const perLine=Math.ceil(bars.length/Math.ceil(bars.length/capacity));
+function score(section,key){
+ const bars=section.bars;
  const spell=spelling(key),lines=['X:1','M:'+(bars[0].meter||'6/8'),'L:1/16','%%barnumbers 1','%%setbarnb '+bars[0].number,'K:'+key+' clef=treble-8'];
  const chunks=[];
- for(const [i,b] of bars.entries()){
+ for(const b of bars){
   spell.reset();let used=0,bar='';
   if(b.restCount)bar='Z'+b.restCount;
   else if(b.repeatOf)bar='Z'; // A centered full-bar rest reserves one engraver slot for the simile.
   else for(const event of printedEvents(b)){
-   const notes=event.pitches.map(spell.note),head=notes.length>1?'['+notes.join('')+']':notes[0]||'z';
+   const notes=event.pitches.map((p,i)=>spell.note(p)+(event.tiePitches?.includes(event.p[i])?'-':''));
+   const head=notes.length>1?'['+notes.join('')+']':notes[0]||'z';
    if(used&&used%(b.meter==='4/4'?4:6)===0)bar+=' ';
-   bar+=(event.chord?'"'+event.chord+'"':'')+(event.estimate?'"^?"':'')+head+(event.d===1?'':event.d)+(event.tie?'-':'');used+=event.d;
+   bar+=(event.chord?'"'+event.chord+'"':'')+(event.technique?'"^'+event.technique+'"':'')+(event.estimate?'"^?"':'')+head+(event.d===1?'':event.d)+(event.tie?'-':'');used+=event.d;
   }
-  if(b.tempo)bar='[Q:'+(b.meter==='6/8'?'3/8':'1/4')+'='+b.tempo+']'+bar;
+  const tempo=b.tempo?'[Q:'+(b.meter==='6/8'?'3/8':'1/4')+'='+b.tempo+']':'';
   const last=b.number+(b.restCount||1)-1===105;
-  chunks.push((b.tentative?'"^?"':'')+(b.number===105?'!fermata!':'')+bar+(last?' |]':' |'));
-  if(chunks.length===perLine||i===bars.length-1){lines.push(chunks.join(' '));chunks.length=0;}
+  chunks.push(tempo+(b.chord?'"'+b.chord+'"':'')+(b.tentative||b.trialStart?'"^?"':'')+(b.number===105?'!fermata!':'')+bar+(last?' |]':' |'));
  }
+ lines.push(chunks.join(' '));
  return lines.join('\n');
 }
-function marks(host,bars,side,seek){
+function engraveSystem(host,bars,key,engine){
+ // Give ABCJS room to use its natural note spacing. The actual barlines, not
+ // this measuring width or the viewport width, determine the displayed extent.
+ engine.renderAbc(host,score({bars},key),{
+  staffwidth:128+96*bars.reduce((n,b)=>n+printedEvents(b).length,0),add_classes:true,
+  afterParsing:tune=>{
+   const staff=tune.lines[0].staff[0];
+   if(![1,9].includes(bars[0].number))delete staff.meter;
+   if(printedEvents(bars[0])[0].held){
+    const first=staff.voices[0].find(e=>e.el_type==='note');
+    for(const p of first?.pitches||[])p.endTie=true;
+   }
+  },
+  paddingleft:3,paddingright:5,paddingtop:2,paddingbottom:2,foregroundColor:'currentColor',
+  format:{measurefont:'Arial 10',musicspace:2,staffsep:16,stretchlast:0}});
+ return [...host.querySelectorAll('g.abcjs-bar')].map(g=>{
+  const b=(g.querySelector('path')||g).getBBox();return Math.ceil(b.x+b.width+5);
+ });
+}
+function marks(host,bars,side,seek,soundOffset){
  const heads=[...host.querySelectorAll('g.abcjs-note,g.abcjs-rest')],ends=[...host.querySelectorAll('g.abcjs-bar')].map(g=>(g.querySelector('path')||g).getBBox());
- if(heads.length!==bars.reduce((l,b)=>l+printedEvents(b).length,0)||ends.length!==bars.length)throw Error('Engraved guitar attacks do not match the recording.');
+ if(heads.length!==bars.reduce((l,b)=>l+printedEvents(b).length,0)||ends.length!==bars.length)throw Error('Engraved guitar attacks do not match the recording at m'+bars[0].number+'.');
  let offset=0;
  return bars.map((b,i)=>{
   const events=printedEvents(b),row=heads.slice(offset,offset+events.length);
@@ -65,15 +86,20 @@ function marks(host,bars,side,seek){
    const right=j+1<centers.length?(centers[j]+centers[j+1])/2:bar.x;
    if(b.repeatOf){
     const center=prev&&prev.x<bar.x?(prev.x+prev.width+bar.x)/2:centers[j];
-    g.replaceChildren(simile(center,bar.y+bar.height/2));g.dataset.repeatOf=b.repeatOf;
+    g.replaceChildren(simile(center,bar.y+bar.height/2),...g.querySelectorAll('.abcjs-chord,.abcjs-annotation'));g.dataset.repeatOf=b.repeatOf;
    }
    g.prepend(svg('rect',{x,y,width:Math.max(1,right-x),height:Math.max(r.y+r.height,bar.y+bar.height)-y+3,fill:'transparent','pointer-events':'all'}));
    const name=label(side)+', measure '+b.number+(b.restCount?', rest '+b.restCount+' bars':b.repeatOf?', repeat measure '+b.repeatOf:j?', note '+(j+1):'')+(e.held?', tied continuation':b.tentative||e.estimate?', uncertain transcription':'');
    const title=svg('title',{});title.textContent=name+(b.review?' · '+b.review:'')+(!b.held&&!b.tentative&&b.possible?.length?'. Possible additional notes: '+b.possible.map(pitch).join(', '):'');g.prepend(title);
    if(!j)g.dataset.measure=b.number;
    if(b.restCount)g.dataset.restCount=b.restCount;
-   if(b.events){g.dataset.pick=j;g.dataset.pickBar=b.number;g.dataset.pickTime=e.t;}
+   g.dataset.pickTime=j?e.t:b.at;
+   if(b.events){g.dataset.pick=j;g.dataset.pickBar=b.number;}
    g.dataset.writtenPitches=e.pitches.join(' ');if(e.held)g.dataset.held='';if(b.tentative)g.dataset.tentative='';
+   const noteheads=[...g.querySelectorAll('.abcjs-notehead')].sort((a,b)=>b.getBBox().y-a.getBBox().y);
+   const sounding=e.pitches.map(p=>p+soundOffset).sort((a,b)=>a-b);
+   if(noteheads.length!==sounding.length)throw Error('Guitar noteheads do not match the sounding pitches in m'+b.number);
+   noteheads.forEach((h,k)=>{h.dataset.guitarMidi=sounding[k];tagSlide(h,e,e.p?.[k]);});
    g.setAttribute('role','button');g.setAttribute('aria-label',name);g.setAttribute('tabindex',j?'-1':'0');
    const jump=()=>seek(!j?b.at:e.t);g.onclick=jump;g.onkeydown=key=>{if(key.key==='Enter'||key.key===' '){key.preventDefault();key.stopPropagation();jump();}};
   });
@@ -82,6 +108,38 @@ function marks(host,bars,side,seek){
 }
 function svg(tag,attrs){
  const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;
+}
+function tagSlide(el,e,concert){
+ if(e.slideOut&&e.slideOut[0]===concert)el.dataset.slideOut=e.slideOut.join(':');
+ if(e.slideIn&&e.slideIn[1]===concert)el.dataset.slideIn=e.slideIn.join(':');
+}
+// Parts are engraved a system or section at a time. Keep the slide legible
+// across those breaks and land on the middle C, not the bass of the outro chord.
+function drawSlides(group){
+ const pending=new Map();
+ const point=el=>{
+  const svg=el.ownerSVGElement,r=el.getBoundingClientRect(),inv=svg.getScreenCTM().inverse();
+  const xy=(x,y)=>new DOMPoint(x,y).matrixTransform(inv);
+  return {svg,l:xy(r.left,(r.top+r.bottom)/2),r:xy(r.right,(r.top+r.bottom)/2),
+   line:el.closest('[data-pick-bar]')?.getAttribute('class').match(/\babcjs-l\d+/)?.[0]};
+ };
+ function line(s,x1,y1,x2,y2){
+  s.append(svg('path',{d:`M${x1} ${y1} L${x2} ${y2}`,fill:'none',stroke:'currentColor','stroke-width':1.2,
+   class:'guitar-gliss','pointer-events':'none','aria-hidden':'true'}));
+ }
+ for(const el of group.querySelectorAll('[data-slide-out],[data-slide-in]')){
+  const tab=el.ownerSVGElement.classList.contains('guitar-tab-lane'),key=(tab?'tab:':'staff:')+(el.dataset.slideIn||el.dataset.slideOut);
+  if(el.dataset.slideOut){pending.set(key,point(el));continue;}
+  const a=pending.get(key),b=point(el);if(!a)continue;
+  const [from,to]=el.dataset.slideIn.split(':').map(Number),dy=to<from?3:-3;
+  if(a.svg===b.svg&&a.line===b.line){
+   line(a.svg,a.r.x+2,a.r.y+(tab?-dy:0),b.l.x-2,b.l.y+(tab?dy:0));
+  }else{
+   line(a.svg,a.r.x+2,a.r.y,a.r.x+15,a.r.y+dy);
+   line(b.svg,b.l.x-15,b.l.y-dy,b.l.x-2,b.l.y);
+  }
+  pending.delete(key);
+ }
 }
 function simile(x,y){
  const sign=svg('text',{class:'guitar-simile',x,y,'text-anchor':'middle','aria-hidden':'true'});
@@ -103,7 +161,7 @@ function tabLane(host,bars,heads,shift,tab,seek){
  }
  const cells=bars.map((b,i)=>{
   const start=i?ends[i-1]:x0+13,right=ends[i],head=heads[i][0];
-  const g=put(lane,'g',{'data-tab-measure':b.number});
+  const g=put(lane,'g',{'data-tab-measure':b.number,'data-pick-time':b.at});
   if(b.held)g.dataset.held='';if(b.tentative)g.dataset.tentative='';
   put(g,'rect',{x:start,y:1,width:Math.max(1,right-start),height:76,fill:'transparent'});
   put(g,'line',{x1:right,x2:right,y1:y0,y2:y0+5*step});
@@ -113,11 +171,15 @@ function tabLane(host,bars,heads,shift,tab,seek){
   }
   if(b.events){
    for(const [j,event] of b.events.entries()){
-    const midis=event.pitches.map(p=>p-12-shift+tab.shift),grip=frets.grip(midis,tab.capo);
+    const midis=event.pitches.map(p=>p-12-shift+tab.shift),slide=event.slideOut||event.slideIn?.slice().reverse();
+    const grip=frets.grip(midis,tab.capo,slide?.map(p=>p+tab.shift));
     const x=anchors[i][j],left=j?(anchors[i][j-1]+x)/2:start,last=j+1<anchors[i].length?(x+anchors[i][j+1])/2:right;
     const note=put(g,'g',{'data-tab-pick':j,'data-pick-time':event.t});
     put(note,'rect',{x:left,y:1,width:Math.max(1,last-left),height:76,fill:'transparent'});
-    if(grip)for(const {line,fret} of grip)put(note,'text',{x,y:y0+line*step+3.5,'text-anchor':'middle',class:'tab-frets','data-string':line+1,'data-frets':fret},event.held?'('+fret+')':String(fret));
+    if(grip)for(const [k,{line,fret}] of grip.entries()){
+     const el=put(note,'text',{x,y:y0+line*step+3.5,'text-anchor':'middle',class:'tab-frets','data-string':line+1,'data-frets':fret,'data-guitar-midi':frets.open[line]+fret+tab.capo},event.held?'('+fret+')':String(fret));
+     tagSlide(el,event,event.p[k]);
+    }
     else put(note,'text',{x,y:y0+3,'text-anchor':'middle',class:'tab-frets','data-outside':midis.join(' ')},'!');
     put(note,'title',{},head.getAttribute('aria-label')+' · '+(grip?grip.map(p=>'string '+(p.line+1)+', fret '+p.fret).join('; ')||'rest':'Outside the range at this capo')+(b.review?' · '+b.review:''));
     note.onclick=e=>{e.stopPropagation();seek(j?event.t:b.at);};
@@ -135,7 +197,10 @@ function tabLane(host,bars,heads,shift,tab,seek){
   for(const [line,values] of lines.entries())if(values.length){
    const text=values.join(','),shown=b.held?'('+text+')':text,w=shown.length*7.8;
    const x=Math.max(start+2+w/2,Math.min(right-2-w/2,anchor));
-   put(g,'text',{x,y:y0+line*step+3.5,class:'tab-frets','text-anchor':'middle','data-string':strings[line],'data-frets':values.join(' ')},shown);
+   const txt=put(g,'text',{x,y:y0+line*step+3.5,class:'tab-frets','text-anchor':'middle','data-string':strings[line],'data-frets':values.join(' ')});
+   if(b.held)txt.append('(');
+   values.forEach((v,j)=>{if(j)txt.append(',');put(txt,'tspan',{'data-guitar-midi':frets.open[line]+v+tab.capo},String(v));});
+   if(b.held)txt.append(')');
    desc.push('string '+strings[line]+': '+text);
   }
   if(outside.length)put(g,'text',{x:right-4,y:8,'text-anchor':'end',class:'tab-frets','data-outside':outside.join(' ')},'!');
@@ -145,43 +210,78 @@ function tabLane(host,bars,heads,shift,tab,seek){
  });
  return cells;
 }
-function render(body,book,side,engine,shift,width,seek,tab=null){
+// Horizontal position chooses the attack; within a chord, the nearest head or fret wins.
+function previewRows(surface,box){
+ const rows=new Map(),attacks=new Map();
+ const line=g=>g?.getAttribute('class')?.match(/\babcjs-l\d+\b/)?.[0]||'tab';
+ const center=el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2-box.left,y:r.top+r.height/2-box.top};};
+ for(const bar of surface.querySelectorAll('g.abcjs-bar')){
+  const k=line(bar);
+  if(!rows.has(k))rows.set(k,{y:center(bar.querySelector('path')||bar).y,attacks:[]});
+ }
+ for(const el of surface.querySelectorAll('[data-guitar-midi]')){
+  const group=el.closest('[data-pick-time]'),k=line(group),p={...center(el),el};
+  if(!rows.has(k))rows.set(k,{y:surface.classList.contains('guitar-tab-lane')?box.height/2:p.y,attacks:[]});
+  if(!attacks.has(group)){
+   const attack={notes:[]};attacks.set(group,attack);rows.get(k).attacks.push(attack);
+  }
+  attacks.get(group).notes.push(p);
+ }
+ for(const a of attacks.values()){
+  const xs=a.notes.map(n=>n.x);a.x=(Math.min(...xs)+Math.max(...xs))/2;
+ }
+ return {width:box.width,height:box.height,rows:[...rows.values()]};
+}
+function bindPreview(body,preview,seek){
+ const geometry=new WeakMap(),closestBy=notes.closest;
+ function nearest(target,x,y,sweeping=false){
+  if(!target||!body.contains(target))return null;
+  const exact=target.closest('[data-guitar-midi]');if(exact)return exact;
+  if(!sweeping&&target.closest('.abcjs-rest,[data-repeat-of],[data-rest-count],[data-outside]'))return null;
+  const s=target.closest('.guitar-system svg');if(!s)return null;
+  const r=s.getBoundingClientRect();let index=geometry.get(s);
+  if(!index||index.width!==r.width||index.height!==r.height){index=previewRows(s,r);geometry.set(s,index);}
+  x-=r.left;y-=r.top;
+  const row=closestBy(index.rows,a=>Math.abs(a.y-y));
+  const a=row&&closestBy(row.attacks,a=>Math.abs(a.x-x));
+  return a&&closestBy(a.notes,n=>(n.x-x)**2+(n.y-y)**2).el;
+ }
+ return notes.bind(body,{hit:nearest,preview,selector:'[data-guitar-midi]',midi:el=>Number(el.dataset.guitarMidi),
+  tap:el=>seek(Number(el.closest('[data-pick-time]').dataset.pickTime))});
+}
+function render(body,book,side,engine,shift,width,seek,tab=null,audioShift=0){
  if(!book.picking||book.picking.source!==book.source||book.picking.bars.length!==book.bars.length)throw Error('Left guitar transcription does not match this recording.');
- const targets=new Map(),steps=new Map(),jobs=[];
+ const targets=new Map(),steps=new Map();
  const {key,sections}=part(book.bars,side,shift,book.picking),group=document.createElement('section');
  group.dataset.guitar=side;group.setAttribute('aria-label',label(side));
+ body.replaceChildren(group);
  for(const sec of sections){
    const heading=document.createElement('h3'),last=sec.bars.at(-1);
-   heading.textContent=side==='left'&&sec.label==='Guitar intro'?'Guitar intro · freely':side==='left'&&sec.label==='Outro'?'Outro · tenths':sec.label;
+   heading.textContent=side==='left'?({'Guitar intro':'Guitar intro · freely',Return:'Return · electric guitar',Outro:'Outro · tenths'}[sec.label]||sec.label):sec.label;
    const range=document.createElement('small');
    range.textContent=sec.bars[0].number+'–'+(last.number+(last.restCount||1)-1);heading.append(range);
    group.append(heading);
-   const count=sec.bars.length,capacity=Math.max(1,Math.floor((width-62)/(side==='left'?135:85)));
-   const size=tab?Math.ceil(count/Math.ceil(count/capacity)):count;
-   for(let i=0;i<count;i+=size){
+   for(let i=0;i<sec.bars.length;){
     const music=document.createElement('div');music.className='guitar-system';group.append(music);
-    jobs.push({music,sec:{...sec,bars:sec.bars.slice(i,i+size)}});
+    let bars=sec.bars.slice(i),edges=engraveSystem(music,bars,key,engine);
+    const overflow=edges.findIndex(x=>x>width),count=overflow<0?bars.length:Math.max(1,overflow);
+    if(count<bars.length){bars=bars.slice(0,count);edges=engraveSystem(music,bars,key,engine);}
+    const paper=music.querySelector('svg'),w=edges.at(-1),h=paper.height.baseVal.value;
+    paper.setAttribute('viewBox','0 0 '+w+' '+h);paper.setAttribute('width',w);music.style.width=w+'px';
+    const heads=marks(music,bars,side,seek,audioShift-shift-12);
+    const cells=tab&&!bars[0].restCount?tabLane(music,bars,heads,shift,tab,seek):[];
+    for(const [k,row] of heads.entries()){
+     const b=bars[k],g=row[0];
+     for(let j=0;j<(b.restCount||1);j++)targets.set(b.number+j,cells[k]?[g,cells[k]]:[g]);
+     if(b.events){
+      const positions=cells[k]?[...cells[k].querySelectorAll('[data-tab-pick]')]:[];
+      steps.set(b.number,row.map((g,j)=>({at:Number(g.dataset.pickTime),nodes:positions[j]?[g,positions[j]]:[g]})));
+     }
+    }
+    i+=count;
    }
-  }
- body.replaceChildren(group);
- for(const {music,sec} of jobs){
-  const showFrets=tab&&!sec.bars[0].restCount;
-  const staff=showFrets?document.createElement('div'):music;if(showFrets)music.append(staff);
-  engine.renderAbc(staff,score(sec,key,width),{staffwidth:width-8,add_classes:true,responsive:'resize',
-   paddingleft:3,paddingright:5,paddingtop:2,paddingbottom:2,foregroundColor:'currentColor',
-   format:{measurefont:'Arial 10',musicspace:2,staffsep:16,stretchlast:1}});
-  const heads=marks(music,sec.bars,side,seek);
-  const cells=showFrets?tabLane(music,sec.bars,heads,shift,tab,seek):[];
-  for(const [i,row] of heads.entries()){
-   const g=row[0];
-   const n=Number(g.dataset.measure);
-   for(let j=0;j<(sec.bars[i].restCount||1);j++)targets.set(n+j,showFrets?[g,cells[i]]:[g]);
-   if(side==='left'){
-    const positions=tab?[...cells[i].querySelectorAll('[data-tab-pick]')]:[];
-    steps.set(n,row.map((g,j)=>({at:Number(g.dataset.pickTime),nodes:positions[j]?[g,positions[j]]:[g]})));
-   }
-  }
  }
+ drawSlides(group);
  let current=null,pick=null;
  return time=>{
   const next=book.bars.findLast(b=>b.start<=time)?.number;
@@ -192,7 +292,8 @@ function render(body,book,side,engine,shift,width,seek,tab=null){
   }
   const events=steps.get(next),active=events?.findLast(e=>e.at<=time)||events?.[0];
   if(pick!==active){for(const g of pick?.nodes||[])delete g.dataset.activePick;for(const g of active?.nodes||[])g.dataset.activePick='';pick=active;}
+  return active?.nodes[0]||targets.get(next)?.[0];
  };
 }
-return {part,score,render};
+return {part,score,render,bindPreview};
 });

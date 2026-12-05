@@ -326,6 +326,7 @@ function registerWorkletProcessor(Module, audioNodeKey) {
 							buffer.subarray(blockSamples).set(channelBuffer.subarray(startIndex, startIndex + count));
 						});
 						blockSamples += count;
+						inputSamples += count;
 					}
 					// This is the next chunk's absolute start, even when
 					// a seek or analysis window used only the previous tail.

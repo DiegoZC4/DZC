@@ -68,7 +68,7 @@ function soloSections(book,entry,pulse,keepLyric=()=>true,keepBar=()=>true){
   for(const [a,b] of p.slurs)slurs.push([offset+a,offset+b]);
   for(const t of p.eighthTriplets||[])eighthTriplets.push(offset+t);
   const row=rowsFor(p,book,entry)[0],times=p.rows[0].clock;
-  for(const [t,s] of row.chunks){
+  for(const [t,s] of row?.chunks||[]){
    const seek=mapped(times,t);
    if(keepLyric(seek))chunks.set(offset+t,{...s,seek});
   }
@@ -254,7 +254,7 @@ function pitchSystem(p,rows,h,a,b,w,shift,sigs){
 let engraving;
 function engraver(){
  if(globalThis.ABCJS)return Promise.resolve(globalThis.ABCJS);
- return engraving??=new Promise((ok,no)=>{const s=document.createElement('script');s.src=SolsticeBook.url('vendor/abcjs/abcjs-basic-min.js');s.onload=()=>ok(globalThis.ABCJS);s.onerror=()=>{engraving=null;s.remove();no(Error('Could not load the music engraver.'));};document.head.append(s);});
+ return engraving??=SolsticeBook.loadScript('vendor/abcjs/abcjs-basic-min.js').then(()=>globalThis.ABCJS).catch(e=>{engraving=null;throw e;});
 }
 function head(el){return el.querySelector('[data-name^="noteheads."],.abcjs-notehead')||el;}
 // Each responsive line is a separate ABC tune. Suppress courtesy signatures before layout,
@@ -327,48 +327,23 @@ function cursorSystem(surface,a,z){
 function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,keepBar,shift,jump,preview,onMode}){
  let book,entry,pulse,key,gen=0,epoch=0,lastWidth=-1,lastShift,active,raf,clockRows=[],latest,song;
  const books=new Map(),occurrences=new WeakMap();
- let press,hover,cursor,blockClick;
- function pointAt(e){
-  const target=press&&e.pointerType==='touch'?document.elementFromPoint(e.clientX,e.clientY):e.target;
-  if(!target||!body.contains(target)||target.closest('[data-rest-at],[data-lyric-at],.abcjs-lyric,.melody-syllable'))return null;
+ let cursor;
+ function pointAt(target,x,y){
+  if(!target||!body.contains(target)||target.closest('[data-rest-at],[data-lyric-at],.abcjs-rest,.abcjs-lyric,.melody-syllable'))return null;
   const explicit=target.closest('[data-midi]');if(explicit)return explicit;
   const surface=target.closest('.singer-system,.singer-pitch-svg');if(!surface)return null;
   let nearest=null,distance=Infinity;
   for(const n of surface.querySelectorAll('[data-midi]')){
-   const r=head(n).getBoundingClientRect(),dx=Math.max(r.left-e.clientX,0,e.clientX-r.right),dy=Math.max(r.top-e.clientY,0,e.clientY-r.bottom);
+   const r=head(n).getBoundingClientRect(),dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom);
    const d=dx*dx+dy*dy;if(d<distance){distance=d;nearest=n;}
   }
   return nearest;
  }
- function hoverOn(el){if(el===hover)return;hover?.classList.remove('singer-nearest');hover=el;el?.classList.add('singer-nearest');}
- function sound(el,tail=0){if(press.el===el)return;press.el?.classList.remove('singer-probing');press.el=el;el?.classList.add('singer-probing');preview(el?+el.dataset.midi:null,tail);}
- function release(tail=0){if(press){sound(null,typeof tail==='number'?tail:0);press=null;}hoverOn(null);}
  function startAt(el){
   const cell=el.closest('.melody-phrase'),r=active?.el===cell?active:occurrences.get(cell)?.[0];
   if(r)jump(mapped(r.clock,+el.dataset.onset));
  }
- body.addEventListener('pointerdown',e=>{
-  if(e.button!==0||!e.isPrimary)return;
-  blockClick=null;const hit=pointAt(e);if(!hit)return;
-  release();press={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),cell:hit.closest('.melody-phrase')};sound(hit);
- });
- body.addEventListener('pointermove',e=>{
-  if(!press){if(e.pointerType!=='touch')hoverOn(pointAt(e));return;}
-  if(e.pointerId!==press.id)return;
-  const dx=Math.abs(e.clientX-press.x),dy=Math.abs(e.clientY-press.y);
-  if(dx+dy>7)press.moved=true;
-  if(e.pointerType==='touch'&&dy>9&&dy>dx){blockClick=press.cell;release();return;}
-  if(press.moved)sound(pointAt(e));
- });
- body.addEventListener('pointerleave',()=>{hoverOn(null);if(press){press.moved=true;sound(null);}});
- window.addEventListener('pointerup',e=>{
-  if(!press||press.id!==e.pointerId)return;
-  const hit=press.el,tap=hit&&!press.moved&&performance.now()-press.t<250;
-  blockClick=press.cell;release(tap ? .12 : 0);if(tap)startAt(hit);
- });
- window.addEventListener('pointercancel',release);window.addEventListener('blur',release);
- body.addEventListener('scroll',release,{passive:true});
- body.addEventListener('click',e=>{if(blockClick&&e.detail&&blockClick.contains(e.target)){e.preventDefault();e.stopPropagation();}blockClick=null;},true);
+ const release=globalThis.MeleteScorePreview.bind(body,{hit:pointAt,preview,tap:startAt,selector:'[data-midi]',midi:el=>Number(el.dataset.midi)});
  function controls(){
   const keys=[...new Set(book?.sections.flatMap(s=>s.phrases.flatMap(p=>Object.keys(p.h)))||[])];
   const has=keys.length>0,on=has&&prefs.melodyHarmony===true;
@@ -503,6 +478,7 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,keepB
    }
   }
   if(cursor)cursor.line.setAttribute('transform','translate('+mapped(cursor.points,tick)+' 0)');
+  return cursor?.line||active?.el;
  }
  new ResizeObserver(()=>{if(body.clientWidth&&lastWidth!==body.clientWidth&&!body.hidden){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>void draw());}}).observe(body);
  return {show,clear,mark,cancelPreview:release,transpose:()=>{if(shift()!==lastShift)void draw();}};

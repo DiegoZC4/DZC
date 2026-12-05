@@ -3,6 +3,7 @@
 'use strict';
 const ns='http://www.w3.org/2000/svg',y=string=>42+string*13;
 const layouts=new WeakMap(),baseSize=15,left=31,tail=10,gap=8;
+const targets=new WeakMap(),cancels=new WeakMap();
 function svgNode(doc,tag,attrs,text){
  const node=doc.createElementNS(ns,tag);
  for(const [name,value] of Object.entries(attrs))node.setAttribute(name,String(value));
@@ -21,7 +22,7 @@ function cuePositions(bar,width,widths,free=false){
  let next=2;
  return ideal.map((x,i)=>{const start=Math.max(next,Math.min(x,latest[i]));next=start+widths[i]+4;return start;});
 }
-function measure(doc,bar,number,strings,depth,hasCues,showFingers,nameFor,width,cueWidths){
+function measure(doc,bar,number,strings,depth,hasCues,showFingers,nameFor,width,cueWidths,capo){
  const x=slot=>left+slot*(width-left-tail)/16;
  const fingerY=125,cueY=depth?fingerY+(depth-1)*13+20:127;
  const height=hasCues?cueY+6:depth?fingerY+(depth-1)*13+5:115;
@@ -45,9 +46,11 @@ function measure(doc,bar,number,strings,depth,hasCues,showFingers,nameFor,width,
  }
  for(const edge of [19,width-4])add('line',{x1:edge,x2:edge,y1:y(0),y2:y(5),class:'tab-barline'});
  for(const slot of [4,8,12])add('line',{x1:x(slot)-9,x2:x(slot)-9,y1:y(0)-2,y2:y(5)+2,class:'tab-beat'});
+ const positions=[];targets.set(svg,positions);
  for(const [slot,string,fret,optional] of bar.notes){
-  add('text',{x:x(slot),y:y(string)+4.9,class:'tab-fret'+(optional?' tab-optional':''),'data-slot':slot,'data-string':string},
-   optional?'('+fret+')':fret);
+  const el=svgNode(doc,'text',{x:x(slot),y:y(string)+4.9,class:'tab-fret'+(optional?' tab-optional':''),'data-slot':slot,'data-string':string},optional?'('+fret+')':fret);
+  root.MeleteScorePreview.label(el,root.MeleteGuitarFrets.open[string]+Number(fret)+capo,number);
+  el.setAttribute('tabindex',positions.length?'-1':'0');svg.append(el);positions.push({x:x(slot),y:y(string),el});
  }
  if(showFingers)bar.fingers.forEach((stack,slot)=>[...stack].forEach((f,k)=>
   add('text',{x:x(slot),y:fingerY+k*13,class:'tab-finger','data-slot':slot},f)));
@@ -106,14 +109,25 @@ function fit(body,size){
   heading.textContent=section.label;grid.className='tab-systems';
   const depth=showFingers?Math.max(...section.bars.flatMap(b=>b.fingers.map(f=>f.length))):0;
   const cues=section.bars.some(b=>b.cues.length);
-  for(const bar of section.bars)grid.append(measure(doc,bar,++number,part.strings,depth,cues,showFingers,nameFor,width,state.cues.get(bar)));
+  for(const bar of section.bars)grid.append(measure(doc,bar,++number,part.strings,depth,cues,showFingers,nameFor,width,state.cues.get(bar),state.capo));
   group.append(heading,grid);fragment.append(group);
  }
- body.replaceChildren(fragment);
+ cancels.get(body)?.();body.replaceChildren(fragment);
 }
-function render(body,part,showFingers,nameFor=name=>name,size=baseSize){
- layouts.set(body,{part,showFingers,nameFor,size,...measurePart(body.ownerDocument,part,nameFor)});
+function render(body,part,showFingers,nameFor=name=>name,size=baseSize,capo=0){
+ layouts.set(body,{part,showFingers,nameFor,size,capo,...measurePart(body.ownerDocument,part,nameFor)});
  fit(body);
 }
-root.MeleteFullPracticeTab={render,fit};
+function bindPreview(body,preview){
+ const cancel=root.MeleteScorePreview.bind(body,{preview,hit(target,cx,cy){
+  if(!target||!body.contains(target))return null;
+  const svg=target.closest('svg[data-bar]'),points=targets.get(svg);if(!points?.length)return null;
+  const {x,y:height}=new DOMPoint(cx,cy).matrixTransform(svg.getScreenCTM().inverse());
+  if(x<19||height<y(0)-8||height>y(5)+8)return null;
+  const near=root.MeleteScorePreview.closest(points,p=>Math.abs(p.x-x));
+  return root.MeleteScorePreview.closest(points.filter(p=>p.x===near.x),p=>Math.abs(p.y-height)).el;
+ }});
+ cancels.set(body,cancel);return cancel;
+}
+root.MeleteFullPracticeTab={render,fit,bindPreview};
 })(globalThis);

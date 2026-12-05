@@ -17,7 +17,7 @@ function keyNumber(key){return pc[key[0]]+(key[1]==='#'?1:key[1]==='b'?-1:0);}
 const fretClass=n=>((n%12)+12)%12;
 const validFret=n=>Number.isInteger(n)&&n>=0&&n<=11;
 const validCapo=p=>p&&validFret(p.fret)&&Number.isInteger(p.atShift)&&Math.abs(p.atShift)<=12&&typeof p.keepShapes==='boolean';
-const signatureShapes={'the-circle':'D','here-comes-the-sun':'D','bold-orion':'Dm','who-by-fire':'Am','auld-lang-syne/james-taylor':'C','ballad-of-smallpox-gone/bay-2024':'Am','losing-it':'Am','timber-hearth':'C'};
+const signatureShapes={'the-circle':'D','old-devil-time':'D','here-comes-the-sun':'D','bold-orion':'Dm','who-by-fire':'Am','auld-lang-syne/james-taylor':'C','ballad-of-smallpox-gone/bay-2024':'Am','losing-it':'Am','timber-hearth':'C'};
 const openShapes={'auld-lang-syne/playlist':'G','ballad-of-smallpox-gone/playlist':'Am','ballad-of-smallpox-gone/ohio-valley':'Am','a-toast-for-unknown-heroes/playlist':'Em'};
 function signatureKey(song,ref){return signatureShapes[song+'/'+(ref||'playlist')]||signatureShapes[song];}
 function pitchDisplay(song,key,shift,concert=true,saved,ref,band){
@@ -32,7 +32,7 @@ function pitchDisplay(song,key,shift,concert=true,saved,ref,band){
 function tabPitch(key,shapes,shift,concert){
  const required=fretClass(keyNumber(key)-keyNumber(shapes))+shift,fret=fretClass(required);
  const octave=(fret-required)/12;
- return {shift:concert?required:0,label:'Standard tuning · '+shapes+' shapes · '+(fret?'Capo '+fret:'No capo')+
+ return {shift:concert?required:0,fret,label:'Standard tuning · '+shapes+' shapes · '+(fret?'Capo '+fret:'No capo')+
   (octave?' · Tab sounds an octave '+(octave>0?'higher':'lower'):'')};
 }
 function migrateCapo(cfg,rec){
@@ -73,7 +73,8 @@ function words(text,cue){
  for(const [i,c] of (cue.chords||[]).entries()){
   const list=anchors.get(c.at)||[];
   list.push({chord:c.symbol,time:c.time,open:cue.barPipes?.before?.includes(i),close:cue.barPipes?.after?.includes(i),
-   ...(c.measure!=null?{measure:c.measure,beat:c.beat}:{}),...(c.closesMeasure!=null?{closesMeasure:c.closesMeasure}:{})});
+   ...(c.measure!=null?{measure:c.measure,beat:c.beat}:{}),...(c.closesMeasure!=null?{closesMeasure:c.closesMeasure}:{}),
+   ...(c.singleHit?{singleHit:true}:{})});
   anchors.set(c.at,list);
  }
  const groups=[...text.matchAll(/\S+\s*/g)].map(match=>{
@@ -91,6 +92,11 @@ function words(text,cue){
 function hasRoles(chart){return !!chart?.sections?.some(s=>s.lines.some(l=>l.role||l.spans?.length));}
 function chordNode(doc,symbol,time){const el=doc.createElement('span');el.className='lyric-chord';el.dataset.chord=symbol;el.textContent=symbol;
  if(Number.isFinite(time))el.dataset.chordTime=time;return el;}
+function singleHit(chord){
+ const doc=chord.ownerDocument,mark=doc.createElement('span'),label=doc.createElement('small');
+ chord.dataset.singleHit='';mark.className='single-hit';mark.title='Single hit, then break';label.textContent='hit';mark.append(chord,label);
+ return mark;
+}
 function chordClock(body){
  const rows=[...body.querySelectorAll('[data-chord-time]')].map(el=>({at:Number(el.dataset.chordTime),el})).sort((a,b)=>a.at-b.at);
  let previous=null;
@@ -114,7 +120,7 @@ function line(el,text,cue){
    if(bit.closesMeasure!=null)chord.dataset.closesMeasure=bit.closesMeasure;
    const lyric=doc.createElement('span');lyric.className='lyric-word';
    if(roles[bit.role]){lyric.dataset.role=bit.role;lyric.title=roles[bit.role];}lyric.textContent=bit.text;
-   cell.append(chord,lyric);word.append(cell);
+   cell.append(bit.singleHit?singleHit(chord):chord,lyric);word.append(cell);
   }
   el.append(word);
  }
@@ -160,7 +166,7 @@ function transpose(el,shift,key,keyLabel,shapeName=unchanged){
 function describe(el){
  for(const line of el.querySelectorAll('.charted-line')){
   const chords=[...line.querySelectorAll('[data-chord]')].filter(c=>c.textContent).map(c=>
-   (c.dataset&&'barOpen' in c.dataset?'| ':'')+c.textContent+(c.dataset&&'barClose' in c.dataset?' |':''));
+   (c.dataset&&'barOpen' in c.dataset?'| ':'')+c.textContent+(c.dataset?.singleHit!=null?' (single hit, then break)':'')+(c.dataset&&'barClose' in c.dataset?' |':''));
   const labels=[line.dataset.baseLabel];
   if(el.dataset.harmony!=='false'&&line.dataset.singing)labels.push(line.dataset.singing);
   if(el.dataset.chords!=='false'&&chords.length)labels.push('chords '+chords.join(', '));
@@ -353,6 +359,6 @@ function sheetFit(el){
  }
 }
 root.MeleteFullPracticeChart={roles,words,hasRoles,transposeChord,pitchDisplay,tabPitch,migrateCapo,migrateShift,adoptBandPitch,recordingKey,recordingShift,line,bars,legend,transpose,display,chordClock,
- chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,fermataIcon:doc=>icon(doc,'fermata')};
+ chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,fermataIcon:doc=>icon(doc,'fermata')};
 if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeChart;
 })(globalThis);

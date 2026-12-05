@@ -2,16 +2,88 @@
 (function(root){
 'use strict';
 const content='.singer-columns,.prose-flow', anchors='.singer-line,.prose-measure,summary,.prose-insert';
+function rhythmRuler(flow){
+ const rows=[...flow.querySelectorAll('.singer-slide>:is(.singer-rhythm,.singer-rhythm-ending)')];
+ if(!rows.length)return null;
+ const eighths=Math.max(...rows.map(e=>Number(e.style.getPropertyValue('--system-eighths'))));
+ const font=parseFloat(getComputedStyle(flow).fontSize),pad=parseFloat(getComputedStyle(rows[0].parentElement).paddingInlineStart)||0;
+ const min=font*.48,phrases=rows.map(row=>[...row.querySelectorAll('.singer-rhythm-slot')].map(el=>({
+  el,at:Number(el.dataset.eighth),ink:el.getBoundingClientRect().width+font*.23
+ })));
+ let ideal=min;
+ for(const words of phrases)words.slice(0,-1).forEach(({at,ink},i)=>{ideal=Math.max(ideal,ink/(words[i+1].at-at));});
+ let previous;
+ return (width,fraction=1)=>{
+  const available=Math.max(min,Math.min(ideal,(width-pad-2)/eighths)),step=min+(available-min)*fraction;
+  if(previous===step)return;previous=step;flow.style.setProperty('--rhythm-step',step+'px');
+  // Keep every word at its onset and chosen size. Stagger only labels whose ink would actually collide.
+  for(const words of phrases){
+   const ends=[],heights=new Map();let previousAt=-Infinity,previousLane=0;
+   for(const {el,at,ink} of words){
+    const x=at*step;
+    let lane=at-previousAt===1&&ends[previousLane]<=x+.01?previousLane:ends.findIndex(end=>end<=x+.01);
+    if(lane<0)lane=ends.length;previousAt=at;previousLane=lane;
+    ends[lane]=x+ink;el.style.setProperty('--word-lane',lane);
+    heights.set(el.parentElement,Math.max(heights.get(el.parentElement)||1,lane+1));
+   }
+   for(const [bar,n] of heights)bar.style.setProperty('--word-lanes',n);
+  }
+ };
+}
 function fitSingerColumns(flow){
  // Measure the actual ink boxes together, respecting bold runs and authored line breaks.
  flow.setAttribute('data-measure-lines','');
  let width=0;
- for(const line of flow.querySelectorAll('.singer-slide>:is(.singer-line,.singer-phrase)'))width=Math.max(width,line.getBoundingClientRect().width);
+ for(const line of flow.querySelectorAll('.singer-slide>:is(.singer-line,.singer-phrase,.singer-rhythm-ending,.singer-stage-cue)'))width=Math.max(width,line.getBoundingClientRect().width);
  flow.removeAttribute('data-measure-lines');
  if(width){
   const gutter=parseFloat(getComputedStyle(flow.querySelector('.singer-slide')).paddingInlineStart)||0;
   flow.style.setProperty('--singer-line-width',Math.ceil(width+gutter)+'px');
  }
+}
+function singerLayout(flow,paper,width,height,gap){
+ const items=[...flow.children,...[...paper.children].filter(e=>e!==flow&&e.getClientRects().length)];
+ paper.dataset.singerLayout='';
+ const clear=()=>{
+  delete paper.dataset.singerLayout;
+  for(const el of items)for(const k of ['x','y','width'])el.style.removeProperty('--stanza-'+k);
+ };
+ const columns=[];let column=[],y=0;
+ for(const el of items){
+  const r=el.getBoundingClientRect(),slide=el.matches('.singer-slide');
+  // Native fragmentation remains useful for an individual stanza taller than a page.
+  if(!r.height||r.height>height+1){delete paper.dataset.singerLayout;return null;}
+  if(column.length&&y+r.height>height+1){columns.push(column);column=[];y=0;}
+  let bands=[];
+  if(slide)for(const child of el.children){
+   if(child.tagName==='BR')continue;
+   for(const b of child.getClientRects())if(b.width&&b.height)
+    bands.push({top:y+b.top-r.top,bottom:y+b.bottom-r.top,right:b.right-r.left});
+  }
+  if(!bands.length)bands=[{top:y,bottom:y+r.height,right:r.width}];
+  column.push({el,y,bands,width:Math.min(width,Math.ceil(Math.max(...bands.map(b=>b.right))+.1))});
+  y+=r.height+(parseFloat(getComputedStyle(el).marginBottom)||0);
+ }
+ if(column.length)columns.push(column);
+ let page=0,ink=[],previousX=0;const places=[];
+ for(const col of columns){
+  let x=ink.length?previousX+gap:0;
+  const bands=col.flatMap(item=>item.bands);
+  // Only ink at the same height blocks the next column. A wide bridge can use the empty space below it.
+  for(const a of ink)if(bands.some(b=>b.top<a.bottom+1&&b.bottom>a.top-1))x=Math.max(x,a.right+gap);
+  x=Math.ceil(x);
+  if(ink.length&&x+Math.max(...col.map(item=>item.width))>width+1){page++;ink=[];x=0;}
+  for(const item of col)places.push({...item,left:x+page*(width+gap)});
+  for(const b of bands)ink.push({...b,right:x+b.right});
+  previousX=x;
+ }
+ return {count:page+1,apply(){
+  paper.style.height=Math.floor(height)+'px';
+  for(const {el,left,y,width} of places){
+   el.style.setProperty('--stanza-x',left+'px');el.style.setProperty('--stanza-y',y+'px');
+   el.style.setProperty('--stanza-width',width+'px');
+  }
+ },reset:clear};
 }
 function stackedLyricsHeight(body){
  const pane=body.closest('main')?.getBoundingClientRect(),sheet=body.closest('#lyricSheet');
@@ -37,7 +109,10 @@ class Pages{
   window.addEventListener('resize',schedule);
   document.fonts?.addEventListener('loadingdone',()=>this.schedule(true));
   body.addEventListener('toggle',()=>this.schedule(true),true);
-  body.addEventListener('focusin',e=>{if(this.paper?.contains(e.target)&&this.pageOf(e.target)!==this.index)this.show(e.target,true);});
+  body.addEventListener('focusin',e=>{
+   if(this.paper?.contains(e.target)&&this.pageOf(e.target)!==this.index)this.show(e.target,true);
+   if(e.target.matches(anchors)&&this.flow?.contains(e.target))this.anchor=e.target;
+  });
   this.gestures();
  }
  schedule(force=false){
@@ -62,7 +137,8 @@ class Pages{
   if(flow===this.flow&&key===this.key&&!this.dirty)return;
   const anchor=flow===this.flow&&this.anchor;
   this.release();this.flow=flow;this.key=key;this.dirty=false;this.anchor=null;
-  if(singer)fitSingerColumns(flow);else root.MeleteChordLyrics.fit(b);
+  const ruler=singer&&rhythmRuler(flow);
+  if(singer){ruler?.(flow.clientWidth);fitSingerColumns(flow);}else root.MeleteChordLyrics.fit(b);
   if(!(singer&&focus)&&b.scrollHeight<=height+1){this.anchor=anchor;return;}
   const css=getComputedStyle(flow),gap=parseFloat(css.columnGap)||12,col=parseFloat(css.columnWidth)||230;
   const pad=getComputedStyle(b);
@@ -82,26 +158,53 @@ class Pages{
   }
   const width=clip.clientWidth;
   const limit=Math.max(1,Math.floor((width+gap)/(col+gap)));
-  paper.style.columnCount=String(singer?1:limit);
-  paper.style.columnGap=gap+'px';this.stride=width+gap;
-  const measure=h=>{
-   paper.style.height=Math.floor(h)+'px';
-   return Math.max(1,Math.ceil((paper.scrollWidth+gap-1)/this.stride));
-  };
-  this.count=measure(usable);
-  // A full-height lyric column must overflow before the next one claims any width.
-  if(singer)for(let n=2;this.count>1&&n<=limit;n++){
-   paper.style.columnCount=String(n);this.count=measure(usable);
-  }
-  if(this.count>1){
-   b.append(this.nav);
-   if(!focus)this.count=measure(Math.max(48,usable-this.nav.offsetHeight-3));
-   if(paper.childElementCount===1&&flow.matches('.prose-flow[data-packed]')&&
-      flow.children.length>Number(paper.style.columnCount)){
-    this.spreads=root.MeleteChordLyrics.spreads(flow,paper,parseFloat(paper.style.height));
-    if(this.spreads)this.count=this.spreads.count;
+  this.stride=width+gap;
+  const placeSinger=h=>{
+   ruler?.(width);
+   let plan=singerLayout(flow,paper,width,h,gap);
+   if(ruler&&(!plan||plan.count>1)){
+    ruler(width,0);
+    const compact=singerLayout(flow,paper,width,h,gap);
+    if(compact&&(!plan||compact.count<plan.count)){
+     // Keep the widest readable beat ruler that still fits the best page count.
+     plan=compact;let lo=0,hi=1;
+     for(let i=0;i<5;i++){
+      const mid=(lo+hi)/2;ruler(width,mid);
+      const tryPlan=singerLayout(flow,paper,width,h,gap);
+      if(tryPlan&&tryPlan.count<=plan.count){plan=tryPlan;lo=mid;}else hi=mid;
+     }
+     ruler(width,lo);paper.dataset.singerLayout='';
+    }
+    else{ruler(width);paper.toggleAttribute('data-singer-layout',!!plan);}
    }
-   if(this.count===1)this.nav.remove();
+   return plan;
+  };
+  let layout=singer&&placeSinger(usable);
+  if(layout&&layout.count>1&&!focus){b.append(this.nav);layout=placeSinger(Math.max(48,usable-this.nav.offsetHeight-3));this.nav.remove();}
+  if(layout){
+   this.spreads=layout;layout.apply();this.count=layout.count;
+   if(this.count>1)b.append(this.nav);
+  }else{
+   paper.style.columnCount=String(singer?1:limit);
+   paper.style.columnGap=gap+'px';
+   const measure=h=>{
+    paper.style.height=Math.floor(h)+'px';
+    return Math.max(1,Math.ceil((paper.scrollWidth+gap-1)/this.stride));
+   };
+   this.count=measure(usable);
+   if(singer)for(let n=2;this.count>1&&n<=limit;n++){
+    paper.style.columnCount=String(n);this.count=measure(usable);
+   }
+   if(this.count>1){
+    b.append(this.nav);
+    if(!focus)this.count=measure(Math.max(48,usable-this.nav.offsetHeight-3));
+    if(paper.childElementCount===1&&flow.matches('.prose-flow[data-packed]')&&
+       flow.children.length>Number(paper.style.columnCount)){
+     this.spreads=root.MeleteChordLyrics.spreads(flow,paper,parseFloat(paper.style.height));
+     if(this.spreads)this.count=this.spreads.count;
+    }
+    if(this.count===1)this.nav.remove();
+   }
   }
   const passage=anchor&&paper.contains(anchor)?anchor:paper.querySelector('[data-band-current],.is-recording-line');
   this.turn(passage?this.pageOf(passage):0);

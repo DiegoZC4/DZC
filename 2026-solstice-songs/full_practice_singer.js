@@ -45,8 +45,8 @@ function hasRoles(edition){return !!edition?.slides.some(slide=>slide.some(row=>
 const beatHint=beat=>beat==='1.5'?'Anticipate: enter on the & of 1':beat==='2'?'Enter on beat 2':'';
 function displayHarmony(body,on){
  body.dataset.harmony=String(on);
- for(const line of body.querySelectorAll('.singer-line[data-singing],.singer-line[data-entry-beat]')){
-  const rhythm=beatHint(line.dataset.entryBeat),description=[rhythm,on&&line.dataset.singing].filter(Boolean).join('; ');
+ for(const line of body.querySelectorAll('.singer-line[data-singing],.singer-line[data-entry-beat],.singer-rhythm')){
+  const rhythm=beatHint(line.dataset.entryBeat),description=[rhythm,on&&line.dataset.singing,line.dataset.clapCounts].filter(Boolean).join('; ');
   if(description)line.setAttribute('aria-description',description);else line.removeAttribute('aria-description');
   for(const span of line.querySelectorAll('.singer-voice')){
    const title=[rhythm,on&&root.MeleteFullPracticeChart.roles[span.dataset.role]].filter(Boolean).join('; ');
@@ -93,13 +93,42 @@ function render(body,edition,seek,clockMatches,guideAt){
  }
  if(clockMatches)for(const at of [0,...edition.gaps])rows.push({at,el:null});
  const columns=doc.createElement('div');columns.className='singer-columns';
+ function rhythmTrack(rhythm,words){
+  const track=doc.createElement('span');track.className='singer-rhythm-track';
+  const starts=rhythm.words||[],ends=[...starts.slice(1),rhythm.voiceEnd];
+  let start=0;
+  for(const [j,[length,hits]] of rhythm.bars.entries()){
+   if(!words.length&&j===1)track.append(doc.createElement('br'));
+   const bar=doc.createElement('span'),marks=doc.createElement('span');
+   bar.className='singer-rhythm-bar';bar.style.setProperty('--eighths',length);
+   marks.className='singer-rhythm-marks';marks.setAttribute('aria-hidden','true');bar.append(marks);
+   const pos=t=>100*t/length+'%';
+   const under=doc.createElement('span');under.className='singer-rhythm-words';
+   for(const [i,word] of words.entries()){
+    const t=starts[i]-start,from=Math.max(0,t),to=Math.min(length,ends[i]-start);
+    if(to>from){
+     const hold=doc.createElement('span');hold.className='singer-sustain';
+     hold.style.left=pos(from);hold.style.width=pos(to-from);marks.append(hold);
+    }
+    if(t<0||t>=length)continue;
+    const slot=doc.createElement('span');slot.className='singer-rhythm-slot';slot.style.left=pos(t);
+    slot.dataset.eighth=starts[i];
+    slot.append(word);under.append(slot,' ');
+   }
+   for(const t of hits){
+    const x=doc.createElement('i');x.className='singer-clap';x.style.left=pos(t);marks.append(x);
+   }
+   if(under.childElementCount)bar.append(under);
+   track.append(bar);start+=length;
+  }
+  return track;
+ }
  for(const slide of edition.slides){
   const p=doc.createElement('p');p.className='singer-slide';
-  function segment([text,at,join,ranges=[],entry]){
+  function segment([text,at,join,ranges=[],entry],instrumental=false){
    if(text===edition.endingLine&&Number.isFinite(guideAt))at=guideAt;
    const line=doc.createElement('span');line.className='singer-line';
    if(entry?.beat){line.dataset.entryBeat=entry.beat;line.title=beatHint(line.dataset.entryBeat);}
-   const ink=join?doc.createElement('strong'):line;
    let mark=entry?.beat===1.5;
    const append=(target,piece)=>piece.split('\n').forEach((t,j)=>{
     if(j)target.append(doc.createElement('br'));
@@ -110,23 +139,44 @@ function render(body,edition,seek,clockMatches,guideAt){
     }
     if(t)target.append(t);
    });
-   let pos=0;const cues=[];
-   for(const [from,to,role] of ranges){
-    append(ink,text.slice(pos,from));
-    const span=doc.createElement('span'),part=text.slice(from,to);
-    span.className='singer-voice';span.dataset.role=role;append(span,part);ink.append(span);
-    const name=root.MeleteFullPracticeChart.roles[role];
-    cues.push(from===0&&to===text.length?name:name+': '+part.trim().replace(/\s+/g,' '));
-    pos=to;
+   function ink(target,a,b){
+    let pos=a;
+    for(const [from,to,role] of ranges){
+     const lo=Math.max(a,from),hi=Math.min(b,to);if(lo>=hi)continue;
+     append(target,text.slice(pos,lo));
+     const span=doc.createElement('span');span.className='singer-voice';span.dataset.role=role;
+     append(span,text.slice(lo,hi));target.append(span);pos=hi;
+    }
+    append(target,text.slice(pos,b));
    }
-   append(ink,text.slice(pos));
+   const cues=ranges.map(([from,to,role])=>{
+    const name=root.MeleteFullPracticeChart.roles[role];
+    return from===0&&to===text.length?name:name+': '+text.slice(from,to).trim().replace(/\s+/g,' ');
+   });
+   if(entry?.claps){
+    line.classList.add('singer-rhythm');if(instrumental)line.dataset.clapExit='';
+    line.setAttribute('aria-label',instrumental?'Turnaround handclaps':text);
+    const clap=entry.claps;
+    const counts=clap.bars.map(([,hits])=>hits.map(t=>t+1).join(', ')).join('; ');
+    line.dataset.clapCounts='Claps by bar, counting eighths from one: '+counts+'.';
+    const words=Array.from(text.matchAll(/\S+/g),m=>{
+     const w=doc.createElement(join?'strong':'span');ink(w,m.index,m.index+m[0].length);return w;
+    });
+    if(clap.voiceEnd!=null){
+     const spans=clap.words.map((t,i)=>words[i].textContent+' '+((clap.words[i+1]??clap.voiceEnd)-t)).join('; ');
+     line.dataset.clapCounts+=' Sung lengths in eighths: '+spans+'.';
+    }
+    line.style.setProperty('--system-eighths',clap.bars.reduce((sum,[n])=>sum+n,0));
+    line.append(rhythmTrack(clap,words));
+   }else{
+    const target=join?doc.createElement('strong'):line;ink(target,0,text.length);if(join)line.append(target);
+   }
    if(cues.length)line.dataset.singing=cues.join('; ');
-   if(join)line.append(ink);
    if(clockMatches&&Number.isFinite(at)){
     line.tabIndex=0;line.setAttribute('role','button');line.dataset.time=at;
     line.title=[line.title,'Jump to this line'].filter(Boolean).join('. ');
-    line.onclick=()=>{if(doc.getSelection()?.isCollapsed!==false)seek(at);};
-    line.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();seek(at);}};
+    line.onclick=()=>{if(doc.getSelection()?.isCollapsed!==false)seek(at,instrumental);};
+    line.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();seek(at,instrumental);}};
     rows.push({at,el:line});
    }
    return line;
@@ -137,7 +187,16 @@ function render(body,edition,seek,clockMatches,guideAt){
     const cue=doc.createElement('span');cue.className='singer-stage-cue';cue.setAttribute('role','note');
     cue.textContent=group[0][4].before;p.append(cue,doc.createElement('br'));
    }
-   if(group.length===1){p.append(segment(group[0]));return;}
+   if(group.length===1){
+    const sung=segment(group[0]),exit=group[0][4]?.clapExit;
+    if(!exit){p.append(sung);return;}
+    // The first turnaround bar completes the last sung system. Keep the turnaround a separate seek target.
+    const ending=doc.createElement('span');ending.className='singer-rhythm-ending';
+    ending.style.setProperty('--system-eighths',Math.max(
+     Number(sung.style.getPropertyValue('--system-eighths'))+exit.bars[0][0],exit.bars.slice(1).reduce((sum,[n])=>sum+n,0)));
+    ending.append(sung,segment(['',exit.start,0,[],{claps:exit}],true));p.append(ending);
+    return;
+   }
    const phrase=doc.createElement('span');phrase.className='singer-phrase';
    group.forEach((row,j)=>{if(j)phrase.append(' ');phrase.append(segment(row));});
    p.append(phrase);

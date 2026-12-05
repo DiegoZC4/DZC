@@ -9,8 +9,14 @@ function positions(midi,capo){
  return open.map((pitch,line)=>({line,fret:midi-pitch})).filter(p=>p.fret>=0&&p.fret+capo<=22)
   .sort((a,b)=>a.fret-b.fret);
 }
-function grip(pitches,capo){
- const choices=pitches.map(n=>positions(n,capo));let best=null,cost=Infinity;
+function grip(pitches,capo,slide){
+ let slideLine;
+ if(slide){
+  const [from,to]=slide;
+  // Both ends must be stopped on the same string for a real slide.
+  slideLine=positions(Math.min(from,to),capo).find(p=>p.fret>0&&Math.max(from,to)-open[p.line]+capo<=22)?.line;
+ }
+ const choices=pitches.map(n=>positions(n,capo).filter(p=>slideLine==null||n!==slide[0]||p.line===slideLine));let best=null,cost=Infinity;
  function visit(stack,strings){
   if(stack.length===choices.length){
    const frets=stack.map(p=>p.fret),held=frets.filter(Boolean),span=held.length?Math.max(...held)-Math.min(...held):0;
@@ -20,7 +26,7 @@ function grip(pitches,capo){
   }
   for(const p of choices[stack.length])if(!(strings&(1<<p.line)))visit([...stack,p],strings|(1<<p.line));
  }
- visit([],0);return best;
+ visit([],0);return best||slide&&grip(pitches,capo)||null;
 }
 function pool(pitches,capo){
  const lines=open.map(()=>[]),outside=[];

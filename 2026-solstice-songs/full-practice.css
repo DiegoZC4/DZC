@@ -244,8 +244,10 @@ button.setting-toggle[hidden]{display:none}
 .singer-sustain{position:absolute;inset-block:.12em;background:color-mix(in srgb,currentColor 18%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 45%,transparent)}
 .singer-clap{position:absolute;inset-block:0;width:1em;margin-left:-.5em;display:flex;align-items:center;justify-content:center;font:700 min(.86em,calc(var(--rhythm-step,2.4em)*1.2))/1 system-ui,sans-serif}
 .singer-clap::before{content:"\00d7"}
-.singer-rhythm-words{height:calc(var(--word-lanes,1)*1.08em + .04em);font-size:inherit;line-height:1.1}
-.singer-rhythm-slot{position:absolute;top:calc(var(--word-lane,0)*1.08em);text-align:start;white-space:nowrap}
+.singer-rhythm-words{height:calc(var(--lyric-link-height,0px) + 1.12em);font-size:inherit;line-height:1.1}
+.singer-rhythm-slot{position:absolute;top:var(--lyric-link-height,0px);width:0;text-align:start;white-space:nowrap}
+.singer-rhythm-slot>:first-child{display:inline-block;vertical-align:top;transform-origin:top left;transform:translateX(var(--word-shift,0px)) scale(var(--rhythm-label-scale,1))}
+.singer-rhythm-slot[data-displaced]::before{content:"";position:absolute;left:0;top:calc(0px - var(--lyric-link-height));width:var(--link-length);border-top:1px solid currentColor;opacity:.45;transform:rotate(var(--link-angle));transform-origin:top left;pointer-events:none}
 .singer-entrances{font:normal 13px/1.4 system-ui}
 .singer-entrances summary{cursor:pointer;padding-block:4px}
 .singer-entrances ol{padding-inline-start:2em}

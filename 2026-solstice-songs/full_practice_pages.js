@@ -5,28 +5,40 @@ const content='.singer-columns,.prose-flow', anchors='.singer-line,.prose-measur
 function rhythmRuler(flow){
  const rows=[...flow.querySelectorAll('.singer-slide>:is(.singer-rhythm,.singer-rhythm-ending)')];
  if(!rows.length)return null;
- const eighths=Math.max(...rows.map(e=>Number(e.style.getPropertyValue('--system-eighths'))));
+ const lengths=rows.map(e=>Number(e.style.getPropertyValue('--system-eighths'))),eighths=Math.max(...lengths);
  const font=parseFloat(getComputedStyle(flow).fontSize),pad=parseFloat(getComputedStyle(rows[0].parentElement).paddingInlineStart)||0;
- const min=font*.48,phrases=rows.map(row=>[...row.querySelectorAll('.singer-rhythm-slot')].map(el=>({
-  el,at:Number(el.dataset.eighth),ink:el.getBoundingClientRect().width+font*.23
+ const gap=font*.16,phrases=rows.map(row=>[...row.querySelectorAll('.singer-rhythm-slot')].map(el=>({
+  el,at:Number(el.dataset.eighth),ink:el.firstElementChild.offsetWidth+1,clap:el.hasAttribute('data-on-clap')
  })));
+ const inkWidth=words=>words.reduce((n,w,i)=>n+w.ink+(i?gap:0),0);
+ const min=Math.max(font*.48,...phrases.map((words,i)=>inkWidth(words)/lengths[i]));
  let ideal=min;
- for(const words of phrases)words.slice(0,-1).forEach(({at,ink},i)=>{ideal=Math.max(ideal,ink/(words[i+1].at-at));});
+ for(const words of phrases)words.slice(0,-1).forEach(({at,ink},i)=>{ideal=Math.max(ideal,(ink+gap)/(words[i+1].at-at));});
  let previous;
  return (width,fraction=1)=>{
-  const available=Math.max(min,Math.min(ideal,(width-pad-2)/eighths)),step=min+(available-min)*fraction;
+  const room=Math.max(1,width-pad-2),step=Math.min(room/eighths,min+(ideal-min)*fraction);
   if(previous===step)return;previous=step;flow.style.setProperty('--rhythm-step',step+'px');
-  // Keep every word at its onset and chosen size. Stagger only labels whose ink would actually collide.
-  for(const words of phrases){
-   const ends=[],heights=new Map();let previousAt=-Infinity,previousLane=0;
-   for(const {el,at,ink} of words){
-    const x=at*step;
-    let lane=at-previousAt===1&&ends[previousLane]<=x+.01?previousLane:ends.findIndex(end=>end<=x+.01);
-    if(lane<0)lane=ends.length;previousAt=at;previousLane=lane;
-    ends[lane]=x+ink;el.style.setProperty('--word-lane',lane);
-    heights.set(el.parentElement,Math.max(heights.get(el.parentElement)||1,lane+1));
+  for(const [i,words] of phrases.entries()){
+   if(!words.length)continue;
+   const span=lengths[i]*step,total=inkWidth(words),scale=Math.min(1,span/total);
+   const prefix=[0];for(const w of words)prefix.push(prefix.at(-1)+(w.ink+gap)*scale);
+   // Keep the clap-coincident word at its attack if the adjacent printed words fit.
+   // Reserve their cumulative ink widths; never change the musical ruler to fit text.
+   const pivot=Math.max(0,words.findIndex(w=>w.clap)),xs=[],attack=j=>words[j].at*step;
+   const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+   xs[pivot]=clamp(attack(pivot),prefix[pivot],span-total*scale+prefix[pivot]);
+   for(let j=pivot-1;j>=0;j--)xs[j]=clamp(attack(j),prefix[j],xs[j+1]-(prefix[j+1]-prefix[j]));
+   for(let j=pivot+1;j<words.length;j++)xs[j]=clamp(attack(j),xs[j-1]+prefix[j]-prefix[j-1],span-total*scale+prefix[j]);
+   const shifted=xs.some((x,j)=>Math.abs(x-attack(j))>1),rise=shifted?font*.4:0;
+   rows[i].style.setProperty('--lyric-link-height',rise+'px');
+   rows[i].style.setProperty('--rhythm-label-scale',scale);
+   for(const [j,{el}] of words.entries()){
+    const dx=xs[j]-attack(j);el.style.setProperty('--word-shift',dx+'px');
+    el.toggleAttribute('data-displaced',Math.abs(dx)>1);
+    if(Math.abs(dx)<=1)continue;
+    el.style.setProperty('--link-length',Math.hypot(dx,rise)+'px');
+    el.style.setProperty('--link-angle',Math.atan2(rise,dx)+'rad');
    }
-   for(const [bar,n] of heights)bar.style.setProperty('--word-lanes',n);
   }
  };
 }

@@ -113,6 +113,7 @@ function render(body,edition,seek,clockMatches,guideAt){
     if(t<0||t>=length)continue;
     const slot=doc.createElement('span');slot.className='singer-rhythm-slot';slot.style.left=pos(t);
     slot.dataset.eighth=starts[i];
+    if(hits.includes(t))slot.dataset.onClap='';
     slot.append(word);under.append(slot,' ');
    }
    for(const t of hits){

@@ -139,7 +139,7 @@ html,body {margin:0;width:100%;height:100%;overflow:hidden;background:var(--back
 button {-webkit-tap-highlight-color:transparent}
 .corner {display:grid;place-items:center;width:46px;height:46px;padding:0;border-radius:13px;border:1px solid var(--edge);background:var(--button);color:var(--ink);cursor:pointer;touch-action:manipulation;font:inherit}
 .corner svg {width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#rules {width:auto;padding-inline:16px;font-weight:650}
+#rules {width:auto;padding-inline:16px;font-weight:650;text-decoration:none}
 #lock-view {border-radius:50%;--needle:var(--north)}
 #lock-view > svg {width:100%;height:100%}
 #lock-view[aria-pressed="true"] {color:var(--button);background:var(--ink);border-color:var(--ink);--needle:var(--north-on-lock)}
@@ -267,6 +267,7 @@ dialog::backdrop {background:white}
 .signal-pictures {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,252px),1fr));gap:1px;background:var(--frozen-line)}
 .signal-pictures figure {min-width:0;padding:2px 0 4px;background:var(--frozen-paper)}
 .signal-pictures .rule-scene {max-width:362px}
+.signal-pictures figcaption {text-align:center;font-size:13px;line-height:1.3;font-weight:650}
 @media (min-width:720px) {
   .shared-key {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 }
@@ -286,10 +287,24 @@ dialog::backdrop {background:white}
 .rule-scene .pink {color:var(--noodle-pink)}
 .flag-pictures figcaption {font-size:13px;line-height:1.2;font-weight:650;text-align:center;text-wrap:balance}
 .tug-example .rule-scene {max-width:232px}
+.game-objective {container-type:inline-size;max-width:490px;margin:14px auto 0}
+.game-objective figure {position:relative}
+.game-objective .rule-scene {max-width:none}
+.goal-steps {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:5px 2px 0}
+.goal-steps > :last-child {justify-self:end;text-align:right}
+.game-objective h3 {font-size:16px;line-height:1.2}
+.goal-steps p {max-width:23ch;margin-top:2px;font-size:13px;line-height:1.3;text-wrap:balance}
+.goal-arrow {stroke:var(--figure-ink);stroke-width:2;fill:none}
+@container (min-width:18rem) {
+  .goal-steps {position:absolute;inset:24% 6% 1% .5%;display:block;padding:0}
+  .goal-steps > div {position:absolute;max-width:40%}
+  .goal-steps > :first-child {top:7%;left:4%}
+  .goal-steps > :last-child {bottom:7%;right:4%}
+}
 @media(max-width:639px) {
   .flag-pictures {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .flag-pictures .tug-example {grid-column:1 / -1;flex-direction:row;justify-content:center;gap:8px}
-  .tug-example .rule-scene {width:min(66%,232px)}
+  .flag-pictures .tug-example {grid-column:1 / -1}
+  .tug-example .rule-scene {max-width:352px}
 }
 @media(prefers-color-scheme:dark) {
   #rules-dialog {--noodle-blue:#69b2f3;--noodle-pink:#f496bf;--flag-yes:#99d8ad;--flag-no:#ff998b;--mat-top:#485a51;--mat-side:#36463e;--mat-edge:#9aad9f;--kit-a:#b88af6;--kit-b:#ffda52;--team-a-ink:#d4afff;--team-b-ink:#ffe579;--figure-ink:#dce7dc}
@@ -325,7 +340,7 @@ dialog::backdrop {background:white}
 <svg id="route-trail" aria-hidden="true"></svg>
 <p id="controls" class="sr-only">Drag to orbit. Pinch or scroll to zoom. With the map focused, use arrow keys to orbit and plus or minus to zoom. Tap the compass to lock the view, then drag to trace a temporary route.</p>
 <div class="map-actions" role="group" aria-label="Course map tools">
-  <button class="corner" id="rules" type="button" aria-haspopup="dialog" aria-controls="rules-dialog">Rules</button>
+  <a class="corner" id="rules" href="#rules" aria-haspopup="dialog" aria-controls="rules-dialog">Rules</a>
   <button class="corner" id="lock-view" type="button" aria-label="Lock view" aria-pressed="false" aria-description="The long red tip points north on the map." title="Lock the view to trace a route. Red points north.">
     <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
       <g id="compass-needle" stroke="none">
@@ -362,12 +377,14 @@ dialog::backdrop {background:white}
   <metadata>
     Hand outlines from Hugeicons Free, Stroke Rounded.
     https://github.com/hugeicons/hugeicons/blob/main/icons/victory-finger-03.svg
-    https://github.com/hugeicons/hugeicons/blob/main/icons/three-finger-02.svg
+    https://github.com/hugeicons/hugeicons/blob/main/icons/three-finger-01.svg
     https://github.com/hugeicons/hugeicons/blob/main/icons/waving-hand-01.svg
-    https://github.com/hugeicons/hugeicons/blob/main/icons/hand-pointing-right-03.svg
-    https://github.com/hugeicons/hugeicons/blob/main/icons/hand-fist.svg
-    Adaptations for the diagram include closed wrists, a wider spread on the three-count,
-    and a shared palm silhouette for gestures and small resting hands.
+    https://github.com/hugeicons/hugeicons/blob/main/icons/hand-pointing-right-02.svg
+    Counting and pointing outlines are adapted for small sizes and for attachment at the wrist.
+    The side-view pat and resting hand are drawn for these poses.
+    The four fingertip contours of the flag grip are adapted from the CC0 drawing
+    White Flag (#1) by JCamargo, shared on Openclipart by oksmith.
+    https://openclipart.org/detail/298857/white-flag
 
     MIT License
 
@@ -405,46 +422,46 @@ dialog::backdrop {background:white}
     <!-- The bandana arm widens at the wrist. The fingers keep their own ink. -->
     <rect id="wristband" x="-4.15" y="-2.3" width="8.3" height="4.6" fill="currentColor"/>
 
-    <!-- Both countdown signs use the same crop and wrist position at every size. -->
-    <symbol id="hand-two" viewBox="2 0 20 23" fill="none" stroke="var(--hand-ink, currentColor)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M6.97809 13.5196L6.38311 10.0699M6.38311 10.0699L5.32331 3.92521C5.17123 2.942 5.70202 2.23777 6.51218 2.03937C7.33198 1.83861 8.18303 2.48368 8.29549 3.18841L9.99009 10.0699L11.6372 3.36463C11.8014 2.37214 12.7453 1.93054 13.5651 2.1313C14.3752 2.3297 14.8096 2.942 14.6576 3.92521L13.4798 10.5572M6.38311 10.0699C5.69802 10.7529 4.5957 11.9809 4.24908 12.756C4.1635 12.9473 4.09591 13.1477 4.04777 13.3516C3.8181 14.3245 4.37723 15.4279 5.95195 17.5026C6.58241 18.2417 7.69179 19.6008 7.7582 19.8228C7.76482 19.8449 8.06999 20.2163 7.99161 21.9979M13.8734 8.34106C14.5178 7.87452 16.2467 7.70574 16.9221 9.47321C16.946 9.60185 16.9842 9.70326 16.9972 9.83092M16.9972 9.83092C17.0559 10.4083 16.9972 10.9603 16.9972 11.0299M16.9972 9.83092C17.3809 9.08115 19.624 10.0007 19.915 12.7239C20.1674 14.0971 19.8096 15.9667 19.5931 16.6261C19.2713 17.6064 18.3813 19.1284 18.1814 19.3561C17.3495 20.4835 17.4354 21.4492 17.4354 21.9829"/>
-      <path d="M7.99 21.998q4.6 1.1 9.445-.015"/>
+    <!-- Palm faces the reader. The thumb points out on the figure's left hand;
+         mirroring the whole arm gives the corresponding right hand. -->
+    <symbol id="hand-two" viewBox="2 0 20 23" fill="var(--hand-paper, none)" stroke="var(--hand-ink, currentColor)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <g transform="translate(25) scale(-1 1)">
+        <path d="M8.6 21.8c-.1-1.6-.8-2.4-1.8-3.5C5.3 16.6 4 15.1 4.5 13.4c.3-1 1.1-1.9 2.3-2.6L5 4.3c-.4-1.3.1-2.2 1.2-2.5 1-.3 1.8.3 2.2 1.6l2.5 7 1.7-7.7c.3-1.2 1.1-1.8 2.1-1.6 1.1.2 1.6 1.1 1.3 2.3l-1.4 6.4c.9-1 2.5-.6 3 .8 1.4-.3 2.6.5 2.6 2.2v2.4c-.1 2.8-1.4 4.1-2.5 5.5l-.3 1.1q-4.5.8-8.8 0Z"/>
+        <path fill="none" d="M5.6 12.2q1.1-1.5 2.7-.6l3.2 1.9q1.3.9.4 2-.7.9-2 .2L8 14.9m6.6-5.1-.6 2.8m3.6-2.2-.4 2.4"/>
+      </g>
     </symbol>
-    <symbol id="hand-three" viewBox="2 0 20 23" fill="none" stroke="var(--hand-ink, currentColor)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <!-- Fan the two outer digits about their knuckles for the small time-chart badge. -->
-      <path transform="rotate(-22 9.25 10)" d="M7.7597 13.4795 7.7415 5.0289c-.0018-.8293.6706-1.5025 1.5006-1.5025.8288 0 1.5007.6712 1.5007 1.4992v4.98"/>
-      <path d="M10.7428 10.0056V3.4973c0-.828.6718-1.4993 1.5006-1.4993.8301 0 1.5025.6733 1.5007 1.5025v7.5098"/>
-      <path transform="rotate(22 15.2 10.4)" d="M16.7454 11.9977V5.4829c.0018-.8293-.6706-1.5025-1.5006-1.5025-.8288 0-1.5007.6712-1.5007 1.4992v5.53"/>
-      <path d="M16.7454 10.1448c.8066-.1208 2.7789 0 3.0021 1.8575v3.6817c0 1.3595-.2297 2.4594-1.619 4.0569-.5154.6752-.4439 1.3538-.4439 2.2611q-4.6 1.1-9.4226-.0069c0-1.9809.1012-1.9303-1.4151-3.743-1.0252-1.3894-3.5029-3.8831-2.2484-5.7966.9032-1.3777 2.5144-2.9004 3.1515-3.4563"/>
+    <symbol id="hand-three" viewBox="2 0 20 23" fill="var(--hand-paper, none)" stroke="var(--hand-ink, currentColor)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <g transform="translate(25) scale(-1 1)">
+        <path d="M8.6 21.8c-.1-1.5-.9-2.5-2-3.8l-1.9-2.5c-1.3-1.9-.8-3.2.3-3.9.8-.5 1.5-.4 2.5.3L5.8 5.4c-.4-1.3.1-2.2 1.1-2.5s1.8.3 2.2 1.5l1.8 6-.4-7.4c-.1-1.2.5-2 1.6-2s1.7.8 1.7 2l.3 7 1.7-5.7c.3-1.2 1.2-1.8 2.1-1.5 1.1.3 1.5 1.2 1.1 2.4l-1.5 6.1c1.3-.9 2.8-.2 2.8 1.5v2.6c0 2.6-1.3 4.1-2.5 5.7l-.3.7q-4.5.8-8.9 0Z"/>
+        <path fill="none" d="M5 11.6q1.1-.6 2.2.2l3.9 2.2q1.3.8.5 1.9-.7 1-1.9.4l-2.1-1m10-4-.6 2.2"/>
+      </g>
     </symbol>
-
     <g id="open-hand" fill="none" stroke="var(--hand-ink, currentColor)" stroke-width="var(--palm-line, 1.5)" stroke-linecap="round" stroke-linejoin="round">
       <path class="palm-outline" fill="var(--hand-paper, none)" d="M3.676 18.871C4.045 17.859 4.154 16.509 3.819 15.486L2.07 10.139C1.855 9.428 2.149 8.661 2.784 8.274C3.615 7.768 4.7 8.095 5.11 8.974L6.044 10.979 8.841 3.321C9.115 2.571 9.947 2.185 10.699 2.458C11.451 2.73 11.839 3.559 11.566 4.309L12.061 2.951C12.335 2.201 13.167 1.815 13.919 2.088C14.672 2.36 15.059 3.189 14.786 3.939L14.125 5.749C14.398 4.999 15.23 4.613 15.983 4.886C16.735 5.159 17.123 5.988 16.849 6.737L16.188 8.548C16.462 7.798 17.294 7.411 18.046 7.684C18.798 7.957 19.186 8.786 18.912 9.536L16.874 15.117C16.155 17.084 15.796 18.067 15.21 18.741C14.869 19.132 14.198 19.545 13.677 19.83C13.227 20.076 12.864 20.465 12.688 20.946L12.303 22Q7.6 21.6 3.676 18.871Z"/>
       <path stroke-width="var(--finger-seam, 1.5)" d="m11.566 4.309-1.653 4.525m4.212-3.085-1.818 4.978m3.881-2.179L14.7 12.62"/>
     </g>
-    <!-- Wrist at the origin, fingertips horizontal to the left and thumb uppermost. -->
-    <g id="flag-palm"><use href="#open-hand" transform="scale(-1.15 1.15) rotate(70) translate(-8 -20.4)"/></g>
-    <g id="hand-point" transform="translate(-2 -13.5)" fill="none" stroke="var(--hand-ink, currentColor)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M16 11.5004L16 12.5004C16 13.605 15.1046 14.5004 14 14.5004M14 14.5004L13 14.5004M14 14.5004C14.5523 14.5004 15 14.9481 15 15.5004C15 16.605 14.1046 17.5004 13 17.5004M13 17.5004L12 17.5004M13 17.5004C13.5235 17.5004 13.9217 17.9705 13.8356 18.4868L13.7785 18.8292C13.6178 19.7936 12.7834 20.5004 11.8057 20.5004L10.3332 20.5C8.15984 20.5 7.07313 20.5 6.20799 20.1689C5.70614 19.9769 5.06612 19.4703 4.60361 19.0652C4.20359 18.7148 3.69618 18.5 3.1644 18.5L1.99983 18.5M14 11.5002L20.5 11.5002C21.3284 11.5002 22 10.8286 22 10.0002C22 9.17178 21.3284 8.50021 20.5 8.50021L10.5376 8.5L12.163 6.8797C12.8761 6.16877 12.8111 4.99772 12.0235 4.36965C11.4209 3.88907 10.5685 3.8758 9.95109 4.33738L5.35288 7.93707C4.47312 8.62579 3.11711 9 1.99983 9"/>
-      <path d="M2 18.5Q.8 13.8 2 9"/>
+    <!-- The signal is viewed face-on, the pat edge-on. Each starts at its wrist. -->
+    <g id="flag-palm"><use href="#open-hand" transform="scale(-.94 .82) rotate(70) translate(-8 -20.4)"/></g>
+    <g id="hand-point" fill="var(--hand-paper, none)" stroke="var(--hand-ink, currentColor)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <g transform="translate(-2.5 -12.3)">
+        <path d="M10 7.4h9.75a1.75 1.75 0 0 1 0 3.5H14.5l-.48 3.1c-.28 1.9-.43 2.9-.83 3.6-.68 1.1-1.7 1.9-3.17 1.9-1.02 0-1.72-.25-3.57-.87-1.17-.4-1.76-.6-2.22-.92-.77-.52-1.32-1.3-1.58-2.2-.15-.52-.15-1.14-.15-2.36v-1.4c0-1.8 0-2.68.34-3.45.15-.35.35-.68.6-.96.53-.64 1.32-1.04 2.92-1.84 1.3-.65 1.94-.97 2.61-.99.31 0 .6.03.9.11.64.18 1.19.66 2.28 1.62l1.35 1.16"/>
+        <path fill="none" d="m10.9 12.2 3.3.8m-4.1 2 3.3.9"/>
+      </g>
     </g>
 
-    <g id="hand-grip" transform="translate(-12 -12)" fill="none" stroke="var(--hand-ink, currentColor)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <!-- Opaque palm and knuckles keep the noodle behind the grasp. -->
-      <path fill="var(--figure-paper)" stroke="none" d="M3 12.2C3 10.5 3 8.6 5 8.15V4.5a2 2 0 0 1 4 0V4a2 2 0 0 1 4 0a2 2 0 0 1 4 0v1.5a2 2 0 0 1 4 0V13c0 1.86 0 2.79-.18 3.56a7 7 0 0 1-5.26 5.26C14.79 22 13.86 22 12 22s-2.79 0-3.56-.18a7 7 0 0 1-5.26-5.26C3 15.79 3 14.86 3 13Z"/>
-      <path d="M21 5.5V9C21 10.1046 20.1046 11 19 11C17.8954 11 17 10.1046 17 9V5.5C17 4.39543 17.8954 3.5 19 3.5C20.1046 3.5 21 4.39543 21 5.5Z"/>
-      <path d="M17 4V9.5C17 10.6046 16.1046 11.5 15 11.5C13.8954 11.5 13 10.6046 13 9.5V4C13 2.89543 13.8954 2 15 2C16.1046 2 17 2.89543 17 4Z"/>
-      <path d="M9 7.5V4C9 2.89543 9.89543 2 11 2C12.1046 2 13 2.89543 13 4V9.5"/>
-      <path d="M5 8V4.5C5 3.39543 5.89543 2.5 7 2.5C8.10457 2.5 9 3.39543 9 4.5V7"/>
-      <path d="M12 17V16C12 13.7909 10.2091 12 8 12H11C12.1046 12 13 11.1046 13 10C13 8.89543 12.1046 8 11 8H7.2C6.08323 8 5.52485 8 5.07295 8.14683C4.15964 8.44358 3.44358 9.15964 3.14683 10.0729C3 10.5248 3 11.0832 3 12.2V13C3 14.8591 3 15.7887 3.1755 16.5576C3.77384 19.1791 5.82088 21.2262 8.44235 21.8245C9.21129 22 10.1409 22 12 22C13.8591 22 14.7887 22 15.5576 21.8245C18.1791 21.2262 20.2262 19.1791 20.8245 16.5576C21 15.7887 21 14.8591 21 13V9"/>
+    <!-- The shaft runs through (0,0); the wrist enters at (0,5.4).
+         Paint the heel first, the noodle second, and the curled fingers last. -->
+    <path id="grip-back" fill="var(--hand-paper)" stroke="var(--hand-ink)" stroke-width=".9" stroke-linejoin="round"
+      d="M-1.8 5.5Q-2 4.9-3.2 4.1C-4.3 3.3-4.8 1.9-4.6-.4L-4.3-2.6Q-.2-5.1 4.4-3.2L4.4-.1Q4.4 2.7 2.4 4.5L1.8 5.5Z"/>
+    <path id="hand-grip" fill="var(--hand-paper)" stroke="var(--hand-ink)" stroke-width=".7" stroke-linejoin="round"
+      d="M-4-3.7l.4.1c.4 0 .9.4.8.8l-.4 2.4c-.1.4-.5.6-1 .6l-.3-.1c-.5 0-.8-.4-.8-.7l.2-2.5c0-.4.6-.6 1.1-.6Z
+         M-1.5-4.3l.4.1c.5.1.9.6.8 1.1L-.8.2c-.1.6-.5.9-1 .8l-.3-.1c-.5-.1-.8-.5-.8-1l.3-3.4c0-.6.7-.9 1.1-.8Z
+         M1.1-4.6l.4.1c.5.1.9.7.8 1.3L1.6.5c-.1.6-.6 1-1 .9l-.4-.1C-.2 1.2-.5.6-.5 0l.4-3.8c.1-.6.8-.9 1.2-.8Z
+         M3.7-4.2l.4.1c.5.1.9.6.7 1.1L4 .2c-.1.5-.6.8-1 .7L2.6.8C2.2.6 1.9.1 2-.4l.5-3.2c.1-.5.8-.8 1.2-.6Z"/>
+    <g id="palm-down" fill="var(--hand-paper, none)" stroke="var(--hand-ink, currentColor)" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0-2.6c-2.7-.1-5-1.3-7.5-.7-2.1.5-3.6 1.9-5.2 3.3l-4.4 3.8c-1 .8-1.2 1.6-.7 2.3.5.8 1.5 1 2.5.4l4.5-2.6q.6 1.3 2.2 1.1l4.5-.8Q-1.7 3.8 0 2.6Z"/>
+      <path fill="none" d="M-10.8 3.9q1.5-2.2 4.9-2.3"/>
     </g>
-
-    <!-- Side view of the free hand, with the fingers together and the thumb folded underneath. -->
-    <g id="palm-down" fill="var(--hand-paper, none)" stroke="var(--hand-ink, currentColor)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M0 -2.6C-2.8 -2.6 -4.8 -3.7 -7.4 -3.1S-13.1 .9 -16.8 3.9Q-18.4 5.3 -17.4 6.3Q-16.6 7.1 -15.3 6.4L-10.6 3.9Q-10.3 5.1 -8.9 4.9L-4.5 4.1Q-2 4 0 2.6Q1.1 0 0 -2.6Z"/>
-      <path fill="none" d="M-10.6 3.9Q-10.5 2.1 -6 1.2"/>
-    </g>
-
     <!-- Standing and pivoting share the planted leg, so its position stays identical. -->
     <path id="planted-foot" class="stick" d="M69 44 62.5 57.4 60.5 69.5H55"/>
     <g id="feet-still">
@@ -456,14 +473,16 @@ dialog::backdrop {background:white}
       <use href="#planted-foot"/><path class="stick" d="m69 44 13 6.2 5.9 11.7 4.3-2"/>
     </g>
     <!-- Upright arm poses share an origin at the bottom center of the head. -->
-    <g id="relaxed-hand" style="--finger-seam:0;--palm-line:2.2"><use href="#flag-palm" transform="rotate(-86) scale(.33 .34)"/></g>
+    <!-- A hanging hand seen edge-on. Fingers follow the forearm, thumb on local +x. -->
+    <path id="relaxed-hand" fill="var(--hand-ink)" stroke="none"
+      d="M-1.55-.7c-.3 1.4-1.05 2.8-.95 4.5l.45 2.75q.2 1.1 1.25 1.15l1.35-.12q1.1-.1 1.02-1.15L1.4 4.5l.65.85q.55.68 1.13.24.5-.39.13-1.12L2 2.1Q1.55 1.25 1.5-.7Z"/>
     <g id="resting-arm">
-      <path d="M0 0l10.3 14.2q1 1.4.8 3l-.6 7.4"/>
-      <use href="#relaxed-hand" transform="translate(10.5 24.6)"/>
+      <path d="M0 0l11 13.4q1.1 1.3 1.4 3.1l1.1 7.8"/>
+      <use href="#relaxed-hand" transform="translate(13.5 24.3) rotate(-8) scale(-1 1)"/>
     </g>
     <g id="resting-wrist">
       <use class="bandana-arm" href="#resting-arm"/>
-      <use href="#wristband" transform="translate(10.65 22.9) rotate(185) scale(.78)"/>
+      <use href="#wristband" transform="translate(13.25 22.55) rotate(-8) scale(.78)"/>
     </g>
     <g id="standing-torso">
       <path class="stick" d="M0 0v21"/>
@@ -478,11 +497,11 @@ dialog::backdrop {background:white}
     <!-- One actor reaches the near arm of either target. Only the receiver's far arm varies. -->
     <g id="touch-speaker">
       <path class="stick" d="M36 40v22l-9.8 13.5M36 62l8.1 13.5"/>
-      <path class="bandana-arm" d="M36 40l15.7 13.1q1.3 1.1 3.3.9l17-2.4"/>
+      <path class="bandana-arm" d="M36 40 55 53.8q1.3 1 3 1l23.5-.1"/>
       <use class="stick" href="#resting-arm" transform="translate(36 40) scale(-1 1)"/>
       <use href="#head-awake" transform="translate(36 32)"/>
-      <use href="#flag-palm" transform="translate(71 52) rotate(-5) scale(-.56 .55)"/>
-      <use href="#wristband" transform="translate(70.1 51.87) rotate(82) scale(.84)"/>
+      <use href="#wristband" transform="translate(79.7 54.7) rotate(90) scale(.8)"/>
+      <use href="#open-hand" transform="translate(81.5 54.7) rotate(19) scale(.70) translate(-8 -20.4)"/>
     </g>
     <g id="target-body">
       <path class="stick" d="M0 0v22l-8.8 13.5M0 22l9.3 13.5M0 0l-12 14-3 10.2"/>
@@ -498,88 +517,104 @@ dialog::backdrop {background:white}
       <use href="#wristband" transform="translate(17.02 -18.93) rotate(16.4)"/>
     </g>
     <g id="two-fingers-up">
-      <use href="#hand-two" x="6" y="-44.4" width="21.6" height="24.84"/>
       <use href="#raised-wrist"/>
+      <use href="#hand-two" x="8.65" y="-39.55" width="17.2" height="19.78"/>
     </g>
     <g id="three-fingers-up">
-      <use href="#hand-three" x="6" y="-44.4" width="21.6" height="24.84"/>
       <use href="#raised-wrist"/>
+      <use href="#hand-three" x="8.65" y="-39.55" width="17.2" height="19.78"/>
     </g>
 
     <g id="frozen-signaler">
       <path d="M43 90h36" stroke="var(--mat-edge)" stroke-width="1.3"/>
-      <path class="stick" d="M61 38v25l-10.1 24.5H46M61 63l9.7 24.5h5.1M61 38q7 2.3 15 8"/>
+      <path class="stick" d="M61 38v25l-10.1 24.5H46M61 63l9.7 24.5h5.1"/>
       <use class="kit-a" href="#two-fingers-up" transform="translate(61 38) scale(-1 1)"/>
       <use href="#head-awake" transform="translate(61 29) scale(1.13)"/>
     </g>
 
     <!-- The solid signal and the later pointing pose share the free shoulder as their origin. -->
     <g id="pointing-ghost" opacity=".62">
-      <path d="M0 0 16 9 36 5.5" fill="none" stroke="var(--figure-ink)" stroke-width="2.6" stroke-dasharray=".1 4.5"/>
-      <use href="#hand-point" transform="translate(36 5.5) rotate(-3)"/>
+      <path d="M0 0 21 17 49 13" fill="none" stroke="var(--figure-ink)" stroke-width="2.6" stroke-dasharray=".1 4.5"/>
+      <use href="#hand-point" transform="translate(49 13) rotate(-4) scale(.85)"/>
     </g>
     <g id="head-pat">
-      <path class="stick" d="M0 0 18 -5.5 1.7 -32.9"/>
-      <use href="#palm-down" transform="translate(1.7 -32.9)"/>
+      <path class="stick" d="M0 0 28 -12.5 12 -25.4"/>
+      <use href="#palm-down" transform="translate(12 -25.4) rotate(-12) scale(.78)"/>
     </g>
     <g id="crouching-opponent">
       <path d="M184 84h36" stroke="var(--mat-edge)" stroke-width="1.3"/>
       <path class="stick" d="m213.5 69.5-12.1-5.2 16.7 16.6h-7" opacity=".78"/>
       <path class="stick" d="m198.5 49.7 15 19.8-22-9.1 6.1 21.3h-8.2M200.4 52.2l-9.9 5.3-9.5 1.2"/>
-      <use href="#relaxed-hand" transform="translate(181 58.7) rotate(85)"/>
+      <use href="#relaxed-hand" transform="translate(181 58.7) rotate(83) scale(-1 1)"/>
       <use href="#head-awake" transform="translate(194 43.5) scale(.92)"/>
     </g>
     <g id="opponent-wrist" class="kit-b">
-      <path class="bandana-arm" d="m200.4 52.2 1 4.9 13 5.4"/>
-      <use href="#wristband" transform="translate(212.64 61.77) rotate(112) scale(.83)"/>
+      <path class="bandana-arm grip-arm" d="M200.4 52.2 205.2 47.2 212.4 56"/>
+      <use href="#wristband" transform="translate(211.2 54.5) rotate(141) scale(.76)"/>
     </g>
 
     <!-- Flag handling and prohibited poses. -->
     <g id="player-passing">
-      <path class="stick" d="M0 8v22l-7.3 18.6h-4M0 30l7.3 18.6h4M0 12l10.3 10 9-.4"/>
+      <path class="stick" d="M0 8v22l-7.3 18.6h-4M0 30l7.3 18.6h4"/>
       <path class="bandana-arm" d="M0 12l-10.6 9.8-2.1 9.3"/>
       <use href="#relaxed-hand" transform="translate(-12.7 31.1) rotate(9)"/>
       <use href="#head-awake"/>
       <use href="#wristband" transform="translate(-12.31 29.37) rotate(194) scale(.77)"/>
     </g>
+    <path id="handoff-arm" class="stick grip-arm" d="M0 12 14 15 21 21"/>
     <g id="player-carrying" class="kit-a">
-      <path class="stick" d="M73 30v19l-8.5 22.5h-5M73 49l8.5 22.5h5M73 33l13.2 11 11.5-4.2"/>
-      <path class="bandana-arm" d="M73 33l-13.6 11-11.1-4.2"/>
+      <path class="stick" d="M73 30v19l-8.5 22.5h-5M73 49l8.5 22.5h5"/>
+      <path class="stick grip-arm" d="M73 33 84 43 94 38.55"/>
+      <path class="bandana-arm grip-arm" d="M73 33 64 43 54.05 38.55"/>
       <use href="#head-awake" transform="translate(73 22)"/>
-      <use href="#wristband" transform="translate(49.96 40.43) rotate(-68) scale(.77)"/>
+      <use href="#wristband" transform="translate(55.7 39.3) rotate(-66) scale(.77)"/>
     </g>
     <g id="player-throwing" class="kit-b">
       <path class="stick" d="m48 31-6.7 18-12 8.5-6 12.4-5.2-.7M41.3 49l13.3 7.7 6.6 15.2h5.5M46.5 35l-9.4 6.2L28 38"/>
       <path class="bandana-arm" d="M46.5 35l11.2 1.2 16.8-15"/>
-      <use href="#flag-palm" transform="translate(74.5 21.2) rotate(-34) scale(-.46 .46)"/>
+      <use href="#open-hand" transform="translate(74.5 21.2) rotate(40) scale(.6) translate(-8 -20.4)"/>
       <use href="#relaxed-hand" transform="translate(28 38) rotate(110)"/>
       <use href="#head-awake" transform="translate(50.5 23)"/>
       <use href="#wristband" transform="translate(73.18 22.38) rotate(50) scale(.77)"/>
     </g>
     <g id="player-hiding" class="kit-a">
-      <path class="stick" d="m49 39-15.5 12-10 14.6-10.8 3.3h-3m23.8-17.9 18.4 7.8-9.2 12.7h-5.1M46.4 41l8.5 13.5 11.2 9.4"/>
-      <path class="bandana-arm" d="M46.4 41l14.4 2.9L75.5 37"/>
+      <path class="stick" d="m49 39-15.5 12-10 14.6-10.8 3.3h-3m23.8-17.9 18.4 7.8-9.2 12.7h-5.1"/>
+      <path class="stick grip-arm" d="M46.4 41 59 46 66.83 59.14"/>
+      <path class="bandana-arm" d="M46.4 41 55.3 49.9 65.3 45.6"/>
       <use href="#head-awake" transform="translate(54 33)"/>
-      <use href="#wristband" transform="translate(73.9 37.75) rotate(65) scale(.77)"/>
+      <use href="#wristband" transform="translate(63.7 46.3) rotate(67) scale(.77)"/>
     </g>
     <g id="sleeping-carrier" class="kit-b">
-      <path class="stick" d="M47 66 31 63 20 54l-5 1 M47 66 31 69H15l-4-3"/>
-      <path class="stick" d="M45 66q11 3 23-2l5-3 2-9"/>
-      <path class="stick" d="M70 64 89 69 102 57"/>
-      <path class="bandana-arm" d="M72 60 92 41.5 113 46"/>
-      <use href="#head-asleep" transform="translate(76 44.5) rotate(8)"/>
-      <use href="#wristband" transform="translate(111.31 45.64) rotate(102) scale(.75)"/>
-      <use href="#hand-grip" transform="translate(116 49) rotate(115) scale(.43)"/>
-      <use href="#hand-grip" transform="translate(105 53) rotate(46) scale(.43)"/>
+      <path class="stick" d="M41 72.4 27.3 71.1 18.7 59.9l-5.1.6M41 72.4 24.5 75.6H9.4l-3.1-2.2"/>
+      <path class="stick grip-arm" d="M61.2 68.1 69.7 73.7 80.66 70.98"/>
+      <path class="bandana-arm grip-arm" d="M63.2 65.8 80.1 56.1 95.22 57.88"/>
+      <g transform="translate(60.6 58) rotate(16)">
+        <use href="#stick-head"/>
+        <path class="tug-closed-eyes" d="M-2.5.25q1.45 1.95 2.9 0m2.05-.3q1.15 1.65 2.3-.1" fill="none" stroke="var(--figure-ink)" stroke-width="1.15" stroke-linecap="round"/>
+      </g>
+      <use href="#wristband" transform="translate(93.58 57.69) rotate(97) scale(.75)"/>
+      <use href="#grip-back" transform="translate(81.5 66.19) rotate(10) scale(.9)"/>
+      <use href="#grip-back" transform="translate(97.04 62.39) rotate(-22) scale(.9 -.9)"/>
     </g>
     <g id="awake-puller" class="kit-a">
-      <path class="stick" d="M170 25 158 52l-9 8-7 11h-6 M158 52l14 7 9 12h6"/>
-      <path class="stick" d="M164 37 155 53 141 46"/>
-      <path class="bandana-arm" d="M166 32 146 30.5 131 42"/>
-      <use href="#head-awake" transform="translate(173 18) rotate(7)"/>
-      <use href="#wristband" transform="translate(132.46 40.88) rotate(53) scale(.8)"/>
-      <use href="#hand-grip" transform="translate(129 45) rotate(-140) scale(.43)"/>
-      <use href="#hand-grip" transform="translate(139 42) rotate(-40) scale(.43)"/>
+      <path class="stick" d="M190.8 36.4 170.5 59.7 152.1 61.8 144.3 76.2h-4.7l-2.1-1.6M170.5 59.7l-5 8.4 17.4 8.1h-7.1"/>
+      <path class="stick grip-arm" d="M189.1 37.9 161.4 36.8 143.43 48.09"/>
+      <path class="bandana-arm grip-arm" d="M187.4 39.3 173.6 42.6 155.78 46.15"/>
+      <g transform="translate(195.6 30.4) rotate(-6)">
+        <use href="#stick-head"/>
+        <g class="tug-open-eyes" fill="var(--figure-ink)"><circle cx="-4.8" cy=".5" r=".9"/><circle cx=".15" cy="1" r="1.05"/></g>
+      </g>
+      <use href="#wristband" transform="translate(157.4 45.83) rotate(79) scale(.77)"/>
+      <use href="#grip-back" transform="translate(143.09 52.94) rotate(4) scale(.9 -.9)"/>
+      <use href="#grip-back" transform="translate(154.94 50.94) rotate(10) scale(-.9 -.9)"/>
+    </g>
+    <!-- The raised wrist meets the heel of the flag hand in each climbing pose. -->
+    <g id="climbing-torso">
+      <path class="stick" d="M0 0l-6 18M0 0l-10 8-5 10"/>
+      <use href="#relaxed-hand" transform="translate(-15 18) rotate(27)"/>
+      <path class="bandana-arm grip-arm" d="M0 0l10 1 8-21.5"/>
+      <use href="#wristband" transform="translate(17.3 -18.6) rotate(20) scale(.76)"/>
+      <use href="#head-awake" transform="translate(1 -7.8)"/>
     </g>
   </defs>
 </svg>
@@ -610,14 +645,15 @@ dialog::backdrop {background:white}
           <use href="#open-hand" transform="translate(1.5 0)"/>
         </symbol>
         <symbol id="rule-signal" viewBox="0 0 24 24">
-          <use href="#hand-point" transform="translate(2 13.5)"/>
+          <use href="#hand-point" transform="translate(2.5 12.3)"/>
         </symbol>
         <path id="touch-bubble" d="M5 -24H43Q52 -24 52 -15V-3Q52 6 43 6H32L30.5 17.5 21 6H5Q-4 6 -4 -3V-15Q-4 -24 5 -24Z" fill="var(--active-paper)" stroke="var(--active-ink)" stroke-width="1.35"/>
         <g id="touch-transition" fill="none" stroke="var(--mat-edge)" stroke-width="2.2">
           <path d="M134 44h26" stroke-dasharray=".1 4.5"/>
           <path d="m156 40 5 4-5 4"/>
         </g>
-        <path id="flag-noodle" fill="currentColor" stroke="none"
+        <path id="flag-noodle" fill="currentColor" stroke="#202420" stroke-width="1.7" stroke-linejoin="round"
+          paint-order="stroke fill" vector-effect="non-scaling-stroke"
           d="M1.4-3.9Q27.5-8.3 55-3.9Q56.5-3.65 56.5-2V2.2Q56.5 4.1 54.8 3.8Q27.5-.6 1.4 3.8Q-.4 4.1-.4 2.2V-2Q-.4-3.6 1.4-3.9Z"/>
         <g id="signal-mat" transform="translate(7)" stroke="var(--mat-edge)" stroke-width="1.1" stroke-linejoin="round">
           <path d="m133 84 33 6 17-7" fill="none" opacity=".22" stroke-width="4"/>
@@ -691,7 +727,7 @@ dialog::backdrop {background:white}
       <section class="touch-rules" aria-labelledby="touch-rule-title">
         <header class="touch-heading">
           <h3 class="rule-label" id="touch-rule-title"><svg aria-hidden="true"><use href="#rule-touch"/></svg>Tag and free</h3>
-          <span>1 touch per Awake</span>
+          <span>1 touch per Active</span>
         </header>
         <div class="touch-calls">
           <figure>
@@ -745,6 +781,7 @@ dialog::backdrop {background:white}
             </g>
           </svg>
           <div>
+            <p>Keep your count visible on your bandana hand, even during <strong>Sleep</strong>.</p>
             <p>On your team’s <strong>Awake</strong>, lower one finger.</p>
             <p>You thaw at <strong>0</strong> or when a teammate frees you. You can then run during <strong>Active</strong>.</p>
           </div>
@@ -755,30 +792,33 @@ dialog::backdrop {background:white}
             <figure>
               <svg class="rule-scene" viewBox="0 -10 248 104" role="img" aria-label="A silent, frozen teammate holds their purple bandana hand beside their head with two fingers raised. They wave their free hand left and right, palm vertical, fingers together and pointing sideways, thumb toward the ceiling. They then use that same hand to point at an opponent crouching behind a mat with a pink flag.">
                 <use href="#crouching-opponent"/>
-                <use class="pink" href="#flag-noodle" transform="translate(197 73) rotate(-33) scale(.87)"/>
                 <use href="#opponent-wrist"/>
-                <use href="#hand-grip" transform="translate(215 60) rotate(73) scale(.42)"/>
+                <use href="#grip-back" transform="translate(215 60) rotate(-33) scale(.88 -.88)"/>
+                <use class="pink" href="#flag-noodle" transform="translate(197 73) rotate(-33) scale(.87)"/>
+                <use href="#hand-grip" transform="translate(215 60) rotate(-33) scale(.88 -.88)"/>
                 <use href="#signal-mat"/>
                 <use href="#frozen-signaler"/>
-                <g class="free-hand" transform="translate(76 46)">
+                <g class="free-hand" transform="translate(61 38)">
                   <use href="#pointing-ghost"/>
-                  <path class="stick" d="M0 0 18-5 22-17"/>
-                  <use href="#flag-palm" transform="translate(22 -17) scale(-1 1)"/>
+                  <path class="stick" d="M0 0 15 9 35 -8"/>
+                  <use href="#flag-palm" transform="translate(35 -8) scale(-1 1)"/>
                 </g>
               </svg>
+              <figcaption>Flag here</figcaption>
             </figure>
             <figure>
               <svg class="rule-scene" viewBox="0 -10 248 104" role="img" aria-label="A silent, frozen teammate holds their purple bandana hand beside their head with two fingers raised. They touch the top of their head with the fingertips of their free hand, then use that same hand to point at an empty-handed opponent crouching behind the same mat, asking a teammate to tag them.">
                 <use href="#crouching-opponent"/>
                 <use href="#opponent-wrist"/>
-                <use href="#relaxed-hand" transform="translate(214.3 62.4) rotate(-68)"/>
+                <use href="#relaxed-hand" transform="translate(212.4 56) rotate(-39)"/>
                 <use href="#signal-mat"/>
                 <use href="#frozen-signaler"/>
-                <g class="free-hand" transform="translate(76 46)">
+                <g class="free-hand" transform="translate(61 38)">
                   <use href="#pointing-ghost"/>
                   <use href="#head-pat"/>
                 </g>
               </svg>
+              <figcaption>Tag here</figcaption>
             </figure>
           </div>
         </div>
@@ -791,12 +831,14 @@ dialog::backdrop {background:white}
         <figure>
           <svg class="rule-scene" viewBox="0 0 144 80" aria-hidden="true" focusable="false">
             <use href="#flag-allowed"/>
-            <use class="kit-b" href="#player-passing" transform="translate(36 23)"/>
-            <use class="kit-b" href="#player-passing" transform="translate(108 23) scale(-1 1)"/>
+            <g class="kit-b" transform="translate(36 23)"><use href="#player-passing"/><use href="#handoff-arm"/></g>
+            <g class="kit-b" transform="translate(108 23) scale(-1 1)"><use href="#player-passing"/><use href="#handoff-arm"/></g>
             <path d="M62 32h18m-4-3.5 4 3.5-4 3.5" fill="none" stroke="var(--mat-edge)" stroke-width="1.7"/>
-            <use href="#flag-noodle" class="blue" transform="translate(49 46) rotate(1) scale(.85)"/>
-            <use href="#hand-grip" transform="translate(57 45) rotate(89) scale(.46)"/>
-            <use href="#hand-grip" transform="translate(87 45) rotate(-89) scale(.46)"/>
+            <use href="#grip-back" transform="translate(57 49) rotate(1) scale(.94 -.94)"/>
+            <use href="#grip-back" transform="translate(87 49) rotate(1) scale(-.94 -.94)"/>
+            <use href="#flag-noodle" class="blue" transform="translate(49 50) rotate(1) scale(.85)"/>
+            <use href="#hand-grip" transform="translate(57 49) rotate(1) scale(.94 -.94)"/>
+            <use href="#hand-grip" transform="translate(87 49) rotate(1) scale(-.94 -.94)"/>
           </svg>
           <figcaption>Maintain flag-player contact<span class="sr-only">, including during a handoff</span></figcaption>
         </figure>
@@ -804,10 +846,12 @@ dialog::backdrop {background:white}
           <svg class="rule-scene" viewBox="0 0 144 80" aria-hidden="true" focusable="false">
             <use href="#flag-forbidden"/>
             <use href="#player-carrying"/>
+            <use href="#grip-back" transform="translate(49 40) rotate(74) scale(.97 -.97)"/>
+            <use href="#grip-back" transform="translate(99 40) rotate(106) scale(.97)"/>
             <use href="#flag-noodle" class="blue" transform="translate(41 16) rotate(74) scale(.88)"/>
             <use href="#flag-noodle" class="pink" transform="translate(104.5 16) rotate(106) scale(.9)"/>
-            <use href="#hand-grip" transform="translate(49 40) rotate(-55) scale(.49)"/>
-            <use href="#hand-grip" transform="translate(99 40) rotate(55) scale(.49)"/>
+            <use href="#hand-grip" transform="translate(49 40) rotate(74) scale(.97 -.97)"/>
+            <use href="#hand-grip" transform="translate(99 40) rotate(106) scale(.97)"/>
           </svg>
           <figcaption>One flag per player</figcaption>
         </figure>
@@ -824,27 +868,98 @@ dialog::backdrop {background:white}
           <svg class="rule-scene" viewBox="0 0 144 80" aria-hidden="true" focusable="false">
             <use href="#flag-forbidden"/>
             <use href="#player-hiding"/>
+            <use href="#grip-back" transform="translate(67 64) rotate(-2) scale(.9 -.9)"/>
             <use href="#flag-noodle" class="pink" transform="translate(59 65) rotate(-2) scale(.94)"/>
-            <use href="#hand-grip" transform="translate(67 64) rotate(124) scale(.46)"/>
+            <use href="#hand-grip" transform="translate(67 64) rotate(-2) scale(.9 -.9)"/>
+            <use href="#palm-down" transform="translate(65.3 45.6) rotate(-6) scale(-.60 -.60)"/>
             <g stroke="var(--mat-edge)" stroke-width="1.4">
               <path d="m75 37 13-5q11 26 25 28l24 2-11 8-21-1Q89 67 75 37Z" fill="var(--mat-top)"/>
               <path d="M75 37q14 30 30 32l21 1 11-8v4l-11 8-21-1Q89 71 74 41Z" fill="var(--mat-side)"/>
             </g>
-            <use href="#hand-grip" transform="translate(77 37) rotate(72) scale(.45)"/>
           </svg>
           <figcaption>No hiding</figcaption>
         </figure>
         <figure class="tug-example">
-          <svg class="rule-scene" viewBox="0 0 192 82" role="img" aria-label="A yellow-banded player with closed eyes lies belly down, pinning the blue flag’s tip under their chest and stretching both arms forward to hold on. An open-eyed opponent with a purple wristband pulls the other end. The red X means the sleeping holder must release the flag.">
-            <use href="#flag-forbidden"/>
-            <path d="M8 72.5h181" fill="none" stroke="var(--mat-edge)" stroke-width="1.2"/>
-            <use href="#flag-noodle" class="blue" transform="translate(64 67) rotate(-17) scale(1.52 1)"/>
+          <svg class="rule-scene" viewBox="0 0 207 82" role="img" aria-label="A yellow-banded player lies belly down with eyes closed, pinning the blue flag’s tip under their chest and holding on with both hands. A purple-banded opponent has open eyes, braces both feet and leans back to pull the far end. The red X means the sleeping holder must release the flag.">
+            <defs>
+              <clipPath id="tug-exposed-flag"><path d="M0 73.4H47Q59 73.4 64.8 65.4V0H207V82H0Z"/></clipPath>
+            </defs>
+            <use href="#flag-forbidden" transform="translate(0 1.5) scale(.84)"/>
+            <path d="M4 77.5h199" fill="none" stroke="var(--mat-edge)" stroke-width="1.05"/>
             <use href="#sleeping-carrier"/>
             <use href="#awake-puller"/>
+            <g clip-path="url(#tug-exposed-flag)">
+              <use href="#flag-noodle" class="blue" transform="translate(52.5 74) rotate(-12.5) scale(2 .8)"/>
+            </g>
+            <path class="stick" id="pinned-chest" d="M41 72.4c6.6.8 12.8.6 17.4-.9q3.4-1.1 5.1-4.7"/>
+            <use href="#hand-grip" transform="translate(81.5 66.19) rotate(10) scale(.9)"/>
+            <use href="#hand-grip" transform="translate(97.04 62.39) rotate(-22) scale(.9 -.9)"/>
+            <use href="#hand-grip" transform="translate(143.09 52.94) rotate(4) scale(.9 -.9)"/>
+            <use href="#hand-grip" transform="translate(154.94 50.94) rotate(10) scale(-.9 -.9)"/>
           </svg>
           <figcaption>No tug of war</figcaption>
         </figure>
       </div>
+    </section>
+    <section class="game-objective" aria-label="How to win">
+      <figure>
+        <svg class="rule-scene" viewBox="-2 -65 384 271" role="img" aria-label="Overhead view of the court. Both Purple teammates start with a foot on the yellow boulder. One holds a blue flag. An arrow leads to the green block. A pole rises from its upper-right corner. One teammate touches the blue flag to the purple circle atop the pole and the other touches the pink flag to that same circle.">
+          <rect class="court-floor" width="360" height="203.6" fill="var(--awake-paper)" stroke="var(--mat-edge)" stroke-width="1"/>
+          <polygon id="goal-boulder" points="-0.0,173.9 -0.0,179.2 0.1,183.5 0.3,186.6 0.6,188.7 1.0,189.7 1.5,190.7 2.3,191.7 3.3,192.6 4.6,193.6 5.9,194.6 7.3,195.4 8.9,196.2 10.5,196.9 12.2,197.6 13.8,198.1 15.3,198.5 16.8,198.9 18.1,199.2 19.2,199.4 20.1,199.4 20.7,199.4 21.4,199.3 22.2,199.0 23.1,198.5 24.1,197.9 24.8,197.3 25.4,196.8 25.8,196.4 26.0,196.0 26.3,195.3 26.6,194.3 26.9,192.9 27.2,191.2 27.5,189.4 27.6,187.6 27.7,185.7 27.7,183.7 27.7,181.9 27.6,180.3 27.5,178.8 27.3,177.5 27.0,176.3 26.6,175.1 26.2,173.9 25.6,172.7 24.9,171.6 24.0,170.6 23.1,169.7 22.1,168.8 21.0,168.1 19.7,167.4 18.4,166.7 17.1,166.2 15.6,165.7 14.1,165.2 12.6,164.8 11.0,164.5 9.5,164.2 8.3,163.9 7.1,163.7 6.2,163.6 5.4,163.5 4.8,163.4 4.5,163.4 4.3,163.4 3.9,163.6 3.3,163.9 2.5,164.3 1.5,165.0 0.8,166.8 0.3,169.8" fill="#edc437"/>
+          <polygon id="goal-green-base" points="360.0,33.3 360.0,0.0 335.0,0.0 335.0,33.3" fill="#226c60"/>
+          <g class="goal-arrow">
+            <path d="M28 196C117 195 156 109 213 85S291 62 330.8 18.5" stroke-dasharray=".2 6"/>
+            <path d="m324.4 21.1 7.6-4-2 8.4"/>
+          </g>
+          <g class="goal-start-players">
+            <g class="kit-a" transform="translate(14.5 141.5) scale(.79)">
+              <use href="#teammate-target"/><use href="#resting-wrist"/>
+            </g>
+            <g class="kit-a" transform="translate(33.5 148.5) scale(.83)">
+              <use href="#player-passing"/>
+              <path class="stick grip-arm" d="M0 12 6.2 22.8 14.79 19.78"/>
+              <g transform="translate(18.90 21.44) rotate(-68) scale(.82 -.82)">
+                <use href="#grip-back"/>
+                <use href="#flag-noodle" class="blue" transform="translate(32 1.65) scale(-.86 .83)"/>
+                <use href="#hand-grip"/>
+              </g>
+            </g>
+          </g>
+          <!-- Side view, with the pole's foot at the plan's upper-right green corner. -->
+          <g class="goal-win-players" transform="translate(360 0)">
+            <line id="goal-pole" x1="0" y1="0" x2="0" y2="-50" stroke="var(--figure-ink)" stroke-width="2.4"/>
+            <g transform="translate(0 -50)">
+              <circle id="goal-target" class="kit-a" r="9" fill="currentColor"/>
+              <g class="kit-a">
+                <g transform="translate(-60.12 42)">
+                  <path class="stick" d="M-6 18 15 6l11 8h12M-6 18l-10 12-12 6h-5"/>
+                  <use href="#climbing-torso"/>
+                </g>
+                <g transform="translate(-44.73 17.15) rotate(-31) scale(.94)">
+                  <use href="#grip-back"/>
+                  <use href="#flag-noodle" class="blue" transform="translate(47.5 1) scale(-1.02 .78)"/>
+                  <use href="#hand-grip"/>
+                </g>
+              </g>
+              <g class="kit-a">
+                <g transform="translate(-8.21 64.63)">
+                  <path class="stick" d="M-6 18l7-11 3 8h3M-6 18l-2 14-9 5h-5"/>
+                  <use href="#climbing-torso"/>
+                </g>
+                <g transform="translate(14.69 42.82) rotate(-105) scale(.94 -.94)">
+                  <use href="#grip-back"/>
+                  <use href="#flag-noodle" class="pink" transform="translate(47.5 1) scale(-1.02 .78)"/>
+                  <use href="#hand-grip"/>
+                </g>
+              </g>
+            </g>
+          </g>
+        </svg>
+        <figcaption class="goal-steps">
+          <div><h3>Start</h3><p>Everyone touches home base. One flag per team.</p></div>
+          <div><h3>Win</h3><p>Touch both flags to the opposite base’s marker.</p></div>
+        </figcaption>
+      </figure>
     </section>
   </div>
 </dialog>
@@ -1650,65 +1765,96 @@ dialog::backdrop {background:white}
     }
     openSheet(qrDialog, document.querySelector("#close"));
   }
-  var rulesPositionKey = "quantum-tag-map.rules:" + location.href;
+  var mount = location.protocol === "file:" ? null : location.pathname.match(/^(.*\/quantum-tag)(?:\/(?:map|rules|index\.html))?\/?$/)?.[1];
+  function readingRules() {
+    const path = location.pathname.replace(/\/$/, "");
+    if (mount && path === mount + "/rules") return true;
+    if (mount && path === mount + "/map") return false;
+    return location.hash === "#rules";
+  }
+  function viewURL(view) {
+    const url = new URL(location.href);
+    if (mount) {
+      url.pathname = mount + "/" + view;
+      if (url.hash === "#rules" || url.hash === "#map") url.hash = "";
+    } else url.hash = view;
+    return url.href;
+  }
   function rememberRules() {
+    if (!rulesDialog.open || !readingRules()) return;
+    const top = Math.max(0, rulesDialog.scrollTop);
+    if ((history.state?.rulesTop ?? 0) === top) return;
     try {
-      if (!rulesDialog.open) {
-        sessionStorage.removeItem(rulesPositionKey);
-        return;
-      }
-      const top = Math.max(0, rulesDialog.scrollTop);
-      sessionStorage.setItem(rulesPositionKey, String(top));
-      if (history.state?.quantumTagPanel === rulesDialog.id && history.state.rulesTop !== top) {
-        history.replaceState({ ...history.state, rulesTop: top }, "");
-      }
+      history.replaceState({ ...history.state, rulesTop: top }, "");
     } catch {
     }
   }
   function showRules(top = 0) {
     openSheet(rulesDialog, document.querySelector("#rules-title"));
     rulesDialog.scrollTop = top;
-    rememberRules();
   }
-  rulesDialog.addEventListener("close", rememberRules);
   rulesDialog.addEventListener("scrollend", rememberRules);
-  window.addEventListener("pagehide", rememberRules);
+  var scrollKey = "quantum-tag.rules-scroll";
+  function saveReadingPosition() {
+    if (!rulesDialog.open || !readingRules()) return;
+    rememberRules();
+    try {
+      sessionStorage.setItem(scrollKey, JSON.stringify([location.href, rulesDialog.scrollTop]));
+    } catch {
+    }
+  }
+  window.addEventListener("pagehide", saveReadingPosition);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) rememberRules();
+    if (document.hidden) saveReadingPosition();
   });
   var panels = [
     { button: rules, dialog: rulesDialog, show: showRules },
     { button: share, dialog: qrDialog, show: showQR }
   ];
   var dismissPending = false;
-  function openPanel(panel, top = 0) {
-    if (panel.dialog.open || dismissPending) return;
-    try {
-      history.pushState({ ...history.state, quantumTagPanel: panel.dialog.id }, "");
-    } catch {
-    }
-    panel.show(top);
-  }
-  function restorePanel(top = history.state?.rulesTop ?? 0) {
+  function restorePanel() {
     dismissPending = false;
-    const selected = panels.find((panel) => panel.dialog.id === history.state?.quantumTagPanel);
+    const selected = readingRules() ? panels[0] : history.state?.quantumTagPanel === qrDialog.id ? panels[1] : null;
+    rules.href = viewURL("rules");
+    document.title = selected?.dialog === rulesDialog ? "Quantum Tag \xB7 Rules" : "Quantum Tag \xB7 Map";
     for (const panel of panels) {
       if (panel !== selected && panel.dialog.open) panel.dialog.close();
     }
-    if (selected && !selected.dialog.open) selected.show(top);
+    if (selected && !selected.dialog.open) selected.show(history.state?.rulesTop ?? 0);
   }
   for (const panel of panels) {
     const { button, dialog } = panel;
-    button.addEventListener("click", () => openPanel(panel));
+    button.addEventListener("click", (event) => {
+      const isRules = dialog === rulesDialog;
+      if (isRules && (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
+      if (dialog.open || dismissPending) {
+        event.preventDefault();
+        return;
+      }
+      try {
+        const state = isRules ? { quantumTagFromMap: true, rulesTop: 0 } : { quantumTagPanel: qrDialog.id };
+        history.pushState({ ...history.state, ...state }, "", isRules ? rules.href : location.href);
+      } catch {
+        if (!isRules) showQR();
+        return;
+      }
+      event.preventDefault();
+      restorePanel();
+    });
     const dismiss = (event) => {
       event.preventDefault();
-      if (history.state?.quantumTagPanel !== dialog.id) {
+      if (dismissPending) return;
+      if (dialog === rulesDialog) {
+        rememberRules();
+        if (!history.state?.quantumTagFromMap) {
+          location.replace(viewURL("map"));
+          return;
+        }
+      } else if (history.state?.quantumTagPanel !== dialog.id) {
         dialog.close();
         return;
       }
-      if (dismissPending) return;
       dismissPending = true;
-      if (dialog === rulesDialog) rememberRules();
       history.back();
     };
     dialog.querySelector(".dialog-close").addEventListener("click", dismiss);
@@ -1718,20 +1864,28 @@ dialog::backdrop {background:white}
       if (!rulesDialog.open && !qrDialog.open) button.focus({ preventScroll: true });
     });
   }
-  window.addEventListener("popstate", () => restorePanel());
+  window.addEventListener("popstate", restorePanel);
+  window.addEventListener("hashchange", restorePanel);
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) restorePanel();
   });
-  var savedTop = null;
-  if (performance.getEntriesByType("navigation")[0]?.type === "reload") {
+  if (readingRules() && !history.state?.quantumTagFromMap) {
+    const rulesURL = location.href, state = history.state;
     try {
-      savedTop = sessionStorage.getItem(rulesPositionKey);
+      history.replaceState({ ...state, quantumTagPanel: null, rulesTop: 0 }, "", viewURL("map"));
+      history.pushState({ ...state, quantumTagFromMap: true }, "", rulesURL);
+    } catch {
+      if (location.href !== rulesURL) history.replaceState(state, "", rulesURL);
+    }
+  }
+  if (readingRules() && performance.getEntriesByType("navigation")[0]?.type === "reload") {
+    try {
+      const [url, top] = JSON.parse(sessionStorage.getItem(scrollKey) ?? "[]");
+      if (url === location.href && Number.isFinite(top)) history.replaceState({ ...history.state, rulesTop: top }, "");
     } catch {
     }
   }
-  if (savedTop !== null && !history.state?.quantumTagPanel) {
-    openPanel(panels[0], Number(savedTop) || 0);
-  } else restorePanel(savedTop === null ? void 0 : Number(savedTop) || 0);
+  restorePanel();
 })();
 
 }</script>

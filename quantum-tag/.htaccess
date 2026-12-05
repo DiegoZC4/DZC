@@ -1,0 +1,3 @@
+# Serve both view links from the same downloadable HTML.
+RewriteEngine On
+RewriteRule ^(?:map|rules)/?$ index.html [L]

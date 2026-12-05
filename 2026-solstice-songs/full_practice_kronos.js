@@ -38,8 +38,8 @@ window.MeleteFullPracticeKronos=(()=>{
   28:{name:'Analog polysynth',one:'brass',extra:'If it is too bright, select RT KNOBS/KARMA and ease knob 1 (filter cutoff) just left of center. If the preload lacks OB Four Voice Brass, find “Power Ana Brass” by name for a substitute.'},
   29:{name:'Choir pitch cue',one:'hymn',cue:true},30:{name:'Novachord-style harmonium',one:'nova'},
   31:{name:'Pump reed organ',one:'reed'},32:{name:'Quiet drawbar organ',one:'hymn'},
-  33:{name:'Analog synth / clean electric guitar',low:'brass',high:'clean',at:65,upperOctave:-1,
-      check:'The right-hand staff shows the keys to press. Written A5 should sound A4 on guitar; left-hand E4 should still sound E4 on synth. Set the guitar a little quieter than the synth.'}
+  33:{name:'Analog synth / clean electric guitar',low:'brass',high:'clean',at:60,lowerOctave:1,upperOctave:-1,
+      check:'Both staves show the keys to press. Right-hand E4 sounds E3 on guitar; left-hand E3 sounds E4 on synth. Set the guitar a little quieter than the synth.'}
  };
  const songs={
   'the-circle':[0,'Diego plays violin; Mark plays steel-string guitar.'],
@@ -83,7 +83,7 @@ window.MeleteFullPracticeKronos=(()=>{
    const pt=[keyName(r.at),keyName(r.at-1)];
    a.push('On Program Play, tap Quick Split. Select Main / Upper: the current sound stays on the left.',
     'Touch the program field under UPPER PROG; '+dial(voices[r.high]),
-    'Touch Split Point; hold ENTER and play '+pt[0]+' (MIDI '+r.at+'). '+(r.upperOctave?'Set lower Octave to +0 and upper Octave to '+r.upperOctave+'.':'Leave both Octave settings at +0.')+' Play '+pt[1]+' then '+pt[0]+': only the second key should switch sounds.',
+    'Touch Split Point; hold ENTER and play '+pt[0]+' (MIDI '+r.at+'). '+(r.upperOctave?'Set lower Octave to +'+(r.lowerOctave||0)+' and upper Octave to '+r.upperOctave+'.':'Leave both Octave settings at +0.')+' Play '+pt[1]+' then '+pt[0]+': only the second key should switch sounds.',
     'Tap Write Combination. Name it for the song, choose an owner-approved empty USER combination, verify the destination, then OK.');
    if(r.mono)a.push('In the saved COMBI open P2 Timbre Parameters → OSC. Set Force OSC Mode on the upper Simple Sine timbre (T02) to Mono; leave the organ on PRG. Page menu → Write Combination back to your new slot.');
   }

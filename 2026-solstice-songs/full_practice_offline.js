@@ -100,6 +100,12 @@
   }catch{}
  }
  globalThis.SolsticeBook={portable,read,url,assetUrl,loadScript,feature,afterPaint,writeHistory,seed};
+ if(portable&&$('nordButtonGuide')){
+  const link=$('nordButtonGuide'),path=link.getAttribute('href');
+  $('losingKeysPatch').addEventListener('toggle',async function(){
+   if(this.open&&link.getAttribute('href')===path)link.href=await assetUrl(path);
+  });
+ }
  if($('offline-startup'))(async()=>{
   const css=document.querySelector('style[data-songbook-font]');
   if(css)css.textContent=css.textContent.replaceAll('local("songbook-Bravura")',()=>'url("'+url(css.dataset.songbookFont)+'")');

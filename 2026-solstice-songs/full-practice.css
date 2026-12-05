@@ -764,6 +764,9 @@ body[data-pitch-cue] :is(#readerViewTools,#lyricView):not([hidden]){display:flex
 #pianoBody{min-width:0;width:100%;box-sizing:border-box;color:inherit}
 #losingKeysPatch{margin:0 8px;border-bottom:1px solid var(--line)}
 #losingKeysPatch>summary{width:fit-content;cursor:pointer;padding:6px 0;font-weight:600}
+.keyboard-guide-links{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px}
+.keyboard-guide-links a{color:inherit;padding-block:6px;text-decoration:underline}
+html[data-songbook] .online-guide-pdf{display:none}
 #kronosBody{box-sizing:border-box;width:100%;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}
 .kronos-guide{box-sizing:border-box;max-width:68ch;margin-inline:auto;padding:14px 16px 26px;color:inherit;font:400 15px/1.45 system-ui}
 .kronos-kicker{color:var(--muted);font-size:12px;font-weight:650}

@@ -15,6 +15,7 @@ function transposeChord(symbol,shift,key='A'){
 }
 function keyNumber(key){return pc[key[0]]+(key[1]==='#'?1:key[1]==='b'?-1:0);}
 const fretClass=n=>((n%12)+12)%12;
+const nearestShift=(native,key)=>fretClass(keyNumber(key)-keyNumber(native)+6)-6;
 const validFret=n=>Number.isInteger(n)&&n>=0&&n<=11;
 const validCapo=p=>p&&validFret(p.fret)&&Number.isInteger(p.atShift)&&Math.abs(p.atShift)<=12&&typeof p.keepShapes==='boolean';
 const signatureShapes={'the-circle':'D','old-devil-time':'D','here-comes-the-sun':'D','bold-orion':'Dm','who-by-fire':'Am','auld-lang-syne/james-taylor':'C','ballad-of-smallpox-gone/bay-2024':'Am','losing-it':'Am','timber-hearth':'C'};
@@ -49,15 +50,61 @@ function migrateCapo(cfg,rec){
 function migrateShift(cfg,base,alternatives){
  if(!Object.hasOwn(cfg,'shift'))return cfg;
  const {shift,...updated}=cfg,old=alternatives?.[cfg.referenceId]||base;
+ const k=old!==base&&old?.url===base.url?base.id+'/'+cfg.referenceId:old?.url;
  // Zero was also written by ordinary speed edits; do not shadow a new recording default with it.
- if(old?.url&&Number.isInteger(shift)&&shift!==0&&Math.abs(shift)<=12&&!Object.hasOwn(cfg.shifts||{},old.url))
-  updated.shifts={...cfg.shifts,[old.url]:shift};
+ if(k&&Number.isInteger(shift)&&shift!==0&&Math.abs(shift)<=12&&!Object.hasOwn(cfg.shifts||{},k))
+  updated.shifts={...cfg.shifts,[k]:shift};
  return updated;
 }
 function recordingKey(rec){return rec.preferenceKey||rec.url;}
+const bandShift=rec=>rec.bandPitch?.shift??rec.defaultShift??0;
+const bandTonic=rec=>fretClass(keyNumber(rec.bandPitch?.native||rec.nativeKey||'C')+bandShift(rec));
+const validSongKey=k=>k&&Number.isInteger(k.base)&&k.base>=0&&k.base<12&&Number.isInteger(k.offset)&&Math.abs(k.offset)<=24;
 function recordingShift(cfg,rec){
- const value=cfg.shifts?.[recordingKey(rec)]??rec.bandPitch?.shift??rec.defaultShift??0;
+ if(validSongKey(cfg.songKey)&&cfg.songKey.base===bandTonic(rec)){
+  let n=bandShift(rec)+cfg.songKey.offset;
+  // A different source may require an octave outside the pager. Keep the tonic, not the clamped note.
+  while(n>12)n-=12;while(n< -12)n+=12;return n;
+ }
+ const value=cfg.shifts?.[recordingKey(rec)]??bandShift(rec);
  return Number.isInteger(value)&&Math.abs(value)<=12?value:0;
+}
+function setSongShift(cfg,rec,shift){
+ const {songKey,...next}=cfg,offset=shift-bandShift(rec);
+ return offset?{...next,songKey:{base:bandTonic(rec),offset}}:next;
+}
+function pitchRecordings(book,base){
+ const id=base.id,alts=book.references?.[id]?.alternatives||{};
+ return Object.entries({playlist:base,...alts}).map(([ref,r])=>{
+  const path=id+'/'+ref,nativeKey=book.recordingKeys?.[path],band=book.bandPitchDefaults?.[path];
+  return {id,referenceId:ref,url:r.url,label:r.label,defaultShift:r.defaultShift,nativeKey,
+   preferenceKey:ref!=='playlist'&&r.url===base.url?path:r.url,bandPitch:band?.native===nativeKey?band:undefined};
+ });
+}
+function migrateSongKey(cfg,base,book,records=pitchRecordings(book,base),allowUnstamped=false){
+ if(!records.length||(!Object.hasOwn(cfg,'shift')&&!cfg.shifts&&!cfg.shapeCapos&&!Object.hasOwn(cfg,'songKey')))return cfg;
+ const canonical=book.showRecordings?.[base.id]??book.references?.[base.id]?.preferredReference??'playlist';
+ const ordered=[...new Set([cfg.referenceId,canonical,...records.map(r=>r.referenceId)])]
+  .map(ref=>records.find(r=>r.referenceId===ref)).filter(Boolean);
+ let next=migrateShift(cfg,base,book.references?.[base.id]?.alternatives);
+ for(const r of records)next=migrateCapo(next,r);
+ if(Object.hasOwn(next,'songKey')){
+  if(!validSongKey(next.songKey)||next.songKey.base!==bandTonic(ordered[0])){next={...next};delete next.songKey;}
+ }else{
+  // Form toggles used to write the default too. Prefer a real override, last-used version first.
+  for(const r of ordered){
+   const k=recordingKey(r),value=next.shifts?.[k],stamp=next.bandPitchApplied?.[k];
+   if(!Number.isInteger(value)||Math.abs(value)>12||value===bandShift(r))continue;
+   if(r.bandPitch&&!(typeof stamp==='string'?stamp.startsWith(r.bandPitch.native+':'+r.bandPitch.shift+':'):allowUnstamped))continue;
+   next=setSongShift(next,r,value);break;
+  }
+ }
+ if(records.some(r=>Object.hasOwn(next.shifts||{},recordingKey(r)))){
+  next={...next,shifts:{...next.shifts}};
+  for(const r of records)delete next.shifts[recordingKey(r)];
+  if(!Object.keys(next.shifts).length)delete next.shifts;
+ }
+ return next;
 }
 function adoptBandPitch(cfg,rec){
  const p=rec.bandPitch;if(!p)return cfg;
@@ -369,6 +416,6 @@ function sheetFit(el){
  }
 }
 root.MeleteFullPracticeChart={roles,words,hasRoles,transposeChord,pitchDisplay,tabPitch,migrateCapo,migrateShift,adoptBandPitch,recordingKey,recordingShift,line,bars,legend,transpose,display,chordClock,
- chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,fermataIcon:doc=>icon(doc,'fermata')};
+ pitchRecordings,migrateSongKey,setSongShift,validSongKey,nearestShift,chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,fermataIcon:doc=>icon(doc,'fermata')};
 if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeChart;
 })(globalThis);

@@ -17,12 +17,12 @@
  <span>Solstice band player</span><h1>Reset band keys and capos</h1>
  <p>Only the concert keys and guitar capos on <strong>this browser</strong> will change. Recordings, mixer settings and chart layouts stay as they are.</p>
  <p id="status" role="status">Checking this tablet…</p>
- <table id="preview" hidden><thead><tr><th scope="col">Recording</th><th scope="col">This tablet</th><th scope="col">Band default</th></tr></thead><tbody></tbody></table>
+ <table id="preview" hidden><thead><tr><th scope="col">Song</th><th scope="col">This tablet</th><th scope="col">Band default</th></tr></thead><tbody></tbody></table>
  <div class="actions"><button class="primary" id="review" type="button" hidden>Review reset…</button><button id="undo" type="button" hidden>Undo reset</button><a id="player" href="./">Open band player</a></div>
  <dialog id="confirm" aria-labelledby="confirmTitle"><h2 id="confirmTitle">Apply the band defaults?</h2>
  <p id="scope"></p><div class="actions"><button id="cancel" type="button" autofocus>Cancel</button><button class="primary" id="apply" type="button">Reset keys and capos</button></div></dialog>
 </main>
-<script src="full_practice_chart.js?v=cb901c50eef7"></script><script src="full_practice_key_reset.js?v=523e4426f80d"></script>
+<script src="full_practice_chart.js?v=3d5285c15d11"></script><script src="full_practice_key_reset.js?v=60dc26ed3d6f"></script>
 <script>
 'use strict';
 const R=MeleteBandKeyReset,C=MeleteFullPracticeChart,$=id=>document.getElementById(id);
@@ -36,15 +36,16 @@ const songs=x=>new Set(x.rows.map(r=>r.id)).size;
 const qty=(n,word)=>n+' '+word+(n===1?'':'s');
 function show(p=read()){
  seen=plan(p);const body=preview.tBodies[0];body.replaceChildren();
- const counts=new Map();for(const row of seen.rows)counts.set(row.id,(counts.get(row.id)||0)+1);
  for(const r of seen.rows){
   const tr=body.insertRow(),name=tr.insertCell();name.textContent=r.title;
-  if(r.label||counts.get(r.id)>1){const line=document.createElement('small');line.textContent=r.label||r.ref;name.append(line);}
-  for(const [key,shift,fret] of [[r.from,r.shift,r.fret],[r.to,r.target,r.capo]]){
+  const unique=[...new Set(r.capos.map(c=>c.fret+':'+c.capo))].length<=1;
+  const capos=unique?r.capos.slice(0,1):r.capos;
+  for(const [key,shift,field] of [[r.from,r.shift,'fret'],[r.to,r.target,'capo']]){
    const cell=tr.insertCell();cell.textContent=key.replace('#','♯').replace('b','♭');
    if(r.from===r.to&&r.shift!==r.target)cell.append(' ('+(shift>=0?'+':'')+shift+')');
-   const c=document.createElement('small');c.textContent=fret?'Capo '+fret:'No capo';cell.append(c);
+   for(const c of capos){const line=document.createElement('small');line.textContent=c[field]?'Capo '+c[field]:'No capo';cell.append(line);}
   }
+  if(!unique)for(const c of capos){const line=document.createElement('small');line.textContent=c.label;name.append(line);}
  }
  const n=songs(seen);review.hidden=preview.hidden=!n;
  status.textContent=n?qty(n,'song')+' with saved overrides. Nothing has changed.':'All '+seen.count+' songs already use the agreed keys and capos.';

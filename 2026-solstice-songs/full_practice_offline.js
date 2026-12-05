@@ -58,6 +58,7 @@
   for(const k of ['concertPitch','showRuntimes','melodyPitchbar','melodyHarmony'])if(typeof src[k]==='boolean')value[k]=src[k];
   for(const id of ids){
    const s=src.songs?.[id]||{},out=value.songs[id]||={};
+   if(MeleteFullPracticeChart.validSongKey(s.songKey))out.songKey={base:s.songKey.base,offset:s.songKey.offset};
    for(const key of meta.records[id]){
     for(const [prop,valid] of [['shifts',x=>Number.isInteger(x)&&Math.abs(x)<=12],
      ['bandPitchApplied',x=>typeof x==='string'&&/^[A-G][b#]?m?:-?\d{1,2}:\d{1,2}$/.test(x)],

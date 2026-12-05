@@ -16,7 +16,7 @@
  <p id="result" role="status">Reading rehearsal settings…</p>
  <textarea id="manual" hidden readonly aria-label="Rehearsal keys and capos"></textarea>
 </main>
-<script src="full_practice_chart.js"></script>
+<script src="full_practice_chart.js?v=3d5285c15d11"></script>
 <script>
 'use strict';
 const output=document.querySelector('#result'),copy=document.querySelector('#copy'),manual=document.querySelector('#manual');
@@ -30,35 +30,36 @@ async function prepare(){
    if(!r.ok)throw Error('The recording keys could not be loaded. Try again on the band player.');
    return r.json();
   };
-  const book=await read('full-practice.json');let keys=book.recordingKeys;
-  if(!keys){const charts=await read('full-practice-charts.json');
-   keys=Object.fromEntries(Object.entries(charts.recordings).map(([k,id])=>[k,charts.charts[id]?.key]));}
+  const book=await read('full-practice.json');
+  if(!book.recordingKeys){const charts=await read('full-practice-charts.json');
+   book.recordingKeys=Object.fromEntries(Object.entries(charts.recordings).map(([k,id])=>[k,charts.charts[id]?.key]));}
   const chart=globalThis.MeleteFullPracticeChart,songs={};let tuned=false;
   if(!chart)throw Error('Could not load the band player settings. Reload to try again.');
   for(const base of book.songs){
    const id=base.id,group=book.references?.[id],alts=group?.alternatives||{};
-   const cfg=chart.migrateShift(saved[id]||{},base,alts);
+   const records=chart.pitchRecordings(book,base),cfg=chart.migrateSongKey(saved[id]||{},base,book,records,true);
    const reference=[cfg.referenceId,book.showRecordings?.[id],group?.preferredReference,'playlist']
     .find(r=>r==='playlist'||Object.hasOwn(alts,r));
-   const recordings={};
-   for(const [ref,item] of Object.entries({playlist:base,...alts})){
-    const path=id+'/'+ref,native=keys[path];
+   const main=records.find(r=>r.referenceId===reference),target=chart.transposeChord(main.nativeKey,chart.recordingShift(cfg,main),main.nativeKey);
+   const capos={},octaves={};
+   for(const rec of records){
+    const ref=rec.referenceId,path=id+'/'+ref,native=rec.nativeKey;
     if(!native)throw Error('Missing chart key for '+path+'. No settings exported.');
-    const rec={...item,id,referenceId:ref};
-    if(ref!=='playlist'&&item.url===base.url)rec.preferenceKey=path;
-    const band=book.bandPitchDefaults?.[path];if(band?.native===native)rec.bandPitch=band;
-    const k=chart.recordingKey(rec),state=chart.migrateCapo(cfg,rec);
-    const local=Object.hasOwn(state.shifts||{},k)||Object.hasOwn(state.guitarCapos||{},k);
-    tuned||=local||!!state.bandPitchApplied?.[k];
-    if(ref!==reference&&!local&&(!rec.bandPitch||rec.bandPitch.from))continue;
-    const shift=chart.recordingShift(state,rec);
-    const capo=chart.pitchDisplay(id,native,shift,false,state.guitarCapos?.[k],ref,rec.bandPitch).fret;
-    recordings[ref]=[ref,native,shift,capo];
+    const k=chart.recordingKey(rec);
+    const local=Object.hasOwn(cfg.guitarCapos||{},k);
+    tuned||=local||!!cfg.songKey||!!cfg.bandPitchApplied?.[k];
+    const shift=chart.recordingShift(cfg,rec);
+    capos[ref]=chart.pitchDisplay(id,native,shift,false,cfg.guitarCapos?.[k],ref,rec.bandPitch).fret;
+    const octave=(shift-chart.nearestShift(native,target))/12;
+    if(!Number.isInteger(octave))throw Error('Recordings disagree on the concert key for '+base.title+'.');
+    if(octave)octaves[ref]=octave;
    }
-   songs[id]=[recordings[reference],...Object.entries(recordings).filter(([r])=>r!==reference).map(([,v])=>v)];
+   const capo=capos[reference],exceptions=Object.fromEntries(Object.entries(capos).filter(([,n])=>n!==capo));
+   songs[id]={key:target,capo,...(Object.keys(exceptions).length?{capos:exceptions}:{}),
+    ...(Object.keys(octaves).length?{octaves}:{})};
   }
   if(!tuned||!Object.keys(songs).length)throw Error('No saved key or capo adjustments found. Check the rehearsal website and browser profile before exporting.');
-  manual.value=JSON.stringify({v:1,songs});
+  manual.value=JSON.stringify({v:2,songs});
   output.textContent=Object.keys(songs).length+' songs. No audio, takes, or other settings.';
   copy.disabled=false;
  }catch(error){output.textContent=error.message;}

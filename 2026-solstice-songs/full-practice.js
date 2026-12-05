@@ -866,9 +866,12 @@ function settleBandKeyReset(){
  if(!pendingBandKeys||playing||waitingPlay||locked()||loading||booting)return;
  const id=pendingBandKeys;pendingBandKeys=null;
  if(song?.id!==id||linkedBandKey===id)return;
- const n=C.recordingShift(config(),song);
+ const base=catalog.songs.find(s=>s.id===id);
+ const cfg=C.migrateSongKey(config(),base,catalog);
+ if(cfg!==config())prefs.songs[id]=cfg;
+ const n=C.recordingShift(cfg,song);
  if(selectedKeyPath!==MeleteFullPracticeAudio.keyAudioPath(song,n)){
-  void choose(id,{transition:{at:waveTime(position()),resume:false,target:targetId,shift:n}});return;
+  void choose(id,{transition:{at:waveTime(position()),resume:false,target:targetId}});return;
  }
  restoreControls();transposeLyrics();pitchView.settings(prefs.scale,prefs.stretch,shift());
 }
@@ -1023,7 +1026,7 @@ function setConcertEdit(on,at){
  const resume=playing||!!waitingPlay;
  const cfg=config();
  prefs.songs[song.id]={...cfg,concertEdits:{...cfg.concertEdits,[formKey]:on}};persist();
- void choose(song.id,{transition:{at,resume,shift:shift()}});
+ void choose(song.id,{transition:{at,resume}});
 }
 $('concertEdit').onclick=()=>setConcertEdit(!edit,waveTime(presentationPosition()));
 for(const [button,setting] of [['includeIntro','muteIntro'],['includeOutro','cutOutro']])bindToggle(button,include=>{
@@ -1527,7 +1530,7 @@ function restoreControls(){speed.setValue(config().rate??song.bandPitch?.tempo??
 function changed(e){if(recording||busy||finishing||!song){if(song)restoreControls();return;}const resume=playing||!!waitingPlay;stop();const cfg=config();
  if(e?.target.id==='transpose')clearLinkedBandKey();
  if(e?.target.id==='transpose'){
-  const key=C.recordingKey(song),next={...cfg,shifts:{...cfg.shifts,[key]:transpose.value()}};
+  const key=C.recordingKey(song),next=C.setSongShift(cfg,song,transpose.value());
   // A leaf reset restores the concert key alone, even when ordinary transposition follows the capo.
   if(resetApplying&&transposeKey){
    const d=pitchDisplay(transposeKey,false,C.recordingShift(cfg,song));
@@ -1538,7 +1541,7 @@ function changed(e){if(recording||busy||finishing||!song){if(song)restoreControl
  if(e?.target.id==='transpose')showSoloRange();
  persist();
  if(e?.target.id==='transpose'&&selectedKeyPath!==MeleteFullPracticeAudio.keyAudioPath(song,shift())){
-  void choose(song.id,{transition:{at:waveTime(current),resume,target:targetId,shift:shift()}});return;
+  void choose(song.id,{transition:{at:waveTime(current),resume,target:targetId}});return;
  }
  transposeLyrics();pitchView.settings(prefs.scale,prefs.stretch,shift());if(resume)void play();}
 $('speed').oninput=changed;$('transpose').oninput=changed;
@@ -1736,12 +1739,12 @@ function selectRecording(base,linkedEdit,bandEdit){
  const ref=form?.rendered?(edit?form.rendered:formKey):canonical;
  const alt=Object.hasOwn(alts,ref)?alts[ref]:null;
  const selected=alt?{id:base.id,title:base.title,season:base.season,soloistKey:base.soloistKey,...alt,referenceId:ref}:{...base};
- // An edited performance can share its source video without sharing its saved key or trim.
+ // The edit can share a song key and source video but still needs independent trim and capo settings.
  if(alt&&alt.url===base.url)selected.preferenceKey=base.id+'/'+ref;
  const pitchId=sheetKey(selected),bandPitch=catalog.bandPitchDefaults?.[pitchId];
  if(bandPitch&&bandPitch.native===catalog.recordingKeys?.[pitchId])selected.bandPitch=bandPitch;
  const old=prefs.songs[base.id]||{};
- const migrated=C.adoptBandPitch(C.migrateCapo(C.migrateShift(old,base,alts),selected),selected);
+ const migrated=C.adoptBandPitch(C.migrateSongKey(old,base,catalog),selected);
  if(migrated!==old){prefs.songs[base.id]=migrated;persist();}
  url.hash=base.id;
  if(form&&!edit)url.searchParams.set('edit','0');else url.searchParams.delete('edit');
@@ -1916,10 +1919,7 @@ async function choose(id,{transition=null,bandEdit,linkedEdit}={}){
  byline.textContent=credit?.names.length
   ? (credit.names.length===1?'Soloist: ':'Soloists: ')+credit.names.join(' and ')+(credit.tentative?' (tentative)':'') : '';
  byline.hidden=!byline.textContent;
- if(transition){
-  const cfg=config();prefs.songs[song.id]={...cfg,shifts:{...cfg.shifts,[C.recordingKey(song)]:transition.shift}};
-  targetId=transition.target??null;
- }
+ if(transition)targetId=transition.target??null;
  const targetKey=transposeKey?C.transposeChord(transposeKey,C.recordingShift({},song),transposeKey):null;
  $('soloistKey').textContent=song.pitchCue?'':song.soloistKey===null?'Soloist key: TBD':song.bandPitch?'Band key: '+targetKey:'Soloist key: '+(song.soloistKey||'TBD')+(song.soloistKeyTrial?' (trial)':'');
  $('transpose').dataset.help=$('transpose').title='Change concert key by semitone.'+(targetKey?' Right-click or hold to restore '+targetKey+'.':'');

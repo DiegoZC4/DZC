@@ -26,7 +26,11 @@ function displaySheet(source,compact){
  const edition=(compact&&source.compactEdition)||source.bandEdition;
  if(!edition)return source;
  const view={...source,...edition};
- if(edition.firstBar!=null)view.bars=source.bars.filter(b=>b.number>=edition.firstBar);
+ if(edition.firstBar!=null){
+  const band=source.bandEdition;
+  view.bars=(edition.bars??band?.bars??source.bars).filter(b=>b.number>=edition.firstBar);
+  if(!edition.songbook&&band?.songbook)view.songbook=band.songbook;
+ }
  if(edition.sourceRanges){
   // A cut can remove the printed time signature or the first bar of a section.
   // Carry that context to the next sounding bar, never notes, words or cues.
@@ -520,7 +524,8 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
       chord.append(el('span','sr-only','Repeat previous measure: '),simile);chord.title='Repeat previous measure';
      }
      const fermata=passes.some(k=>sheet.bars[indices[k-1]].fermata?.includes(beat));
-     chord.append(root.MeleteFullPracticeChart.markedChord(name,{singleHit,fermata,beat}));
+     const heldChange=passes.some(k=>sheet.bars[indices[k-1]].lyricHold?.beat===beat);
+     chord.append(root.MeleteFullPracticeChart.markedChord(name,{singleHit,fermata,beat,heldChange}));
      if(fermata)box.fermata=true;
      const source=sheet.bars[indices[passes[0]-1]];
      symbols.push({el:chord,measure:source.printNumber??source.number});group.append(chord);
@@ -613,6 +618,9 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
    for(const [slice,role] of spans(text,detail,from,to)){
     const part=el('span','lead-word',slice);
     if(root.MeleteFullPracticeChart.roles[role])part.dataset.role=role;
+    const hold=bar.lyricHold;
+    if(hold?.section===s&&hold.line===l&&hold.start===from&&hold.end===to&&slice===text.slice(from,to))
+     root.MeleteFullPracticeChart.markLyricHold(part,hold.extra);
     b.append(part);
    }
    const spaces=(b.textContent.trim().match(/\s+/g)||[]).length;

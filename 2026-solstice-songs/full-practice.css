@@ -672,6 +672,8 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 .lead-sheet[data-harmony=true] [data-role=unison]{color:var(--lyric-unison);font-weight:600}
 .lead-sheet[data-harmony=true] [data-role=solo]{color:var(--lead-solo,var(--muted))}
 .lead-sheet[data-harmony=false] .lead-word[data-role]{color:inherit;font-weight:inherit}
+:is(#leadBody,#lyricBody) [data-extra-beats],#leadBody [data-held-change]{color:light-dark(#ac1927,#ff695f);font-weight:700}
+:is(#leadBody,#lyricBody) [data-extra-beats]::after{content:"+" attr(data-extra-beats);margin-inline-start:.2em;font:.75em/1 system-ui;vertical-align:super}
 #lyricSheet[data-view=lead] #leadReturn:not([hidden]){display:inline-flex}
 .lead-display{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;margin:4px 0 6px;color:var(--muted)}
 .lead-display[hidden],.lead-display [hidden]{display:none}

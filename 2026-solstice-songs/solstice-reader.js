@@ -6456,6 +6456,8 @@ function model(sheet,entry,wholeBars=false,keepLyric=()=>true){
     if(wholeBars)Object.assign(row,printed,{barIndex:i});
     result.push(row);
    }else row.hi=w.hi;
+   const hold=bar.lyricHold;
+   if(hold?.section===w.s&&hold.line===w.l&&hold.start>=w.lo&&hold.end<=w.hi)row.lyricHold=hold;
    w.row=row;
   }
   let blank;
@@ -6487,6 +6489,7 @@ function model(sheet,entry,wholeBars=false,keepLyric=()=>true){
    const chord={symbol,at,time:stamp,measure:bar.number,beat,open:attacks.length>1&&!j,close};
    if(bar.singleHits?.includes(beat))chord.singleHit=true;
    if(bar.fermata?.includes(beat))chord.fermata=true;
+   if(bar.lyricHold?.beat===beat)chord.heldChange=true;
    if(pendingClose!=null){chord.closesMeasure=pendingClose;pendingClose=null;}
    row.chords.push(chord);
    if(last&&!close){
@@ -6502,6 +6505,7 @@ function model(sheet,entry,wholeBars=false,keepLyric=()=>true){
   let start=row.lo,end=row.hi;while(start<end&&/\s/.test(row.source[start]))start++;
   while(end>start&&/\s/.test(row.source[end-1]))end--;
   row.text=row.source.slice(start,end);
+  if(row.lyricHold){const h=row.lyricHold;row.lyricHold={from:h.start-start,to:h.end-start,extra:h.extra};}
   row.spans=(row.roles||[]).filter(r=>r.to>start&&r.from<end).map(r=>({...r,from:Math.max(0,r.from-start),to:Math.min(end,r.to)-start}));
   for(const c of row.chords){
    if(c.at===-1)continue;
@@ -6671,7 +6675,7 @@ function render(body,sheet,entry,seek,keepLyric){
   }
   const b=make('button','prose-line');
   b.dataset.measure=row.measure;jump(b,Number.isFinite(row.time)?Math.max(0,row.time-.15):null);
-  C.line(b,row.text,{role:row.detail?.role,spans:row.spans,chords:row.chords,barPipes:{
+  C.line(b,row.text,{role:row.detail?.role,spans:row.spans,lyricHold:row.lyricHold,chords:row.chords,barPipes:{
    before:row.chords.flatMap((c,i)=>c.open?[i]:[]),after:row.chords.flatMap((c,i)=>c.close?[i]:[])}});
   measure.append(b);
   if(!row.source.slice(row.hi).trim())breakAfter=true;
@@ -8246,7 +8250,7 @@ function words(text,cue){
   const list=anchors.get(c.at)||[];
   list.push({chord:c.symbol,time:c.time,open:cue.barPipes?.before?.includes(i),close:cue.barPipes?.after?.includes(i),
    ...(c.measure!=null?{measure:c.measure,beat:c.beat}:{}),...(c.closesMeasure!=null?{closesMeasure:c.closesMeasure}:{}),
-   ...(c.singleHit?{singleHit:true}:{}),...(c.fermata?{fermata:true}:{})});
+   ...(c.singleHit?{singleHit:true}:{}),...(c.fermata?{fermata:true}:{}),...(c.heldChange?{heldChange:true}:{})});
   anchors.set(c.at,list);
  }
  const groups=[...text.matchAll(/\S+\s*/g)].map(match=>{
@@ -8255,6 +8259,7 @@ function words(text,cue){
   for(const span of cue.spans||[])for(const i of [span.from,span.to])if(i>a&&i<b)cuts.add(i);
   const points=[...cuts].sort((x,y)=>x-y);
   return points.slice(0,-1).flatMap((from,i)=>(anchors.get(from)||[{chord:''}]).map((c,j)=>({...c,
+   ...(j===0&&cue.lyricHold?.from===from&&cue.lyricHold.to===points[i+1]?{holdExtra:cue.lyricHold.extra}:{}),
    text:j?'':text.slice(from,points[i+1]),role:cue.spans?.find(s=>from>=s.from&&from<s.to)?.role||cue.role})));
  });
  if(anchors.has(-1))groups.unshift(anchors.get(-1).map(c=>({text:'',...c})));
@@ -8272,7 +8277,14 @@ function singleHit(chord){
  chord.dataset.singleHit='';mark.className='single-hit';mark.title='Single hit, then break';label.textContent='hit';mark.append(chord,label);
  return mark;
 }
-function markedChord(chord,{singleHit:hit,fermata,beat}){
+function markLyricHold(el,extra){
+ el.dataset.extraBeats=extra;
+ const cue='Hold '+extra+' extra beats';
+ el.title=[el.title,cue].filter(Boolean).join('; ');
+ el.setAttribute('aria-label',el.textContent.trim()+': '+cue);
+}
+function markedChord(chord,{singleHit:hit,fermata,beat,heldChange}){
+ if(heldChange)chord.dataset.heldChange='';
  const glyph=hit?singleHit(chord):chord;if(!fermata)return glyph;
  const doc=chord.ownerDocument,held=doc.createElement('span'),mark=doc.createElement('span');
  chord.dataset.fermata='';held.className='lead-held-chord';mark.className='lead-hold';
@@ -8302,6 +8314,7 @@ function line(el,text,cue){
    if(bit.closesMeasure!=null)chord.dataset.closesMeasure=bit.closesMeasure;
    const lyric=doc.createElement('span');lyric.className='lyric-word';
    if(roles[bit.role]){lyric.dataset.role=bit.role;lyric.title=roles[bit.role];}lyric.textContent=bit.text;
+   if(bit.holdExtra)markLyricHold(lyric,bit.holdExtra);
    cell.append(markedChord(chord,bit),lyric);word.append(cell);
   }
   el.append(word);
@@ -8542,7 +8555,7 @@ function sheetFit(el){
  }
 }
 root.MeleteFullPracticeChart={roles,words,hasRoles,transposeChord,pitchDisplay,tabPitch,migrateCapo,migrateShift,adoptBandPitch,recordingKey,recordingShift,line,bars,legend,transpose,display,chordClock,
- pitchRecordings,migrateSongKey,setSongShift,validSongKey,nearestShift,chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,markedChord,tonicThreeTwo,fermataIcon:doc=>icon(doc,'fermata')};
+ pitchRecordings,migrateSongKey,setSongShift,validSongKey,nearestShift,chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,markedChord,markLyricHold,tonicThreeTwo,fermataIcon:doc=>icon(doc,'fermata')};
 if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeChart;
 })(globalThis);
 
@@ -8575,7 +8588,11 @@ function displaySheet(source,compact){
  const edition=(compact&&source.compactEdition)||source.bandEdition;
  if(!edition)return source;
  const view={...source,...edition};
- if(edition.firstBar!=null)view.bars=source.bars.filter(b=>b.number>=edition.firstBar);
+ if(edition.firstBar!=null){
+  const band=source.bandEdition;
+  view.bars=(edition.bars??band?.bars??source.bars).filter(b=>b.number>=edition.firstBar);
+  if(!edition.songbook&&band?.songbook)view.songbook=band.songbook;
+ }
  if(edition.sourceRanges){
   // A cut can remove the printed time signature or the first bar of a section.
   // Carry that context to the next sounding bar, never notes, words or cues.
@@ -9069,7 +9086,8 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
       chord.append(el('span','sr-only','Repeat previous measure: '),simile);chord.title='Repeat previous measure';
      }
      const fermata=passes.some(k=>sheet.bars[indices[k-1]].fermata?.includes(beat));
-     chord.append(root.MeleteFullPracticeChart.markedChord(name,{singleHit,fermata,beat}));
+     const heldChange=passes.some(k=>sheet.bars[indices[k-1]].lyricHold?.beat===beat);
+     chord.append(root.MeleteFullPracticeChart.markedChord(name,{singleHit,fermata,beat,heldChange}));
      if(fermata)box.fermata=true;
      const source=sheet.bars[indices[passes[0]-1]];
      symbols.push({el:chord,measure:source.printNumber??source.number});group.append(chord);
@@ -9162,6 +9180,9 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
    for(const [slice,role] of spans(text,detail,from,to)){
     const part=el('span','lead-word',slice);
     if(root.MeleteFullPracticeChart.roles[role])part.dataset.role=role;
+    const hold=bar.lyricHold;
+    if(hold?.section===s&&hold.line===l&&hold.start===from&&hold.end===to&&slice===text.slice(from,to))
+     root.MeleteFullPracticeChart.markLyricHold(part,hold.extra);
     b.append(part);
    }
    const spaces=(b.textContent.trim().match(/\s+/g)||[]).length;
@@ -9516,14 +9537,22 @@ function render(body,edition,seek,clockMatches,guideAt){
     if(t)target.append(t);
    });
    function ink(target,a,b){
+    function write(parent,lo,hi){
+     const hold=entry?.hold;
+     if(!hold||hold[0]<lo||hold[1]>hi){append(parent,text.slice(lo,hi));return;}
+     append(parent,text.slice(lo,hold[0]));
+     const held=doc.createElement('span');append(held,text.slice(hold[0],hold[1]));
+     root.MeleteFullPracticeChart.markLyricHold(held,hold[2]);parent.append(held);
+     append(parent,text.slice(hold[1],hi));
+    }
     let pos=a;
     for(const [from,to,role] of ranges){
      const lo=Math.max(a,from),hi=Math.min(b,to);if(lo>=hi)continue;
-     append(target,text.slice(pos,lo));
+     write(target,pos,lo);
      const span=doc.createElement('span');span.className='singer-voice';span.dataset.role=role;
-     append(span,text.slice(lo,hi));target.append(span);pos=hi;
+     write(span,lo,hi);target.append(span);pos=hi;
     }
-    append(target,text.slice(pos,b));
+    write(target,pos,b);
    }
    const cues=ranges.map(([from,to,role])=>{
     const name=root.MeleteFullPracticeChart.roles[role];

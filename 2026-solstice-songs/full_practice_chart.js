@@ -131,7 +131,7 @@ function words(text,cue){
   const list=anchors.get(c.at)||[];
   list.push({chord:c.symbol,time:c.time,open:cue.barPipes?.before?.includes(i),close:cue.barPipes?.after?.includes(i),
    ...(c.measure!=null?{measure:c.measure,beat:c.beat}:{}),...(c.closesMeasure!=null?{closesMeasure:c.closesMeasure}:{}),
-   ...(c.singleHit?{singleHit:true}:{}),...(c.fermata?{fermata:true}:{})});
+   ...(c.singleHit?{singleHit:true}:{}),...(c.fermata?{fermata:true}:{}),...(c.heldChange?{heldChange:true}:{})});
   anchors.set(c.at,list);
  }
  const groups=[...text.matchAll(/\S+\s*/g)].map(match=>{
@@ -140,6 +140,7 @@ function words(text,cue){
   for(const span of cue.spans||[])for(const i of [span.from,span.to])if(i>a&&i<b)cuts.add(i);
   const points=[...cuts].sort((x,y)=>x-y);
   return points.slice(0,-1).flatMap((from,i)=>(anchors.get(from)||[{chord:''}]).map((c,j)=>({...c,
+   ...(j===0&&cue.lyricHold?.from===from&&cue.lyricHold.to===points[i+1]?{holdExtra:cue.lyricHold.extra}:{}),
    text:j?'':text.slice(from,points[i+1]),role:cue.spans?.find(s=>from>=s.from&&from<s.to)?.role||cue.role})));
  });
  if(anchors.has(-1))groups.unshift(anchors.get(-1).map(c=>({text:'',...c})));
@@ -157,7 +158,14 @@ function singleHit(chord){
  chord.dataset.singleHit='';mark.className='single-hit';mark.title='Single hit, then break';label.textContent='hit';mark.append(chord,label);
  return mark;
 }
-function markedChord(chord,{singleHit:hit,fermata,beat}){
+function markLyricHold(el,extra){
+ el.dataset.extraBeats=extra;
+ const cue='Hold '+extra+' extra beats';
+ el.title=[el.title,cue].filter(Boolean).join('; ');
+ el.setAttribute('aria-label',el.textContent.trim()+': '+cue);
+}
+function markedChord(chord,{singleHit:hit,fermata,beat,heldChange}){
+ if(heldChange)chord.dataset.heldChange='';
  const glyph=hit?singleHit(chord):chord;if(!fermata)return glyph;
  const doc=chord.ownerDocument,held=doc.createElement('span'),mark=doc.createElement('span');
  chord.dataset.fermata='';held.className='lead-held-chord';mark.className='lead-hold';
@@ -187,6 +195,7 @@ function line(el,text,cue){
    if(bit.closesMeasure!=null)chord.dataset.closesMeasure=bit.closesMeasure;
    const lyric=doc.createElement('span');lyric.className='lyric-word';
    if(roles[bit.role]){lyric.dataset.role=bit.role;lyric.title=roles[bit.role];}lyric.textContent=bit.text;
+   if(bit.holdExtra)markLyricHold(lyric,bit.holdExtra);
    cell.append(markedChord(chord,bit),lyric);word.append(cell);
   }
   el.append(word);
@@ -427,6 +436,6 @@ function sheetFit(el){
  }
 }
 root.MeleteFullPracticeChart={roles,words,hasRoles,transposeChord,pitchDisplay,tabPitch,migrateCapo,migrateShift,adoptBandPitch,recordingKey,recordingShift,line,bars,legend,transpose,display,chordClock,
- pitchRecordings,migrateSongKey,setSongShift,validSongKey,nearestShift,chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,markedChord,tonicThreeTwo,fermataIcon:doc=>icon(doc,'fermata')};
+ pitchRecordings,migrateSongKey,setSongShift,validSongKey,nearestShift,chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,markedChord,markLyricHold,tonicThreeTwo,fermataIcon:doc=>icon(doc,'fermata')};
 if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeChart;
 })(globalThis);

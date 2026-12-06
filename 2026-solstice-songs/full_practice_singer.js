@@ -141,14 +141,22 @@ function render(body,edition,seek,clockMatches,guideAt){
     if(t)target.append(t);
    });
    function ink(target,a,b){
+    function write(parent,lo,hi){
+     const hold=entry?.hold;
+     if(!hold||hold[0]<lo||hold[1]>hi){append(parent,text.slice(lo,hi));return;}
+     append(parent,text.slice(lo,hold[0]));
+     const held=doc.createElement('span');append(held,text.slice(hold[0],hold[1]));
+     root.MeleteFullPracticeChart.markLyricHold(held,hold[2]);parent.append(held);
+     append(parent,text.slice(hold[1],hi));
+    }
     let pos=a;
     for(const [from,to,role] of ranges){
      const lo=Math.max(a,from),hi=Math.min(b,to);if(lo>=hi)continue;
-     append(target,text.slice(pos,lo));
+     write(target,pos,lo);
      const span=doc.createElement('span');span.className='singer-voice';span.dataset.role=role;
-     append(span,text.slice(lo,hi));target.append(span);pos=hi;
+     write(span,lo,hi);target.append(span);pos=hi;
     }
-    append(target,text.slice(pos,b));
+    write(target,pos,b);
    }
    const cues=ranges.map(([from,to,role])=>{
     const name=root.MeleteFullPracticeChart.roles[role];

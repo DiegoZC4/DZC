@@ -35,6 +35,8 @@ function model(sheet,entry,wholeBars=false,keepLyric=()=>true){
     if(wholeBars)Object.assign(row,printed,{barIndex:i});
     result.push(row);
    }else row.hi=w.hi;
+   const hold=bar.lyricHold;
+   if(hold?.section===w.s&&hold.line===w.l&&hold.start>=w.lo&&hold.end<=w.hi)row.lyricHold=hold;
    w.row=row;
   }
   let blank;
@@ -66,6 +68,7 @@ function model(sheet,entry,wholeBars=false,keepLyric=()=>true){
    const chord={symbol,at,time:stamp,measure:bar.number,beat,open:attacks.length>1&&!j,close};
    if(bar.singleHits?.includes(beat))chord.singleHit=true;
    if(bar.fermata?.includes(beat))chord.fermata=true;
+   if(bar.lyricHold?.beat===beat)chord.heldChange=true;
    if(pendingClose!=null){chord.closesMeasure=pendingClose;pendingClose=null;}
    row.chords.push(chord);
    if(last&&!close){
@@ -81,6 +84,7 @@ function model(sheet,entry,wholeBars=false,keepLyric=()=>true){
   let start=row.lo,end=row.hi;while(start<end&&/\s/.test(row.source[start]))start++;
   while(end>start&&/\s/.test(row.source[end-1]))end--;
   row.text=row.source.slice(start,end);
+  if(row.lyricHold){const h=row.lyricHold;row.lyricHold={from:h.start-start,to:h.end-start,extra:h.extra};}
   row.spans=(row.roles||[]).filter(r=>r.to>start&&r.from<end).map(r=>({...r,from:Math.max(0,r.from-start),to:Math.min(end,r.to)-start}));
   for(const c of row.chords){
    if(c.at===-1)continue;
@@ -250,7 +254,7 @@ function render(body,sheet,entry,seek,keepLyric){
   }
   const b=make('button','prose-line');
   b.dataset.measure=row.measure;jump(b,Number.isFinite(row.time)?Math.max(0,row.time-.15):null);
-  C.line(b,row.text,{role:row.detail?.role,spans:row.spans,chords:row.chords,barPipes:{
+  C.line(b,row.text,{role:row.detail?.role,spans:row.spans,lyricHold:row.lyricHold,chords:row.chords,barPipes:{
    before:row.chords.flatMap((c,i)=>c.open?[i]:[]),after:row.chords.flatMap((c,i)=>c.close?[i]:[])}});
   measure.append(b);
   if(!row.source.slice(row.hi).trim())breakAfter=true;

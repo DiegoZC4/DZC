@@ -10720,12 +10720,12 @@ function referencePitch(s){
 function viewOptions(){
  const vocal=!song?.instrumental,views=['lead'];
  if(vocal&&melodyModule)views.push('melodies');
- if(!song?.pitchCue&&staffPart?.view==='duet')views.push('duet');
+ if(!song?.pitchCue&&staffPart?.view==='trio')views.push('trio');
  if(vocal)views.push('lyrics');
  if(MeleteFullPracticeKronos.available(song))views.push('keys');
  if(song?.pitchCue)return views;
  if(guitarScore())views.push('guitar1','guitar2');else if(Piano.available(song)&&song.id!=='losing-it')views.push('piano');
- if(staffPart&&staffPart.view!=='duet')views.push(staffPart.view);
+ if(staffPart&&staffPart.view!=='trio')views.push(staffPart.view);
  if(clapPart)views.push('claps');
  if(hasHarmony(song)||referencePitch(song))views.push('pitch');
  if(bassPart)views.push('bass');
@@ -10775,6 +10775,7 @@ function setLyricView(view,remember=false){
  const was=lyricView;
  if(guitarScore()&&['score','guitars','piano'].includes(view))view='guitar1';
  if(song?.id==='losing-it'&&view==='piano')view='keys';
+ if(staffPart?.view==='trio'&&view==='duet')view='trio';
  const options=viewOptions();
  lyricView=options.includes(view)?view:'lead';
  if(was!==lyricView||tabArrival?.token!==revision)tabArrival=remember&&was!==lyricView?{view:lyricView,token:revision}:null;
@@ -12005,7 +12006,7 @@ function placePitch(mode){
  $('bassBody').setAttribute('aria-label',bass?'Bass vocal and concert-pitch strings chords':'Vocal pitch');
  $('harmonyViewport').setAttribute('aria-label',ref?'Vocal pitch against the selected key':'Harmony pitchbar; numbered recording measures');
  $('harmonyPhrase').setAttribute('aria-label',ref?'Jump to vocal entry':'Jump to harmony phrase');
- $('harmonyHeading').textContent=bass?'Choir bass':ref?'Vocal pitch':'Your part';
+ $('harmonyHeading').textContent=bass?(bassPart.heading||'Choir bass'):ref?'Vocal pitch':'Your part';
  $('harmonyStats').setAttribute('aria-label',ref?'Whole-song scale intonation':'Current pass intonation');
  for(const [id,help] of [['harmonyStats','Each row uses its own voiced time. Mean and median are absolute distances to the nearest scale note, not to the melody. Borrowed notes, bends and vibrato count. The matched difference compares only where both have pitch.'],['harmonySing','Overdub your pitch as you play. Only the passage you sing through is replaced, including breaths. Saved on this device; no audio is recorded by Sing.'],['clearHarmony','Erase your saved pitch contour for this recording. Audio tracks stay untouched.']]){
   const el=$(id);el.dataset.standardHelp??=el.dataset.help;el.dataset.help=ref?help:el.dataset.standardHelp;

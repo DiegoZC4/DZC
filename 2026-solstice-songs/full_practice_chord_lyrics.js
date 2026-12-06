@@ -65,6 +65,7 @@ function model(sheet,entry,wholeBars=false,keepLyric=()=>true){
    const last=attacks.length>1&&j===attacks.length-1,close=last&&beat>=bar.beats-pulse;
    const chord={symbol,at,time:stamp,measure:bar.number,beat,open:attacks.length>1&&!j,close};
    if(bar.singleHits?.includes(beat))chord.singleHit=true;
+   if(bar.fermata?.includes(beat))chord.fermata=true;
    if(pendingClose!=null){chord.closesMeasure=pendingClose;pendingClose=null;}
    row.chords.push(chord);
    if(last&&!close){
@@ -242,7 +243,7 @@ function render(body,sheet,entry,seek,keepLyric){
     if(Number.isFinite(c.time))note.dataset.chordTime=c.time;
     note.toggleAttribute('data-bar-open',c.open);note.toggleAttribute('data-bar-close',c.close);
     if(c.closesMeasure!=null)note.dataset.closesMeasure=c.closesMeasure;
-    b.append(c.singleHit?C.singleHit(note):note);
+    b.append(C.markedChord(note,c));
    }
    if(!row.chords.length)b.textContent=row.rest?'Rest':'\u2013';
    continue;

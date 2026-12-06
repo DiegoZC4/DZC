@@ -519,12 +519,9 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
       const simile=el('span','lead-simile','\uE500');simile.setAttribute('aria-hidden','true');
       chord.append(el('span','sr-only','Repeat previous measure: '),simile);chord.title='Repeat previous measure';
      }
-     const glyph=singleHit?root.MeleteFullPracticeChart.singleHit(name):name;
-     if(passes.some(k=>sheet.bars[indices[k-1]].fermata?.includes(beat))){
-      const held=el('span','lead-held-chord'),hold=el('span','lead-hold');hold.title='Fermata on beat '+(beat+1);
-      hold.setAttribute('role','img');hold.setAttribute('aria-label',hold.title);
-      hold.append(root.MeleteFullPracticeChart.fermataIcon(doc));held.append(glyph,hold);chord.append(held);box.fermata=true;
-     }else chord.append(glyph);
+     const fermata=passes.some(k=>sheet.bars[indices[k-1]].fermata?.includes(beat));
+     chord.append(root.MeleteFullPracticeChart.markedChord(name,{singleHit,fermata,beat}));
+     if(fermata)box.fermata=true;
      const source=sheet.bars[indices[passes[0]-1]];
      symbols.push({el:chord,measure:source.printNumber??source.number});group.append(chord);
     }

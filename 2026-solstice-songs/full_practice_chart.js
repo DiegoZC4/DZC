@@ -131,7 +131,7 @@ function words(text,cue){
   const list=anchors.get(c.at)||[];
   list.push({chord:c.symbol,time:c.time,open:cue.barPipes?.before?.includes(i),close:cue.barPipes?.after?.includes(i),
    ...(c.measure!=null?{measure:c.measure,beat:c.beat}:{}),...(c.closesMeasure!=null?{closesMeasure:c.closesMeasure}:{}),
-   ...(c.singleHit?{singleHit:true}:{})});
+   ...(c.singleHit?{singleHit:true}:{}),...(c.fermata?{fermata:true}:{})});
   anchors.set(c.at,list);
  }
  const groups=[...text.matchAll(/\S+\s*/g)].map(match=>{
@@ -157,6 +157,13 @@ function singleHit(chord){
  chord.dataset.singleHit='';mark.className='single-hit';mark.title='Single hit, then break';label.textContent='hit';mark.append(chord,label);
  return mark;
 }
+function markedChord(chord,{singleHit:hit,fermata,beat}){
+ const glyph=hit?singleHit(chord):chord;if(!fermata)return glyph;
+ const doc=chord.ownerDocument,held=doc.createElement('span'),mark=doc.createElement('span');
+ chord.dataset.fermata='';held.className='lead-held-chord';mark.className='lead-hold';
+ mark.title='Fermata on beat '+(beat+1);mark.setAttribute('role','img');mark.setAttribute('aria-label',mark.title);
+ mark.append(icon(doc,'fermata'));held.append(glyph,mark);return held;
+}
 function chordClock(body){
  const rows=[...body.querySelectorAll('[data-chord-time]')].map(el=>({at:Number(el.dataset.chordTime),el})).sort((a,b)=>a.at-b.at);
  let previous=null;
@@ -180,7 +187,7 @@ function line(el,text,cue){
    if(bit.closesMeasure!=null)chord.dataset.closesMeasure=bit.closesMeasure;
    const lyric=doc.createElement('span');lyric.className='lyric-word';
    if(roles[bit.role]){lyric.dataset.role=bit.role;lyric.title=roles[bit.role];}lyric.textContent=bit.text;
-   cell.append(bit.singleHit?singleHit(chord):chord,lyric);word.append(cell);
+   cell.append(markedChord(chord,bit),lyric);word.append(cell);
   }
   el.append(word);
  }
@@ -226,7 +233,8 @@ function transpose(el,shift,key,keyLabel,shapeName=unchanged){
 function describe(el){
  for(const line of el.querySelectorAll('.charted-line')){
   const chords=[...line.querySelectorAll('[data-chord]')].filter(c=>c.textContent).map(c=>
-   (c.dataset&&'barOpen' in c.dataset?'| ':'')+c.textContent+(c.dataset?.singleHit!=null?' (single hit, then break)':'')+(c.dataset&&'barClose' in c.dataset?' |':''));
+   (c.dataset&&'barOpen' in c.dataset?'| ':'')+c.textContent+(c.dataset?.singleHit!=null?' (single hit, then break)':'')+
+   (c.dataset?.fermata!=null?' (fermata)':'')+(c.dataset&&'barClose' in c.dataset?' |':''));
   const labels=[line.dataset.baseLabel];
   if(el.dataset.harmony!=='false'&&line.dataset.singing)labels.push(line.dataset.singing);
   if(el.dataset.chords!=='false'&&chords.length)labels.push('chords '+chords.join(', '));
@@ -419,6 +427,6 @@ function sheetFit(el){
  }
 }
 root.MeleteFullPracticeChart={roles,words,hasRoles,transposeChord,pitchDisplay,tabPitch,migrateCapo,migrateShift,adoptBandPitch,recordingKey,recordingShift,line,bars,legend,transpose,display,chordClock,
- pitchRecordings,migrateSongKey,setSongShift,validSongKey,nearestShift,chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,tonicThreeTwo,fermataIcon:doc=>icon(doc,'fermata')};
+ pitchRecordings,migrateSongKey,setSongShift,validSongKey,nearestShift,chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,markedChord,tonicThreeTwo,fermataIcon:doc=>icon(doc,'fermata')};
 if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeChart;
 })(globalThis);

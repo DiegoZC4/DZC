@@ -514,7 +514,7 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 .prose-line .lyric-chord:not(:empty){position:relative;padding-inline-end:.22em}
 .prose-measure .lyric-chord:is([data-bar-open],[data-closes-measure])::before{content:"|";font-weight:400;color:var(--muted);margin-inline-end:.04em}
 .prose-measure .lyric-chord[data-bar-close]::after{margin-inline-start:0}
-.prose-line .lyric-bit:has(>.lyric-chord:is([data-bar-open],[data-closes-measure])){padding-inline-start:calc(var(--lead-chord-size,16px)*.65)}
+.prose-line .lyric-bit:has(.lyric-chord:is([data-bar-open],[data-closes-measure])){padding-inline-start:calc(var(--lead-chord-size,16px)*.65)}
 .prose-line .lyric-chord:is([data-bar-open],[data-closes-measure])::before{position:absolute;inset-inline-end:100%;top:0}
 .lead-sheet:not([data-chords=false]) .prose-measure[data-pipe-at-end]::after{content:"|";align-self:flex-start;color:var(--muted);font:400 var(--lead-chord-size,16px)/1.1 ui-monospace,SFMono-Regular,Consolas,monospace}
 .prose-line:not(:has([data-chord]:not([data-chord=""]))) .lyric-bit{grid-template-rows:0 auto}
@@ -574,6 +574,9 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 .lead-held-chord{position:relative;display:inline-flex}
 .lead-hold{position:absolute;bottom:calc(100% - .2em);left:50%;transform:translateX(-50%);line-height:0}
 .lead-hold .sheet-fermata{position:static;width:1.05em;height:1.05em}
+.prose-measure .lead-held-chord{font-size:var(--lead-chord-size,16px);justify-self:start}
+.lead-sheet:not([data-chords=false]) .prose-measure:has(.lead-hold){padding-block-start:calc(var(--lead-chord-size,16px)*.9)}
+.lead-sheet[data-chords=false] .lead-held-chord{display:none}
 .lead-chord-pass{font:650 0.7em/1 system-ui;color:var(--muted);margin-inline-end:2px}
 .lead-bar:has(.lead-lyrics[data-score-timed]) .lead-chord{padding-inline-end:0}
 .lead-chord .sheet-name{font-size:var(--lead-chord-size,16px);line-height:1.35;letter-spacing:0}

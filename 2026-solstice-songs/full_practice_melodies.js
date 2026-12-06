@@ -418,7 +418,15 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,keepB
     occurrences.set(cell,visits);timed.push(...visits);
     if(!p.solo&&!p.n.length&&!Object.keys(p.h).length){cell.append(node('small',p.src,'melody-mark'),...rows.map(r=>node('p',r.text)));continue;}
     const primary=rows.find(r=>Number.isFinite(r.at));
-    if(primary){cell.tabIndex=0;cell.setAttribute('role','button');cell.setAttribute('aria-label','Seek to '+primary.text);cell.onclick=e=>jump(Number(e.target.closest('[data-rest-at]')?.dataset.restAt??e.target.closest('[data-lyric-at]')?.dataset.lyricAt??primary.at));cell.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();jump(primary.at);}};}
+    if(primary){
+     cell.tabIndex=0;cell.setAttribute('role','button');cell.setAttribute('aria-label','Seek to '+primary.text);
+     cell.onclick=e=>{
+      const hit=e.target.closest('[data-rest-at],[data-verse],[data-lyric-at]');
+      if(hit?.hasAttribute('data-verse')&&!hit.hasAttribute('data-lyric-at'))return;
+      jump(Number(hit?.dataset.restAt??hit?.dataset.lyricAt??primary.at));
+     };
+     cell.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();jump(primary.at);}};
+    }
     cells.push({cell,p,rows,systemsForCell,h:prefs.melodyHarmony?p.h[part.value]||[]:[]});
    }
    if(grid.childElementCount)frag.append(block);

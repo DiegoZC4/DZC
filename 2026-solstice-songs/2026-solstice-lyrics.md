@@ -172,7 +172,8 @@ To fail and know we failed
 Yet we by which sole token  
 We know we once were gods  
 Take shame in being broken  
-However great the odds
+However great the odds  
+**The burden of the odds**
 
 Oh, veiled and secret power  
 Whose paths we seek in vain  

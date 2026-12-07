@@ -24,7 +24,9 @@ function wave(buffer,copies=1){
 async function render(p,signal){
  if(p.stream&&!p.stream.complete)await p.stream.wait(p.end,signal);
  signal.throwIfAborted();
- const hz=p.buffers[0].sampleRate,ctx=new OfflineAudioContext(2,Math.max(1,Math.ceil((p.end-p.from)/p.rate*hz)),hz);
+ const hz=p.buffers[0].sampleRate,frames=(p.end-p.from)/p.rate*hz;
+ // A full source clock converted through seconds can land one ULP above its integer frame.
+ const ctx=new OfflineAudioContext(2,Math.max(1,Math.ceil(frames-Number.EPSILON*frames)),hz);
  const out=limiter(ctx);out.connect(ctx.destination);
  const deck=new MeleteFullPracticeAudio.Deck(ctx,out),click=new MeleteFullPracticeClick.Click(ctx,out);
  const lanes=new MeleteFullPracticeTracks.Mixer(ctx,out,p.wav,e=>{throw e;});
@@ -67,6 +69,7 @@ class Output{
   }catch{}
  }
  visibility(){
+  if(!document.hidden){clearTimeout(this.timer);this.pending=false;this.job?.abort();}
   if(!this.liveReady||this.file||this.switching)return;
   if(document.hidden&&!this.routed){this.master.disconnect(this.ctx.destination);this.routed=true;this.audio.muted=false;}
   if(!document.hidden){this.audio.muted=true;this.direct();}
@@ -78,12 +81,14 @@ class Output{
   return this.audio.loop?from+elapsed%(end-from):Math.min(end,from+elapsed);
  }
  queue(immediate=false){
-  clearTimeout(this.timer);if(!this.active||this.file||this.switching)return;
+  // The unlocked element is for background continuity. A visible mixer already has a running clock.
+  clearTimeout(this.timer);if(!document.hidden||!this.active||this.file||this.switching)return;
   if(this.job){this.pending=true;return;}
   if(immediate)void this.prepare();else this.timer=setTimeout(()=>void this.prepare(),900);
  }
  async prepare(){
-  const p=this.snapshot();if(!this.active||!p||this.file)return;
+  if(!document.hidden||!this.active||this.file)return;
+  const p=this.snapshot();if(!p)return;
   if(this.cache?.key!==p.key){
    if(this.job)return;
    const ctl=this.job=new AbortController();
@@ -94,14 +99,14 @@ class Output{
    }catch(e){if(e.name!=='AbortError')console.warn('Solstice: native listening mix unavailable:',e.message);return;}
    finally{this.job=null;if(this.active&&this.pending){this.pending=false;this.queue(true);}}
   }
-  if(this.active&&!this.file){
+  if(document.hidden&&this.active&&!this.file){
    const now=this.snapshot();if(!now)return;
    if(now.key!==this.cache.key){this.queue();return;}
    await this.useFile(this.cache,now.loop);
   }
  }
  async useFile(file,loop,pos=this.point()){
-  if(this.switching||pos==null||pos<file.from||pos>=file.end)return false;
+  if(!document.hidden||this.switching||pos==null||pos<file.from||pos>=file.end)return false;
   const seq=++this.serial;this.switching=true;
   try{
    this.audio.srcObject=null;this.audio.src=file.url;this.audio.loop=loop;this.audio.muted=false;
@@ -110,7 +115,7 @@ class Output{
    if(!this.active||seq!==this.serial)return;
    // A fader or Solo can change while the media decoder is opening the file.
    // The live deck still owns transport until this handoff commits.
-   if(this.snapshot()?.key!==file.key){
+   if(!document.hidden||this.snapshot()?.key!==file.key){
     this.stop();this.arm(this.ctx,this.master);this.queue(true);return false;
    }
    this.file=file;this.handed();this.direct();return true;

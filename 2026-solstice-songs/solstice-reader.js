@@ -4522,18 +4522,21 @@ class Edit {
   this.seconds=this.frames/this.rate;this.id=row.keep.map(x=>x.join('-')).join('.');
   this.rendered=row.rendered;this.waves=row.waves;this.tail=row.tail;
   if(this.tail){
-   if(this.spans.length!==1||this.spans[0].a!==0||this.tail.end!==this.frames||
-      !Number.isSafeInteger(this.tail.start)||this.tail.start<0||this.tail.start>=this.frames)throw Error('Invalid concert ending');
-   this.id+=':'+Object.values(this.tail.tracks).map(t=>t.sha256).join('.');
+   const last=this.spans.at(-1);
+   if(this.tail.end!==last.z||!Number.isSafeInteger(this.tail.start)||
+      this.tail.start<last.a||this.tail.start>=last.z)throw Error('Invalid concert ending');
+   this.id+=':'+this.tail.start+':'+[this.tail.tracks,...Object.values(this.tail.byShift||{})].flatMap(ts=>Object.values(ts).map(t=>t.sha256)).join('.');
   }
  }
- async prepareTail(ctx,load){
-  if(!this.tail||this.guide)return;
-  const channels=await Promise.all(Object.entries(this.tail.tracks).map(async([id,t])=>{
+ async prepareTail(ctx,load,shift=0){
+  if(!this.tail||(this.guide&&this.guideShift===shift))return;
+  const tracks=shift?this.tail.byShift?.[shift]:this.tail.tracks;
+  if(!tracks)throw Error('Rehearsal ending unavailable in this recording key.');
+  const channels=await Promise.all(Object.entries(tracks).map(async([id,t])=>{
    const b=await ctx.decodeAudioData(await load(t.file));
    if(b.sampleRate!==this.rate||b.length!==this.tail.end-this.tail.start)throw Error('Rehearsal ending does not match the recording clock.');
    return [id,Array.from({length:b.numberOfChannels},(_,i)=>b.getChannelData(i))];
-  }));this.guide=Object.fromEntries(channels);
+  }));this.guide=Object.fromEntries(channels);this.guideShift=shift;
  }
  preview(peaks,tracks){
   if(!this.tail||!this.guide)return peaks;
@@ -4575,12 +4578,12 @@ class Edit {
    if(at+z-a<this.frames)for(let f=Math.max(lo,z-fade);f<hi;f++)dst[at+f-a]*=(z-1-f)/fade;
    if(this.tail){
     const start=this.tail.start,release=Math.round(this.rate*.04);
-    for(let f=Math.max(lo,start-release);f<Math.min(hi,start);f++)dst[f]*=(start-f)/release;
+    for(let f=Math.max(lo,start-release);f<Math.min(hi,start);f++)dst[at+f-a]*=(start-f)/release;
     if(hi>start){
      if(!this.guide)throw Error('Rehearsal ending not loaded');
      const data=this.guide[track],p=Math.max(lo,start);
-     if(data)dst.set((data[channel]||data[0]).subarray(p-start,hi-start),p);
-     else dst.fill(0,p,hi);
+     if(data)dst.set((data[channel]||data[0]).subarray(p-start,hi-start),at+p-a);
+     else dst.fill(0,at+p-a,at+hi-a);
     }
    }
   }
@@ -6624,7 +6627,7 @@ function spreads(flow,paper,height){
  }
  return {count,reset};
 }
-function render(body,sheet,entry,seek,keepLyric){
+function render(body,sheet,entry,seek,keepLyric,counted){
  const doc=body.ownerDocument,C=root.MeleteFullPracticeChart,frag=doc.createDocumentFragment(),rows=[];
  const make=(tag,cls,text)=>{const n=doc.createElement(tag);n.className=cls;if(text!=null)n.textContent=text;return n;};
  const jump=(node,time)=>{
@@ -6636,9 +6639,11 @@ function render(body,sheet,entry,seek,keepLyric){
  const flow=make('div','prose-flow');frag.append(flow);
  let section=null,stanza=null,opening=null,system=null,measure=null,previous=null,breakAfter=false,meter=null;
  for(const row of model(sheet,entry,true,keepLyric)){
-  if(row.section!==section){
+  const bar=sheet.bars[row.barIndex],nextMeter=bar?.meter||meter||'4/4',changed=meter!=null&&meter!==nextMeter;
+  const newSection=row.section!==section;
+  if(newSection){
    stanza=make('section','prose-stanza');opening=make('div','prose-opening');
-   opening.append(make('h3','lead-section',row.label));stanza.append(opening);flow.append(stanza);
+   opening.append(C.leadHeading(doc,row.label,counted&&bar?nextMeter:null,changed));stanza.append(opening);flow.append(stanza);
    section=row.section;system=measure=previous=null;
   }
   if(row.kind==='insert'){for(const text of row.lines){(opening||stanza).append(make('div','prose-insert',text));opening=null;}continue;}
@@ -6647,12 +6652,9 @@ function render(body,sheet,entry,seek,keepLyric){
     system=make('div','prose-system');(opening||stanza).append(system);opening=null;
    }
    measure=make('div','prose-measure');measure.dataset.bar=row.measure;system.append(measure);
-   const bar=sheet.bars[row.barIndex],nextMeter=bar.meter||meter||'4/4';
-   if(meter&&meter!==nextMeter){
-    const mark=make('span','lead-meter meter-change',nextMeter);mark.title='Meter change to '+nextMeter;measure.append(mark);
-   }
+   if(changed&&!(counted&&newSection))measure.append(C.leadMeter(doc,nextMeter,true,counted));
    meter=nextMeter;
-   if(body.dataset.for?.startsWith('losing-it/')&&C.tonicThreeTwo(meter,sheet.key,attacksOf(bar)))measure.dataset.tonicHits='';
+   if(counted&&C.tonicThreeTwo(meter,sheet.key,attacksOf(bar)))measure.dataset.tonicHits='';
    const joined=previous?.kind==='line'&&row.kind==='line'&&sameLine(previous,row)&&row.lo>0&&
     previous.hi===row.lo&&!/\s/.test(row.source[row.lo-1])&&!/\s/.test(row.source[row.lo]);
    if(joined)measure.dataset.joinLeft='';
@@ -7531,18 +7533,25 @@ window.MeleteFullPracticeKronos=(()=>{
 const CONTROL_HZ=1000,BUFFER_HZ=8000,CLOCK_RATIO=CONTROL_HZ/BUFFER_HZ;
 const isVocal=id=>['vocals','vocal','harmony-vocals'].includes(id);
 function keyAudioPath(song,shift){
+ // Both forms of the current edit use the playlist clock, including in the static release.
+ if(song.id==='losing-it'&&(song.referenceId||'playlist')==='playlist'&&shift===3)return 'key-audio/losing-it-fs-minor/index.json';
  return song.id==='auld-lang-syne'&&song.referenceId==='james-taylor'&&shift===-2?'key-audio/taylor-c/index.json':null;
 }
 function keyedAudio(song,index,shift){
- const path=keyAudioPath(song,shift),key=song.id+'/'+song.referenceId,row=index?.recordings?.[key];
- if(!path||index?.shift!==shift||index.sourceVersion!==song.tracks.map(t=>t.sha256).join(':')||
-  row?.tracks.length!==song.tracks.length)throw Error('Concert-key audio does not match this recording.');
+ const path=keyAudioPath(song,shift),key=song.id+'/'+(song.referenceId||'playlist'),row=index?.recordings?.[key];
+ if(!path||index?.version!==1||index.shift!==shift||index.sourceVersion!==song.tracks.map(t=>t.sha256).join(':')||
+  row?.rate!==24000||row.tracks?.length!==song.tracks.length)throw Error('Concert-key audio does not match this recording.');
  const folder=path.slice(0,path.lastIndexOf('/')+1);
  const tracks=song.tracks.map((t,i)=>{
   const x=row.tracks[i];
-  if(x.id!==t.id||x.source!==t.playback.sha256||x.frames!==t.playback.frames||
+  if(x.id!==t.id||x.source!==t.playback.sha256||x.frames!==t.playback.frames||x.frames!==row.frames||x.start!==0||x.channels!==2||
      !/^[a-f0-9]{64}$/.test(x.digest)||!['flac','mp3'].includes(x.format))throw Error('Concert-key stem or timing has changed.');
-  return t.id==='drums'?t:{...t,playback:{...t.playback,src:folder+x.id+'-'+x.digest.slice(0,16)+'.'+x.format}};
+  const file=x.id+'-'+x.digest.slice(0,16)+'.'+x.format;
+  if(t.id==='drums'){
+   if(t.playback.src&&t.playback.src!=='media/'+key+'/'+file)throw Error('Concert-key drum delivery has changed.');
+   return t;
+  }
+  return {...t,playback:{...t.playback,src:folder+file}};
  });
  return {...song,tracks};
 }
@@ -7618,9 +7627,21 @@ class Deck{
  }
  semitones(id){return id==='drums'?0:this.concertIds?.has(id)?this.keyShift:this.shift;}
  async prepare(rate,shift,relative=false,tuningCents=0,tuningUntil=null){if(!(rate>=(relative ? .25 : .5)&&rate<=(relative?4:2)&&Number.isInteger(shift)&&Math.abs(shift)<=(relative?24:12)&&Number.isFinite(tuningCents)&&Math.abs(tuningCents)<=50&&(tuningUntil==null||Number.isFinite(tuningUntil)&&tuningUntil>0)))throw Error('Invalid speed, transposition or tuning.');this.stop();const key=`${rate}/${shift}/${tuningCents}/${tuningUntil}`;if(this.prepared===key){if(this.canFeed&&this.uploaded<this.stream.available)await this.feed();return;}this.closeWorklets();const token=++this.token;this.rate=rate;this.keyShift=shift;this.shift=shift+tuningCents/100;this.tuningUntil=tuningUntil;
-  if(rate!==1||this.shift!==0){const {default:create}=await import('./vendor/SignalsmithStretch.js');try{for(const buffer of this.buffers){const node=await create(this.context,{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[buffer.numberOfChannels]});if(token!==this.token){node.port.close();throw new DOMException('Canceled','AbortError');}this.worklets.push(node);await node.configure({preset:'default'});if(!this.stream){const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i).slice());await node.addBuffers(channels,channels.map(c=>c.buffer));}}
-   if(this.stream){this.canFeed=true;await this.feed();}
-  }catch(e){this.closeWorklets();throw e;}}
+  const needsStretch=id=>rate!==1||this.semitones(id)!==0;
+  if(this.ids.some(needsStretch)){
+   const {default:create}=await import('./vendor/SignalsmithStretch.js');
+   try{
+    for(const [i,buffer] of this.buffers.entries()){
+     if(!needsStretch(this.ids[i]))continue;
+     const node=await create(this.context,{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[buffer.numberOfChannels]});
+     if(token!==this.token){node.port.close();throw new DOMException('Canceled','AbortError');}
+     this.worklets[i]=node;await node.configure({preset:'default'});
+     if(!this.stream){const channels=Array.from({length:buffer.numberOfChannels},(_,c)=>buffer.getChannelData(c).slice());await node.addBuffers(channels,channels.map(c=>c.buffer));}
+    }
+    if(token!==this.token)throw new DOMException('Canceled','AbortError');
+    if(this.stream){this.canFeed=true;await this.feed();}
+   }catch(e){if(token===this.token)this.closeWorklets();throw e;}
+  }
   if(token!==this.token)throw new DOMException('Canceled','AbortError');this.prepared=key;
  }
  start(at,offset,duration,mix,loop=false,loopStart=0,edges=null){this.stop();
@@ -7657,7 +7678,8 @@ class Deck{
   const usable=this.canFeed?this.uploaded/rate-(this.uploaded<s.frames ? .4 : 0):s.available/rate;
   const to=Math.min(j.end,Math.max(0,usable));if(to<=j.next)return;
   const when=j.at+(j.next-j.offset)/this.rate,final=to>=j.end;
-  if(!this.worklets.length)for(const [i,b] of this.buffers.entries()){
+  for(const [i,b] of this.buffers.entries()){
+   if(this.worklets[i])continue; // Native lanes share the stretched lanes' buffered horizon.
    const n=this.context.createBufferSource(),wrap=j.loop&&final;
    // BufferSource takes a snapshot. Never hand it an unfilled tail and mutate it while sounding.
    const a=s.complete?0:Math.floor((wrap?Math.min(j.next,j.loopStart):j.next)*rate);
@@ -7683,7 +7705,7 @@ class Deck{
   r.split=this.context.createChannelSplitter(2);r.gain.connect(r.split);r.split.connect(r.out,side);
  }
  mix(values){this.gains.forEach((g,i)=>{this.route(i,values[i].channel);g.gain.setTargetAtTime(values[i].on?values[i].level:0,this.context.currentTime,.01);});}
- stop(){this.job=null;this.clearLimit();this.gate?.disconnect();this.gate=null;this.band?.disconnect();this.band=null;for(const n of this.nodes){try{n.stop();}catch{}n.disconnect();}this.nodes=[];for(const n of this.worklets){void n.stop();n.disconnect();}this.gains.forEach(g=>g.disconnect());this.gains=[];for(const r of this.routes||[])r.split?.disconnect();this.routes=[];}
+ stop(){this.job=null;this.clearLimit();this.gate?.disconnect();this.gate=null;this.band?.disconnect();this.band=null;for(const n of this.nodes){try{n.stop();}catch{}n.disconnect();}this.nodes=[];this.worklets.forEach(n=>{void n.stop();n.disconnect();});this.gains.forEach(g=>g.disconnect());this.gains=[];for(const r of this.routes||[])r.split?.disconnect();this.routes=[];}
  closeWorklets(){this.canFeed=false;this.uploaded=0;this.feeding=null;this.worklets.forEach(n=>{n.disconnect();n.port.close();});this.worklets=[];this.prepared=null;}
  clear(){this.token++;this.unlisten?.();this.unlisten=null;this.stream=null;this.stop();this.closeWorklets();this.buffers=[];this.envelope=null;}
 }
@@ -8008,7 +8030,9 @@ function wave(buffer,copies=1){
 async function render(p,signal){
  if(p.stream&&!p.stream.complete)await p.stream.wait(p.end,signal);
  signal.throwIfAborted();
- const hz=p.buffers[0].sampleRate,ctx=new OfflineAudioContext(2,Math.max(1,Math.ceil((p.end-p.from)/p.rate*hz)),hz);
+ const hz=p.buffers[0].sampleRate,frames=(p.end-p.from)/p.rate*hz;
+ // A full source clock converted through seconds can land one ULP above its integer frame.
+ const ctx=new OfflineAudioContext(2,Math.max(1,Math.ceil(frames-Number.EPSILON*frames)),hz);
  const out=limiter(ctx);out.connect(ctx.destination);
  const deck=new MeleteFullPracticeAudio.Deck(ctx,out),click=new MeleteFullPracticeClick.Click(ctx,out);
  const lanes=new MeleteFullPracticeTracks.Mixer(ctx,out,p.wav,e=>{throw e;});
@@ -8051,6 +8075,7 @@ class Output{
   }catch{}
  }
  visibility(){
+  if(!document.hidden){clearTimeout(this.timer);this.pending=false;this.job?.abort();}
   if(!this.liveReady||this.file||this.switching)return;
   if(document.hidden&&!this.routed){this.master.disconnect(this.ctx.destination);this.routed=true;this.audio.muted=false;}
   if(!document.hidden){this.audio.muted=true;this.direct();}
@@ -8062,12 +8087,14 @@ class Output{
   return this.audio.loop?from+elapsed%(end-from):Math.min(end,from+elapsed);
  }
  queue(immediate=false){
-  clearTimeout(this.timer);if(!this.active||this.file||this.switching)return;
+  // The unlocked element is for background continuity. A visible mixer already has a running clock.
+  clearTimeout(this.timer);if(!document.hidden||!this.active||this.file||this.switching)return;
   if(this.job){this.pending=true;return;}
   if(immediate)void this.prepare();else this.timer=setTimeout(()=>void this.prepare(),900);
  }
  async prepare(){
-  const p=this.snapshot();if(!this.active||!p||this.file)return;
+  if(!document.hidden||!this.active||this.file)return;
+  const p=this.snapshot();if(!p)return;
   if(this.cache?.key!==p.key){
    if(this.job)return;
    const ctl=this.job=new AbortController();
@@ -8078,14 +8105,14 @@ class Output{
    }catch(e){if(e.name!=='AbortError')console.warn('Solstice: native listening mix unavailable:',e.message);return;}
    finally{this.job=null;if(this.active&&this.pending){this.pending=false;this.queue(true);}}
   }
-  if(this.active&&!this.file){
+  if(document.hidden&&this.active&&!this.file){
    const now=this.snapshot();if(!now)return;
    if(now.key!==this.cache.key){this.queue();return;}
    await this.useFile(this.cache,now.loop);
   }
  }
  async useFile(file,loop,pos=this.point()){
-  if(this.switching||pos==null||pos<file.from||pos>=file.end)return false;
+  if(!document.hidden||this.switching||pos==null||pos<file.from||pos>=file.end)return false;
   const seq=++this.serial;this.switching=true;
   try{
    this.audio.srcObject=null;this.audio.src=file.url;this.audio.loop=loop;this.audio.muted=false;
@@ -8094,7 +8121,7 @@ class Output{
    if(!this.active||seq!==this.serial)return;
    // A fader or Solo can change while the media decoder is opening the file.
    // The live deck still owns transport until this handoff commits.
-   if(this.snapshot()?.key!==file.key){
+   if(!document.hidden||this.snapshot()?.key!==file.key){
     this.stop();this.arm(this.ctx,this.master);this.queue(true);return false;
    }
    this.file=file;this.handed();this.direct();return true;
@@ -8269,6 +8296,24 @@ function words(text,cue){
 function hasRoles(chart){return !!chart?.sections?.some(s=>s.lines.some(l=>l.role||l.spans?.length));}
 function tonicThreeTwo(meter,key,attacks){
  return meter==='5/8'&&attacks.length===2&&attacks[0][0]===key&&attacks[1][0]===key&&attacks[0][1]===0&&attacks[1][1]===3;
+}
+function leadMeter(doc,meter,changed,countEighths){
+ const mark=doc.createElement(countEighths?'abbr':'span');mark.className='lead-meter';mark.dataset.meter=meter;
+ if(changed)mark.classList.add('meter-change');
+ if(countEighths){
+  const [beats,unit]=meter.split('/').map(Number),count=beats*8/unit;
+  mark.classList.add('lead-eighth-count');mark.textContent=count;
+  mark.title=count+' eighth notes per bar ('+meter+')';mark.setAttribute('aria-label',mark.title);
+ }else{mark.textContent=meter;if(changed)mark.title='Meter change to '+meter;}
+ return mark;
+}
+function leadHeading(doc,label,meter,changed){
+ const h=doc.createElement('h3');h.className='lead-section';
+ if(meter){
+  h.append(leadMeter(doc,meter,changed,true),'\u00a0');
+  const suffix=' in '+meter;if(label.endsWith(suffix))label=label.slice(0,-suffix.length);
+ }
+ h.append(label||'');return h;
 }
 function chordNode(doc,symbol,time){const el=doc.createElement('span');el.className='lyric-chord';el.dataset.chord=symbol;el.textContent=symbol;
  if(Number.isFinite(time))el.dataset.chordTime=time;return el;}
@@ -8555,7 +8600,7 @@ function sheetFit(el){
  }
 }
 root.MeleteFullPracticeChart={roles,words,hasRoles,transposeChord,pitchDisplay,tabPitch,migrateCapo,migrateShift,adoptBandPitch,recordingKey,recordingShift,line,bars,legend,transpose,display,chordClock,
- pitchRecordings,migrateSongKey,setSongShift,validSongKey,nearestShift,chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,markedChord,markLyricHold,tonicThreeTwo,fermataIcon:doc=>icon(doc,'fermata')};
+ pitchRecordings,migrateSongKey,setSongShift,validSongKey,nearestShift,chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,markedChord,markLyricHold,tonicThreeTwo,leadMeter,leadHeading,fermataIcon:doc=>icon(doc,'fermata')};
 if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeChart;
 })(globalThis);
 
@@ -8607,6 +8652,7 @@ function displaySheet(source,compact){
     ...b,referenceMeasure:b.number,number:view.bars.length+1});
    skippedMeter=heading=null;
   }
+  if(edition.finalChord)view.bars.at(-1).bandChords=[[edition.finalChord,0]];
  }
  return view;
 }
@@ -9036,9 +9082,10 @@ function fit(body,spacingPercent=100){
 }
 function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false,keepLyric=()=>true){
  body.dataset.format=prose?'chords':'grid';
+ const counted=body.dataset.for?.startsWith('losing-it/'),C=root.MeleteFullPracticeChart;
  if(prose){
   measurements.delete(body);body.dataset.compact='false';
-  const rows=root.MeleteChordLyrics.render(body,sheet,entry,seek,keepLyric);
+  const rows=root.MeleteChordLyrics.render(body,sheet,entry,seek,keepLyric,counted);
   songForms.set(body,{chords:root.MeleteFullPracticeChart.chordClock(body)});return rows;
  }
  const doc=body.ownerDocument,frag=doc.createDocumentFragment(),rows=[],layout=[],bindings=[];
@@ -9146,10 +9193,9 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
   m.dataset.pickup=String(bar.pickupAt!=null);m.style.setProperty('--bar-quarters',quarters);
   const box={bar:m,measure:bar.printNumber??bar.number,quarters,meter:bar.meter||meter||'4/4',words:[],chords:[],num,title,scoreTimed:Array.isArray(bar.bandLyricTimes)};boxes.push(box);
   m.dataset.measure=bar.number;m.setAttribute('role','group');m.setAttribute('aria-label',bar.pickupAt!=null?'Pickup':'Measure '+label);head.append(num);
-  if(bar.meter&&bar.meter!==meter)head.append(el('span','lead-meter',bar.meter));
   box.meterChanged=i>0&&box.meter!==meter;
   meter=box.meter;
-  if(body.dataset.for?.startsWith('losing-it/')&&root.MeleteFullPracticeChart.tonicThreeTwo(meter,sheet.key,writtenChords(bar)))m.dataset.tonicHits='';
+  if(counted&&C.tonicThreeTwo(meter,sheet.key,writtenChords(bar)))m.dataset.tonicHits='';
   const cueLane=el('div','lead-entrance-lane');box.cueItems=el('div','lead-entrance-items');
   cueLane.append(box.cueItems);m.append(head,cueLane);
   const lyricLine=el('div','lead-lyrics');box.line=lyricLine;
@@ -9199,11 +9245,13 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
  const verseRanks=new Map();
  for(const block of form.blocks){
   const reuse=!block.coda&&!block.newLine&&((block.attached&&previousRow)||(block.volta&&endingRow)||(block.inline&&inlineRow?.family===block.inline&&inlineRow));
-  const grid=reuse?reuse.grid:el('div','lead-bars'),heading=reuse?reuse.heading:el('h3','lead-section',block.volta?'Endings':block.label);
+  const opening=boxes[block.columns[0][0]],headingMeter=counted&&!reuse&&block.label?opening.meter:null;
+  const grid=reuse?reuse.grid:el('div','lead-bars'),heading=reuse?reuse.heading:C.leadHeading(doc,block.volta?'Endings':block.label,headingMeter,
+   opening.meterChanged||printedMeter!=null&&printedMeter!==opening.meter);
   if(block.coda){
    const detail=block.label.replace(/^[\d.,\s\u2013-]+/,'');
    const glyph=el('span','lead-sign','\uE048');glyph.setAttribute('aria-hidden','true');
-   heading.classList.add('lead-coda');heading.replaceChildren(glyph,detail&&detail!=='Coda'?'Coda: '+detail:'Coda');
+   heading.classList.add('lead-coda');heading.lastChild.replaceWith(glyph,detail&&detail!=='Coda'?'Coda: '+detail:'Coda');
   }
   if(!reuse){
    if(block.label){heading.tabIndex=-1;frag.append(heading);}
@@ -9261,9 +9309,9 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
    const repeat=sheet.measureChart&&col>0&&indices.every(i=>i>0&&writtenChords(sheet.bars[i]).length===1&&
     writtenChords(sheet.bars[i])[0][1]===0&&JSON.stringify(writtenChords(sheet.bars[i]))===JSON.stringify(writtenChords(sheet.bars[i-1])));
    addMusic(b,indices,repeat,block.passes);
-   let signature=m.querySelector('.lead-meter');
-   if(printedMeter!==b.meter&&!signature){signature=el('span','lead-meter',b.meter);b.num.after(signature);}
-   if(signature&&(b.meterChanged||printedMeter&&printedMeter!==b.meter)){signature.classList.add('meter-change');signature.title='Meter change to '+b.meter;}
+   if((col||!headingMeter)&&(b.meterChanged||printedMeter!==b.meter)){
+    b.num.after(C.leadMeter(doc,b.meter,b.meterChanged||printedMeter!=null&&printedMeter!==b.meter,counted));
+   }
    printedMeter=b.meter;
    if(playing)m.querySelector('.lead-meta').append(stage.barEntrances(doc,playing,choices,!!block.gridPasses?.length));
    const cues=printedCues(sheet.bars,indices,!compact||!col&&block.volta);
@@ -10565,7 +10613,7 @@ async function showSinger(selected,token){
   if(!edition)throw Error();
   singerBook=book;singerEdition=edition;
   const matched=edition.vocal===selected.tracks.find(t=>t.id==='vocals')?.playback?.sha256;
-  singerFollow.reset(Singer.render(singerBody,edition,(t,exact=false)=>lyricJump(Math.max(0,exact?t:t-.15),token,{preload:!reader.open}),matched,edit?.tail?.entrances[0]));
+  singerFollow.reset(Singer.render(singerBody,edition,(t,exact=false)=>lyricJump(Math.max(0,exact?t:t-.15),token,{preload:!reader.open}),matched,edit?.tail?.entrances?.[0]));
   syncHarmonyColors();
   $('audienceCue').textContent=Singer.audience[edition.mode];
   $('singerBeatKey').hidden=!edition.slides.some(slide=>slide.some(row=>row[4]?.beat));
@@ -10989,6 +11037,12 @@ function finishReaderClose(){
  if(pop){readerExitUrl=url.href;history.back();}else Book.writeHistory('replaceState',history.state,'',url);
  requestRangeArt();void resumeAudioLoad();
 }
+function followSongUrl(url){
+ const id=url.hash.slice(1),linkedEdit=url.searchParams.get('edit');
+ if(!song||!catalog.songs.some(s=>s.id===id))return;
+ if(id!==song.id||url.searchParams.has('ref')||form&&!!edit!==(linkedEdit!=='0'))void choose(id,{linkedEdit});
+}
+window.addEventListener('hashchange',()=>followSongUrl(new URL(location.href)));
 window.addEventListener('popstate',()=>{
  if(readerExitUrl){Book.writeHistory('replaceState',history.state,'',readerExitUrl);readerExitUrl=null;return;}
  const url=new URL(location.href);
@@ -10998,9 +11052,8 @@ window.addEventListener('popstate',()=>{
   preferredView=url.searchParams.get('view')||preferredView;
   setLyricView(preferredView||lyricView);
   openReader(false);
-  const id=url.hash.slice(1),linkedEdit=url.searchParams.get('edit');
-  if(id!==song.id||url.searchParams.has('ref')||form&&linkedEdit!=null&&!!edit!==(linkedEdit!=='0'))void choose(id,{linkedEdit});
  }
+ followSongUrl(url);
 });
 document.addEventListener('fullscreenchange',()=>{
  if(document.fullscreenElement===$('readerPanel'))readerNative=true;
@@ -11236,7 +11289,7 @@ const activeLoop=()=>loopState.enabled?loopRange():null;
 function edgeSettings(){
  let cues=MeleteFullPracticeAudio.vocalEdges(song);
  if(!cues)return null;
- if(form?.tail)cues=edit?{...cues,outro:edit.seconds,cutOutro:false,basis:'end'}:{...cues,cutOutro:false};
+ if(form?.tail)cues=edit?{...cues,outro:form.tail.end/form.rate,cutOutro:false,basis:'end'}:{...cues,cutOutro:false};
  if(edit&&!edit.rendered)cues={...cues,onset:scoreToPlay(cues.onset),entry:scoreToPlay(cues.entry),outro:scoreToPlay(cues.outro)};
  const saved=config().edges?.[C.recordingKey(song)],options=saved?.vocalSha256===cues.vocalSha256?saved:{};
  return {cues,intro:options.muteIntro&&cues.onset>0?cues.onset:null,
@@ -11274,9 +11327,7 @@ function syncEdges(disabled){
 function setConcertEdit(on,at){
  if(!form||locked()||loading)return;
  const resume=playing||!!waitingPlay;
- const cfg=config();
- prefs.songs[song.id]={...cfg,concertEdits:{...cfg.concertEdits,[formKey]:on}};persist();
- void choose(song.id,{transition:{at,resume}});
+ void choose(song.id,{linkedEdit:on?'1':'0',transition:{at,resume}});
 }
 $('concertEdit').onclick=()=>setConcertEdit(!edit,waveTime(presentationPosition()));
 for(const [button,setting] of [['includeIntro','muteIntro'],['includeOutro','cutOutro']])bindToggle(button,include=>{
@@ -11981,10 +12032,8 @@ function selectRecording(base,linkedEdit,bandEdit){
  const url=new URL(location.href);
  const legacyRef=url.searchParams.get('ref');
  if(legacyRef&&legacyRef!==canonical&&legacyRef!==formKey)linkedEdit=null;
- const enabled=bandEdit??(linkedEdit==='0'?false:linkedEdit==='1'?true:prefs.songs[base.id]?.concertEdits?.[formKey]!==false);
- if(bandEdit==null&&form&&(linkedEdit==='0'||linkedEdit==='1')){
-  const cfg=prefs.songs[base.id]||{};prefs.songs[base.id]={...cfg,concertEdits:{...cfg.concertEdits,[formKey]:enabled}};
- }
+ // Uncut is a listening link, not the band's default on the next visit.
+ const enabled=bandEdit??(linkedEdit!=='0');
  edit=enabled?form:null;fullPeaks=null;
  const ref=form?.rendered?(edit?form.rendered:formKey):canonical;
  const alt=Object.hasOwn(alts,ref)?alts[ref]:null;
@@ -12140,7 +12189,7 @@ function renderStemRows(mixerTracks){
  });
  syncStemMix();
 }
-async function choose(id,{transition=null,bandEdit,linkedEdit}={}){
+async function choose(id,{transition=null,bandEdit,linkedEdit=id===song?.id&&form&&!edit?'0':null}={}){
  if(locked())return;
  clearResetNotice();
  deferredAudio=null;retryAudio=null;++loadEpoch;
@@ -12224,11 +12273,11 @@ async function choose(id,{transition=null,bandEdit,linkedEdit}={}){
  if(!libraryReady){void loadTracks();void refreshMicrophones().catch(()=>{});}
  try{await Promise.all([ensureAudio(false),Book.feature('mixer')]);if(token!==revision)return;
  const virtual=edit&&!edit.rendered?edit:null;
+ const keyIndex=keyPath?await concertKeyIndex(keyPath,controller.signal):null;
  if(virtual?.tail)await virtual.prepareTail(ctx,file=>MeleteFullPracticeLoader.bounded(controller.signal,12000,async signal=>{
   const r=await Book.read(file,{signal});if(!r.ok)throw Error('Rehearsal ending unavailable.');return r.arrayBuffer();
- }));
+ }),keyIndex?assetShift:0);
  const original={...selected,tracks:mixerTracks,vocalSplit,instrumentSplit,audioEdit:virtual};
- const keyIndex=keyPath?await concertKeyIndex(keyPath,controller.signal):null;
  const withGuides=keyIndex?MeleteFullPracticeAudio.keyedAudio(original,keyIndex,assetShift):original;
  const index=completeFile?null:(keyIndex??await waveformIndex(withGuides,controller.signal));
  if(token!==revision)return;

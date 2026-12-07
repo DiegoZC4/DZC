@@ -203,7 +203,7 @@ function spreads(flow,paper,height){
  }
  return {count,reset};
 }
-function render(body,sheet,entry,seek,keepLyric){
+function render(body,sheet,entry,seek,keepLyric,counted){
  const doc=body.ownerDocument,C=root.MeleteFullPracticeChart,frag=doc.createDocumentFragment(),rows=[];
  const make=(tag,cls,text)=>{const n=doc.createElement(tag);n.className=cls;if(text!=null)n.textContent=text;return n;};
  const jump=(node,time)=>{
@@ -215,9 +215,11 @@ function render(body,sheet,entry,seek,keepLyric){
  const flow=make('div','prose-flow');frag.append(flow);
  let section=null,stanza=null,opening=null,system=null,measure=null,previous=null,breakAfter=false,meter=null;
  for(const row of model(sheet,entry,true,keepLyric)){
-  if(row.section!==section){
+  const bar=sheet.bars[row.barIndex],nextMeter=bar?.meter||meter||'4/4',changed=meter!=null&&meter!==nextMeter;
+  const newSection=row.section!==section;
+  if(newSection){
    stanza=make('section','prose-stanza');opening=make('div','prose-opening');
-   opening.append(make('h3','lead-section',row.label));stanza.append(opening);flow.append(stanza);
+   opening.append(C.leadHeading(doc,row.label,counted&&bar?nextMeter:null,changed));stanza.append(opening);flow.append(stanza);
    section=row.section;system=measure=previous=null;
   }
   if(row.kind==='insert'){for(const text of row.lines){(opening||stanza).append(make('div','prose-insert',text));opening=null;}continue;}
@@ -226,12 +228,9 @@ function render(body,sheet,entry,seek,keepLyric){
     system=make('div','prose-system');(opening||stanza).append(system);opening=null;
    }
    measure=make('div','prose-measure');measure.dataset.bar=row.measure;system.append(measure);
-   const bar=sheet.bars[row.barIndex],nextMeter=bar.meter||meter||'4/4';
-   if(meter&&meter!==nextMeter){
-    const mark=make('span','lead-meter meter-change',nextMeter);mark.title='Meter change to '+nextMeter;measure.append(mark);
-   }
+   if(changed&&!(counted&&newSection))measure.append(C.leadMeter(doc,nextMeter,true,counted));
    meter=nextMeter;
-   if(body.dataset.for?.startsWith('losing-it/')&&C.tonicThreeTwo(meter,sheet.key,attacksOf(bar)))measure.dataset.tonicHits='';
+   if(counted&&C.tonicThreeTwo(meter,sheet.key,attacksOf(bar)))measure.dataset.tonicHits='';
    const joined=previous?.kind==='line'&&row.kind==='line'&&sameLine(previous,row)&&row.lo>0&&
     previous.hi===row.lo&&!/\s/.test(row.source[row.lo-1])&&!/\s/.test(row.source[row.lo]);
    if(joined)measure.dataset.joinLeft='';

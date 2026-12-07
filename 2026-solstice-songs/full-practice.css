@@ -1028,3 +1028,6 @@ html[data-songbook] #offlineTools .play-set-link{display:inline-flex!important}
  .reader-page-nav{display:none!important}
  .reader-page-window,.reader-paper,.reader-prose-spread{display:contents!important}
 }
+
+.lead-eighth-count{font-size:var(--lead-chord-size,16px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;text-decoration:none}
+.lead-section>.lead-eighth-count{margin-inline-end:.2em}

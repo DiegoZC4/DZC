@@ -151,6 +151,24 @@ function hasRoles(chart){return !!chart?.sections?.some(s=>s.lines.some(l=>l.rol
 function tonicThreeTwo(meter,key,attacks){
  return meter==='5/8'&&attacks.length===2&&attacks[0][0]===key&&attacks[1][0]===key&&attacks[0][1]===0&&attacks[1][1]===3;
 }
+function leadMeter(doc,meter,changed,countEighths){
+ const mark=doc.createElement(countEighths?'abbr':'span');mark.className='lead-meter';mark.dataset.meter=meter;
+ if(changed)mark.classList.add('meter-change');
+ if(countEighths){
+  const [beats,unit]=meter.split('/').map(Number),count=beats*8/unit;
+  mark.classList.add('lead-eighth-count');mark.textContent=count;
+  mark.title=count+' eighth notes per bar ('+meter+')';mark.setAttribute('aria-label',mark.title);
+ }else{mark.textContent=meter;if(changed)mark.title='Meter change to '+meter;}
+ return mark;
+}
+function leadHeading(doc,label,meter,changed){
+ const h=doc.createElement('h3');h.className='lead-section';
+ if(meter){
+  h.append(leadMeter(doc,meter,changed,true),'\u00a0');
+  const suffix=' in '+meter;if(label.endsWith(suffix))label=label.slice(0,-suffix.length);
+ }
+ h.append(label||'');return h;
+}
 function chordNode(doc,symbol,time){const el=doc.createElement('span');el.className='lyric-chord';el.dataset.chord=symbol;el.textContent=symbol;
  if(Number.isFinite(time))el.dataset.chordTime=time;return el;}
 function singleHit(chord){
@@ -436,6 +454,6 @@ function sheetFit(el){
  }
 }
 root.MeleteFullPracticeChart={roles,words,hasRoles,transposeChord,pitchDisplay,tabPitch,migrateCapo,migrateShift,adoptBandPitch,recordingKey,recordingShift,line,bars,legend,transpose,display,chordClock,
- pitchRecordings,migrateSongKey,setSongShift,validSongKey,nearestShift,chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,markedChord,markLyricHold,tonicThreeTwo,fermataIcon:doc=>icon(doc,'fermata')};
+ pitchRecordings,migrateSongKey,setSongShift,validSongKey,nearestShift,chordParts,sheetFor,sheetRows,pickupText,barLabel,sheet,sheetTranspose,sheetFit,singleHit,markedChord,markLyricHold,tonicThreeTwo,leadMeter,leadHeading,fermataIcon:doc=>icon(doc,'fermata')};
 if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeChart;
 })(globalThis);

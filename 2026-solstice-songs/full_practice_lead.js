@@ -45,6 +45,7 @@ function displaySheet(source,compact){
     ...b,referenceMeasure:b.number,number:view.bars.length+1});
    skippedMeter=heading=null;
   }
+  if(edition.finalChord)view.bars.at(-1).bandChords=[[edition.finalChord,0]];
  }
  return view;
 }
@@ -474,9 +475,10 @@ function fit(body,spacingPercent=100){
 }
 function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false,keepLyric=()=>true){
  body.dataset.format=prose?'chords':'grid';
+ const counted=body.dataset.for?.startsWith('losing-it/'),C=root.MeleteFullPracticeChart;
  if(prose){
   measurements.delete(body);body.dataset.compact='false';
-  const rows=root.MeleteChordLyrics.render(body,sheet,entry,seek,keepLyric);
+  const rows=root.MeleteChordLyrics.render(body,sheet,entry,seek,keepLyric,counted);
   songForms.set(body,{chords:root.MeleteFullPracticeChart.chordClock(body)});return rows;
  }
  const doc=body.ownerDocument,frag=doc.createDocumentFragment(),rows=[],layout=[],bindings=[];
@@ -584,10 +586,9 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
   m.dataset.pickup=String(bar.pickupAt!=null);m.style.setProperty('--bar-quarters',quarters);
   const box={bar:m,measure:bar.printNumber??bar.number,quarters,meter:bar.meter||meter||'4/4',words:[],chords:[],num,title,scoreTimed:Array.isArray(bar.bandLyricTimes)};boxes.push(box);
   m.dataset.measure=bar.number;m.setAttribute('role','group');m.setAttribute('aria-label',bar.pickupAt!=null?'Pickup':'Measure '+label);head.append(num);
-  if(bar.meter&&bar.meter!==meter)head.append(el('span','lead-meter',bar.meter));
   box.meterChanged=i>0&&box.meter!==meter;
   meter=box.meter;
-  if(body.dataset.for?.startsWith('losing-it/')&&root.MeleteFullPracticeChart.tonicThreeTwo(meter,sheet.key,writtenChords(bar)))m.dataset.tonicHits='';
+  if(counted&&C.tonicThreeTwo(meter,sheet.key,writtenChords(bar)))m.dataset.tonicHits='';
   const cueLane=el('div','lead-entrance-lane');box.cueItems=el('div','lead-entrance-items');
   cueLane.append(box.cueItems);m.append(head,cueLane);
   const lyricLine=el('div','lead-lyrics');box.line=lyricLine;
@@ -637,11 +638,13 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
  const verseRanks=new Map();
  for(const block of form.blocks){
   const reuse=!block.coda&&!block.newLine&&((block.attached&&previousRow)||(block.volta&&endingRow)||(block.inline&&inlineRow?.family===block.inline&&inlineRow));
-  const grid=reuse?reuse.grid:el('div','lead-bars'),heading=reuse?reuse.heading:el('h3','lead-section',block.volta?'Endings':block.label);
+  const opening=boxes[block.columns[0][0]],headingMeter=counted&&!reuse&&block.label?opening.meter:null;
+  const grid=reuse?reuse.grid:el('div','lead-bars'),heading=reuse?reuse.heading:C.leadHeading(doc,block.volta?'Endings':block.label,headingMeter,
+   opening.meterChanged||printedMeter!=null&&printedMeter!==opening.meter);
   if(block.coda){
    const detail=block.label.replace(/^[\d.,\s\u2013-]+/,'');
    const glyph=el('span','lead-sign','\uE048');glyph.setAttribute('aria-hidden','true');
-   heading.classList.add('lead-coda');heading.replaceChildren(glyph,detail&&detail!=='Coda'?'Coda: '+detail:'Coda');
+   heading.classList.add('lead-coda');heading.lastChild.replaceWith(glyph,detail&&detail!=='Coda'?'Coda: '+detail:'Coda');
   }
   if(!reuse){
    if(block.label){heading.tabIndex=-1;frag.append(heading);}
@@ -699,9 +702,9 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
    const repeat=sheet.measureChart&&col>0&&indices.every(i=>i>0&&writtenChords(sheet.bars[i]).length===1&&
     writtenChords(sheet.bars[i])[0][1]===0&&JSON.stringify(writtenChords(sheet.bars[i]))===JSON.stringify(writtenChords(sheet.bars[i-1])));
    addMusic(b,indices,repeat,block.passes);
-   let signature=m.querySelector('.lead-meter');
-   if(printedMeter!==b.meter&&!signature){signature=el('span','lead-meter',b.meter);b.num.after(signature);}
-   if(signature&&(b.meterChanged||printedMeter&&printedMeter!==b.meter)){signature.classList.add('meter-change');signature.title='Meter change to '+b.meter;}
+   if((col||!headingMeter)&&(b.meterChanged||printedMeter!==b.meter)){
+    b.num.after(C.leadMeter(doc,b.meter,b.meterChanged||printedMeter!=null&&printedMeter!==b.meter,counted));
+   }
    printedMeter=b.meter;
    if(playing)m.querySelector('.lead-meta').append(stage.barEntrances(doc,playing,choices,!!block.gridPasses?.length));
    const cues=printedCues(sheet.bars,indices,!compact||!col&&block.volta);

@@ -316,7 +316,7 @@ async function showSinger(selected,token){
   if(!edition)throw Error();
   singerBook=book;singerEdition=edition;
   const matched=edition.vocal===selected.tracks.find(t=>t.id==='vocals')?.playback?.sha256;
-  singerFollow.reset(Singer.render(singerBody,edition,(t,exact=false)=>lyricJump(Math.max(0,exact?t:t-.15),token,{preload:!reader.open}),matched,edit?.tail?.entrances[0]));
+  singerFollow.reset(Singer.render(singerBody,edition,(t,exact=false)=>lyricJump(Math.max(0,exact?t:t-.15),token,{preload:!reader.open}),matched,edit?.tail?.entrances?.[0]));
   syncHarmonyColors();
   $('audienceCue').textContent=Singer.audience[edition.mode];
   $('singerBeatKey').hidden=!edition.slides.some(slide=>slide.some(row=>row[4]?.beat));
@@ -740,6 +740,12 @@ function finishReaderClose(){
  if(pop){readerExitUrl=url.href;history.back();}else Book.writeHistory('replaceState',history.state,'',url);
  requestRangeArt();void resumeAudioLoad();
 }
+function followSongUrl(url){
+ const id=url.hash.slice(1),linkedEdit=url.searchParams.get('edit');
+ if(!song||!catalog.songs.some(s=>s.id===id))return;
+ if(id!==song.id||url.searchParams.has('ref')||form&&!!edit!==(linkedEdit!=='0'))void choose(id,{linkedEdit});
+}
+window.addEventListener('hashchange',()=>followSongUrl(new URL(location.href)));
 window.addEventListener('popstate',()=>{
  if(readerExitUrl){Book.writeHistory('replaceState',history.state,'',readerExitUrl);readerExitUrl=null;return;}
  const url=new URL(location.href);
@@ -749,9 +755,8 @@ window.addEventListener('popstate',()=>{
   preferredView=url.searchParams.get('view')||preferredView;
   setLyricView(preferredView||lyricView);
   openReader(false);
-  const id=url.hash.slice(1),linkedEdit=url.searchParams.get('edit');
-  if(id!==song.id||url.searchParams.has('ref')||form&&linkedEdit!=null&&!!edit!==(linkedEdit!=='0'))void choose(id,{linkedEdit});
  }
+ followSongUrl(url);
 });
 document.addEventListener('fullscreenchange',()=>{
  if(document.fullscreenElement===$('readerPanel'))readerNative=true;
@@ -987,7 +992,7 @@ const activeLoop=()=>loopState.enabled?loopRange():null;
 function edgeSettings(){
  let cues=MeleteFullPracticeAudio.vocalEdges(song);
  if(!cues)return null;
- if(form?.tail)cues=edit?{...cues,outro:edit.seconds,cutOutro:false,basis:'end'}:{...cues,cutOutro:false};
+ if(form?.tail)cues=edit?{...cues,outro:form.tail.end/form.rate,cutOutro:false,basis:'end'}:{...cues,cutOutro:false};
  if(edit&&!edit.rendered)cues={...cues,onset:scoreToPlay(cues.onset),entry:scoreToPlay(cues.entry),outro:scoreToPlay(cues.outro)};
  const saved=config().edges?.[C.recordingKey(song)],options=saved?.vocalSha256===cues.vocalSha256?saved:{};
  return {cues,intro:options.muteIntro&&cues.onset>0?cues.onset:null,
@@ -1025,9 +1030,7 @@ function syncEdges(disabled){
 function setConcertEdit(on,at){
  if(!form||locked()||loading)return;
  const resume=playing||!!waitingPlay;
- const cfg=config();
- prefs.songs[song.id]={...cfg,concertEdits:{...cfg.concertEdits,[formKey]:on}};persist();
- void choose(song.id,{transition:{at,resume}});
+ void choose(song.id,{linkedEdit:on?'1':'0',transition:{at,resume}});
 }
 $('concertEdit').onclick=()=>setConcertEdit(!edit,waveTime(presentationPosition()));
 for(const [button,setting] of [['includeIntro','muteIntro'],['includeOutro','cutOutro']])bindToggle(button,include=>{
@@ -1732,10 +1735,8 @@ function selectRecording(base,linkedEdit,bandEdit){
  const url=new URL(location.href);
  const legacyRef=url.searchParams.get('ref');
  if(legacyRef&&legacyRef!==canonical&&legacyRef!==formKey)linkedEdit=null;
- const enabled=bandEdit??(linkedEdit==='0'?false:linkedEdit==='1'?true:prefs.songs[base.id]?.concertEdits?.[formKey]!==false);
- if(bandEdit==null&&form&&(linkedEdit==='0'||linkedEdit==='1')){
-  const cfg=prefs.songs[base.id]||{};prefs.songs[base.id]={...cfg,concertEdits:{...cfg.concertEdits,[formKey]:enabled}};
- }
+ // Uncut is a listening link, not the band's default on the next visit.
+ const enabled=bandEdit??(linkedEdit!=='0');
  edit=enabled?form:null;fullPeaks=null;
  const ref=form?.rendered?(edit?form.rendered:formKey):canonical;
  const alt=Object.hasOwn(alts,ref)?alts[ref]:null;
@@ -1891,7 +1892,7 @@ function renderStemRows(mixerTracks){
  });
  syncStemMix();
 }
-async function choose(id,{transition=null,bandEdit,linkedEdit}={}){
+async function choose(id,{transition=null,bandEdit,linkedEdit=id===song?.id&&form&&!edit?'0':null}={}){
  if(locked())return;
  clearResetNotice();
  deferredAudio=null;retryAudio=null;++loadEpoch;
@@ -1975,11 +1976,11 @@ async function choose(id,{transition=null,bandEdit,linkedEdit}={}){
  if(!libraryReady){void loadTracks();void refreshMicrophones().catch(()=>{});}
  try{await Promise.all([ensureAudio(false),Book.feature('mixer')]);if(token!==revision)return;
  const virtual=edit&&!edit.rendered?edit:null;
+ const keyIndex=keyPath?await concertKeyIndex(keyPath,controller.signal):null;
  if(virtual?.tail)await virtual.prepareTail(ctx,file=>MeleteFullPracticeLoader.bounded(controller.signal,12000,async signal=>{
   const r=await Book.read(file,{signal});if(!r.ok)throw Error('Rehearsal ending unavailable.');return r.arrayBuffer();
- }));
+ }),keyIndex?assetShift:0);
  const original={...selected,tracks:mixerTracks,vocalSplit,instrumentSplit,audioEdit:virtual};
- const keyIndex=keyPath?await concertKeyIndex(keyPath,controller.signal):null;
  const withGuides=keyIndex?MeleteFullPracticeAudio.keyedAudio(original,keyIndex,assetShift):original;
  const index=completeFile?null:(keyIndex??await waveformIndex(withGuides,controller.signal));
  if(token!==revision)return;

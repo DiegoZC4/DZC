@@ -3,18 +3,25 @@
 const CONTROL_HZ=1000,BUFFER_HZ=8000,CLOCK_RATIO=CONTROL_HZ/BUFFER_HZ;
 const isVocal=id=>['vocals','vocal','harmony-vocals'].includes(id);
 function keyAudioPath(song,shift){
+ // Both forms of the current edit use the playlist clock, including in the static release.
+ if(song.id==='losing-it'&&(song.referenceId||'playlist')==='playlist'&&shift===3)return 'key-audio/losing-it-fs-minor/index.json';
  return song.id==='auld-lang-syne'&&song.referenceId==='james-taylor'&&shift===-2?'key-audio/taylor-c/index.json':null;
 }
 function keyedAudio(song,index,shift){
- const path=keyAudioPath(song,shift),key=song.id+'/'+song.referenceId,row=index?.recordings?.[key];
- if(!path||index?.shift!==shift||index.sourceVersion!==song.tracks.map(t=>t.sha256).join(':')||
-  row?.tracks.length!==song.tracks.length)throw Error('Concert-key audio does not match this recording.');
+ const path=keyAudioPath(song,shift),key=song.id+'/'+(song.referenceId||'playlist'),row=index?.recordings?.[key];
+ if(!path||index?.version!==1||index.shift!==shift||index.sourceVersion!==song.tracks.map(t=>t.sha256).join(':')||
+  row?.rate!==24000||row.tracks?.length!==song.tracks.length)throw Error('Concert-key audio does not match this recording.');
  const folder=path.slice(0,path.lastIndexOf('/')+1);
  const tracks=song.tracks.map((t,i)=>{
   const x=row.tracks[i];
-  if(x.id!==t.id||x.source!==t.playback.sha256||x.frames!==t.playback.frames||
+  if(x.id!==t.id||x.source!==t.playback.sha256||x.frames!==t.playback.frames||x.frames!==row.frames||x.start!==0||x.channels!==2||
      !/^[a-f0-9]{64}$/.test(x.digest)||!['flac','mp3'].includes(x.format))throw Error('Concert-key stem or timing has changed.');
-  return t.id==='drums'?t:{...t,playback:{...t.playback,src:folder+x.id+'-'+x.digest.slice(0,16)+'.'+x.format}};
+  const file=x.id+'-'+x.digest.slice(0,16)+'.'+x.format;
+  if(t.id==='drums'){
+   if(t.playback.src&&t.playback.src!=='media/'+key+'/'+file)throw Error('Concert-key drum delivery has changed.');
+   return t;
+  }
+  return {...t,playback:{...t.playback,src:folder+file}};
  });
  return {...song,tracks};
 }
@@ -90,9 +97,21 @@ class Deck{
  }
  semitones(id){return id==='drums'?0:this.concertIds?.has(id)?this.keyShift:this.shift;}
  async prepare(rate,shift,relative=false,tuningCents=0,tuningUntil=null){if(!(rate>=(relative ? .25 : .5)&&rate<=(relative?4:2)&&Number.isInteger(shift)&&Math.abs(shift)<=(relative?24:12)&&Number.isFinite(tuningCents)&&Math.abs(tuningCents)<=50&&(tuningUntil==null||Number.isFinite(tuningUntil)&&tuningUntil>0)))throw Error('Invalid speed, transposition or tuning.');this.stop();const key=`${rate}/${shift}/${tuningCents}/${tuningUntil}`;if(this.prepared===key){if(this.canFeed&&this.uploaded<this.stream.available)await this.feed();return;}this.closeWorklets();const token=++this.token;this.rate=rate;this.keyShift=shift;this.shift=shift+tuningCents/100;this.tuningUntil=tuningUntil;
-  if(rate!==1||this.shift!==0){const {default:create}=await import('./vendor/SignalsmithStretch.js');try{for(const buffer of this.buffers){const node=await create(this.context,{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[buffer.numberOfChannels]});if(token!==this.token){node.port.close();throw new DOMException('Canceled','AbortError');}this.worklets.push(node);await node.configure({preset:'default'});if(!this.stream){const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i).slice());await node.addBuffers(channels,channels.map(c=>c.buffer));}}
-   if(this.stream){this.canFeed=true;await this.feed();}
-  }catch(e){this.closeWorklets();throw e;}}
+  const needsStretch=id=>rate!==1||this.semitones(id)!==0;
+  if(this.ids.some(needsStretch)){
+   const {default:create}=await import('./vendor/SignalsmithStretch.js');
+   try{
+    for(const [i,buffer] of this.buffers.entries()){
+     if(!needsStretch(this.ids[i]))continue;
+     const node=await create(this.context,{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[buffer.numberOfChannels]});
+     if(token!==this.token){node.port.close();throw new DOMException('Canceled','AbortError');}
+     this.worklets[i]=node;await node.configure({preset:'default'});
+     if(!this.stream){const channels=Array.from({length:buffer.numberOfChannels},(_,c)=>buffer.getChannelData(c).slice());await node.addBuffers(channels,channels.map(c=>c.buffer));}
+    }
+    if(token!==this.token)throw new DOMException('Canceled','AbortError');
+    if(this.stream){this.canFeed=true;await this.feed();}
+   }catch(e){if(token===this.token)this.closeWorklets();throw e;}
+  }
   if(token!==this.token)throw new DOMException('Canceled','AbortError');this.prepared=key;
  }
  start(at,offset,duration,mix,loop=false,loopStart=0,edges=null){this.stop();
@@ -129,7 +148,8 @@ class Deck{
   const usable=this.canFeed?this.uploaded/rate-(this.uploaded<s.frames ? .4 : 0):s.available/rate;
   const to=Math.min(j.end,Math.max(0,usable));if(to<=j.next)return;
   const when=j.at+(j.next-j.offset)/this.rate,final=to>=j.end;
-  if(!this.worklets.length)for(const [i,b] of this.buffers.entries()){
+  for(const [i,b] of this.buffers.entries()){
+   if(this.worklets[i])continue; // Native lanes share the stretched lanes' buffered horizon.
    const n=this.context.createBufferSource(),wrap=j.loop&&final;
    // BufferSource takes a snapshot. Never hand it an unfilled tail and mutate it while sounding.
    const a=s.complete?0:Math.floor((wrap?Math.min(j.next,j.loopStart):j.next)*rate);
@@ -155,7 +175,7 @@ class Deck{
   r.split=this.context.createChannelSplitter(2);r.gain.connect(r.split);r.split.connect(r.out,side);
  }
  mix(values){this.gains.forEach((g,i)=>{this.route(i,values[i].channel);g.gain.setTargetAtTime(values[i].on?values[i].level:0,this.context.currentTime,.01);});}
- stop(){this.job=null;this.clearLimit();this.gate?.disconnect();this.gate=null;this.band?.disconnect();this.band=null;for(const n of this.nodes){try{n.stop();}catch{}n.disconnect();}this.nodes=[];for(const n of this.worklets){void n.stop();n.disconnect();}this.gains.forEach(g=>g.disconnect());this.gains=[];for(const r of this.routes||[])r.split?.disconnect();this.routes=[];}
+ stop(){this.job=null;this.clearLimit();this.gate?.disconnect();this.gate=null;this.band?.disconnect();this.band=null;for(const n of this.nodes){try{n.stop();}catch{}n.disconnect();}this.nodes=[];this.worklets.forEach(n=>{void n.stop();n.disconnect();});this.gains.forEach(g=>g.disconnect());this.gains=[];for(const r of this.routes||[])r.split?.disconnect();this.routes=[];}
  closeWorklets(){this.canFeed=false;this.uploaded=0;this.feeding=null;this.worklets.forEach(n=>{n.disconnect();n.port.close();});this.worklets=[];this.prepared=null;}
  clear(){this.token++;this.unlisten?.();this.unlisten=null;this.stream=null;this.stop();this.closeWorklets();this.buffers=[];this.envelope=null;}
 }

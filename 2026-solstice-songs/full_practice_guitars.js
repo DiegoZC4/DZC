@@ -8,7 +8,22 @@ const {shiftedKey,spelling}=notation;
 const ns='http://www.w3.org/2000/svg',label=s=>s==='left'?'Guitar 1':'Guitar 2';
 const pitch=n=>['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'][n%12]+(Math.floor(n/12)-1);
 const printedEvents=b=>b.repeatOf?[{pitches:[],t:b.at}]:b.events||[{pitches:b.pitches,d:12,t:b.at,tie:b.tie,held:b.held}];
-function part(rows,side,shift,picking){
+// m9 in C shapes: F3 F4 C4 G4 F4 C4, reading the four stacked heads from the bottom.
+const pickingOrder=[0,2,1,3,2,1];
+function compactBars(bars){
+ return bars.map(b=>{
+  const ev=b.events;
+  // Only abbreviate if expanding the stack recovers every written attack in order.
+  if(b.meter==='6/8'&&ev?.length===6&&ev.every(e=>e.d===2&&e.p.length===1&&!e.tie&&!e.held&&!e.tiePitches&&!e.slideIn&&!e.slideOut&&!e.chord&&!e.technique&&!e.estimate)){
+   const pitches=[...new Set(ev.map(e=>e.p[0]))].sort((a,b)=>a-b);
+   if(pitches.length!==4||!pickingOrder.every((rank,i)=>pitches[rank]===ev[i].p[0]))return b;
+   const offset=ev[0].pitches[0]-ev[0].p[0];
+   return {...b,stacked:true,events:[{p:pitches,pitches:pitches.map(n=>n+offset),d:12,t:b.at}]};
+  }
+  return b;
+ });
+}
+function part(rows,side,shift,picking,compact=false){
  const sections=[],key=shiftedKey('Eb',shift);
  for(const row of rows){
   if(sections.at(-1)?.label!==row.section)sections.push({label:row.section,bars:[]});
@@ -30,6 +45,7 @@ function part(rows,side,shift,picking){
   const pitches=(tentative?possible:row[side]).map(p=>p+shift+12);
   sections.at(-1).bars.push({number:row.number,at:row.start,section:row.section,pitches,chord,tentative,possible:possible.map(p=>p+shift+12)});
  }
+ if(compact)for(const section of sections)section.bars=compactBars(section.bars);
  return {key,sections};
 }
 function score(section,key){
@@ -39,7 +55,8 @@ function score(section,key){
  for(const b of bars){
   spell.reset();let used=0,bar='';
   if(b.restCount)bar='Z'+b.restCount;
-  else if(b.repeatOf)bar='Z'; // A centered full-bar rest reserves one engraver slot for the simile.
+  // A single-bar rest reserves one centered slot for the simile; ABC's Z is a much wider multirest.
+  else if(b.repeatOf)bar=b.meter==='4/4'?'z16':'z12';
   else for(const event of printedEvents(b)){
    const notes=event.pitches.map((p,i)=>spell.note(p)+(event.tiePitches?.includes(event.p[i])?'-':''));
    const head=notes.length>1?'['+notes.join('')+']':notes[0]||'z';
@@ -53,11 +70,13 @@ function score(section,key){
  lines.push(chunks.join(' '));
  return lines.join('\n');
 }
-function engraveSystem(host,bars,key,engine){
+function engraveSystem(host,bars,key,engine,compact){
  // Give ABCJS room to use its natural note spacing. The actual barlines, not
  // this measuring width or the viewport width, determine the displayed extent.
+ const staffwidth=compact?48+bars.reduce((n,b)=>n+(b.repeatOf?30:Math.max(42,14+18*printedEvents(b).length)),0):
+  128+96*bars.reduce((n,b)=>n+printedEvents(b).length,0);
  engine.renderAbc(host,score({bars},key),{
-  staffwidth:128+96*bars.reduce((n,b)=>n+printedEvents(b).length,0),add_classes:true,
+  staffwidth,minPadding:compact?4:0,add_classes:true,
   afterParsing:tune=>{
    const staff=tune.lines[0].staff[0];
    if(![1,9].includes(bars[0].number))delete staff.meter;
@@ -89,7 +108,7 @@ function marks(host,bars,side,seek,soundOffset){
     g.replaceChildren(simile(center,bar.y+bar.height/2),...g.querySelectorAll('.abcjs-chord,.abcjs-annotation'));g.dataset.repeatOf=b.repeatOf;
    }
    g.prepend(svg('rect',{x,y,width:Math.max(1,right-x),height:Math.max(r.y+r.height,bar.y+bar.height)-y+3,fill:'transparent','pointer-events':'all'}));
-   const name=label(side)+', measure '+b.number+(b.restCount?', rest '+b.restCount+' bars':b.repeatOf?', repeat measure '+b.repeatOf:j?', note '+(j+1):'')+(e.held?', tied continuation':b.tentative||e.estimate?', uncertain transcription':'');
+   const name=label(side)+', measure '+b.number+(b.restCount?', rest '+b.restCount+' bars':b.repeatOf?', repeat measure '+b.repeatOf:b.stacked?', arpeggio voicing':j?', note '+(j+1):'')+(e.held?', tied continuation':b.tentative||e.estimate?', uncertain transcription':'');
    const title=svg('title',{});title.textContent=name+(b.review?' · '+b.review:'')+(!b.held&&!b.tentative&&b.possible?.length?'. Possible additional notes: '+b.possible.map(pitch).join(', '):'');g.prepend(title);
    if(!j)g.dataset.measure=b.number;
    if(b.restCount)g.dataset.restCount=b.restCount;
@@ -249,10 +268,10 @@ function bindPreview(body,preview,seek){
  return notes.bind(body,{hit:nearest,preview,selector:'[data-guitar-midi]',midi:el=>Number(el.dataset.guitarMidi),
   tap:el=>seek(Number(el.closest('[data-pick-time]').dataset.pickTime))});
 }
-function render(body,book,side,engine,shift,width,seek,tab=null,audioShift=0){
+function render(body,book,side,engine,shift,width,seek,tab=null,audioShift=0,compact=true){
  if(!book.picking||book.picking.source!==book.source||book.picking.bars.length!==book.bars.length)throw Error('Left guitar transcription does not match this recording.');
  const targets=new Map(),steps=new Map();
- const {key,sections}=part(book.bars,side,shift,book.picking),group=document.createElement('section');
+ const {key,sections}=part(book.bars,side,shift,book.picking,compact),group=document.createElement('section');
  group.dataset.guitar=side;group.setAttribute('aria-label',label(side));
  body.replaceChildren(group);
  for(const sec of sections){
@@ -263,9 +282,10 @@ function render(body,book,side,engine,shift,width,seek,tab=null,audioShift=0){
    group.append(heading);
    for(let i=0;i<sec.bars.length;){
     const music=document.createElement('div');music.className='guitar-system';group.append(music);
-    let bars=sec.bars.slice(i),edges=engraveSystem(music,bars,key,engine);
+    let bars=sec.bars.slice(i),edges=engraveSystem(music,bars,key,engine,compact);
     const overflow=edges.findIndex(x=>x>width),count=overflow<0?bars.length:Math.max(1,overflow);
-    if(count<bars.length){bars=bars.slice(0,count);edges=engraveSystem(music,bars,key,engine);}
+    if(count<bars.length){bars=bars.slice(0,count);edges=engraveSystem(music,bars,key,engine,compact);}
+    while(bars.length>1&&edges.at(-1)>width){bars=bars.slice(0,-1);edges=engraveSystem(music,bars,key,engine,compact);}
     const paper=music.querySelector('svg'),w=edges.at(-1),h=paper.height.baseVal.value;
     paper.setAttribute('viewBox','0 0 '+w+' '+h);paper.setAttribute('width',w);music.style.width=w+'px';
     const heads=marks(music,bars,side,seek,audioShift-shift-12);
@@ -278,7 +298,7 @@ function render(body,book,side,engine,shift,width,seek,tab=null,audioShift=0){
       steps.set(b.number,row.map((g,j)=>({at:Number(g.dataset.pickTime),nodes:positions[j]?[g,positions[j]]:[g]})));
      }
     }
-    i+=count;
+    i+=bars.length;
    }
  }
  drawSlides(group);

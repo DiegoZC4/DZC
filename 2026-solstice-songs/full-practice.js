@@ -154,6 +154,7 @@ function syncCapo(){
  setPressed('concertPitch',lyricView==='tabs'?prefs.concertPitch!==false:d?.concert??concertChoice()??false);
  $('interlinearTab').hidden=!guitarSide(lyricView);
  setPressed('interlinearTab',!!guitarTabPosition());
+ if(guitarSide(lyricView))setPressed('guitarStacks',config().guitarStacks!==false);
  $('capoChoice').hidden=!d||lyricView==='tabs';
  $('capoFret').disabled=keep.disabled=!d;
  keep.setAttribute('aria-pressed',String(!!d?.keepShapes));
@@ -843,12 +844,12 @@ async function showGuitarSets(){
   const [book,engine]=await Promise.all([guitarSetsRequest,MeleteSingerMelodies.engraver(),Book.assetUrl(body.dataset.notation).then(src=>import(new URL(src,document.baseURI).href))]);
   if(token!==revision||guitarSide(lyricView)!==side)return;
   if(book.source!==selected.tracks.find(t=>t.id==='guitar')?.sha256)throw Error('Wrong recording');
-  const display=pitchDisplay('Eb'),audioShift=shift(),width=body.clientWidth,tab=guitarTabPosition(),stamp=[token,side,display.shift,audioShift,width,tab?.shift,tab?.capo].join(':');
+  const display=pitchDisplay('Eb'),audioShift=shift(),width=body.clientWidth,tab=guitarTabPosition(),compact=config().guitarStacks!==false,stamp=[token,side,display.shift,audioShift,width,tab?.shift,tab?.capo,compact].join(':');
   $('guitarSetKey').textContent=display.label;
   if(!width||guitarInk?.stamp===stamp)return;
   cancelGuitarPreview??=MeleteGuitarParts.bindPreview(body,scoreTone,t=>lyricJump(t,revision,{preload:!reader.open}));
   cancelGuitarPreview();
-  const mark=MeleteGuitarParts.render(body,book,side,engine,display.shift,width,t=>lyricJump(t,token,{preload:!reader.open}),tab,audioShift);
+  const mark=MeleteGuitarParts.render(body,book,side,engine,display.shift,width,t=>lyricJump(t,token,{preload:!reader.open}),tab,audioShift,compact);
   guitarInk={stamp,width,side,mark};state.textContent='';highlightLyrics(position());scheduleTabArrival();
  }catch(e){if(token===revision&&guitarSide(lyricView)===side){guitarInk=null;state.textContent=e.message||'Guitar score unavailable.';body.replaceChildren();}}
 }
@@ -1248,6 +1249,10 @@ bindToggle('interlinearTab',on=>{
  if(!guitarScore())return;
  prefs.songs[song.id]={...config(),interlinearTab:on};persist();
  if(guitarSide(lyricView))void showGuitarSets();
+});
+bindToggle('guitarStacks',on=>{
+ if(!guitarSide(lyricView))return;
+ prefs.songs[song.id]={...config(),guitarStacks:on};persist();void showGuitarSets();
 });
 const capo=practiceNumber($('capoFret'),{values:Array.from({length:12},(_,i)=>i),clickStep:1,pixelsPerStep:12,format:String,
  defaultValue:()=>song?.bandPitch?.capo??(song&&displayedChartKey()?C.pitchDisplay(song.id,displayedChartKey(),C.recordingShift({},song),true,undefined,song.referenceId).fret:0),aria:v=>v?'Fret '+v:'No capo'});

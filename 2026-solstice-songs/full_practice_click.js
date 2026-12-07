@@ -69,5 +69,40 @@ class Click{
  }
  stop(){this.downbeats.length=0;if(this.node){this.node.port.onmessage=null;this.node.port.postMessage('stop');this.node.disconnect();this.node.port.close();this.node=null;}}
 }
-root.MeleteFullPracticeClick={Click,validTimes,pulseGrid,countPlan,stepBeats};if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeClick;
+// Source: full-song-beats/live-rehearsal-2026-12-05.md. These are conducting
+// pulses for playing without the recording, never replacements for its beat map.
+const liveTempos={
+ 'old-devil-time':{bpm:64,unit:'dotted quarter'},
+ 'hymn-to-breaking-strain':{bpm:64,unit:'quarter',note:'After the free intro.'},
+ 'bold-orion':{bpm:83,unit:'quarter',note:'Main groove, before the segue to Fire.'},
+ 'who-by-fire':{bpm:72,unit:'quarter',note:'Verse pulse; the picking intro starts near 62.'},
+ 'songs-stay-sung':{bpm:57,unit:'half',note:'Between phrase holds; equivalent to quarter = 114.'},
+ 'ballad-of-smallpox-gone':{bpm:122,unit:'quarter',note:'Verse pulse, before the coda slows.'},
+ 'here-comes-the-sun':{bpm:130,unit:'quarter',note:'Verse and chorus pulse.'},
+ 'a-toast-for-unknown-heroes':{bpm:119,unit:'quarter'}
+};
+const liveMin=30,liveMax=300;
+const validLiveBpm=n=>Number.isInteger(n)&&n>=liveMin&&n<=liveMax;
+class LiveClick{
+ constructor(context,output){
+  this.context=context;this.gain=context.createGain();this.gain.connect(output);
+  const sr=context.sampleRate;
+  this.buffer=context.createBuffer(1,Math.ceil(sr*60/liveMin)+1,sr);
+  const samples=this.buffer.getChannelData(0);
+  for(let i=0;i<.022*sr;i++){const t=i/sr;samples[i]=.45*Math.exp(-230*t)*Math.sin(2*Math.PI*1500*t);}
+ }
+ start(bpm,level,when=0){
+  if(!validLiveBpm(bpm))throw Error('Invalid live tempo');
+  this.stop();
+  const node=this.node=this.context.createBufferSource();
+  node.buffer=this.buffer;node.loop=true;this.setTempo(bpm);this.setLevel(level);
+  node.connect(this.gain);node.start(when);
+ }
+ // The dial can arm the first impulse on its next tick. The audio clock, not a
+ // JavaScript timer, schedules the rest.
+ setTempo(bpm){if(this.node&&validLiveBpm(bpm))this.node.loopEnd=60/bpm;}
+ setLevel(level){this.gain.gain.setTargetAtTime(level,this.context.currentTime,.005);}
+ stop(){if(this.node){this.node.stop();this.node.disconnect();this.node=null;}}
+}
+root.MeleteFullPracticeClick={Click,validTimes,pulseGrid,countPlan,stepBeats,liveTempos,liveMin,liveMax,validLiveBpm,LiveClick};if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeClick;
 })(globalThis);

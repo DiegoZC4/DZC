@@ -4,9 +4,11 @@
 const type='solstice-reader-layouts',v=1,maxSongs=128,maxText=65536;
 // Field order is part of the v1 QR format. JSON uses the named settings.
 const ranges={leadChordSize:[16,10,40],leadLyricSize:[13,10,40],leadBeatSpacing:[100,1,300],singerSize:[20,14,52],tabSize:[15,10,32]};
-const flags={leadCompact:false,leadChordLyrics:false,leadNumbers:true,lyricChords:true,leadLyrics:true,lyricHarmony:true,leadInstruments:true,tabFingers:true};
+const flags={leadCompact:false,leadChordLyrics:false,leadNumbers:true,lyricChords:true,leadLyrics:true,lyricHarmony:true,leadInstruments:false,tabFingers:true};
 const nums=Object.keys(ranges),bits=Object.keys(flags),keys=[...nums,...bits];
 const defaults=Object.fromEntries(keys.map(k=>[k,ranges[k]?.[0]??flags[k]]));
+// In v1 exports an omitted instrument-table flag means on, even on a new tablet.
+const wireDefaults={...defaults,leadInstruments:true};
 const obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const valid=(k,x)=>Object.hasOwn(ranges,k)?Number.isInteger(x)&&x>=ranges[k][1]&&x<=ranges[k][2]:Object.hasOwn(flags,k)&&typeof x==='boolean';
 const slug=id=>typeof id==='string'&&/^[a-z0-9][a-z0-9-]{0,79}$/.test(id)&&!Object.hasOwn(Object.prototype,id);
@@ -23,7 +25,7 @@ function capture(prefs,ids){
  const groups=new Map();
  for(const id of ids){
   const settings=effective(prefs,id),key=fingerprint(settings);
-  if(!groups.has(key))groups.set(key,{songs:[],settings:different(settings,defaults)});
+  if(!groups.has(key))groups.set(key,{songs:[],settings:different(settings,wireDefaults)});
   groups.get(key).songs.push(id);
  }
  return {type,v,groups:[...groups.values()]};
@@ -49,7 +51,7 @@ function fromJSON(text){
  return validate(data);
 }
 function toToken(data){
- return [v,...data.groups.map(g=>fingerprint({...defaults,...g.settings})+'!'+g.songs.join(','))].join('~');
+ return [v,...data.groups.map(g=>fingerprint({...wireDefaults,...g.settings})+'!'+g.songs.join(','))].join('~');
 }
 function fromToken(token){
  if(!token||token.length>maxText)fail('Invalid layout link.');
@@ -60,7 +62,7 @@ function fromToken(token){
   if(!ids||extra.length||values.length!==nums.length+1||values.some(n=>!/^\d{1,3}$/.test(n)))fail('Invalid layout link.');
   const mask=Number(values.pop());if(mask>=2**bits.length)fail('Invalid layout switches.');
   const settings=Object.fromEntries([...nums.map((k,i)=>[k,Number(values[i])]),...bits.map((k,i)=>[k,!!(mask&(1<<i))])]);
-  return {songs:ids.split(','),settings:different(settings,defaults)};
+  return {songs:ids.split(','),settings:different(settings,wireDefaults)};
  });
  return validate({type,v,groups});
 }
@@ -68,7 +70,7 @@ function plan(prefs,data,ids){
  const base=effective(prefs),known=new Set(ids),songs={...prefs.songs},changed=[],matched=[];
  let skipped=0;
  for(const group of data.groups){
-  const settings={...defaults,...group.settings};
+  const settings={...wireDefaults,...group.settings};
   for(const id of group.songs){
    if(!known.has(id)){skipped++;continue;}
    matched.push(id);

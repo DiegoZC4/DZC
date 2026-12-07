@@ -230,7 +230,7 @@ function render(body,sheet,entry,seek,keepLyric,counted){
    measure=make('div','prose-measure');measure.dataset.bar=row.measure;system.append(measure);
    if(changed&&!(counted&&newSection))measure.append(C.leadMeter(doc,nextMeter,true,counted));
    meter=nextMeter;
-   if(counted&&C.tonicThreeTwo(meter,sheet.key,attacksOf(bar)))measure.dataset.tonicHits='';
+   if(bar.accentHits)measure.dataset.accentHits='';
    const joined=previous?.kind==='line'&&row.kind==='line'&&sameLine(previous,row)&&row.lo>0&&
     previous.hi===row.lo&&!/\s/.test(row.source[row.lo-1])&&!/\s/.test(row.source[row.lo]);
    if(joined)measure.dataset.joinLeft='';

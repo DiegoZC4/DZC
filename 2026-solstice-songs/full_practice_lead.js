@@ -331,14 +331,14 @@ function verticalLanes(layout){
  for(const b of layout){
   const top=b.bar.offsetTop;
   if(!previous||b.bar.parentNode!==previous.bar.parentNode||top!==y){
-   line={bars:[],stanzas:0,cueHeight:0,chordRows:1,ending:false};lines.push(line);
+   line={bars:[],stanzaRows:[],cueHeight:0,chordRows:1,ending:false};lines.push(line);
   }
   line.bars.push(b);
   if(b.exits)line.exitHeight=Math.max(line.exitHeight||0,b.exits.offsetHeight);
   line.chordRows=Math.max(line.chordRows,b.chordRows);
   if(b.ending)line.ending=true;
   if(b.fermata)line.fermata=true;
-  for(const lane of b.lanes)line.stanzas=Math.max(line.stanzas,lane.rank+1);
+  for(const lane of b.lanes)line.stanzaRows[lane.rank]=Math.max(line.stanzaRows[lane.rank]||1,lane.rows||1);
   if(b.cueItems?.childElementCount){
    const width=b.cueItems.clientWidth,ends=[],heights=[],placed=[];
    for(const cue of b.cueItems.children){
@@ -357,9 +357,9 @@ function verticalLanes(layout){
   const bar=b.bar;
   bar.toggleAttribute('data-ending-space',row.ending&&!b.ending);
   bar.toggleAttribute('data-fermata-space',!!row.fermata);
-  bar.toggleAttribute('data-instrumental-row',!row.stanzas);
+  bar.toggleAttribute('data-instrumental-row',!row.stanzaRows.length);
   bar.style.setProperty('--lead-chord-rows',row.chordRows);
-  b.under.style.setProperty('--lead-stanzas',row.stanzas);
+  b.under.style.gridTemplateRows=Array.from(row.stanzaRows,n=>'calc(var(--lead-verse-line) * '+(n||1)+')').join(' ');
   if(row.cueHeight)bar.style.setProperty('--lead-entrance-height',row.cueHeight+'px');
   else bar.style.removeProperty('--lead-entrance-height');
   if(row.exitHeight)bar.style.setProperty('--lead-exit-height',row.exitHeight+'px');
@@ -375,101 +375,117 @@ function fit(body,spacingPercent=100){
  const font=parseFloat(css.getPropertyValue('--lead-lyric-size'))||13,edge=Math.max(2.5,font*.17);
  // A whole bar like “vives, no one sur” must join a word at both edges.
  // Measure it at natural width before asking the browser to justify its spaces.
- const lanes=layout.flatMap(b=>b.lanes);
+ const lanes=layout.flatMap(b=>b.lanes),gap=font*.26;
  for(const b of lanes){
-  b.line.removeAttribute('data-fit-lyrics');
-  if(b.scoreTimed)for(const w of b.words)w.el.style.removeProperty('transform');
-  if(b.words.length===1)b.words[0].el.style.removeProperty('width');
+  b.line.removeAttribute('data-wrap-lyrics');b.rows=1;
+  for(const w of b.words){w.el.style.width='';w.el.style.top='';w.el.style.transform='';}
  }
- const gap=font*.26,trimLimit=Math.max(0,Math.min(gap-2,font*.105)),scaleFloor=.95;
- let minimum=body.hasAttribute('data-measure-chart')?8:12,tightMinimum=minimum,densest=0;
+ let tightMinimum=body.hasAttribute('data-measure-chart')?8:12;
  let limit={layer:'grid'};
  const constrain=(width,layer,measure,printed=measure)=>{
   if(width<=tightMinimum)return;
   tightMinimum=width;limit={layer,measure,printed};
  };
  const scoreScaleFloor=.8,longest=Math.max(...layout.map(b=>b.quarters)),available=pane-.06;
- let scoreMinimum=0,scoreTight=0,scoreLane,tightScoreLane;
  for(const b of lanes){
   b.left=b.scoreTimed?3:b.joinLeft?0:edge;b.right=b.joinRight?0:edge;
   if(lyrics&&b.words.length){
-   b.ink=0;b.innerSpaces=0;b.gaps=0;
+   let ink=b.left+b.right;
    for(const [i,w] of b.words.entries()){
     w.ink=w.el.getBoundingClientRect().width;w.gap=i&&!w.continuation?gap:0;
-    b.ink+=w.ink;b.innerSpaces+=w.spaces;if(w.gap)b.gaps++;
+    ink+=w.ink+w.gap;
    }
-   const ink=b.left+b.right+b.ink+b.gaps*gap;
-   const tight=b.left+b.right+(b.ink-b.innerSpaces*trimLimit)*scaleFloor+b.gaps*(gap-trimLimit);
-   b.density=ink/b.quarters;densest=Math.max(densest,b.density);minimum=Math.max(minimum,b.density);
-   constrain(tight/b.quarters,'lyrics',b.measure,b.printed);
+   b.density=ink/b.quarters;
    if(b.scoreTimed)for(const [i,w] of b.words.entries()){
-    // A written attack stays on its beat even when a long word precedes a short note.
     const next=b.words[i+1],span=((next?.fraction??1)-w.fraction)*b.quarters;
     w.after=next?next.gap:b.left+b.right;w.span=span;
-    const normal=(w.ink+w.after)/span,tight=(w.ink*scoreScaleFloor+w.after)/span;
-    if(normal>scoreMinimum){scoreMinimum=normal;scoreLane=b;}
-    if(tight>scoreTight){scoreTight=tight;tightScoreLane=b;}
+    b.density=Math.max(b.density,(w.ink+w.after)/span);
    }
   }
+ }
+ // Measure unbreakable ink using the actual lyric styling, including any inline performance cues.
+ if(lyrics){
+  body.dataset.measureWords='';
+  for(const b of lanes){
+   let run=0;
+   for(const w of b.words){
+    w.minInk=Math.min(w.ink,w.el.getBoundingClientRect().width);
+    run=(w.continuation?run:0)+w.minInk;
+    constrain((run+b.left+b.right)/b.quarters,'lyrics',b.measure,b.printed);
+    if(b.scoreTimed)constrain((w.minInk*scoreScaleFloor+w.after)/w.span,'lyrics',b.measure,b.printed);
+   }
+  }
+  delete body.dataset.measureWords;
  }
  if(chords)for(const b of layout)for(const [i,c] of b.chords.entries()){
    const span=(b.chords[i+1]?.fraction??1)-c.fraction;
    for(const symbol of c.symbols){
     const needed=(symbol.el.getBoundingClientRect().width+1)/(span*b.quarters);
-    minimum=Math.max(minimum,needed);constrain(needed,'chords',symbol.measure,b.measure);
+    constrain(needed,'chords',symbol.measure,b.measure);
    }
  }
- // Only narrow individual syllables if a whole measure otherwise won't fit the viewport.
- const barCap=available/longest;
- const scoreWidth=Math.max(scoreTight,Math.min(scoreMinimum,barCap-.08));
- minimum=Math.max(minimum,scoreWidth);
- if(scoreWidth>0){
-  const lane=scoreWidth===scoreTight?tightScoreLane:scoreLane;
-  constrain(scoreWidth,'lyrics',lane.measure,lane.printed);
- }
- const rounded=n=>Math.ceil((n+.05)*64)/64,base=rounded(minimum);
- const floor=rounded(tightMinimum),natural=wrap(layout,base,available),compact=wrap(layout,floor,available);
+ // Each printed sung bar gets one vote, however many verses it carries. Empty bars don't dilute it.
+ const densities=lyrics?layout.filter(b=>b.lanes.length).map(b=>Math.max(...b.lanes.map(l=>l.density))).sort((a,b)=>a-b):[];
+ const typical=densities[Math.ceil(densities.length*.8)-1]||0,barCap=available/longest;
+ const rounded=n=>Math.ceil((n+.05)*64)/64,floor=rounded(tightMinimum);
+ const meters=new Map();for(const b of layout)if(b.bar.dataset.pickup!=='true')meters.set(b.quarters,(meters.get(b.quarters)||0)+1);
+ const common=[...meters.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]||longest;
+ const phoneTarget=densities.length&&pane<=600?(available-.1)/(2*common):Infinity;
+ const base=Math.max(floor,Math.min(rounded(typical),phoneTarget)),natural=wrap(layout,base,available);
  const snapped=natural.fill||base;
  const fillWidth=!body.hasAttribute('data-measure-chart')&&css.getPropertyValue('--lead-fill-lines').trim()==='1'&&base*longest<=available;
- const saveLine=compact.fill&&(compact.lines<natural.lines||!natural.fill);
- const auto=saveLine?compact.fill:snapped>=base&&(fillWidth||(snapped-base)*longest<=4)?snapped:base;
- // Keep a single ruler. Never shrink past the measured ink or widen an otherwise fitting bar offscreen.
+ const auto=snapped>=base&&(fillWidth||(snapped-base)*longest<=4)?snapped:base;
  const min=Math.min(100,Math.ceil(100*floor/auto-1e-8)),max=Math.max(100,Math.min(300,Math.floor(100*barCap/auto+1e-8)));
  const percent=Math.max(min,Math.min(max,spacingPercent)),ppq=auto*(percent/100);
- if(saveLine||percent<100){
-  for(const b of lanes){
-   const width=ppq*b.quarters;
-   if(!lyrics||b.scoreTimed||!b.words.length||b.density*b.quarters<=width)continue;
-   const loss=b.density*b.quarters-width+.06,spaces=b.gaps+b.innerSpaces;
-   const trim=spaces?Math.min(trimLimit,loss/spaces):0;
-   const scale=Math.max(scaleFloor,Math.min(1,(width-b.left-b.right-b.gaps*(gap-trim)-.06)/(b.ink-b.innerSpaces*trim)));
-   b.line.dataset.fitLyrics='';b.line.style.setProperty('--lead-word-spacing',-trim+'px');
-   b.line.style.setProperty('--lead-ink-scale',scale);
-   for(const w of b.words)if(w.gap)w.gap=gap-trim;
-  }
- }
  body.style.setProperty('--lead-quarter',ppq+'px');
  wrapPhrases(layout,ppq,available);
+ const wrapped=[];
  if(lyrics)for(const b of lanes){
-  const fitted=b.line.hasAttribute('data-fit-lyrics'),fill=fitted||b.density>=densest-.01,width=ppq*b.quarters;
-  if(fitted)for(const w of b.words)w.ink=w.el.getBoundingClientRect().width;
-  const xs=b.scoreTimed?b.words.map(w=>b.left+w.fraction*width):pack(b.words,width,b.left,b.right,fill);
+  const width=ppq*b.quarters;
+  if(b.density>ppq){
+   b.line.dataset.wrapLyrics='';wrapped.push(b);
+   // Put adjacent syllables in one group. Start a new baseline only between words.
+   const rows=[[]];let used=0;
+   for(let i=0;i<b.words.length;){
+    let j=i+1;while(j<b.words.length&&b.words[j].continuation)j++;
+    const group=b.words.slice(i,j),need=group.reduce((s,w)=>s+w.minInk,0);
+    if(!b.scoreTimed&&used&&used+group[0].gap+need>width-b.left-b.right){rows.push([]);used=0;}
+    used+=need+(used?group[0].gap:0);rows.at(-1).push(...group);i=j;
+   }
+   for(const row of rows){
+    const xs=b.scoreTimed?row.map(w=>b.left+w.fraction*width):
+     pack(row.map((w,i)=>({...w,ink:w.minInk,gap:i?w.gap:0})),width,b.left,b.right);
+    row.forEach((w,i)=>{
+     const room=(i+1<row.length?xs[i+1]-row[i+1].gap:width-b.right)-xs[i];
+     const ink=Math.max(w.minInk,Math.min(w.ink,room));
+     w.el.style.left=xs[i]+'px';w.el.style.width=ink+'px';w.newRow=i===0;
+     if(b.scoreTimed&&ink>room)w.el.style.transform='scaleX('+Math.max(scoreScaleFloor,room/ink)+')';
+     w.el.removeAttribute('data-syllable-gap');
+    });
+   }
+   continue;
+  }
+  const xs=b.scoreTimed?b.words.map(w=>b.left+w.fraction*width):pack(b.words,width,b.left,b.right);
   b.words.forEach((w,i)=>{
    w.el.style.left=xs[i]+'px';
-   if(b.scoreTimed&&w.ink+w.after>ppq*w.span){
-    const scale=Math.max(scoreScaleFloor,(ppq*w.span-w.after)/w.ink);
-    w.el.style.transform='scaleX('+scale+')';w.ink*=scale;
-   }
   });
   for(let i=1;i<b.words.length;i++){
    const w=b.words[i],prev=b.words[i-1];
    prev.el.toggleAttribute('data-syllable-gap',w.continuation&&xs[i]-xs[i-1]-prev.ink>=font*.45);
   }
-  if(!b.scoreTimed&&b.words.length===1&&(b.joinLeft&&b.joinRight||fill&&/\S\s+\S/.test(b.words[0].el.textContent))){
-   const el=b.words[0].el,scale=fitted?Number(b.line.style.getPropertyValue('--lead-ink-scale')):1;
-   el.style.left=b.left+'px';el.style.width=(width-b.left-b.right)/scale+'px';
+  if(!b.scoreTimed&&b.words.length===1&&b.joinLeft&&b.joinRight){
+   const el=b.words[0].el;el.style.left=b.left+'px';el.style.width=(width-b.left-b.right)+'px';
   }
  }
+ for(const b of wrapped){
+  let row=0;
+  for(const [i,w] of b.words.entries()){
+   if(i&&w.newRow)row++;
+   w.row=row;row+=Math.max(0,Math.round(w.el.offsetHeight/(font*1.38))-1);
+  }
+  b.rows=row+1;
+ }
+ for(const b of wrapped)for(const w of b.words)if(w.row)w.el.style.top='calc(1px + var(--lead-verse-line) * '+w.row+')';
  verticalLanes(layout);
  return {min,max,percent,auto,ppq,limit};
 }
@@ -588,7 +604,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
   m.dataset.measure=bar.number;m.setAttribute('role','group');m.setAttribute('aria-label',bar.pickupAt!=null?'Pickup':'Measure '+label);head.append(num);
   box.meterChanged=i>0&&box.meter!==meter;
   meter=box.meter;
-  if(counted&&C.tonicThreeTwo(meter,sheet.key,writtenChords(bar)))m.dataset.tonicHits='';
+  if(bar.accentHits)m.dataset.accentHits='';
   const cueLane=el('div','lead-entrance-lane');box.cueItems=el('div','lead-entrance-items');
   cueLane.append(box.cueItems);m.append(head,cueLane);
   const lyricLine=el('div','lead-lyrics');box.line=lyricLine;

@@ -433,24 +433,114 @@
       </note>
     </measure>
     <measure number="40">
+      <harmony placement="above" color="#A62936">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
       <note>
-        <rest measure="yes" />
-        <duration>5</duration>
+        <rest />
+        <duration>3</duration>
         <voice>1</voice>
+        <type>quarter</type>
+        <dot />
+      </note>
+      <harmony placement="above" color="#A62936">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
+      <note>
+        <rest />
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
       </note>
     </measure>
     <measure number="41">
+      <harmony placement="above" color="#A62936">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
       <note>
-        <rest measure="yes" />
-        <duration>5</duration>
+        <rest />
+        <duration>3</duration>
         <voice>1</voice>
+        <type>quarter</type>
+        <dot />
+      </note>
+      <harmony placement="above" color="#A62936">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
+      <note>
+        <rest />
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
       </note>
     </measure>
     <measure number="42">
+      <harmony placement="above" color="#A62936">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
       <note>
-        <rest measure="yes" />
-        <duration>5</duration>
+        <rest />
+        <duration>3</duration>
         <voice>1</voice>
+        <type>quarter</type>
+        <dot />
+      </note>
+      <harmony placement="above" color="#A62936">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
+      <note>
+        <rest />
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
       </note>
     </measure>
     <measure number="43">
@@ -543,7 +633,7 @@
           <rehearsal>Hits</rehearsal>
         </direction-type>
       </direction>
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>F</root-step>
           <root-alter>1</root-alter>
@@ -557,7 +647,7 @@
         <type>quarter</type>
         <dot />
       </note>
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>F</root-step>
           <root-alter>1</root-alter>
@@ -572,7 +662,7 @@
       </note>
     </measure>
     <measure number="48">
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>F</root-step>
           <root-alter>1</root-alter>
@@ -586,7 +676,7 @@
         <type>quarter</type>
         <dot />
       </note>
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>F</root-step>
           <root-alter>1</root-alter>
@@ -1396,24 +1486,114 @@
       </note>
     </measure>
     <measure number="88">
+      <harmony placement="above" color="#A62936">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
       <note>
-        <rest measure="yes" />
-        <duration>5</duration>
+        <rest />
+        <duration>3</duration>
         <voice>1</voice>
+        <type>quarter</type>
+        <dot />
+      </note>
+      <harmony placement="above" color="#A62936">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
+      <note>
+        <rest />
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
       </note>
     </measure>
     <measure number="89">
+      <harmony placement="above" color="#A62936">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
       <note>
-        <rest measure="yes" />
-        <duration>5</duration>
+        <rest />
+        <duration>3</duration>
         <voice>1</voice>
+        <type>quarter</type>
+        <dot />
+      </note>
+      <harmony placement="above" color="#A62936">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
+      <note>
+        <rest />
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
       </note>
     </measure>
     <measure number="90">
+      <harmony placement="above" color="#A62936">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
       <note>
-        <rest measure="yes" />
-        <duration>5</duration>
+        <rest />
+        <duration>3</duration>
         <voice>1</voice>
+        <type>quarter</type>
+        <dot />
+      </note>
+      <harmony placement="above" color="#A62936">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
+      <note>
+        <rest />
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
       </note>
     </measure>
     <measure number="91">
@@ -1506,7 +1686,7 @@
           <rehearsal>Hits</rehearsal>
         </direction-type>
       </direction>
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>F</root-step>
           <root-alter>1</root-alter>
@@ -1520,7 +1700,7 @@
         <type>quarter</type>
         <dot />
       </note>
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>F</root-step>
           <root-alter>1</root-alter>
@@ -1535,7 +1715,7 @@
       </note>
     </measure>
     <measure number="96">
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>F</root-step>
           <root-alter>1</root-alter>
@@ -1549,7 +1729,7 @@
         <type>quarter</type>
         <dot />
       </note>
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>F</root-step>
           <root-alter>1</root-alter>
@@ -1564,7 +1744,7 @@
       </note>
     </measure>
     <measure number="97">
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>F</root-step>
           <root-alter>1</root-alter>
@@ -1578,7 +1758,7 @@
         <type>quarter</type>
         <dot />
       </note>
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>F</root-step>
           <root-alter>1</root-alter>
@@ -2144,7 +2324,7 @@
           <rehearsal>Solo pickup</rehearsal>
         </direction-type>
       </direction>
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>F</root-step>
           <root-alter>1</root-alter>
@@ -2158,7 +2338,7 @@
         <type>quarter</type>
         <dot />
       </note>
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>F</root-step>
           <root-alter>1</root-alter>
@@ -2173,7 +2353,7 @@
       </note>
     </measure>
     <measure number="123">
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>F</root-step>
           <root-alter>1</root-alter>
@@ -2187,7 +2367,7 @@
         <type>quarter</type>
         <dot />
       </note>
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>F</root-step>
           <root-alter>1</root-alter>
@@ -5226,57 +5406,94 @@
       </note>
     </measure>
     <measure number="40">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>D</step>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">begin</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>F</step>
           <alter>1</alter>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">continue</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>A</step>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">end</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>E</step>
-          <octave>2</octave>
+          <octave>3</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">begin</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
         <pitch>
-          <step>G</step>
+          <step>D</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>F</step>
           <alter>1</alter>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>2</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">end</beam>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>A</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>E</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
       </note>
     </measure>
     <measure number="41">
@@ -5285,52 +5502,84 @@
           <step>D</step>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">begin</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>F</step>
           <alter>1</alter>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">continue</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>A</step>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">end</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>E</step>
-          <octave>2</octave>
+          <octave>3</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">begin</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
         <pitch>
-          <step>G</step>
+          <step>D</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>F</step>
           <alter>1</alter>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>2</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">end</beam>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>A</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>E</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
       </note>
     </measure>
     <measure number="42">
@@ -5339,52 +5588,84 @@
           <step>D</step>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">begin</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>F</step>
           <alter>1</alter>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">continue</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>A</step>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">end</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>E</step>
-          <octave>2</octave>
+          <octave>3</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">begin</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
         <pitch>
-          <step>G</step>
+          <step>D</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>F</step>
           <alter>1</alter>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>2</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">end</beam>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>A</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>E</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
       </note>
     </measure>
     <measure number="43">
@@ -5393,9 +5674,6 @@
           <beats>4</beats>
           <beat-type>4</beat-type>
         </time>
-        <measure-style>
-          <measure-repeat type="stop" />
-        </measure-style>
       </attributes>
       <note>
         <rest measure="yes" />
@@ -7790,57 +8068,94 @@
       </note>
     </measure>
     <measure number="88">
+      <attributes>
+        <measure-style>
+          <measure-repeat type="stop" />
+        </measure-style>
+      </attributes>
       <note>
         <pitch>
           <step>D</step>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">begin</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>F</step>
           <alter>1</alter>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">continue</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>A</step>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">end</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>E</step>
-          <octave>2</octave>
+          <octave>3</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">begin</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
         <pitch>
-          <step>G</step>
+          <step>D</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>F</step>
           <alter>1</alter>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>2</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">end</beam>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>A</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>E</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
       </note>
     </measure>
     <measure number="89">
@@ -7849,52 +8164,84 @@
           <step>D</step>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">begin</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>F</step>
           <alter>1</alter>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">continue</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>A</step>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">end</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>E</step>
-          <octave>2</octave>
+          <octave>3</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">begin</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
         <pitch>
-          <step>G</step>
+          <step>D</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>F</step>
           <alter>1</alter>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>2</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">end</beam>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>A</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>E</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
       </note>
     </measure>
     <measure number="90">
@@ -7903,52 +8250,84 @@
           <step>D</step>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">begin</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>F</step>
           <alter>1</alter>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">continue</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>A</step>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">end</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
+        <chord />
         <pitch>
           <step>E</step>
-          <octave>2</octave>
+          <octave>3</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>3</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">begin</beam>
+        <type>quarter</type>
+        <dot />
       </note>
       <note>
         <pitch>
-          <step>G</step>
+          <step>D</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>F</step>
           <alter>1</alter>
           <octave>2</octave>
         </pitch>
-        <duration>1</duration>
+        <duration>2</duration>
         <voice>1</voice>
-        <type>eighth</type>
-        <beam number="1">end</beam>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>A</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+      </note>
+      <note>
+        <chord />
+        <pitch>
+          <step>E</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
       </note>
     </measure>
     <measure number="91">
@@ -7957,9 +8336,6 @@
           <beats>4</beats>
           <beat-type>4</beat-type>
         </time>
-        <measure-style>
-          <measure-repeat type="stop" />
-        </measure-style>
       </attributes>
       <note>
         <rest measure="yes" />

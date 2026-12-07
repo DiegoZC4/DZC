@@ -460,6 +460,27 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 #bandKeys{margin-top:8px}#bandKeys summary{cursor:pointer;font-size:13px}#bandKeys .band-actions{margin-top:5px}
 #bandDirect,#bandGuestNet{margin-top:8px;font-size:13px}#bandDirect label,#bandGuestNet label{display:block;margin:5px 0}#bandAddress,#bandGuestAddress{width:9em;margin-right:4px}
 #readerTransport.count-only>:not(#countInControls){display:none}
+#livePulseControls[hidden]{display:none}
+#readerTransport.count-only>#livePulseControls:not([hidden]){display:inline-flex}
+#liveBpm{min-width:7ch;white-space:nowrap;font-variant-numeric:tabular-nums}
+#readerSongPicker{grid-column:2;grid-row:1;display:flex;align-items:center;gap:5px;min-width:0}
+#readerSongPicker #readerSong{min-width:0;flex:1}
+#visualPulse{flex:none;gap:3px;padding:0 6px 0 2px}
+#visualPulse>.pulse-idle{flex:none;box-sizing:border-box;width:32px;height:32px;padding:6px}
+#visualPulse[aria-pressed=true]>.pulse-idle{display:none}
+#songPulse{position:relative;display:inline-block;flex:none;width:32px;height:32px;box-sizing:border-box;border-radius:50%;background:#19252a;box-shadow:inset 0 0 0 1px #75888c;contain:paint}
+#songPulse[hidden]{display:none}
+#songPulse>svg,#songPulse>.pulse-hand{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#songPulse .pulse-hand{will-change:transform}
+#songPulse line{stroke:#c9d3d4;stroke-width:1.6;stroke-linecap:round}
+#songPulse .noon{stroke:#ff7979;stroke-width:2.4}
+#songPulse>.pulse-hand::before{content:"";position:absolute;bottom:50%;left:calc(50% - 1px);width:2px;height:39%;background:#e2f2f4;border-radius:1px}
+#songPulse>.pulse-hand::after{content:"";position:absolute;inset:calc(50% - 2px);border-radius:50%;background:#e2f2f4}
+#songPulse :is(.pulse-white,.pulse-red){position:absolute;inset:2px;border:2px solid #fff;border-radius:50%;opacity:0;pointer-events:none;will-change:opacity}
+#songPulse .pulse-red{border-color:#ff6666}
+@media(prefers-reduced-motion:reduce){#songPulse .pulse-white,#songPulse .pulse-red{visibility:hidden}}
+@media(pointer:coarse){#visualPulse:not([hidden]){min-height:44px}}
+@media print{#visualPulse{display:none}}
 #readerTransport.count-only>#vocalEdges:has(#concertEdit:not([hidden])){display:flex}
 #readerTransport.count-only #vocalEdges button:not(#concertEdit){display:none}
 #measureRuler .form-cut{fill:currentColor;opacity:.18}
@@ -553,7 +574,9 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 .lead-number{padding:1px 0;font-size:10px;color:inherit}
 .lead-bar[data-pickup=true] .lead-meta{padding-inline:0}.lead-bar[data-pickup=true] .lead-number{font-size:9px}
 .lead-meter{font-size:10px;font-weight:650}
-.lead-sheet .meter-change,.lead-sheet [data-tonic-hits] :is(.sheet-name,.lyric-chord){color:var(--lyric-harmony)}
+.lead-eighth-count{font-size:var(--lead-chord-size,16px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;text-decoration:none}
+.lead-section>.lead-eighth-count{margin-inline-end:.2em}
+.lead-sheet .meter-change,.lead-sheet [data-accent-hits] :is(.sheet-name,.lyric-chord){color:var(--lyric-harmony)}
 .prose-measure>.meter-change{align-self:flex-start;margin-inline-end:.35em}
 .lead-meta:has(.lead-band-in){align-items:center;flex-wrap:wrap;column-gap:4px;row-gap:1px}
 .lead-band-in,.lead-band-entry{display:inline-flex;align-items:center;gap:2px;line-height:1;color:var(--sheet-ink)}
@@ -590,10 +613,9 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 .lead-sheet .single-hit :is(.sheet-name,.lyric-chord){color:#ff0000}
 .lead-sheet .single-hit small{font:600 .7em/1 system-ui;color:var(--muted)}
 .lead-sheet[data-chords=false] .single-hit{display:none}
-.lead-lyrics{position:relative;height:calc(var(--lead-lyric-size,13px)*1.4 + 2px)}
-.lead-underlay{display:grid;grid-auto-rows:calc(var(--lead-lyric-size,13px)*1.4 + 2px)}
+.lead-lyrics{position:relative;min-width:0}
+.lead-underlay{--lead-verse-line:calc(var(--lead-lyric-size,13px)*1.4 + 2px);display:grid;grid-auto-rows:var(--lead-verse-line)}
 .lead-underlay .lead-lyrics{grid-column:1}
-.lead-underlay:not(:empty){grid-template-rows:repeat(var(--lead-stanzas,1),calc(var(--lead-lyric-size,13px)*1.4 + 2px))}
 .lead-lyrics[data-score-timed] .lead-words{transform-origin:left center}
 .lead-bar{padding-bottom:calc(var(--bar-bottom,5px) + var(--lead-exit-height,0px))}
 .lead-pass-grid{--pass-line:18px;width:max-content;margin:1px 0 5px;border-collapse:separate;border-spacing:0;white-space:nowrap;font:600 11px/1 system-ui;font-variant-numeric:tabular-nums}
@@ -642,7 +664,8 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 .entrance-tools{justify-content:flex-end}.entrance-tools output{margin-right:auto;font-size:11px}
 #leadAnnotate{display:inline-flex;align-items:center;gap:4px}
 .lead-words{position:absolute;top:1px;width:max-content;max-width:none;padding:0;white-space:nowrap;font:inherit;font-size:var(--lead-lyric-size,13px);line-height:1.38;text-align:justify;text-align-last:justify}
-.lead-lyrics[data-fit-lyrics] .lead-words{word-spacing:var(--lead-word-spacing);transform:scaleX(var(--lead-ink-scale));transform-origin:left center}
+.lead-lyrics[data-wrap-lyrics] .lead-words,.lead-sheet[data-measure-words] .lead-words{white-space:normal;overflow-wrap:normal;word-break:normal;text-align:start;text-align-last:start}
+.lead-sheet[data-measure-words] .lead-words{width:min-content}
 .lead-words[data-syllable-gap]::after{content:"-";position:absolute;left:100%;color:var(--muted)}
 .lead-sheet :is([data-form-kind=V],[data-next-section=V]){--section-ink:light-dark(#17569b,#90c9ff)}
 .lead-sheet :is([data-form-kind=C],[data-next-section=C]){--section-ink:light-dark(#845000,#ffd17a)}
@@ -966,7 +989,7 @@ html[data-songbook] #offlineTools .play-set-link{display:inline-flex!important}
 @media screen and (max-width:600px),screen and (pointer:coarse) and (max-width:900px) and (max-height:500px){
  #pocketNav{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;padding-block:0}
  #pickSong{min-height:44px;max-width:100%;justify-self:start;gap:6px}
- #pocketTitle,#pocketNav .pocket-tools span{display:none}
+ #pocketTitle,#pocketNav .pocket-tools button>span{display:none}
  #phoneSongTitle{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  #pocketNav .pocket-tools{flex-wrap:nowrap;gap:0}
  #pocketNav .pocket-tools button{width:44px;height:44px;padding:0;justify-content:center}
@@ -1028,6 +1051,3 @@ html[data-songbook] #offlineTools .play-set-link{display:inline-flex!important}
  .reader-page-nav{display:none!important}
  .reader-page-window,.reader-paper,.reader-prose-spread{display:contents!important}
 }
-
-.lead-eighth-count{font-size:var(--lead-chord-size,16px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;text-decoration:none}
-.lead-section>.lead-eighth-count{margin-inline-end:.2em}

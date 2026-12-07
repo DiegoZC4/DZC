@@ -1011,13 +1011,11 @@ $('keysLevel').oninput=()=>{prefs.keysLevel=keysLevel.value();keys.setLevel(pref
 const rate=()=>speed.value(),shift=()=>transpose.value();
 const position=()=>playing?(phoneOutput?.position()??L.position(Math.min(deck?.job&&!deck.job.finished?deck.job.next:Infinity,current+Math.max(0,ctx.currentTime-started)*playRate),playLoopStart,playEnd,playLoop)):current;
 const phoneOutput=(navigator.maxTouchPoints>0||/Android|iPhone|iPad/i.test(navigator.userAgent))?new MeleteFullPracticeListen.Output({
- pause:()=>{if(!recording)stop();},end:()=>{if(playing)stop();},
- point:()=>playing&&!recording&&!leadIn&&(document.hidden||!prefs.sing)?position():null,snapshot:listenSnapshot,
- handed:()=>{deck.stop();layerAudio.stop();clickTrack.stop();}
+ pause:()=>{if(!recording)stop();},end:()=>{if(playing)stop();}
 }):null;
 function listenSnapshot(transport){
  if(!playing&&!transport||recording||!song||!buffers.length)return null;
- if(!transport&&prefs.sing&&!document.hidden)return null;
+ if(!transport&&prefs.sing&&pitchView.available&&!document.hidden)return null;
  const tracks=audibleLanes().filter(l=>l.on&&l.level>0&&l.clips.length),stems=audibleStems(),t=recordingTuning(),edges=edgeSettings();
  const {loop,start,end,speed}=transport??{loop:playLoop,start:playLoopStart,end:playEnd,speed:playRate};
  const p={from:loop?start:0,end,loop,rate:speed,shift:shift()-deliveredShift,
@@ -1025,12 +1023,19 @@ function listenSnapshot(transport){
   version:sourceVersion(),click:pulseOn('click')&&!clickTrack.unavailable&&clickTrack.times.length?clickLevel.value()/100:0};
  // Everything that changes audible samples, including trims and recording edits.
  const key=JSON.stringify([song.id,formKey,selectedKeyPath,deck.ids,stems.map(m=>[m.on,m.level,m.channel]),tracks,p]);
- return {...p,key,buffers,stream:streamEntry,ids:deck.ids,concertIds:[...deck.concertIds],mix:stems,
+ // A playlist mix is only interchangeable with an unmodified, complete band mix.
+ // In particular a split lead vocal with its harmony muted is not the original vocal.
+ const original=song.tracks.map(t=>t.id),guides=(song.guides||[]).map(t=>t.id);
+ const band=(!form||!!edit)&&!tracks.length&&edges?.intro==null&&
+  stems.every(m=>original.includes(m.id)?m.on&&m.level===1&&!m.channel:guides.includes(m.id)&&(!m.on||!m.level))&&
+  original.every(id=>stems.some(m=>m.id===id))?
+  {id:song.id,ref:song.referenceId||'playlist',shift:shift(),end:listeningEnd(null)}:null;
+ return {...p,key,band,buffers,stream:streamEntry,ids:deck.ids,concertIds:[...deck.concertIds],mix:stems,
   grid:clickTrack.grid,times:clickTrack.times,lanes:tracks,wav:id=>recorder.wav(id)};
 }
 function restoreLiveListen(){
  if(!phoneOutput?.file||!playing)return;
- const t=position(),bypassLoop=!playLoop;stop();current=t;void play({bypassLoop});
+ const t=position(),bypassLoop=!playLoop;stop();current=t;void play({bypassLoop,interactive:true});
 }
 const systemMedia=navigator.mediaSession;
 function mediaState(state){
@@ -1476,7 +1481,8 @@ function update(){
 }
 function clearLead(cancel=true){const lead=leadIn;leadIn=null;if(cancel)lead?.cue?.cancel();$('count').textContent='';}
 function recordBuffered(){return !streamEntry||streamEntry.complete||streamEntry.available/streamEntry.rate>=(activeLoop()?.end??duration())+.5;}
-function stop(){playToken++;if(waitingPlay){waitingPlay.abort();waitingPlay=null;status(libraryError,!!libraryError);}current=leadIn&&ctx.currentTime<leadIn.punchAt?leadIn.target:position();clearLead();const wasPlaying=playing;playing=false;playLoop=false;phoneOutput?.stop();if(wasPlaying)mediaState('paused');stopPitch();deck?.stop();layerAudio?.stop();clickTrack?.stop();update();drawCursor();}
+function beforeEntry(){return leadIn&&(leadIn.media?phoneOutput.file===leadIn.media&&phoneOutput.audio.currentTime<leadIn.media.plan.duration:ctx.currentTime<leadIn.punchAt);}
+function stop(){playToken++;if(waitingPlay){waitingPlay.abort();waitingPlay=null;status(libraryError,!!libraryError);}current=beforeEntry()?leadIn.target:position();clearLead();const wasPlaying=playing;playing=false;playLoop=false;phoneOutput?.stop();if(wasPlaying)mediaState('paused');stopPitch();deck?.stop();layerAudio?.stop();clickTrack?.stop();update();drawCursor();}
 function syncStemMix(){
  const out=audibleStems();deck?.mix(out);
  document.querySelectorAll('.mixer-stem').forEach((row,i)=>{
@@ -1521,11 +1527,11 @@ function startWithEntry(entry,loop,end,loopStart=0){
  void lead.cue.done.then(ok=>{
   if(leadIn!==lead)return;
   if(!ok){if(recording)void finishRecord(false);else stop();return;}
-  clearLead(false);if(recording)status('Recording '+activeLane().name);else phoneOutput?.queue(true);update();
+  clearLead(false);if(recording)status('Recording '+activeLane().name);update();
  });
 }
 // Only deliberate transport starts request a count. Seeks and mix/speed edits resume directly.
-async function play({bypassLoop=false,countIn=false}={}){
+async function play({bypassLoop=false,countIn=false,interactive=false}={}){
  if(Book.portable)return;
  stopLiveClick();
  if(!catalog){if(!booting){const resumed=ensureAudio();await Promise.all([resumed,boot()]).catch(setError);if(song&&!loading&&buffers.length)await play({bypassLoop,countIn});}return;}
@@ -1535,15 +1541,28 @@ async function play({bypassLoop=false,countIn=false}={}){
  pitchView.cancelPreview();
  const token=revision,intent=++playToken,pending=waitingPlay=new AbortController();let ownsBusy=false;update();
  try{const region=bypassLoop?null:activeLoop(),end=listeningEnd(region),start=region?.start??0;
-  if(document.hidden&&phoneOutput?.cache&&!countIn&&phoneOutput.cache.key===listenSnapshot({loop:!!region,start,end,speed:rate()})?.key){
-   if(current>=end-.01)current=start;
-   playEnd=end;playLoop=!!region;playLoopStart=start;playRate=rate();started=ctx.currentTime;playing=true;
-   const ok=await phoneOutput.resume(phoneOutput.cache,playLoop,current);
-   if(intent!==playToken||token!==revision)return;
-   if(ok){mediaState('playing');return;}
-   playing=false;phoneOutput.stop();
+  phoneOutput?.arm(ctx);
+  if(phoneOutput&&(document.hidden||!interactive&&(!prefs.sing||!pitchView.available))){
+   const transport={loop:!!region,start,end,speed:rate()},target=current>=end-.01?start:Math.max(start,current);
+   const plan=countIn&&pulseOn('countIn')?MeleteFullPracticeClick.countPlan(clickTrack.grid,target,rate(),beatCount.value()):null;
+   status('Buffering audio…');
+   // No scheduling or wall-clock transport while buffering. The OS owns even the count-in.
+   let file;
+   while(!pending.signal.aborted){
+    const p=listenSnapshot(transport);
+    file=await phoneOutput.buffered(p,target,plan,clickLevel.value()/100,pending.signal);
+    if(listenSnapshot(transport)?.key!==p.key||pending.signal.aborted){
+     if(file.intro)URL.revokeObjectURL(file.url);pending.signal.throwIfAborted();continue;}
+    break;
+   }
+   pending.signal.throwIfAborted();
+   current=target;playEnd=end;playLoop=!!region;playLoopStart=start;playRate=rate();started=ctx.currentTime;playing=true;
+   if(file.intro)leadIn={media:file,target};
+   const ok=await phoneOutput.playFile(file,playLoop,file.intro?file.from:target);
+   if(!ok||intent!==playToken||token!==revision)return;
+   waitingPlay=null;mediaState('playing');status(libraryError,!!libraryError);return;
   }
-  const resumed=ensureAudio();phoneOutput?.arm(ctx,master);await resumed;
+  await ensureAudio();
   if(countIn&&pulseOn('countIn'))await Book.feature('count');
   const need=Math.min(duration(),Math.min(end,(current>=end-.01?start:current)+1.25)+.5);
   if(streamEntry&&!streamEntry.complete&&streamEntry.available/streamEntry.rate<need){
@@ -1552,7 +1571,8 @@ async function play({bypassLoop=false,countIn=false}={}){
   if(pending.signal.aborted||token!==revision||intent!==playToken)return;
   waitingPlay=null;ownsBusy=busy=true;update();await prepareMix(!!region,null,end,start);if(token!==revision||intent!==playToken)return;
   if(current>=end-.01)current=start;
-  startWithEntry(entryTiming(current,countIn,.15),!!region,end,start);mediaState('playing');phoneOutput?.queue(document.hidden);status(libraryError,!!libraryError);
+  startWithEntry(entryTiming(current,countIn,.15),!!region,end,start);mediaState('playing');status(libraryError,!!libraryError);
+  if(phoneOutput&&document.hidden){queueMicrotask(bufferLiveAtLock);return;}
   // Listening must not wait for a microphone permission prompt or a missing input.
   if(!document.hidden&&prefs.sing&&pitchView.available)void preparePitch().then(()=>{
    if(intent===playToken&&playing&&prefs.sing&&sampler.input)sampler.start(pitchTransport());
@@ -1619,7 +1639,7 @@ function drawCursor(){
   if(playing)dial.playback(heard!==null&&!phoneOutput?.file&&heard<started?current+(heard-started)*playRate:t,playRate);
   else dial.stopped();
  }
- const nativeBeat=phoneOutput?.file&&clickTrack.enabled&&clickTrack.times.some((s,i)=>clickTrack.grid.accents[i]&&s<=t&&t-s<.14*playRate);
+ const nativeBeat=phoneOutput?.file&&!beforeEntry()&&pulseOn('click')&&clickTrack.times.some((s,i)=>clickTrack.grid.accents[i]&&s<=t&&t-s<.14*playRate);
  $('metronome').toggleAttribute('data-downbeat',!!nativeBeat||heard!==null&&ctx.state==='running'&&clickTrack.downbeatLit(heard));
  $('mixer').style.setProperty('--cursor',`${d?waveTime(t)/d*100:0}%`);highlightLyrics(t);pitchView.move(t,playing);
 }
@@ -2541,21 +2561,31 @@ document.addEventListener('pointerup',e=>{
  if(control)queueMicrotask(()=>{if(control.contains(document.activeElement))document.activeElement.blur();});
 },true);
 window.addEventListener('beforeunload',e=>{if(recording||finishing||pendingTrackEdits||recorder?.recovery()){e.preventDefault();e.returnValue='';}});
+function bufferLiveAtLock(){
+ if(!phoneOutput||!playing||phoneOutput.file||recording)return;
+ const bypassLoop=!playLoop;stop();void play({bypassLoop});
+}
 document.addEventListener('visibilitychange',()=>{
- phoneOutput?.visibility();
  if(!document.hidden)return;
  stopPitch();micCheck.close();
- if(recording)void finishRecord(false);else if(recorder?.state==='preparing')void recorder.cancel();else if(playing)phoneOutput?.queue(true);
+ if(recording)void finishRecord(false);else if(recorder?.state==='preparing')void recorder.cancel();else bufferLiveAtLock();
 });
 // Faders and solo/mute remain live. Replace a stale listening copy only after
 // the gesture, so a phone never keeps playing yesterday's mix settings.
 for(const event of ['click','input','change'])document.addEventListener(event,()=>{
  if(!playing||!phoneOutput?.active||recording)return;
- queueMicrotask(()=>{if(phoneOutput.file&&listenSnapshot()?.key!==phoneOutput.file.key)restoreLiveListen();else if(!phoneOutput.file)phoneOutput.queue();});
+ queueMicrotask(()=>{if(phoneOutput.file&&listenSnapshot()?.key!==phoneOutput.file.key)restoreLiveListen();});
 });
 window.addEventListener('pagehide',()=>{revision++;abort?.abort();stop();phoneOutput?.invalidate();micCheck.close();});
 function showClockText(el,text){if(el.textContent!==text)el.textContent=text;}
 let frames=0;function tick(){const pos=position(),displayEnd=recording||playLoop||pos>normalListeningEnd+.02?duration():normalListeningEnd;
+ const file=phoneOutput?.file;
+ if(leadIn?.media){
+  if(beforeEntry()){
+   const elapsed=phoneOutput.audio.currentTime,beats=file.plan.beats;
+   showClockText($('count'),(beats.findLastIndex(b=>b.seconds<=elapsed)+1)+' / '+beats.length);
+  }else{clearLead(false);update();}
+ }
  showClockText($('time'),`${clock(pos)} / ${clock(displayEnd)}`);
  if(reader.open&&!$('readerSeek').hidden&&!$('readerSeek').matches(':active')){
   const t=waveTime(pendingLyric?.token===revision?scoreToPlay(pendingLyric.t):pos),seek=$('readerSeek');

@@ -1,116 +1,63 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101412">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
 <link rel="icon" href="data:,">
 <title>Choir pulse | Solstice</title>
 <style>
-*{box-sizing:border-box} html{color-scheme:dark;background:#101412}
-body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;color:#edf3ee;font:16px/1.3 system-ui,sans-serif}
-main{width:min(100%,28rem);padding:1rem 1.25rem;padding-bottom:max(1rem,env(safe-area-inset-bottom));display:grid;gap:1rem}
-header,.tempo,.transport{display:flex;align-items:center;justify-content:center;gap:.5rem}header{justify-content:space-between}
-h1{font-size:1.05rem;margin:0}button,a{font:inherit;color:inherit;touch-action:manipulation}
-button{cursor:pointer;background:#202824;border:1px solid #414b44;border-radius:6px}
-button:focus-visible,a:focus-visible{outline:3px solid #9bdac5;outline-offset:3px}
-.icon{display:inline-grid;place-items:center;width:44px;height:44px}
-.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-a.icon{color:#acb8af}.icon:disabled{opacity:.35;cursor:default}
-.songs{position:relative;display:grid;grid-template-columns:1fr 1fr;width:100%;min-height:48px;border-radius:24px;padding:3px;color:#d9e3db;font-weight:650}
-.songs::before{content:"";position:absolute;inset:3px auto 3px 3px;width:calc(50% - 3px);border-radius:20px;background:#a5dbc3;transition:transform .15s ease}
-.songs.seed::before{transform:translateX(100%)}.songs span{position:relative;align-self:center}.songs:not(.seed) span:first-child,.songs.seed span:last-child{color:#11281f}
-.dial{width:min(100%,22rem,52vh,calc(100vh - 20rem));width:min(100%,22rem,52svh,calc(100svh - 20rem));aspect-ratio:1;position:relative;justify-self:center;align-self:center}
-.dial svg,.hand{position:absolute;inset:0;width:100%;height:100%}
-.dial svg{overflow:visible;pointer-events:none}.dial line{stroke:#b3bfb6;stroke-linecap:round;stroke-width:2}
-.dial .down{stroke:#ff8079;stroke-width:3}.dial .group{stroke:#a5dbc3;stroke-width:3}
-.dial text{font:650 12px system-ui,sans-serif;text-anchor:middle;fill:#ecf1ec;paint-order:stroke;stroke:#101412;stroke-width:3px}
-.hand{animation:turn var(--bar) linear infinite}
-.hand::before{content:"";position:absolute;left:calc(50% - 1.5px);bottom:50%;height:42%;width:3px;border-radius:3px;background:#c5ebd7}
-.hand::after{content:"";position:absolute;left:calc(50% - 5px);top:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:#e0f0e5}
-.flash{position:absolute;inset:3%;border:4px solid;border-radius:50%;pointer-events:none;animation:flash var(--beat) linear infinite,autumn-light var(--bar) step-end infinite}
-.dial.seed .flash{animation-name:flash,seed-light}.dial.paused .hand,.dial.paused .flash{animation-play-state:paused}.dial.paused .flash{visibility:hidden}
-@keyframes turn{to{transform:rotate(1turn)}}@keyframes flash{0%{opacity:1}15%,100%{opacity:0}}
-@keyframes autumn-light{0%,100%{border-color:#ff7069}33.333333%{border-color:#fff}}
-@keyframes seed-light{0%,100%{border-color:#ff7069}14.285714%{border-color:#fff}}
-.controls{display:grid;justify-items:center;gap:.7rem}.meter{margin:0;color:#b9c6bd;font-weight:550;font-variant-numeric:tabular-nums}
-.tempo output{display:grid;justify-items:center;min-width:5.4rem;font-size:2rem;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.03}
-.tempo small{font-size:.75rem;color:#bdc8bf;font-weight:550}.transport button{min-height:44px;padding:0 .85rem}
-.tempo button{font-size:1.45rem}.reset{background:none;border:0;color:#a5dbc3;font-size:.88rem}
-[hidden]{display:none!important}
-@media (orientation:landscape) and (max-height:545px){
- main{width:min(100%,48rem);grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55rem 1.5rem;align-items:center}
- header,.songs,.controls{grid-column:2}.dial{grid-column:1;grid-row:1 / 4;width:min(100%,78vh);width:min(100%,78svh)}
-}
-@media (prefers-reduced-motion:reduce){.hand{animation-timing-function:steps(var(--n),end)}.flash{display:none}.songs::before{transition:none}}
+*{box-sizing:border-box}
+html,body{background:#000;color-scheme:dark}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center}
+main{display:grid;justify-items:center;gap:16px;padding:10px}
+svg{display:block;width:min(84vw,70vh,22rem);width:min(84vw,70svh,22rem)}
+circle{fill:none;stroke:#343a37}
+line{stroke:#858d88;stroke-linecap:round;stroke-width:2}
+.down{stroke:#c56b66}.group{stroke:#b6c6bb}text{fill:#9aa29d;stroke:#000;stroke-width:3;paint-order:stroke;font:600 12px system-ui;text-anchor:middle}
+.hand{stroke:#a4b2a9;stroke-width:2;stroke-linecap:round;transform-origin:50% 50%;animation:turn var(--bar) linear infinite}
+.flash{stroke-width:1.5;animation:blink var(--beat) linear infinite,autumn var(--bar) step-end infinite}
+.seed .flash{animation-name:blink,seed}
+@keyframes turn{to{transform:rotate(1turn)}}@keyframes blink{0%{opacity:.8}12%,100%{opacity:0}}
+@keyframes autumn{0%,100%{stroke:#ff7069}33.333333%{stroke:white}}
+@keyframes seed{0%,100%{stroke:#ff7069}14.285714%{stroke:white}}
+button{position:relative;display:grid;grid-template-columns:1fr 1fr;width:13rem;min-height:44px;padding:3px;align-items:center;background:#000;color:#929a95;border:1px solid #353b37;border-radius:24px;font:600 16px system-ui;cursor:pointer;touch-action:manipulation}
+button::before{content:"";position:absolute;inset:3px auto 3px 3px;width:calc(50% - 3px);border-radius:20px;background:#242b27;transition:transform .12s}
+button[aria-checked=true]::before{transform:translateX(100%)}button span{position:relative}
+button[aria-checked=false] span:first-child,button[aria-checked=true] span:last-child{color:#d2d9d4}
+button:focus-visible{outline:2px solid #96ad9e;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.flash{display:none}.hand{animation-timing-function:steps(var(--n),end)}button::before{transition:none}}
 </style>
 <main>
-  <header><h1>Choir pulse</h1><a id="download" class="icon" href="./index.html" download="choir-pulse.html" title="Download offline HTML" aria-label="Download offline HTML"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></a></header>
-  <button class="songs" id="songs" type="button" role="switch" aria-label="Use The Seed instead of Autumn" aria-checked="false"><span>Autumn</span><span>The Seed</span></button>
-  <div class="dial" id="dial" role="img" aria-label="Visual metronome"></div>
-  <div class="controls">
-    <p class="meter" id="meter"></p>
-    <div class="tempo"><button type="button" class="icon" id="slower" aria-label="Decrease tempo by one BPM">&#8722;</button><output aria-label="Tempo"><span id="bpm"></span><small>BPM</small></output><button type="button" class="icon" id="faster" aria-label="Increase tempo by one BPM">+</button></div>
-    <div class="transport"><button type="button" id="restart">Restart bar</button><button type="button" id="pause">Pause</button><button type="button" id="reset" class="reset" hidden>Reset tempo</button></div>
-  </div>
-  <noscript>This visual metronome needs JavaScript.</noscript>
+  <svg id="dial" viewBox="0 0 200 200" role="img" aria-label="Visual metronome"></svg>
+  <button id="songs" type="button" role="switch" aria-label="Use The Seed instead of Autumn" aria-checked="false"><span>Autumn</span><span>The Seed</span></button>
 </main>
 <script>
-'use strict';
-const songs={autumn:{name:'Autumn',beats:3,bpm:48},'the-seed':{name:'The Seed',beats:7,bpm:60}};
-const $=id=>document.getElementById(id), dial=$('dial'),picker=$('songs');
-const tempos={autumn:48,'the-seed':60};
-let id,running=true,lease,requesting=false;
-function fromHash(){return location.hash==='#the-seed'?'the-seed':'autumn'}
-function svgNode(name,attrs){
- const el=document.createElementNS('http://www.w3.org/2000/svg',name);
- for(const k in attrs)el.setAttribute(k,attrs[k]);return el;
-}
+const dial=document.querySelector('#dial'), songs=document.querySelector('#songs');
 function draw(){
- const song=songs[id],n=song.beats,bpm=tempos[id],seed=n===7;
- dial.style.setProperty('--beat',60/bpm+'s');dial.style.setProperty('--bar',60*n/bpm+'s');dial.style.setProperty('--n',n);
- dial.classList.toggle('seed',seed);dial.classList.toggle('paused',!running);
- const face=svgNode('svg',{viewBox:'0 0 200 200','aria-hidden':'true'});
- face.append(svgNode('circle',{cx:100,cy:100,r:92,fill:'none',stroke:'#46524a','stroke-width':1.3}));
- for(let i=0;i<n;i++){
-  const a=i*2*Math.PI/n,accent=i===0||seed&&i===3;
-  face.append(svgNode('line',{x1:100,x2:100,y1:9,y2:accent?24:18,transform:'rotate('+360*i/n+' 100 100)',class:i===0?'down':accent?'group':''}));
-  const t=svgNode('text',{x:100+66*Math.sin(a),y:104-66*Math.cos(a)});t.textContent=i+1;face.append(t);
- }
- const hand=document.createElement('div'),flash=document.createElement('div');hand.className='hand';flash.className='flash';
- // Mount both animations together. They keep browser time without a JS timer or a sound engine.
- dial.replaceChildren(hand,face,flash);
- dial.setAttribute('aria-label',song.name+', '+n+'/4'+(seed?', grouped three plus four':'')+', '+bpm+' beats per minute');
- picker.classList.toggle('seed',seed);picker.setAttribute('aria-checked',String(seed));
- $('meter').textContent=seed?'7/4 · 3 + 4':'3/4';$('bpm').textContent=bpm;
- $('slower').disabled=bpm<=24;$('faster').disabled=bpm>=144;$('reset').hidden=bpm===song.bpm;
- $('pause').textContent=running?'Pause':'Resume';
+  const seed=location.hash==='#the-seed',n=seed?7:3,bpm=seed?60:48;
+  songs.setAttribute('aria-checked',seed);
+  dial.classList.toggle('seed',seed);
+  dial.setAttribute('aria-label',seed?'The Seed, 7/4 grouped 3 + 4, 60 BPM':'Autumn, 3/4, 48 BPM');
+  dial.style.cssText='--n:'+n+';--beat:'+60/bpm+'s;--bar:'+60*n/bpm+'s';
+  const rim='<circle cx="100" cy="100" r="92"';
+  let marks='';
+  for(let i=0;i<n;i++){
+    const angle=360*i/n,rad=2*Math.PI*i/n,group=seed&&i===3;
+    marks+='<line class="'+(!i?'down':group?'group':'tick')+'" x1="100" x2="100" y1="9" y2="'+(!i||group?24:18)+'" transform="rotate('+angle+' 100 100)"/>'+
+      '<text x="'+(100+66*Math.sin(rad))+'" y="'+(104-66*Math.cos(rad))+'">'+(i+1)+'</text>';
+  }
+  // A new hand and rim start on beat one together, on the browser's animation clock.
+  dial.innerHTML=rim+'/>'+'<path class="hand" d="M100 100V17"/>'+marks+rim+' class="flash"/>';
 }
+songs.onclick=()=>location.replace(location.hash==='#the-seed'?'#autumn':'#the-seed');
+window.addEventListener('hashchange',draw);
+let lock,pending=false;
 async function awake(){
- if(!running||document.hidden||lease||requesting||!navigator.wakeLock)return;
- requesting=true;
- try{const held=await navigator.wakeLock.request('screen');
-  if(!running||document.hidden){await held.release();return}
-  lease=held;held.addEventListener('release',()=>{if(lease===held)lease=null});
- }catch{}finally{requesting=false}
+  if(document.hidden||pending||lock&&!lock.released||!navigator.wakeLock)return;
+  pending=true;try{lock=await navigator.wakeLock.request('screen')}catch{}finally{pending=false}
 }
-function start(){running=true;draw();awake()}
-function select(key){id=key;start()}
-picker.onclick=()=>{
- const key=id==='autumn'?'the-seed':'autumn';
- try{history.replaceState(null,'','#'+key)}catch{location.hash=key}select(key);
-};
-window.addEventListener('hashchange',()=>{if(id!==fromHash())select(fromHash())});
-$('restart').onclick=start;
-$('pause').onclick=()=>{
- running=!running;dial.classList.toggle('paused',!running);$('pause').textContent=running?'Pause':'Resume';
- if(running)awake();else if(lease)lease.release().catch(()=>{});
-};
-function tempo(bpm){tempos[id]=Math.max(24,Math.min(144,bpm));draw()}
-$('slower').onclick=()=>tempo(tempos[id]-1);$('faster').onclick=()=>tempo(tempos[id]+1);
-$('reset').onclick=()=>tempo(songs[id].bpm);
-$('download').href=location.href.split('#')[0];
 document.addEventListener('visibilitychange',awake);document.addEventListener('click',awake);
-select(fromHash());
+draw();awake();
 </script>
 </html>

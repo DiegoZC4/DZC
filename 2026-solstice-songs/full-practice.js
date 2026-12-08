@@ -136,6 +136,18 @@ for(const f of [leadFollow,singerFollow])f.pages=new MeleteReaderPages.Pages(f.b
 let singerRequest,singerBook,singerEdition,singerRun=0;
 const entrances=MeleteFullPracticeEntrances.bind({body:$('leadBody'),position:()=>playToScore(position()),fit:refitLead});
 let leadRequest,leadMaterial,leadRun=0;
+const circleStore='solstice-circle-verse-chords-v1';
+let circleEditor=null,linkedCircleVerse=location.hash==='#the-circle'?Number(new URL(location.href).searchParams.get('reharm')):0;
+function hasCircleDraft(){try{return !!localStorage.getItem(circleStore);}catch{return false;}}
+async function circleFor(material){
+ await Book.feature('circleChords');
+ if(material.token!==revision||song?.id!=='the-circle')return null;
+ return circleEditor??=MeleteCircleChords.bind({...material,chart:C,dialog:$('circleChordDialog'),store:circleStore,
+  onApply:()=>{if(leadMaterial?.token===revision)drawLead(leadMaterial,true);}});
+}
+$('editCircleChords').onclick=async()=>{
+ try{if(leadMaterial)(await circleFor(leadMaterial))?.open();}catch(e){setError(e);}
+};
 let band,bandClock,bandHere,bandMark,bandLane;
 const leadBook=selected=>pageFor(selected.id)?.then(p=>({version:1,recordings:p.sheets}))??(leadRequest??=Book.read('full-practice-lead-sheets.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Lead sheet unavailable.');return r.json();}).catch(e=>{leadRequest=null;throw e;}));
 function scoreTone(p,tail){if(p==null||!locked())void previewPitch(p==null?null:{pitch:p},false,tail);}
@@ -197,8 +209,8 @@ function transposeLyrics(){
  if(inScoreView())showInstrumentScore();
  if(guitarSide(lyricView))void showGuitarSets();
 }
-function transposeLead(){const body=$('leadBody');if(body.dataset.key){const d=pitchDisplay(body.dataset.key);
- (body.dataset.format==='chords'?C.transpose:C.sheetTranspose)(body,d.shift,body.dataset.key,d.label,shapeFormatter(d.concert));refitLead();
+function transposeLead(){const body=$('leadBody');if(body.dataset.key){const key=body.dataset.key,d=pitchDisplay(key),from=body.dataset.symbolKey||key;
+ (body.dataset.format==='chords'?C.transpose:C.sheetTranspose)(body,d.shift-(from===key?0:C.nearestShift(key,from)),from,d.label,shapeFormatter(d.concert));refitLead();
  document.body.toggleAttribute('data-chord-shapes',chordShapes());voicings.focusable(body);}}
 function syncHarmonyColors(){
  const singer=lyricView==='lyrics',on=layoutValue('lyricHarmony')!==false,button=$('leadHarmony');
@@ -400,7 +412,9 @@ function drawLead({sheet,entry,token},reflow=false){
  const body=$('leadBody'),anchor=reflow&&leadReadingAnchor();
  const original=form&&!form.rendered&&!edit;
  const prose=layoutValue('leadChordLyrics')===true&&!song.instrumental,wasProse=body.dataset.format==='chords',compact=layoutValue('leadCompact')===true;
- const view=original?sheet:MeleteFullPracticeLead.displaySheet(sheet,!prose&&compact),edition=view.id||'';
+ const base=original?sheet:MeleteFullPracticeLead.displaySheet(sheet,!prose&&compact);
+ const view=circleEditor?.project(base)??base,edition=view.id||'';
+ if(view.chordKey)body.dataset.symbolKey=view.chordKey;else delete body.dataset.symbolKey;
  $('leadDisplay').dataset.format=prose?'chords':'grid';setPressed('leadChordLyrics',prose);
  voicings.hide();
  const rows=MeleteFullPracticeLead.render(body,view,entry,t=>lyricJump(t,token,{preload:!reader.open}),
@@ -517,11 +531,19 @@ async function showLead(selected,token){
    for(const c of staffPart.cueEdits){const k=byBeat(c);if(c.omit)cues.delete(k);else cues.set(k,{...cues.get(k),...c});}
    sheet={...sheet,band:{...sheet.band,cues:[...cues.values()].sort((a,b)=>a.measure-b.measure||a.beat-b.beat)}};
   }
-  drawLead({sheet,entry,token});leadMaterial={sheet,entry,token};
+  const material={sheet,entry,token},circle=selected.id==='the-circle',openVerse=circle&&[4,5,6].includes(linkedCircleVerse);
+  if(circle&&(openVerse||hasCircleDraft())){
+   try{await circleFor(material);}catch(e){setError(e);}
+   if(run!==leadRun||token!==revision)return;
+  }
+  drawLead(material);leadMaterial=material;$('editCircleChords').disabled=!circle;
+  if(openVerse){const v=linkedCircleVerse;linkedCircleVerse=0;circleEditor?.open(v);}
  }catch{if(run===leadRun){body.textContent='No matching lead sheet for this recording.';delete body.dataset.for;}}
  finally{if(run===leadRun)body.removeAttribute('aria-busy');}
 }
 function resetChart(selected,token){
+ if($('circleChordDialog').open)$('circleChordDialog').close();
+ circleEditor=null;$('editCircleChords').disabled=true;
  pendingLyric=null;pendingReaderSteps.length=0;lyricChart=null;leadMaterial=null;leadGuitarGrips=null;
  melodies?.clear();piano?.clear();
  singerRun++;singerEdition=null;singerFollow.reset();singerBody.replaceChildren();delete singerBody.dataset.for;singerBody.removeAttribute('aria-busy');
@@ -618,6 +640,7 @@ function setLyricView(view,remember=false){
  $('lyricSheet').dataset.view=reader.dataset.view=lyricView;
  $('leadBody').hidden=lyricView!=='lead';$('leadDisplay').hidden=lyricView!=='lead'||!!song?.pitchCue;$('guitarTab').hidden=$('tabDisplay').hidden=!tabs;
  $('leadChordLyrics').hidden=!!song?.instrumental||!!song?.pitchCue;
+ $('editCircleChords').hidden=song?.id!=='the-circle';
  $('lyricView').hidden=options.length<2;$('chordPitchControls').hidden=hardware||lyrics||bass||pitch||music||keysView||claps||!!song?.pitchCue;singerBody.hidden=$('singerTools').hidden=!lyrics;
  $('kronosBody').hidden=!hardware;
  $('kronosTab').setAttribute('aria-controls',combinedKeys()?'pianoBody':'kronosBody');
@@ -2578,7 +2601,7 @@ $('record').setAttribute('aria-keyshortcuts','R');$('rewind').setAttribute('aria
 const help={speed:'Change tempo without changing pitch. Click +5%; drag vertically.',transpose:'Change key by semitone; vocals retain formants. Drums retain their pitch.',record:'R: start or stop recording to the selected track. Captures one pass through the selected loop or to the song end. Headphones keep the backing out.',rewind:'Up or Home: return to the beginning.',loop:'Repeat the selected bars or time range. Turning off keeps endpoints. Without a range, selects the whole recording.',scale:'Resize waveform and pitchbar height; lyrics keep their size.',stretch:'Change waveform and pitchbar horizontal scale.',play:'Space/K: play or pause. Left/Right: four estimated beats.',source:'Open the selected full recording source.'};for(const [id,text]of Object.entries(help))$(id).dataset.help=text;MeleteSettingsHelp($('player'),$('settingsHelp'),$('settingsTooltip'));
 $('downloadRecovery').onclick=async()=>{const r=recorder.recovery();if(r)download(await recorder.recoveryWav(),`${song.id}-recovery.wav`);};$('retryRecovery').onclick=async()=>{try{await recorder.retry();await loadTracks();update();}catch(e){status(e.message,true);}};
 function playbackKey(e){
- if($('bandDialog').open||$('layoutDialog').open)return;
+ if($('bandDialog').open||$('layoutDialog').open||$('circleChordDialog').open)return;
  if(e.code==='Space'&&e.target.closest('#kronosBody summary,#losingKeysPatch summary'))return;
  if(band?.session.role==='lead'&&![...document.querySelectorAll('dialog[open]')].some(d=>d!==reader)){
   const delta=band.stepKey(e);if(delta){e.preventDefault();e.stopPropagation();if(!e.repeat)void stepBand(delta).catch(e=>status(e.message,true));return;}

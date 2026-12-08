@@ -7928,6 +7928,7 @@ const sourceVersion=()=>(song?.overdubClock||recordingVersion())+(edit&&!edit.re
 const recordingTuning=()=>song?.tuning?.sourceVersion===recordingVersion()?song.tuning:null;
 const activeLane=()=>lanes.find(l=>l.id===targetId);
 const locked=()=>busy||recording||finishing||!!recorder?.recovery();
+const canAddTrack=()=>!!song?.tracks?.length&&!song.pitchCue&&!Book.portable&&!document.body.hasAttribute('data-cached-reader')&&!locked();
 const setError=e=>status(e.message||String(e),true);
 let saved={},prefs={songs:{},device:'',deviceExplicit:false,sing:false,loop:false,click:true,clickLevel:50,visualPulse:false,countInBeats:4,scale:100,stretch:100,lyricHarmony:true,lyricChords:true};
 Book.seed();
@@ -8522,7 +8523,7 @@ function update(){
  if(!recordBuffered())$('record').title='Buffering the backing for an uninterrupted recording';
  $('player').classList.toggle('counting-in',!!leadIn);$('countIn').disabled=busy||recording||finishing||!!leadIn;$('countInBeats').disabled=$('countIn').disabled||!pulseOn('countIn');
  $('countIn').title=(pulseOn('countIn')?'Disable':'Enable')+' preparatory beats before Play and Record';
- $('addTrack').disabled=hold||!ready||!libraryReady;$('trackKind').disabled=hold||!available;
+ $('addTrack').disabled=$('trackKind').disabled=!canAddTrack();
  $('rewind').disabled=hold||!available;$('speed').disabled=hold;$('transpose').setAttribute('aria-disabled',String(hold));$('loop').disabled=hold||!available;$('micDevice').disabled=hold;
  for(const id of ['loopStart','loopEnd','loopUnit'])$(id).disabled=hold||!available;
  readerControls();
@@ -8625,7 +8626,7 @@ async function play({bypassLoop=false,countIn=false,interactive=false}={}){
   if(coldNative){
    const resume=ensureAudio();phoneOutput.arm(ctx);clickTrack.setMap(chartPulse,duration());
    // A saved overdub must disqualify the stereo shortcut even on the first tap after reload.
-   libraryLoad??=loadTracks();await Promise.all([resume,libraryLoad]);pending.signal.throwIfAborted();
+   await Promise.all([resume,ensureTrackLibrary()]);pending.signal.throwIfAborted();
    if(!libraryReady)throw Object.assign(Error('Load the mix'),{code:'NEED_STEMS'});
   }
   const region=bypassLoop?null:activeLoop(),end=listeningEnd(region),start=region?.start??0;
@@ -9172,6 +9173,7 @@ async function choose(id,{transition=null,bandEdit,linkedEdit=id===song?.id&&for
  // A musician browsing charts need not download six stems on every swipe through the songs.
  deferredAudio=loadChosenAudio;if(transition)current=playTime(transition.at);
  $('loadStems').hidden=false;status();update();
+ void restoreExistingTracks(token);
  if(transition?.resume)return resumeAudioLoad();
  const pulse=await Promise.resolve(recordingPulse(selected)).catch(()=>null);
  if(token===revision&&deferredAudio&&pulse?.sourceVersion===recordingVersion()){
@@ -9190,7 +9192,7 @@ async function choose(id,{transition=null,bandEdit,linkedEdit=id===song?.id&&for
  }
  async function loadChosenAudio(completeFile=false){
  if(token!==revision)return;retryAudio=null;loading=true;$('loadStems').hidden=true;status('Loading '+source.title+'…');update();
- if(!libraryReady)libraryLoad??=loadTracks();
+ void ensureTrackLibrary();
  try{await Promise.all([ensureAudio(false),Book.feature('mixer')]);if(token!==revision)return;
  const virtual=edit&&!edit.rendered?edit:null;
  const keyIndex=keyPath?await concertKeyIndex(keyPath,controller.signal):null;
@@ -9237,16 +9239,36 @@ async function choose(id,{transition=null,bandEdit,linkedEdit=id===song?.id&&for
 async function ensureRecorder(){
  if(recorder)return recorder;
  await Book.feature('recording');
- return recorder??=new MeleteFullPracticeRecording.Recorder({
+ if(recorder)return recorder;
+ void refreshMicrophones().catch(()=>{});
+ return recorder=new MeleteFullPracticeRecording.Recorder({
  mediaDevices:{getUserMedia:selectedInput,enumerateDevices:()=>navigator.mediaDevices.enumerateDevices()},
  onState:state=>queueMicrotask(()=>{if(recording&&!finishing&&['saving','idle','recovery'].includes(state))void finishRecord(false);update();}),
  onError:e=>{lastRecordError=e.message;setError(e);}
  });
 }
 let lastRecordError='';
+function ensureTrackLibrary(){
+ if(libraryReady)return Promise.resolve();
+ if(!libraryLoad){
+  const pending=loadTracks().finally(()=>{if(libraryLoad===pending)libraryLoad=null;});
+  libraryLoad=pending;
+ }
+ return libraryLoad;
+}
+async function restoreExistingTracks(token){
+ // Restore existing takes without fetching recorder code for a first-time chart reader.
+ try{
+  if(!recorder&&indexedDB.databases&&!(await indexedDB.databases()).some(db=>db.name==='melete-full-song-takes-v1'))return;
+ }catch{return;} // An explicit Add/Record will report any storage error.
+ if(token===revision)await ensureTrackLibrary();
+}
 async function addTrack(){
- const lane=T.createTrack(song.id,$('trackKind').value,lanes),id=song.id;
- await recorder.saveTrack(lane);if(song.id!==id)return null;
+ const token=revision,id=song.id,kind=$('trackKind').value;
+ await ensureTrackLibrary();if(token!==revision)return null;
+ if(!libraryReady)throw Error(libraryError||'Local tracks unavailable.');
+ const lane=T.createTrack(id,kind,lanes);
+ await recorder.saveTrack(lane);if(token!==revision)return null;
  lanes.push(lane);targetId=lane.id;renderTracks();return lane;
 }
 async function startRecord(id=null){
@@ -9256,7 +9278,7 @@ async function startRecord(id=null){
  const selectedRevision=revision,request=++recordRequest;
  if(playing||waitingPlay)stop();
  try{
-  await Promise.all([ensureAudio(),resumeAudioLoad()]);await libraryLoad;
+  await Promise.all([ensureAudio(),resumeAudioLoad(),ensureTrackLibrary()]);
   if(selectedRevision!==revision||request!==recordRequest||locked()||!buffers.length||!libraryReady)return;
   if(!recordBuffered()){status('Buffering backing for recording…');await streamEntry.wait(activeLoop()?.end??duration(),abort.signal);}
  }catch(e){if(selectedRevision===revision&&e.name!=='AbortError')setError(e);return;}
@@ -9421,7 +9443,7 @@ function renderTracks(){
   trackTimingButton(timing,l.latencyOverrideMs);
   const del=iconButton('delete-track','trash-2','Delete '+l.name+' track',async()=>{
    if(locked())return;if(playing)stop();busy=true;update();
-   try{await recorder.deleteTrack(song.id,l.id);layerAudio.forget(l.id);await loadTracks();}finally{busy=false;update();}
+   try{await recorder.deleteTrack(song.id,l.id);layerAudio?.forget(l.id);await loadTracks();}finally{busy=false;update();}
   });
   actions.append(rec,timing,trim,dl,del);controls.append(name,mute,solo,level,actions);
   const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=50;canvas.tabIndex=0;canvas.setAttribute('role','slider');
@@ -9467,7 +9489,7 @@ $('clipDownload').onclose=async()=>{
   status(l.name+' #'+c.number+': '+(db>0?'+':'')+db+' dB');
  }catch(e){setError(e);}finally{busy=false;update();}
 };
-$('addTrack').onclick=async()=>{if(locked())return;busy=true;update();try{await addTrack();}catch(e){setError(e);}finally{busy=false;update();}};
+$('addTrack').onclick=async()=>{if(!canAddTrack())return;busy=true;update();try{await addTrack();}catch(e){setError(e);}finally{busy=false;update();}};
 $('trackKind').onchange=()=>update();
 for(const direction of ['undo','redo'])$(direction+'Recording').onclick=()=>moveRecording(direction);
 bindToggle('countIn',on=>{changePulse('countIn',on);persist();update();});

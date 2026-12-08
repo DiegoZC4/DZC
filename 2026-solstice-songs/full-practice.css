@@ -541,6 +541,10 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 .lead-sheet:not([data-chords=false]) .prose-measure[data-pipe-at-end]::after{content:"|";align-self:flex-start;color:var(--muted);font:400 var(--lead-chord-size,16px)/1.1 ui-monospace,SFMono-Regular,Consolas,monospace}
 .prose-line:not(:has([data-chord]:not([data-chord=""]))) .lyric-bit{grid-template-rows:0 auto}
 .prose-bar{display:inline-flex;flex:none;gap:.45em;align-items:baseline;padding:3px 2px;font-size:var(--lead-chord-size,16px)}
+.prose-system[data-phrase]{align-items:flex-start;column-gap:.75em}
+.prose-stanza[data-phrases]{break-inside:avoid-column}
+.prose-system[data-phrase] .prose-bar{padding-block:0}
+.prose-system[data-phrase] .lyric-wordbox>.lyric-bit:not(:first-child):has(.lyric-chord[data-bar-open]){padding-inline-start:0}
 .prose-line:disabled,.prose-bar:disabled{opacity:1}
 .prose-line:enabled:hover,.prose-bar:enabled:hover,.prose-line.is-recording-line,.prose-bar.is-recording-line{background:color-mix(in srgb,var(--accent) 9%,transparent)}
 .lead-sheet[data-format=chords][data-harmony=false] .lyric-word{color:inherit;font-weight:400}
@@ -1039,8 +1043,10 @@ html[data-songbook] #offlineTools .play-set-link{display:inline-flex!important}
  .reader-paper[data-singer-layout] .singer-slide{pointer-events:none}
  .reader-paper[data-singer-layout] .singer-slide :is(.singer-line,.singer-stage-cue,.singer-ending-note){pointer-events:auto}
  .reader-paper .prose-system{display:block;break-inside:auto}
+ .reader-paper .prose-system[data-phrase]{display:flex;break-inside:avoid}
  .reader-paper .prose-measure{vertical-align:bottom;margin-inline-end:0;touch-action:pan-y pinch-zoom}
  .reader-paper .prose-measure+.prose-measure:not([data-join-left]){margin-inline-start:.25em}
+ .reader-paper .prose-system[data-phrase]>.prose-measure+.prose-measure{margin-inline-start:0}
  .reader-paper[data-spreads]{display:flex;align-items:start}
  .reader-prose-spread{flex:0 0 100%;min-width:0;column-width:max(10em,var(--prose-bar-width));column-gap:.5em;column-fill:balance}
  .reader-prose-spread[data-packed]{display:grid;align-items:start}

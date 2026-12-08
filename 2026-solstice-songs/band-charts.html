@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="chart-edition" content="d8c7120b">
+<meta name="chart-edition" content="b150b570">
 <title>2026 Solstice · Band charts</title>
 <style>
 :root{color-scheme:light dark;--page:light-dark(#fbfcfa,#141917);--ink:light-dark(#18231e,#f0f3ed);--muted:light-dark(#50625a,#b2bfb7);--accent:light-dark(#076155,#90d9c8);--line:light-dark(#c4cfc7,#47564d);--surface:light-dark(#edf2ee,#232c26);--lyric-harmony:light-dark(#a32a40,#ff94a6);--lyric-unison:light-dark(#235da0,#9cc8ff);--sheet-ink:var(--ink);--bar-rule:var(--line);--guitar-diego-ink:var(--lyric-harmony);--guitar-mark-ink:var(--lyric-unison);font:15px/1.38 system-ui,sans-serif;color:var(--ink);background:var(--page)}
@@ -35,6 +35,10 @@ header{position:sticky;top:0;z-index:3;display:flex;align-items:center;flex-wrap
 .lead-sheet:not([data-chords=false]) .prose-measure[data-pipe-at-end]::after{content:"|";align-self:flex-start;color:var(--muted);font:400 var(--lead-chord-size,16px)/1.1 ui-monospace,SFMono-Regular,Consolas,monospace}
 .prose-line:not(:has([data-chord]:not([data-chord=""]))) .lyric-bit{grid-template-rows:0 auto}
 .prose-bar{display:inline-flex;flex:none;gap:.45em;align-items:baseline;padding:3px 2px;font-size:var(--lead-chord-size,16px)}
+.prose-system[data-phrase]{align-items:flex-start;column-gap:.75em}
+.prose-stanza[data-phrases]{break-inside:avoid-column}
+.prose-system[data-phrase] .prose-bar{padding-block:0}
+.prose-system[data-phrase] .lyric-wordbox>.lyric-bit:not(:first-child):has(.lyric-chord[data-bar-open]){padding-inline-start:0}
 .prose-line:disabled,.prose-bar:disabled{opacity:1}
 .prose-line:enabled:hover,.prose-bar:enabled:hover,.prose-line.is-recording-line,.prose-bar.is-recording-line{background:color-mix(in srgb,var(--accent) 9%,transparent)}
 .lead-sheet[data-format=chords][data-harmony=false] .lyric-word{color:inherit;font-weight:400}
@@ -234,7 +238,7 @@ header{position:sticky;top:0;z-index:3;display:flex;align-items:center;flex-wrap
 @media print{header{position:static;border:0;padding:0}.choices,.songs button,.lead-form,#save{display:none!important}header select{appearance:none}main{padding:0}.lead-bar,.lead-section{break-inside:avoid}.lead-section{break-after:avoid}}
 </style></head>
 <body><header>
- <div class="songs"><button id="prev" aria-label="Previous song" title="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><select id="song" aria-label="Song"></select><button id="next" aria-label="Next song" title="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button id="save" aria-label="Download offline chart book" title="Download offline chart book · d8c7120b"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button></div>
+ <div class="songs"><button id="prev" aria-label="Previous song" title="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><select id="song" aria-label="Song"></select><button id="next" aria-label="Next song" title="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button id="save" aria-label="Download offline chart book" title="Download offline chart book · b150b570"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button></div>
  <div class="choices" role="group" aria-label="Chord display"><button data-mode="concert" title="Concert chord names">Concert</button><button data-mode="guitar" title="Chord shapes at the band's fixed capo">Guitar</button><button data-mode="off" title="Hide chord names; keep rhythm and playing cues">No chords</button></div>
  <span id="pitch"></span>
 </header><main><div class="lead-sheet" id="leadBody" data-harmony="true" data-instruments="false"></div><p id="after"></p></main>

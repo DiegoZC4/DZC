@@ -3331,6 +3331,64 @@ function model(sheet,entry,wholeBars=false,keepLyric=()=>true){
  }
  return result;
 }
+// The Survives chart has hand-aligned chord/word offsets. Print the pickups
+// with their phrases, but keep every chord and tap target on its recorded bar.
+function phraseChart(sheet,entry,keepLyric=()=>true){
+ const bars=sheet.bars,measures=[],attacks=[],starts=new Map();
+ let label='Intro',section='intro',sectionStart=0;
+ for(const [i,b] of bars.entries()){
+  if(b.sections?.length||b.label){
+   label=b.sections?.length?labelFor(sheet,entry,b.sections[0]):b.label;
+   section='b'+i;sectionStart=i;
+  }
+  const bridge=label==='Bridge'||label==='Violin solo';
+  const row={kind:'music',section,label:label==='Violin solo'?'Bridge (violin solo)':label,barIndex:i,measure:b.number,
+   time:b.start,chords:[],instrumentalGroup:bridge,systemId:section+':'+Math.floor((i-sectionStart)/4)};
+  measures.push(row);
+  for(const [symbol,beat] of attacksOf(b)){
+   for(const [t,s,l,lo] of b.bandText??b.text??[])if(t===beat)starts.set([s,l,lo].join(':'),attacks.length);
+   const chord={symbol,beat,measure:b.number,time:atBeat(b,beat),open:false,close:false};
+   attacks.push({row,chord});row.chords.push(chord);
+  }
+ }
+ for(const [s,verse] of entry.sections.entries())for(const [l,text] of verse.lines.entries()){
+  const cue=entry.performance?.sections[s]?.lines[l],notes=cue?.chords,time=entry.timing.lines[s][l];
+  if(!notes?.length)return null;
+  const k=starts.get([s,l,notes[0].at].join(':'));
+  if(k==null||!keepLyric(time))return null;
+  const groups=[];
+  for(const [j,n] of notes.entries()){
+   const target=attacks[k+j];
+   if(!target||target.chord.symbol!==n.symbol||target.chord.at!=null)return null;
+   if(target.row!==groups.at(-1)?.row)groups.push({row:target.row,offsets:[]});
+   groups.at(-1).offsets.push(n.at);target.chord.at=n.at;
+  }
+  let lo=0;
+  for(const [j,{row,offsets}] of groups.entries()){
+   const next=groups[j+1];
+   // Each downbeat finishes a clause. Break after that word, never inside it.
+   const hi=!next||next.offsets[0]>=text.length?text.length:
+    offsets.at(-1)+(text.slice(offsets.at(-1)).match(/^\S*\s*/)?.[0].length||0);
+   if(!row.instrumentalGroup)row.systemId=s+':'+l;
+   if(hi>lo){
+    Object.assign(row,{kind:'line',s,l,lo,hi,source:text,text:text.slice(lo,hi).trimEnd(),detail:cue,
+     spans:(cue.spans||[]).filter(r=>r.to>lo&&r.from<hi).map(r=>({...r,from:Math.max(0,r.from-lo),to:Math.min(hi,r.to)-lo})),
+     time:j?row.time:time});
+    for(const c of row.chords)c.at=Math.min(row.text.length,Math.max(0,c.at-lo));
+   }
+   lo=hi;
+  }
+ }
+ for(const [i,row] of measures.entries()){
+  if(row.chords.length<2)continue;
+  const last=row.chords.at(-1),next=measures[i+1];
+  row.chords[0].open=true;
+  if(last.beat>=bars[i].beats-1)last.close=true;
+  else if(next?.chords.length&&next.systemId===row.systemId)next.chords[0].closesMeasure=row.measure;
+  else row.pipeAtEnd=true;
+ }
+ return measures;
+}
 // Find contiguous groups of whole systems that fit side by side. An unusually wide bar
 // need only set the minimum for its own column, never for its neighbors.
 function packSystems(parts,count,budget,loadLimit){
@@ -3357,13 +3415,17 @@ function fitFlow(flow){
  if(!flow||!flow.clientWidth)return;
  const css=getComputedStyle(flow),em=parseFloat(css.fontSize),floor=10*em,gap=parseFloat(css.columnGap);
  if(!sectionsFor.has(flow))sectionsFor.set(flow,[...flow.children].map(section=>({section,systems:[...section.children]})));
- const sections=sectionsFor.get(flow),parts=sections.flatMap(({section,systems})=>systems.map(el=>{
+ const sections=sectionsFor.get(flow),authored=sections[0]?.section.hasAttribute('data-phrases');
+ const parts=sections.flatMap(({section,systems})=>systems.map(el=>{
   const bars=[...el.querySelectorAll('.prose-measure')].map(b=>({width:b.scrollWidth+1,height:b.offsetHeight,join:b.hasAttribute('data-join-left')}));
-  return {section,el,bars,width:Math.ceil(Math.max(floor,...bars.map(b=>b.width)))};
+  const system=authored&&(el.matches('.prose-system')?el:el.querySelector('.prose-system'));
+  const phraseWidth=system?Math.min(flow.clientWidth,bars.reduce((n,b)=>n+b.width,0)+Math.max(0,bars.length-1)*parseFloat(getComputedStyle(system).columnGap)):0;
+  return {section,el,bars,width:Math.ceil(Math.max(floor,phraseWidth,...bars.map(b=>b.width)))};
  }));
  if(!parts.length)return;
  const widest=Math.max(...parts.map(p=>p.width)),space=flow.clientWidth;
  flow.style.setProperty('--prose-bar-width',widest+'px');
+ if(authored)return;
  const equal=Math.max(1,Math.floor((space+gap)/(widest+gap))),want=equal+1;
  let groups;
  if(parts.length>=want&&space>=want*floor+(want-1)*gap){
@@ -3451,18 +3513,21 @@ function render(body,sheet,entry,seek,keepLyric,counted){
  if(prelude)frag.append(prelude);
  const flow=make('div','prose-flow');frag.append(flow);
  let section=null,stanza=null,opening=null,system=null,measure=null,previous=null,breakAfter=false,meter=null;
- for(const row of model(sheet,entry,true,keepLyric)){
+ const phrases=body.dataset.for?.startsWith('no-one-survives/')&&phraseChart(sheet,entry,keepLyric);
+ for(const row of phrases||model(sheet,entry,true,keepLyric)){
   const bar=sheet.bars[row.barIndex],nextMeter=bar?.meter||meter||'4/4',changed=meter!=null&&meter!==nextMeter;
   const newSection=row.section!==section;
   if(newSection){
    stanza=make('section','prose-stanza');opening=make('div','prose-opening');
+   if(phrases)stanza.dataset.phrases='';
    opening.append(C.leadHeading(doc,row.label,counted&&bar?nextMeter:null,changed));stanza.append(opening);flow.append(stanza);
    section=row.section;system=measure=previous=null;
   }
   if(row.kind==='insert'){for(const text of row.lines){(opening||stanza).append(make('div','prose-insert',text));opening=null;}continue;}
   if(previous?.barIndex!==row.barIndex){
-   if(!system||breakAfter||previous?.kind!==row.kind){
+   if(!system||(phrases?previous?.systemId!==row.systemId:breakAfter||previous?.kind!==row.kind)){
     system=make('div','prose-system');(opening||stanza).append(system);opening=null;
+    if(phrases)system.dataset.phrase='';
    }
    measure=make('div','prose-measure');measure.dataset.bar=row.measure;system.append(measure);
    if(changed&&!(counted&&newSection))measure.append(C.leadMeter(doc,nextMeter,true,counted));
@@ -3501,7 +3566,7 @@ function render(body,sheet,entry,seek,keepLyric,counted){
  body.replaceChildren(frag);body.scrollTop=body.scrollLeft=0;
  return rows.sort((a,b)=>a.at-b.at);
 }
-const api={model,render,fit,spreads};root.MeleteChordLyrics=api;if(typeof module!=='undefined')module.exports=api;
+const api={model,phraseChart,render,fit,spreads};root.MeleteChordLyrics=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
 
 ;

@@ -1,0 +1,29 @@
+{
+  "version": "1.2.0",
+  "author": "Eliezer Yudkowsky and Scott Alexander",
+  "title": "#110 - Words Gone Wrong",
+  "podcastName": "Lighthaven Sequences Reading Group Audio",
+  "description": "Weekly reading packet for December 8, 2026.",
+  "fileName": "lsrg-110-weekly.m4a",
+  "chapters": [
+    {
+      "startTime": 0.0,
+      "endTime": 361.825011,
+      "title": "Variable Question Fallacies",
+      "url": "https://www.lesswrong.com/s/SGB7Y5WERh4skwtnb/p/shoMpaoZypfkXv84Y",
+      "description": "The original MIRI recording cuts off. At 2:36 a stock computer voice introduces and reads the rest of the essay."
+    },
+    {
+      "startTime": 361.825011,
+      "endTime": 1584.125011,
+      "title": "37 Ways That Words Can Be Wrong",
+      "url": "https://www.lesswrong.com/s/SGB7Y5WERh4skwtnb/p/FaJaCgqBKphrDzDSj"
+    },
+    {
+      "startTime": 1584.125011,
+      "endTime": 2497.175011,
+      "title": "(Optional) The Power of Positivist Thinking",
+      "url": "https://www.lesswrong.com/posts/azoP7WeKYYfgCozoh/the-power-of-positivist-thinking"
+    }
+  ]
+}

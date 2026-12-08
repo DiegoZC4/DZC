@@ -10,7 +10,7 @@
     <description>One chaptered audio episode for each weekly Lighthaven Sequences Reading Group packet. Every narration is credited and linked to its source.</description>
     <language>en-us</language>
     <copyright>2026 Lighthaven Sequences Reading Group. Third-party audio remains property of its respective rights holders.</copyright>
-    <lastBuildDate>Mon, 30 Nov 2026 22:46:37 +0000</lastBuildDate>
+    <lastBuildDate>Tue, 08 Dec 2026 01:40:08 +0000</lastBuildDate>
     <generator>Sequences audio feed builder</generator>
     <atom:link href="https://diegozc.com/sequences-audio.xml" rel="self" type="application/rss+xml" />
     <itunes:author>Lighthaven Sequences Reading Group</itunes:author>
@@ -30,6 +30,35 @@
       <title>Lighthaven Sequences Reading Group Audio</title>
       <link>https://diegozc.com/lsrg/</link>
     </image>
+    <item>
+      <title>#110 - Words Gone Wrong</title>
+      <link>https://diegozc.com/lsrg/#lsrg-110</link>
+      <guid isPermaLink="false">urn:lsrg:110:weekly</guid>
+      <pubDate>Tue, 08 Dec 2026 01:40:08 +0000</pubDate>
+      <description><![CDATA[
+0:00 - Variable Question Fallacies by Eliezer Yudkowsky
+https://www.lesswrong.com/s/SGB7Y5WERh4skwtnb/p/shoMpaoZypfkXv84Y
+The original MIRI recording cuts off. At 2:36 a stock computer voice introduces and reads the rest of the essay.
+
+6:02 - 37 Ways That Words Can Be Wrong by Eliezer Yudkowsky
+
+26:24 - (Optional) The Power of Positivist Thinking by Scott Alexander
+https://www.lesswrong.com/posts/azoP7WeKYYfgCozoh/the-power-of-positivist-thinking
+
+Read along: https://diegozc.com/lsrg/#lsrg-110
+
+Sources
+Rationality: From AI to Zombies, by Eliezer Yudkowsky
+https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id1299826696
+]]></description>
+      <itunes:author>Eliezer Yudkowsky and Scott Alexander</itunes:author>
+      <itunes:episode>110</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>2497</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+      <podcast:chapters url="https://diegozc.com/audio/lsrg-110-weekly-chapters.json" type="application/json+chapters" />
+      <enclosure url="https://diegozc.com/sequences-audio-download.php?file=lsrg-110-weekly.m4a" length="15080460" type="audio/mp4" />
+    </item>
     <item>
       <title>#109 - Mutual Information</title>
       <link>https://diegozc.com/lsrg/#lsrg-109</link>

@@ -8,20 +8,20 @@
   "chapters": [
     {
       "startTime": 0.0,
-      "endTime": 361.825011,
+      "endTime": 355.500023,
       "title": "Variable Question Fallacies",
       "url": "https://www.lesswrong.com/s/SGB7Y5WERh4skwtnb/p/shoMpaoZypfkXv84Y",
-      "description": "The original MIRI recording cuts off. At 2:36 a stock computer voice introduces and reads the rest of the essay."
+      "description": "The original MIRI recording ends at 2:36. A computer voice reads the rest of the essay."
     },
     {
-      "startTime": 361.825011,
-      "endTime": 1584.125011,
+      "startTime": 355.500023,
+      "endTime": 1577.800023,
       "title": "37 Ways That Words Can Be Wrong",
       "url": "https://www.lesswrong.com/s/SGB7Y5WERh4skwtnb/p/FaJaCgqBKphrDzDSj"
     },
     {
-      "startTime": 1584.125011,
-      "endTime": 2497.175011,
+      "startTime": 1577.800023,
+      "endTime": 2490.850023,
       "title": "(Optional) The Power of Positivist Thinking",
       "url": "https://www.lesswrong.com/posts/azoP7WeKYYfgCozoh/the-power-of-positivist-thinking"
     }

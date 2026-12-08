@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Audiobooks</title>
+  <link rel="stylesheet" href="./library.css">
+  <script src="./library.js" defer></script>
+</head><body>
+  <main id="reader-host" aria-label="Audiobook reader"></main>
+  <div id="fallback"><button id="shelf" type="button" aria-haspopup="dialog">Books</button><span id="notice" role="status"></span></div>
+  <dialog id="library" aria-labelledby="heading">
+    <header><h1 id="heading">Audiobooks</h1><button id="close" aria-label="Close library" type="button">&#215;</button></header>
+    <nav id="titles" aria-label="Choose a book"></nav>
+  </dialog>
+  <noscript>This reader needs JavaScript. <a href="/antimemetics/">Open Antimemetics directly</a>.</noscript>
+</body></html>

@@ -1,0 +1,32 @@
+/* Shared by the library and the individual readers. The last strip has no controls. */
+@media(any-pointer:coarse){
+  :root{--ab-gesture-gutter:max(32px,calc(env(safe-area-inset-bottom,0px) + 12px))}
+  body .transport,body .player-dock{padding-bottom:var(--ab-gesture-gutter)}
+}
+.ab-books{display:inline-flex;gap:.35em;align-items:center;justify-content:center;min-height:44px;min-width:44px;
+  border:1px solid var(--line,currentColor);border-radius:6px;background:var(--paper,Canvas);color:var(--ink,CanvasText);
+  padding:.22em .55em;font:600 .87rem/1.1 system-ui,sans-serif;cursor:pointer;pointer-events:auto}
+.ab-books svg{width:20px;height:20px}
+.ab-switch-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:12rem}
+.float-left .ab-switch-label{display:none}
+.ab-keys{display:flex!important;align-items:center;justify-content:center;gap:clamp(3px,1.1vw,9px);max-width:100%;min-width:0;margin-inline:auto}
+.ab-keys .playback-options:empty,.ab-keys .transport-buttons:empty{display:none}
+.ab-primary{display:flex;align-items:center;justify-content:center;gap:clamp(3px,1.1vw,9px)}
+.ab-primary>button{box-sizing:border-box;flex:0 0 auto;position:relative;margin:0;min-width:44px;min-height:44px}
+.ab-primary>button[role=spinbutton]{touch-action:none;cursor:ns-resize;user-select:none;-webkit-user-select:none}
+.ab-primary>button:nth-child(3){border-radius:50%}
+.ab-books:focus-visible,.ab-primary>button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.ab-top{position:sticky;inset-block-start:0;z-index:9;display:flex;align-items:center;justify-content:space-between;gap:.3rem;
+  padding:env(safe-area-inset-top,0px) max(.4rem,env(safe-area-inset-right,0px)) 0 max(.4rem,env(safe-area-inset-left,0px));
+  min-height:44px;background:var(--paper,var(--bg,Canvas));color:var(--ink,var(--text,CanvasText));border-bottom:1px solid var(--line,#8886)}
+.ab-top nav{display:flex;align-items:center;flex:none}.ab-top .ab-books{border:0;min-width:0;background:none;color:inherit}
+.ab-top .ab-switch-label{display:inline;max-width:min(36vw,17rem)}
+.ab-top .ab-tool,.ab-more summary{box-sizing:border-box;display:inline-grid;place-items:center;position:static;width:44px;height:44px;min-width:44px;min-height:44px;
+  padding:9px;border:0;background:none;color:inherit;border-radius:5px;cursor:pointer}
+.ab-top .ab-tool svg{width:21px;height:21px;fill:none;stroke:currentColor}.ab-more{position:relative}
+.ab-more summary{list-style:none;font:bold 1.35rem/1 system-ui}.ab-more summary::-webkit-details-marker{display:none}
+.ab-more>div{position:absolute;right:0;display:grid;min-width:5rem;gap:3px;padding:4px;color:inherit;background:var(--paper,var(--bg,Canvas));border:1px solid var(--line,#8886);border-radius:5px}
+body .topbar[hidden]{display:none}.ab-legacy .float-chrome{top:calc(46px + env(safe-area-inset-top,0px))}
+.ab-keys .ab-primary>button{width:48px;height:48px;border:1px solid var(--line,#8887);border-radius:7px;background:var(--paper,var(--bg,Canvas));color:var(--ink,var(--text,CanvasText))}
+.ab-keys .ab-primary>button:nth-child(3){border-radius:50%}
+@media print{.ab-top{display:none}}

@@ -1328,6 +1328,12 @@ dialog.reader-find[data-presentation="sidebar"][open] {
   height: max(2px, var(--viewport-span, 0%)); background: var(--progress-color);
 }
 </style>
+<style id="audiobook-gesture-clearance">/* Shared by the library and the individual readers. The last strip has no controls. */
+@media(any-pointer:coarse){
+  :root{--ab-gesture-gutter:max(32px,calc(env(safe-area-inset-bottom,0px) + 12px))}
+  body .transport,body .player-dock{padding-bottom:var(--ab-gesture-gutter)}
+}
+</style>
 </head>
 <body>
   <!-- No persistent top bar: on a 677px-tall phone it cost 56px on every

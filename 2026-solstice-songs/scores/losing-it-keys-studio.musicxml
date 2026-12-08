@@ -3098,7 +3098,7 @@
           <rehearsal>Hits</rehearsal>
         </direction-type>
       </direction>
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>D</root-step>
         </root>
@@ -3116,7 +3116,7 @@
         <type>quarter</type>
         <dot />
       </note>
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>D</root-step>
         </root>
@@ -3135,7 +3135,7 @@
       </note>
     </measure>
     <measure number="164">
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>D</root-step>
         </root>
@@ -3153,7 +3153,7 @@
         <type>quarter</type>
         <dot />
       </note>
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>D</root-step>
         </root>
@@ -3172,7 +3172,7 @@
       </note>
     </measure>
     <measure number="165">
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>D</root-step>
         </root>
@@ -3190,7 +3190,7 @@
         <type>quarter</type>
         <dot />
       </note>
-      <harmony placement="above">
+      <harmony placement="above" color="#A62936">
         <root>
           <root-step>D</root-step>
         </root>

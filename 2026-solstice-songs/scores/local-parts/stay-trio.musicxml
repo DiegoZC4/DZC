@@ -10124,7 +10124,11 @@
         <voice>1</voice>
         <type>eighth</type>
         <stem>down</stem>
-        </note>
+        <lyric number="1" default-y="-42.39" relative-y="-30">
+          <syllabic>end</syllabic>
+          <text>tions</text>
+          <extend/>
+          </lyric></note>
       <note default-x="246.56" default-y="-265.22">
         <pitch>
           <step>A</step>
@@ -10145,7 +10149,11 @@
         <voice>1</voice>
         <type>eighth</type>
         <stem>down</stem>
-        </note>
+        <lyric number="1" default-y="-42.39" relative-y="-30">
+          <syllabic>single</syllabic>
+          <text>of</text>
+          <extend/>
+          </lyric></note>
       <note default-x="311.88" default-y="-275.22">
         <pitch>
           <step>F</step>

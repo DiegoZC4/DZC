@@ -115,15 +115,21 @@ const taylorShapes=()=>song?.id==='auld-lang-syne'&&song.referenceId==='james-ta
 const shapeFormatter=concert=>taylorShapes()&&!concert?MeleteFullPracticeVoicings.taylorDisplaySymbol:undefined;
 const guitarScore=()=>song?.id==='timber-hearth';
 const guitarSide=view=>view==='guitar1'?'left':view==='guitar2'?'right':null;
+// Pitch overrides belong to this visit, including a switch between the concert edit and its source.
+let visitPitch={};
 function concertChoice(){
  if(!song)return;
+ if(visitPitch.previewShapes)return false;
  const cfg=config();
  // An explicit reset (null) restores automatic spelling for this song, even on an older tablet.
  if(Object.hasOwn(cfg,'concertPitch'))return cfg.concertPitch??undefined;
  return guitarScore()?undefined:prefs.concertPitch;
 }
-function saveConcert(on){if(song)(prefs.songs[song.id]??={}).concertPitch=on??null;}
-const pitchDisplay=(key,concert=concertChoice()??(guitarScore()?false:undefined),at=shift())=>C.pitchDisplay(song.id,key,at,concert,config().guitarCapos?.[C.recordingKey(song)],song.referenceId,song.bandPitch);
+function saveConcert(on){delete visitPitch.previewShapes;if(song)(prefs.songs[song.id]??={}).concertPitch=on??null;}
+function pitchDisplay(key,concert=concertChoice()??(guitarScore()?false:undefined),at=shift()){
+ const p=visitPitch.capo,capo=p&&{fret:p.fret,keepShapes:p.keepShapes,atShift:C.recordingShift(p.anchor,song)};
+ return C.pitchDisplay(song.id,key,at,concert,capo,song.referenceId,song.bandPitch);
+}
 const chordShapes=()=>taylorShapes()||!!leadGuitarGrips&&pitchDisplay($('leadBody').dataset.key,false).shapeKey===leadGuitarGrips.key;
 function guitarTabPosition(){
  if(!guitarScore()||!config().interlinearTab)return null;
@@ -933,27 +939,11 @@ const setError=e=>status(e.message||String(e),true);
 let saved={},prefs={songs:{},device:'',deviceExplicit:false,sing:false,loop:false,click:true,clickLevel:50,visualPulse:false,countInBeats:4,scale:100,stretch:100,lyricHarmony:true,lyricChords:true};
 Book.seed();
 try{saved=JSON.parse(localStorage.getItem(KEY)||'{}');prefs={...prefs,...JSON.parse(localStorage.getItem(PREF)||'{}')};}catch{}
-let pendingBandKeys=null;
 function readBandKeyReset(raw){
  try{
   const fresh=MeleteBandKeyReset.prefs(raw===undefined?localStorage.getItem(PREF):raw);
-  if(MeleteBandKeyReset.sync(prefs,fresh).includes(song?.id)){
-   pendingBandKeys=song.id;queueMicrotask(settleBandKeyReset);
-  }
+  MeleteBandKeyReset.sync(prefs,fresh); // Preserve legacy reset/export data without changing the open song.
  }catch{}
-}
-function settleBandKeyReset(){
- if(!pendingBandKeys||playing||waitingPlay||locked()||loading||booting)return;
- const id=pendingBandKeys;pendingBandKeys=null;
- if(song?.id!==id||linkedBandKey===id)return;
- const base=catalog.songs.find(s=>s.id===id);
- const cfg=C.migrateSongKey(config(),base,catalog);
- if(cfg!==config())prefs.songs[id]=cfg;
- const n=C.recordingShift(cfg,song);
- if(selectedKeyPath!==MeleteFullPracticeAudio.keyAudioPath(song,n)){
-  void choose(id,{transition:{at:waveTime(position()),resume:false,target:targetId}});return;
- }
- restoreControls();transposeLyrics();pitchView.settings(prefs.scale,prefs.stretch,shift());
 }
 window.addEventListener('storage',e=>{if(e.key===PREF)readBandKeyReset(e.newValue);});
 window.addEventListener('pageshow',()=>readBandKeyReset());
@@ -1325,18 +1315,18 @@ bindToggle('guitarStacks',on=>{
 });
 const capo=practiceNumber($('capoFret'),{values:Array.from({length:12},(_,i)=>i),clickStep:1,pixelsPerStep:12,format:String,
  defaultValue:()=>song?.bandPitch?.capo??(song&&displayedChartKey()?C.pitchDisplay(song.id,displayedChartKey(),C.recordingShift({},song),true,undefined,song.referenceId).fret:0),aria:v=>v?'Fret '+v:'No capo'});
-function saveCapo(fret,keepShapes){
- const cfg=config();
- prefs.songs[song.id]={...cfg,guitarCapos:{...cfg.guitarCapos,[C.recordingKey(song)]:{fret,atShift:shift(),keepShapes}}};
+function setVisitCapo(fret,keepShapes,at=shift()){
+ visitPitch.capo={fret,keepShapes,anchor:C.setSongShift({},song,at)};
 }
 $('capoFret').oninput=()=>{
  const key=displayedChartKey();if(!song||!key)return;
- saveCapo(capo.value(),pitchDisplay(key).keepShapes);
- if(!resetApplying){saveConcert(false);setPressed('concertPitch',false);}persist();transposeLyrics();
+ setVisitCapo(capo.value(),pitchDisplay(key).keepShapes);
+ if(!resetApplying)visitPitch.previewShapes=true;
+ transposeLyrics();
 };
 $('keepShapes').onclick=()=>{
  const key=displayedChartKey();if(!song||!key)return;
- const d=pitchDisplay(key);saveCapo(d.fret,!d.keepShapes);persist();syncCapo();
+ const d=pitchDisplay(key);setVisitCapo(d.fret,!d.keepShapes);syncCapo();
 };
 const speed=practiceNumber($('speed'),{values:Array.from({length:31},(_,i)=>(50+i*5)/100),defaultValue:1,clickStep:.05,wrapOnClick:true,pixelsPerStep:8,format:v=>`${Math.round(v*100)}%`,aria:v=>`${Math.round(v*100)}%`});
 let transposeKey=null;
@@ -1511,7 +1501,6 @@ $('clearHarmony').onclick=()=>{
 };
 $('followHarmony').onclick=()=>pitchView.move(presentationPosition(),playing,true);
 function update(){
- if(pendingBandKeys)queueMicrotask(settleBandKeyReset);
  const ready=buffers.length>0,available=ready||!!deferredAudio,blocked=loading||busy||finishing,hold=blocked||recording||!!recorder?.recovery();
  syncEdges(hold||!available);
  rangeControl.setDisabled(locked(),loading||!ready);
@@ -1707,20 +1696,18 @@ function requestRangeArt(){
  }).catch(()=>{rangeAssets=null;});
 }
 new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))requestRangeArt();}).observe($('soloRange'));
-function restoreControls(){speed.setValue(config().rate??song.bandPitch?.tempo??1,false);transpose.setValue(C.recordingShift(linkedBandKey===song.id?{}:config(),song));beatCount.setValue(config().countInBeats??defaultCount(),false);showSoloRange();}
+function restoreControls(){speed.setValue(config().rate??song.bandPitch?.tempo??1,false);transpose.setValue(C.recordingShift(visitPitch,song));beatCount.setValue(config().countInBeats??defaultCount(),false);showSoloRange();}
 function changed(e){if(recording||busy||finishing||!song){if(song)restoreControls();return;}const resume=playing||!!waitingPlay;stop();const cfg=config();
  if(e?.target.id==='transpose')clearLinkedBandKey();
  if(e?.target.id==='transpose'){
-  const key=C.recordingKey(song),next=C.setSongShift(cfg,song,transpose.value());
   // A leaf reset restores the concert key alone, even when ordinary transposition follows the capo.
   if(resetApplying&&transposeKey){
-   const d=pitchDisplay(transposeKey,false,C.recordingShift(cfg,song));
-   if(d.keepShapes)next.guitarCapos={...cfg.guitarCapos,[key]:{fret:d.fret,atShift:transpose.value(),keepShapes:true}};
+   const d=pitchDisplay(transposeKey,false,C.recordingShift(visitPitch,song));
+   if(d.keepShapes)setVisitCapo(d.fret,true,transpose.value());
   }
-  prefs.songs[song.id]=next;
- }else prefs.songs[song.id]={...cfg,rate:speed.value()};
+  visitPitch=C.setSongShift(visitPitch,song,transpose.value());
+ }else{prefs.songs[song.id]={...cfg,rate:speed.value()};persist();}
  if(e?.target.id==='transpose')showSoloRange();
- persist();
  if(e?.target.id==='transpose'&&selectedKeyPath!==MeleteFullPracticeAudio.keyAudioPath(song,shift())){
   void choose(song.id,{transition:{at:waveTime(current),resume,target:targetId}});return;
  }
@@ -1932,13 +1919,10 @@ function selectRecording(base,linkedEdit,bandEdit){
  const ref=form?.rendered?(edit?form.rendered:formKey):canonical;
  const alt=Object.hasOwn(alts,ref)?alts[ref]:null;
  const selected=alt?{id:base.id,title:base.title,season:base.season,soloistKey:base.soloistKey,...alt,referenceId:ref}:{...base};
- // The edit can share a song key and source video but still needs independent trim and capo settings.
+ // The edit can share a source video but still needs an independent trim setting.
  if(alt&&alt.url===base.url)selected.preferenceKey=base.id+'/'+ref;
  const pitchId=sheetKey(selected),bandPitch=catalog.bandPitchDefaults?.[pitchId];
  if(bandPitch&&bandPitch.native===catalog.recordingKeys?.[pitchId])selected.bandPitch=bandPitch;
- const old=prefs.songs[base.id]||{};
- const migrated=C.adoptBandPitch(C.migrateSongKey(old,base,catalog),selected);
- if(migrated!==old){prefs.songs[base.id]=migrated;persist();}
  url.hash=base.id;
  if(form&&!edit)url.searchParams.set('edit','0');else url.searchParams.delete('edit');
  url.searchParams.delete('ref');
@@ -2085,7 +2069,7 @@ function renderStemRows(mixerTracks){
  });
  syncStemMix();
 }
-async function choose(id,{transition=null,bandEdit,linkedEdit=id===song?.id&&form&&!edit?'0':null}={}){
+async function choose(id,{transition=null,bandEdit,freshVisit=false,linkedEdit=id===song?.id&&form&&!edit?'0':null}={}){
  if(locked())return;
  const ticket=++selectionTicket,stub=catalog.songs.find(s=>s.id===id);
  ++recordRequest;
@@ -2106,7 +2090,9 @@ async function choose(id,{transition=null,bandEdit,linkedEdit=id===song?.id&&for
  if(!transition||id!==song?.id)soloIds.clear();
  libraryReady=false;libraryError='';recordingEdits={};clearTimeout(undoTimer);$('undoDelete').hidden=true;
  buffers=[];peaks=[];previewDuration=0;$('mixer').classList.remove('streaming');deck?.clear();layerAudio?.clear();clickTrack?.setMap(null,0);$('clickQuality').textContent='';
- const selected=song=selectRecording(catalog.songs.find(s=>s.id===id)||catalog.songs[0],linkedEdit,bandEdit);
+ const base=stub||catalog.songs[0];
+ if(freshVisit||base.id!==song?.id)visitPitch={};
+ const selected=song=selectRecording(base,linkedEdit,bandEdit);
  selectLiveTempo();
  const cachedReader=!Book.portable&&!navigator.onLine&&!!navigator.serviceWorker?.controller;
  const practiceMix=!Book.portable&&!cachedReader&&selected.reharmPractice;
@@ -2764,7 +2750,7 @@ async function boot(){
  finally{booting=false;if(song){if(!Book.portable)band.ready();$('layoutOpen').disabled=false;layoutTransfer.ready();}}
 }
 window.addEventListener('pageshow',e=>{
- if(e.persisted&&song&&!recording&&!finishing&&!recorder?.recovery()){busy=false;void choose(song.id);}
+ if(e.persisted&&song&&!recording&&!finishing&&!recorder?.recovery()){busy=false;void choose(song.id,{freshVisit:true});}
 });
 const layoutTransfer=MeleteReaderLayouts.bind({$,ids:()=>catalog.songs.map(s=>s.id),active:()=>song?.id,read:()=>prefs,commit(result){
  localStorage.setItem(PREF,JSON.stringify(result.prefs));prefs=result.prefs;

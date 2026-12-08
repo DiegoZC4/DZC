@@ -18,7 +18,7 @@ const fretClass=n=>((n%12)+12)%12;
 const nearestShift=(native,key)=>fretClass(keyNumber(key)-keyNumber(native)+6)-6;
 const validFret=n=>Number.isInteger(n)&&n>=0&&n<=11;
 const validCapo=p=>p&&validFret(p.fret)&&Number.isInteger(p.atShift)&&Math.abs(p.atShift)<=12&&typeof p.keepShapes==='boolean';
-const signatureShapes={'the-circle':'D','old-devil-time':'D','here-comes-the-sun':'D','bold-orion':'Dm','who-by-fire':'Am','auld-lang-syne/james-taylor':'C','ballad-of-smallpox-gone/bay-2024':'Am','losing-it':'Am','timber-hearth':'C'};
+const signatureShapes={'the-circle':'D','old-devil-time':'G','here-comes-the-sun':'D','bold-orion':'Dm','who-by-fire':'Am','auld-lang-syne/james-taylor':'C','ballad-of-smallpox-gone/bay-2024':'Am','losing-it':'Am','timber-hearth':'C'};
 const openShapes={'auld-lang-syne/playlist':'G','ballad-of-smallpox-gone/playlist':'Am','ballad-of-smallpox-gone/ohio-valley':'Am','a-toast-for-unknown-heroes/playlist':'Em'};
 function signatureKey(song,ref){return signatureShapes[song+'/'+(ref||'playlist')]||signatureShapes[song];}
 function pitchDisplay(song,key,shift,concert,saved,ref,band){

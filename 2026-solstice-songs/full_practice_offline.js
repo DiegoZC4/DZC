@@ -58,14 +58,6 @@
   for(const k of ['concertPitch','showRuntimes','melodyPitchbar','melodyHarmony'])if(typeof src[k]==='boolean')value[k]=src[k];
   for(const id of ids){
    const s=src.songs?.[id]||{},out=value.songs[id]||={};
-   if(MeleteFullPracticeChart.validSongKey(s.songKey))out.songKey={base:s.songKey.base,offset:s.songKey.offset};
-   for(const key of meta.records[id]){
-    for(const [prop,valid] of [['shifts',x=>Number.isInteger(x)&&Math.abs(x)<=12],
-     ['bandPitchApplied',x=>typeof x==='string'&&/^[A-G][b#]?m?:-?\d{1,2}:\d{1,2}$/.test(x)],
-     ['guitarCapos',x=>x&&Number.isInteger(x.fret)&&x.fret>=0&&x.fret<=12&&Number.isInteger(x.atShift)&&Math.abs(x.atShift)<=12&&typeof x.keepShapes==='boolean']]){
-     const v=s[prop]?.[key];if(valid(v))(out[prop]??={})[key]=prop==='guitarCapos'?{fret:v.fret,atShift:v.atShift,keepShapes:v.keepShapes}:v;
-    }
-   }
    if(typeof s.interlinearTab==='boolean')out.interlinearTab=s.interlinearTab;
    if(typeof s.concertPitch==='boolean'||s.concertPitch===null)out.concertPitch=s.concertPitch;
   }

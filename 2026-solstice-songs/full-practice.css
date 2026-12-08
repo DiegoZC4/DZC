@@ -827,6 +827,16 @@ html[data-songbook] .online-guide-pdf{display:none}
 #pianoBody #soundKeyControl{margin-inline-start:auto;align-self:center}
 #pianoBody #soloistKey{display:none}
 #pianoKey,#pianoState{color:var(--muted);font-size:13px}
+#singerScoreScope{width:max-content;margin:0;background:var(--surface);border-color:var(--line)}
+#singerScoreScope[hidden]{display:none}
+#singerScoreScope .pill-thumb{background:var(--accent)}
+#singerScoreScope button{color:var(--lyric-ink)}
+#singerScoreScope button[aria-selected=true]{color:var(--page)}
+#pianoBody{--voice-cue:#4e6778}
+@media(prefers-color-scheme:dark){#pianoBody{--voice-cue:#a4b7c5}}
+@media screen{#readerPanel #pianoBody{--voice-cue:#a4b7c5}}
+#pianoNotation .voice-cue text{fill:var(--voice-cue)}
+@media print{#pianoBody{--voice-cue:#485c69}}
 #pianoState:not(:empty){padding:6px 8px}
 #pianoNotation{width:100%;min-width:0}
 #clapsBody{min-width:0;max-width:100%;padding:8px 12px;color:var(--lyric-ink)}

@@ -169,7 +169,81 @@ function finishKeysSystem(svg,cues,trebleGlyph){
  }
  return true;
 }
-function staffScore(A,source,delta,settings,part){
+const focusScores=new WeakSet(),singerEngravers=new WeakSet();
+// An invisible, rhythm-only voice spaces the other singers' words under Mark's
+// actual rests. It has no pitches, never replaces a rest, and cannot be auditioned.
+function addSingerCues(doc,focus){
+ const parts=Array.from(doc.querySelectorAll('score-partwise > part')),divs=parts.map(()=>1);
+ const values=[['whole',4],['half',2],['quarter',1],['eighth',.5],['16th',.25],['32nd',.125]]
+  .flatMap(([type,len])=>[[1.5*len,type,true],[len,type,false]]).sort((a,b)=>b[0]-a[0]);
+ const child=(el,name,value)=>{const c=doc.createElement(name);if(value!=null)c.textContent=value;el.append(c);return c;};
+ for(const [i,m] of Array.from(parts[focus].children).entries()){
+  const voices=parts.map((p,j)=>{
+   const bar=p.children[i];divs[j]=Number(text(bar,'attributes > divisions'))||divs[j];let at=0;
+   return Array.from(bar.querySelectorAll(':scope > note'),n=>{
+    const start=at;at+=Number(text(n,'duration'))/divs[j];
+    return {start,end:at,rest:!!n.querySelector('rest'),lyric:n.querySelector('lyric')};
+   });
+  });
+  const own=voices[focus],cues=new Map();
+  for(const [j,voice] of voices.entries())if(j!==focus)for(const {start,lyric} of voice)
+   if(lyric&&!cues.has(start)&&own.some(b=>b.rest&&b.start<=start&&start<b.end))cues.set(start,lyric);
+  if(!cues.size)continue;
+  const end=own.at(-1).end,division=divs[focus],backup=child(m,'backup');
+  child(backup,'duration',end*division);
+  const points=[...new Set([0,...cues.keys(),end])].sort((a,b)=>a-b);
+  for(let k=0;k<points.length-1;k++)for(let at=points[k];at<points[k+1];){
+   const value=values.find(([q])=>q<=points[k+1]-at&&Number.isInteger(q*division));
+   if(!value)throw Error('Unsupported lyric cue duration at measure '+(i+1));
+   const [q,type,dot]=value,n=child(m,'note');child(n,'rest');child(n,'duration',q*division);
+   child(n,'voice',2);child(n,'type',type);if(dot)child(n,'dot');
+   if(cues.has(at))n.append(cues.get(at).cloneNode(true));
+   at+=q;
+  }
+ }
+}
+function installSingerEngraving(A){
+ const factories=A.Environment.defaultRenderers;
+ if(singerEngravers.has(factories))return;
+ singerEngravers.add(factories);
+ const E=A.NotationElement,staff=factories.find(f=>f.staffId==='score');
+ const above=staff.effectBands.find(b=>b.effect.notationElement===E.EffectFermata).mode;
+ const belongs=b=>focusScores.has(b.voice.bar.staff.track.score);
+ function tagged(g,cls){
+  const paint=g.paint;
+  g.paint=function(x,y,canvas){canvas.beginGroup(cls);try{paint.call(this,x,y,canvas);}finally{canvas.endGroup();}};
+  return g;
+ }
+ for(const band of [...staff.effectBands]){
+  const e=band.effect;if(![E.EffectDynamics,E.EffectCrescendo].includes(e.notationElement))continue;
+  const test=e.shouldCreateGlyph.bind(e),create=e.createNewGlyph.bind(e);
+  // Only the personal edition moves these bands; the full score and other songs keep their engravings.
+  const upper=Object.create(e,{effectId:{value:'singer-above-'+e.effectId},
+   shouldCreateGlyph:{value:(cfg,b)=>belongs(b)&&b.voice.index===0&&test(cfg,b)},
+   createNewGlyph:{value:(renderer,b)=>tagged(create(renderer,b),'singer-expression m'+(b.voice.bar.index+1))}});
+  e.shouldCreateGlyph=(cfg,b)=>!belongs(b)&&test(cfg,b);
+  staff.effectBands.push({effect:upper,mode:above});
+ }
+ const lyrics=factories.flatMap(f=>f.effectBands).find(b=>b.effect.notationElement===E.EffectLyrics).effect;
+ const create=lyrics.createNewGlyph.bind(lyrics);
+ lyrics.createNewGlyph=(renderer,b)=>{
+  const g=create(renderer,b);
+  if(!belongs(b))return g;
+  if(b.voice.index)g.font=A.model.Font.withFamilyList(g.font.families,g.font.size,A.model.FontStyle.Italic,g.font.weight);
+  return tagged(g,(b.voice.index?'voice-cue':'voice-own')+' m'+(b.voice.bar.index+1)+' t'+b.displayStart);
+ };
+}
+function alignSingerWords(svg){
+ const words=[...svg.querySelectorAll(':is(.voice-own,.voice-cue) text')];
+ if(!words.length)return;
+ // AlphaTab allocates separate lyric lanes for the two rhythmic voices. These
+ // never sing together, so both can use its nearest lyric row below the staff.
+ const staffLines=[...svg.querySelectorAll(':scope > rect')].filter(r=>r.width.baseVal.value>35&&r.height.baseVal.value<2);
+ const staffBottom=Math.max(0,...staffLines.map(r=>r.y.baseVal.value+r.height.baseVal.value));
+ const y=Math.max(staffBottom+5,Math.min(...words.map(w=>w.y.baseVal.getItem(0).value)));
+ for(const w of words)w.setAttribute('y',y);
+}
+function staffScore(A,source,delta,settings,part,focus=-1){
  const doc=new DOMParser().parseFromString(source,'application/xml');
  const staves=[...doc.querySelectorAll('part-list > score-part > part-name')].map(n=>n.textContent);
  if(doc.querySelector('parsererror')||doc.querySelectorAll('score-partwise > part').length!==part.staves.length||
@@ -224,7 +298,14 @@ function staffScore(A,source,delta,settings,part){
    return active;
   });
  }):null;
+ if(focus>=0)addSingerCues(doc,focus);
  const score=A.importer.ScoreLoader.loadScoreFromBytes(new TextEncoder().encode(new XMLSerializer().serializeToString(doc)),settings);
+ if(focus>=0){
+  installSingerEngraving(A);focusScores.add(score);
+  const mark=score.tracks[focus].staves[0];
+  for(const bar of mark.bars)for(const b of bar.voices[1]?.beats||[])b.isEmpty=true;
+  score.stylesheet.perTrackMultiBarRest=new Set();
+ }
  if(keyboardMarks){
   score.stylesheet.hideEmptyStaves=score.stylesheet.hideEmptyStavesInFirstSystem=true;
   similes.forEach((bars,t)=>bars.forEach((on,i)=>{
@@ -295,21 +376,45 @@ function assets(file){
 }
 function bind(body,ink,key,status,preview,onLayout){
  let api,generation=0,last='',delta=null,part,tab=null,hit=null;
+ const scope=body.querySelector('#singerScoreScope'),options=scope?[...scope.querySelectorAll('button')]:[];
+ let full=false;
+ try{full=localStorage.getItem('solstice-stay-trio-scope')==='full';}catch{}
+ function showScope(){
+  if(!scope)return;
+  scope.hidden=!part?.focusStaff;
+  if(scope.hidden)return;
+  const n=Number(full);options[0].textContent=part.focusStaff;
+  options.forEach((el,j)=>{el.setAttribute('aria-selected',String(j===n));el.tabIndex=j===n?0:-1;});
+  const thumb=scope.querySelector('.pill-thumb');
+  thumb.style.width=options[n].offsetWidth+'px';thumb.style.transform='translateX('+options[n].offsetLeft+'px)';
+ }
+ function choose(next,focus=false){
+  full=next;try{localStorage.setItem('solstice-stay-trio-scope',full?'full':'part');}catch{}
+  showScope();if(focus)options[Number(full)].focus({preventScroll:true});void draw();
+ }
+ scope?.addEventListener('click',()=>choose(!full));
+ scope?.addEventListener('keydown',e=>{
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+  e.preventDefault();e.stopPropagation();choose(e.key==='End'||e.key==='ArrowRight',true);
+ });
  const notes=root.MeleteScorePreview;
  const cancelPreview=notes.bind(ink,{hit:(...args)=>hit?.(...args)||null,preview});
  function resetHits(){cancelPreview();hit=null;}
- function clear(){generation++;resetHits();api?.destroy();api=null;last='';delta=null;part=null;ink.replaceChildren();status.textContent='';body.removeAttribute('aria-busy');delete body.dataset.renderedKey;delete body.dataset.renderedTab;}
+ function clear(){generation++;resetHits();api?.destroy();api=null;last='';delta=null;part=null;showScope();ink.replaceChildren();status.textContent='';body.removeAttribute('aria-busy');delete body.dataset.renderedKey;delete body.dataset.renderedTab;delete body.dataset.singerScope;}
  async function draw(){
   if(delta===null||body.hidden||!body.clientWidth)return;
   const width=body.clientWidth,p=part,instrument=p.kind==='staff-score';
   const normalColumns=instrument?(width<500?2:width<850?4:6):p.minor?(width<620?2:5):p.guitar?(width<500?2:width<820?3:4):(width<560?1:width<1220?2:4);
   const columns=p.minBarWidth?Math.min(normalColumns,Math.max(1,Math.floor(width/p.minBarWidth))):normalColumns;
   const style=getComputedStyle(body),color=style.color,cueInk=style.getPropertyValue('--lyric-harmony').trim();
-  const position=p.guitar?tab:null,stamp=[p.file,delta,color,cueInk,columns,position?.shift,position?.capo].join(':');
+  showScope();
+  const focus=scope&&p.focusStaff&&!full?p.staves.indexOf(p.focusStaff):-1;
+  const position=p.guitar?tab:null,stamp=[p.file,delta,color,cueInk,columns,position?.shift,position?.capo,focus].join(':');
   if(last===stamp)return;
   const run=++generation;resetHits();last=stamp;const d=delta;
   const tonic=instrument?spelled(pitch(p.tonic[0],p.tonic.endsWith('#')?1:p.tonic.endsWith('b')?-1:0,4,d,p.relativeMajor)):p.minor?spelled(pitch('D',1,3,d,6)):keys[mod(d,12)];
-  body.querySelector('header strong').textContent=p.heading||p.title;body.setAttribute('aria-label',p.label);
+  const heading=body.querySelector('header strong');heading.textContent=p.heading||p.title;heading.hidden=!!(scope&&p.focusStaff);
+  body.setAttribute('aria-label',focus<0?p.label:p.focusStaff+' with entrance cues');
   const xml=body.querySelector('.part-xml');xml.hidden=!p.guitar&&!instrument;
   xml.removeAttribute('href');
   if(!xml.hidden){xml.download=p.file.split('/').pop()+'.musicxml';xml.title=instrument?'Download '+p.staves.join(' and ').toLowerCase()+' score for MuseScore':'Download capo-3 guitar score for MuseScore';xml.setAttribute('aria-label',xml.title);}
@@ -333,17 +438,22 @@ function bind(body,ink,key,status,preview,onLayout){
    if(instrument){
     cfg.notation.elements.set(A.NotationElement.EffectDynamics,true);
     if(p.barsPerRow)cfg.display.barsPerRow=Math.min(columns,p.barsPerRow);
-    if(p.staves.length>1){cfg.notation.elements.set(A.NotationElement.TrackNames,true);Object.assign(cfg.display,{barsPerRow:-1,systemPaddingTop:27,firstSystemPaddingTop:17});}
+    if(p.staves.length>1){cfg.notation.elements.set(A.NotationElement.TrackNames,focus<0);Object.assign(cfg.display,{barsPerRow:-1,systemPaddingTop:27,firstSystemPaddingTop:17});}
+    if(focus>=0){
+     Object.assign(cfg.display,{padding:[5,3,5,3],systemPaddingTop:4,systemPaddingBottom:4,firstSystemPaddingTop:2,
+      notationStaffPaddingTop:0,notationStaffPaddingBottom:0,effectBandPaddingBottom:1,justifyLastSystem:false});
+     cfg.display.resources.elementFonts.set(A.NotationElement.EffectLyrics,new A.model.Font('Arial, sans-serif',14));
+    }
    }
    if(p.guitar)Object.assign(cfg.display,{systemPaddingTop:22,firstSystemPaddingTop:22});
-   const score=(instrument?staffScore:p.score)(A,scoreText,d,cfg,p);
+   const score=(instrument?staffScore:p.score)(A,scoreText,d,cfg,p,focus);
    rehearsalInk(A,score,C.fromJson(cueInk));
    const withTab=!!position&&engraveGuitarTab(A,score,d,position);
    if(withTab){
     cfg.display.staveProfile=A.StaveProfile.ScoreTab;
     for(const name of ['GuitarTuning','EffectCapo'])cfg.notation.elements.set(A.NotationElement[name],false);
    }
-   const raisedMarks=p.guitar||instrument&&p.staves.length>1?new Set(score.masterBars.filter(b=>b.section).map(b=>'['+b.section.marker+']')):null;
+   const raisedMarks=p.guitar||instrument&&p.staves.length>1&&focus<0?new Set(score.masterBars.filter(b=>b.section).map(b=>'['+b.section.marker+']')):null;
    const labels=pickupBarLabels.get(score);
    const keysCues=keysCueNames.get(score);
    api?.destroy();ink.replaceChildren();api=new A.AlphaTabApi(ink,cfg);api.error.on(fail);
@@ -351,6 +461,7 @@ function bind(body,ink,key,status,preview,onLayout){
    api.postRenderFinished.on(()=>{if(run===generation){hit=notes.alphaIndex(ink,api.boundsLookup,labels);onLayout?.();}});
    api.renderFinished.on(()=>{if(run!==generation)return;
     const cutawayRows=new Set();
+    if(focus>=0)for(const svg of ink.querySelectorAll('svg'))alignSingerWords(svg);
     if(keysCues)for(const svg of ink.querySelectorAll('svg')){
      if(!finishKeysSystem(svg,keysCues,String.fromCodePoint(A.model.MusicFontSymbol.GClef)))cutawayRows.add(svg);
     }
@@ -366,9 +477,10 @@ function bind(body,ink,key,status,preview,onLayout){
      else if(raisedMarks?.has(label)&&!cutawayRows.has(t.ownerSVGElement))t.setAttribute('dy','-17');
     }
     body.dataset.renderedKey=tonic+(p.minor?'m':'');body.dataset.renderedTab=String(withTab);body.removeAttribute('aria-busy');
+    if(p.focusStaff)body.dataset.singerScope=focus<0?'full':'part';else delete body.dataset.singerScope;
     status.textContent=position&&!withTab?'This score extends outside the playable frets at this key and capo.':'';
    });
-   api.renderScore(score,instrument?score.tracks.map(t=>t.index):[0]);
+   api.renderScore(score,focus>=0?[focus]:instrument?score.tracks.map(t=>t.index):[0]);
   }catch(e){console.warn('Instrument notation:',e);fail();}
  }
  new ResizeObserver(draw).observe(body);matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);

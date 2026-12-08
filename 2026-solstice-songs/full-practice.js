@@ -115,8 +115,14 @@ const taylorShapes=()=>song?.id==='auld-lang-syne'&&song.referenceId==='james-ta
 const shapeFormatter=concert=>taylorShapes()&&!concert?MeleteFullPracticeVoicings.taylorDisplaySymbol:undefined;
 const guitarScore=()=>song?.id==='timber-hearth';
 const guitarSide=view=>view==='guitar1'?'left':view==='guitar2'?'right':null;
-const concertChoice=()=>guitarScore()?config().concertPitch:prefs.concertPitch;
-function saveConcert(on){if(guitarScore())prefs.songs[song.id]={...config(),concertPitch:on};else prefs.concertPitch=on;}
+function concertChoice(){
+ if(!song)return;
+ const cfg=config();
+ // An explicit reset (null) restores automatic spelling for this song, even on an older tablet.
+ if(Object.hasOwn(cfg,'concertPitch'))return cfg.concertPitch??undefined;
+ return guitarScore()?undefined:prefs.concertPitch;
+}
+function saveConcert(on){if(song)(prefs.songs[song.id]??={}).concertPitch=on??null;}
 const pitchDisplay=(key,concert=concertChoice()??(guitarScore()?false:undefined),at=shift())=>C.pitchDisplay(song.id,key,at,concert,config().guitarCapos?.[C.recordingKey(song)],song.referenceId,song.bandPitch);
 const chordShapes=()=>taylorShapes()||!!leadGuitarGrips&&pitchDisplay($('leadBody').dataset.key,false).shapeKey===leadGuitarGrips.key;
 function guitarTabPosition(){
@@ -189,7 +195,8 @@ function displayedChartKey(){
  return lyricView==='lead'?($('leadBody').dataset.key||transposeKey):guitarSide(lyricView)?'Eb':lyricView==='tabs'?(tabPart?.recordingKeys?.[song?.referenceId||'playlist']||tabPart?.key):null;
 }
 function writtenTabPitch(){
- return C.tabPitch(tabPart.recordingKeys?.[song.referenceId||'playlist']||tabPart.key,tabPart.key,shift(),prefs.concertPitch!==false);
+ const key=tabPart.recordingKeys?.[song.referenceId||'playlist']||tabPart.key;
+ return C.tabPitch(key,tabPart.key,shift(),pitchDisplay(key).concert);
 }
 function syncCapo(){
  const key=displayedChartKey(),d=song&&key?pitchDisplay(key):null,keep=$('keepShapes');
@@ -197,7 +204,7 @@ function syncCapo(){
  const playing=song&&!song.pitchCue&&(lyricView==='tabs'&&tabPart?writtenTabPitch():d||(transposeKey&&pitchDisplay(transposeKey)));
  $('readerCapo').hidden=!playing;
  $('readerCapo').textContent=playing?'Capo '+playing.fret:'';
- setPressed('concertPitch',lyricView==='tabs'?prefs.concertPitch!==false:d?.concert??concertChoice()??false);
+ setPressed('concertPitch',d?.concert??concertChoice()??false);
  $('interlinearTab').hidden=!guitarSide(lyricView);
  setPressed('interlinearTab',!!guitarTabPosition());
  if(guitarSide(lyricView))setPressed('guitarStacks',config().guitarStacks!==false);

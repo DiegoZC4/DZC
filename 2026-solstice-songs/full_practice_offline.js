@@ -66,7 +66,8 @@
      const v=s[prop]?.[key];if(valid(v))(out[prop]??={})[key]=prop==='guitarCapos'?{fret:v.fret,atShift:v.atShift,keepShapes:v.keepShapes}:v;
     }
    }
-   for(const k of ['interlinearTab','concertPitch'])if(typeof s[k]==='boolean')out[k]=s[k];
+   if(typeof s.interlinearTab==='boolean')out.interlinearTab=s.interlinearTab;
+   if(typeof s.concertPitch==='boolean'||s.concertPitch===null)out.concertPitch=s.concertPitch;
   }
   return value;
  }

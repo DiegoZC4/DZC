@@ -1010,8 +1010,14 @@ html[data-songbook] #lyricSheet{max-width:none}
 html[data-songbook] #offlineTools .play-set-link{display:inline-flex!important}
 @media screen and (min-width:801px){
  #practiceView{grid-template-columns:max-content minmax(0,1fr)}
+ #practiceView>#programList{padding-inline:4px}
+ #practiceView>#programList .song-choice{column-gap:5px;padding-inline:5px}
  #programList .song-name{white-space:nowrap;overflow-wrap:normal}
- #programList .program-cue{max-width:22ch}
+ /* Size the rail to its heading and song rows, not a single line of offline tools or speech text. */
+ #practiceView>#programList :is(#offlineTools,#programTotals,.program-cue){contain:inline-size}
+ #practiceView>#programList #songList .program-cue{margin-inline:14px 6px}
+ #practiceView>#programList #offlineState{overflow-wrap:anywhere}
+ #practiceView>#programList #offlineState:empty{display:none}
 }
 @media screen and (max-width:800px),screen and (pointer:coarse) and (max-width:1100px){
  #practiceView{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}

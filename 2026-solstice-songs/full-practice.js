@@ -2366,6 +2366,10 @@ function iconButton(cls,icon,title,fn){
  b.innerHTML=`<i data-lucide="${icon}"></i>`;b.onclick=()=>{void Promise.resolve(fn()).catch(setError);};return b;
 }
 function selectTarget(l){if(!locked()){targetId=l.id;update();}}
+// Keep 5% resolution for saved settings and 10-point taps; coarser drag stops
+// above the original ceiling make a quiet mic reachable in one phone gesture.
+const takeGainPercents=Array.from({length:321},(_,i)=>i*5);
+const takeGainDragStops=takeGainPercents.filter(v=>v<=200||v%(v<=400?25:v<=800?50:100)===0);
 function renderTracks(){
  $('layers').replaceChildren();localRows.clear();
  for(const l of lanes){
@@ -2386,7 +2390,8 @@ function renderTracks(){
   };
   name.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();name.blur();}else if(e.key==='Escape'){name.value=l.name;name.blur();}};
   const level=document.createElement('button');level.className='track-level';level.setAttribute('aria-label',l.name+' volume');
-  const num=practiceNumber(level,{values:Array.from({length:41},(_,i)=>i*5),defaultValue:100,clickStep:10,pixelsPerStep:5,format:v=>v+'%',aria:v=>v+'%',onHold:()=>soloLane(l.id)});
+  level.dataset.help='Playback gain for this recorded track, up to 1600% (+24 dB). The original WAV is unchanged.';
+  const num=practiceNumber(level,{values:takeGainPercents,stepValues:()=>takeGainDragStops,defaultValue:100,clickStep:10,pixelsPerStep:4,format:v=>v+'%',aria:v=>v+'%',onHold:()=>soloLane(l.id)});
   num.setValue(l.level*100,false);level.oninput=()=>{saveLane(l,{level:num.value()/100});updateLaneMix();};
   const actions=document.createElement('div');actions.className='track-actions';
   const rec=iconButton('lane-record','circle','Record '+l.name,()=>startRecord(l.id));

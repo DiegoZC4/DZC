@@ -7110,8 +7110,15 @@ async function showMelodies(){
 function displayedChartKey(){
  return lyricView==='lead'?($('leadBody').dataset.key||transposeKey):guitarSide(lyricView)?'Eb':lyricView==='tabs'?(tabPart?.recordingKeys?.[song?.referenceId||'playlist']||tabPart?.key):null;
 }
+function writtenTabPitch(){
+ return C.tabPitch(tabPart.recordingKeys?.[song.referenceId||'playlist']||tabPart.key,tabPart.key,shift(),prefs.concertPitch!==false);
+}
 function syncCapo(){
  const key=displayedChartKey(),d=song&&key?pitchDisplay(key):null,keep=$('keepShapes');
+ // A fixed fingering can require a different fret from the revoiceable lead sheet.
+ const playing=song&&!song.pitchCue&&(lyricView==='tabs'&&tabPart?writtenTabPitch():d||(transposeKey&&pitchDisplay(transposeKey)));
+ $('readerCapo').hidden=!playing;
+ $('readerCapo').textContent=playing?'Capo '+playing.fret:'';
  setPressed('concertPitch',lyricView==='tabs'?prefs.concertPitch!==false:d?.concert??concertChoice()??false);
  $('interlinearTab').hidden=!guitarSide(lyricView);
  setPressed('interlinearTab',!!guitarTabPosition());
@@ -8873,7 +8880,7 @@ async function drawTab(){
  setPressed('tabFingers',fingers);
  $('tabFingers').hidden=tabPart.hasFingers===false;
  // This tab is an authored fingering, not a chord sheet that can be revoiced for another capo.
- const d=C.tabPitch(tabPart.recordingKeys?.[song.referenceId||'playlist']||tabPart.key,tabPart.key,shift(),prefs.concertPitch!==false);
+ const d=writtenTabPitch();
  $('tabTuning').textContent=d.label;
  MeleteFullPracticeTab.render(tabBody,tabPart,fingers&&tabPart.hasFingers!==false,name=>C.transposeChord(name,d.shift,tabPart.key),tabSize.value(),d.fret);
 }

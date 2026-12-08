@@ -465,6 +465,7 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 #liveBpm{min-width:7ch;white-space:nowrap;font-variant-numeric:tabular-nums}
 #readerSongPicker{grid-column:2;grid-row:1;display:flex;align-items:center;gap:5px;min-width:0}
 #readerSongPicker #readerSong{min-width:0;flex:1}
+#readerCapo{flex:none;white-space:nowrap;color:var(--lyric-ink);font:700 14px/1.15 system-ui;font-variant-numeric:tabular-nums}
 #visualPulse{flex:none;gap:3px;padding:0 6px 0 2px}
 #visualPulse>.pulse-idle{flex:none;box-sizing:border-box;width:32px;height:32px;padding:6px}
 #visualPulse[aria-pressed=true]>.pulse-idle{display:none}

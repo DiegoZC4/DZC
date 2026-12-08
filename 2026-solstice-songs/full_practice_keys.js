@@ -96,7 +96,11 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
  function choose(id,notes=null){
   cancelCues();++previewRequest;slug=id;cueNotes=notes;
   if(book){choices();return;}
-  bookTask??=SolsticeBook.read('full-practice-keys.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Keyboard patch list unavailable');return r.json();})
+  if(mode!=='off')void readPatches();
+  else void SolsticeBook.afterPaint().then(readPatches);
+ }
+ function readPatches(){
+  return bookTask??=SolsticeBook.read('full-practice-keys.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Keyboard patch list unavailable');return r.json();})
    .then(b=>{book=b;choices();return b;}).catch(e=>{bookTask=null;info(e.message);});
  }
  async function browserSound(){
@@ -224,7 +228,7 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
  const resume=()=>{if(coordinated)claim();if(mode==='browser'&&ctx?.state==='suspended')void ctx.resume().catch(()=>{});};
  window.addEventListener('pointerdown',resume,{capture:true});
  window.addEventListener('keydown',resume,{capture:true});
- void regain().catch(e=>info(e.message));
+ void SolsticeBook.afterPaint().then(regain).catch(e=>info(e.message));
  async function holdCue(single,controller){
   if(controller.signal.aborted||!cueNotes?.length||single!==null&&!cueNotes.includes(single)){controller.abort();return;}
   const notes=single===null?cueNotes:[single],voices=[];
@@ -241,7 +245,7 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
    }
    if(mode==='off')await activate('browser');
    else if(mode==='browser'&&(!synth||ctx.state!=='running'))await browserSound();
-   if(!book)await bookTask;
+   if(!book)await readPatches();
    if(controller.signal.aborted)return; // A cold sound bank may finish loading after release.
    const port=bridgePort||dest;
    const wire=mode==='browser'&&synth?b=>synth.sendMessage(b):
@@ -257,7 +261,7 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
  async function audition(){
   if(cueNotes)return; // Choir controls use holdCue; only patch demonstrations are timed.
   const request=++previewRequest,n=book?program:null;
-  try{await Promise.all([mode==='off'?activate('browser'):mode==='browser'?browserSound():null,bookTask]);}
+  try{await Promise.all([mode==='off'?activate('browser'):mode==='browser'?browserSound():null,readPatches()]);}
   catch(e){info(e.message);return;}
   if(request!==previewRequest||(n!==null&&program!==n)||!book?.patches[program]?.zones.length||
      (mode==='browser'&&!synth)||mode==='off'||(mode==='logic'&&!dest))return;
@@ -283,7 +287,7 @@ function bind({route,patch,preview,connect,input,message,level=100,saved,save}){
  }
  preview.onclick=()=>audition();
  window.addEventListener('pagehide',()=>{cancelCues();void activate('off');});
- return {choose,holdCue,cancelCues,setLevel,get catalog(){return book||bookTask;}};
+ return {choose,holdCue,cancelCues,setLevel,get catalog(){return book||readPatches();}};
 }
 root.MeleteFullPracticeKeys={bind};
 })(globalThis);

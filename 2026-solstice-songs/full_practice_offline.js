@@ -143,31 +143,29 @@
  }
  let prompt=null;
  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e;install.hidden=false;});
- install.onclick=async()=>{const p=prompt;if(!p)return;install.hidden=true;prompt=null;await p.prompt();};
- window.addEventListener('appinstalled',()=>{install.hidden=true;prompt=null;});
- async function prepare(){
-  retry.hidden=true;
+ install.onclick=async()=>{const p=prompt;if(!p)return;install.hidden=true;prompt=null;await p.prompt();if((await p.userChoice).outcome==='accepted')void prepare(true);};
+ window.addEventListener('appinstalled',()=>{install.hidden=true;prompt=null;void prepare(true);});
+ const offlinePref='solstice-keep-songbook-offline';
+ function offer(){retry.hidden=false;retry.textContent='Keep offline';status.textContent='';}
+ let registering;
+ async function prepare(explicit=false){
+  if(explicit){try{localStorage.setItem(offlinePref,'1');}catch{}retry.hidden=true;}
   if(!navigator.serviceWorker){status.textContent='Download HTML for offline use';return;}
-  status.textContent='Saving songbook for offline use…';
-  const failed=()=>{status.textContent='Offline save incomplete';retry.hidden=false;};
+  const failed=()=>{status.textContent='Offline update incomplete';retry.textContent='Retry';retry.hidden=false;};
   try{
-   const r=await navigator.serviceWorker.register('./solstice-sw.js',{scope:'./',updateViaCache:'none'});
-   const ready=w=>{
-    const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();failed();},60000);
-    channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();if(!e.data)return failed();
-     status.textContent='Ready offline · charts and parts';retry.hidden=true;};
-    w.postMessage('ensure-songbook',[channel.port2]);
-   };
-   const watch=w=>{
-    if(!w)return;
-    const state=()=>{if(w.state==='activated')ready(w);else if(w.state==='redundant'&&!r.active)failed();};
-    w.addEventListener('statechange',state);state();
-   };
-   r.addEventListener('updatefound',()=>watch(r.installing));
-   if(r.active)ready(r.active);watch(r.installing||r.waiting);
-   if(!r.active&&!r.installing&&!r.waiting)await r.update();
-  }catch{failed();}
+   registering??=navigator.serviceWorker.register('./solstice-sw.js',{scope:'./',updateViaCache:'none'}).catch(e=>{registering=null;throw e;});
+   await registering;const r=await navigator.serviceWorker.ready;
+   let enrolled=explicit||matchMedia('(display-mode: standalone)').matches;
+   try{enrolled||=localStorage.getItem(offlinePref)==='1';}catch{}
+   if(!enrolled&&globalThis.caches)enrolled=(await caches.keys()).some(k=>k.startsWith('solstice-charts:'+r.scope+':'));
+   if(!enrolled)return;
+   try{localStorage.setItem(offlinePref,'1');}catch{}
+   status.textContent='Saving songbook for offline use…';retry.hidden=true;
+   const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();failed();},90000);
+   channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();if(!e.data)return failed();status.textContent='Ready offline · charts and parts';retry.hidden=true;};
+   r.active.postMessage('ensure-songbook',[channel.port2]);
+  }catch{if(explicit)failed();}
  }
- retry.onclick=prepare;
- void afterPaint().then(()=>{if(window.requestIdleCallback)requestIdleCallback(prepare,{timeout:2200});else setTimeout(prepare,100);});
+ offer();retry.onclick=()=>void prepare(true);
+ void afterPaint().then(()=>{if(window.requestIdleCallback)requestIdleCallback(()=>prepare(),{timeout:2200});else setTimeout(()=>prepare(),100);});
 })();

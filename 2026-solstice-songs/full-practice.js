@@ -76,7 +76,7 @@ async function waveformIndex(s,signal){
 }
 let recordEndAt=0,clickTrack=null,beatCatalog,rangeCueBook={},leadIn=null,cueGain=null,normalListeningEnd=0;
 let recorder=null;
-let bars=[],loopState={},playLoopStart=0;
+let bars=[],chartPulse=null,loopState={},playLoopStart=0;
 let harmonyRequest,harmonyReady,pitchJob,singInput=null,singGeneration=0;
 const openingPitchLink=new URL(location.href);
 let linkedBandKey=openingPitchLink.searchParams.get('key')==='band'?openingPitchLink.hash.slice(1):null;
@@ -97,6 +97,17 @@ const soloIds=new Set();
 let recordingEdits={},finishingPunch=null,queuedPunchUndo=null;
 let pendingTrackEdits=0;
 let lyricRequest,referenceCueRequest,pendingLyric=null,lyricChart=null;
+const readerIndex=JSON.parse($('readerSongIndex')?.textContent||'null'),pages=new Map();
+let selectionTicket=0,recordRequest=0;
+function pageFor(id){
+ const stub=readerIndex?.songs.find(s=>s.id===id);
+ if(!stub)return null;
+ if(!pages.has(id))pages.set(id,Book.read(stub.page,{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Song download failed');return r.json();}).then(p=>{
+  if(p.song?.id!==id)throw Error('Wrong song download');
+  return p;
+ }).catch(e=>{pages.delete(id);throw e;}));
+ return pages.get(id);
+}
 let leadGuitarGrips=null;
 const C=MeleteFullPracticeChart;
 const Program=MeleteFullPracticeProgram;
@@ -126,17 +137,25 @@ let singerRequest,singerBook,singerEdition,singerRun=0;
 const entrances=MeleteFullPracticeEntrances.bind({body:$('leadBody'),position:()=>playToScore(position()),fit:refitLead});
 let leadRequest,leadMaterial,leadRun=0;
 let band,bandClock,bandHere,bandMark,bandLane;
-const leadBook=()=>leadRequest??=Book.read('full-practice-lead-sheets.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Lead sheet unavailable.');return r.json();}).catch(e=>{leadRequest=null;throw e;});
-const melodyModule=globalThis.MeleteSingerMelodies;
+const leadBook=selected=>pageFor(selected.id)?.then(p=>({version:1,recordings:p.sheets}))??(leadRequest??=Book.read('full-practice-lead-sheets.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Lead sheet unavailable.');return r.json();}).catch(e=>{leadRequest=null;throw e;}));
 function scoreTone(p,tail){if(p==null||!locked())void previewPitch(p==null?null:{pitch:p},false,tail);}
-const Piano=MeleteFullPracticePiano,piano=Piano.bind($('pianoBody'),$('pianoNotation'),$('pianoKey'),$('pianoState'),scoreTone,scheduleTabArrival);
+let piano;
 const cancelTabPreview=MeleteFullPracticeTab.bindPreview($('tabBody'),scoreTone);
 const combinedKeys=()=>song?.id==='losing-it'&&lyricView==='keys';
 const inScoreView=()=>combinedKeys()||lyricView==='piano'||lyricView===staffPart?.view;
-const showInstrumentScore=()=>piano.show(song,shift(),combinedKeys()?Piano.keysPart(song,!!edit):lyricView===staffPart?.view?staffPart:null);
+async function showInstrumentScore(){
+ const token=revision,view=lyricView;
+ try{await Book.feature('piano');if(token!==revision||lyricView!==view)return;
+ const P=MeleteFullPracticePiano;piano??=P.bind($('pianoBody'),$('pianoNotation'),$('pianoKey'),$('pianoState'),scoreTone,scheduleTabArrival);
+ piano.show(song,shift(),combinedKeys()?P.keysPart(song,!!edit):lyricView===staffPart?.view?staffPart:null);
+ }catch(e){if(token===revision)setError(e);}
+}
 let melodies;
-if(melodyModule)document.body.classList.add('has-singer-edition');
-function showMelodies(){
+document.body.classList.add('has-singer-edition');
+async function showMelodies(){
+ const token=revision;try{await Book.feature('melodies');}catch(e){if(token===revision)setError(e);return;}
+ if(token!==revision||lyricView!=='melodies')return;
+ const melodyModule=MeleteSingerMelodies;
  melodies??=melodyModule.bind({body:$('melodyBody'),mode:$('melodyMode'),harmony:$('melodyHarmony'),part:$('melodyPart'),
   prefs,save:persist,lyrics:lyricsFor,pulseFor:recordingPulse,keepLyric:inConcertLyrics,keepBar:t=>!edit||edit.rendered||edit.contains(t),
   shift:()=>song?.pitchCue?0:shift(),jump:t=>lyricJump(t,revision,{preload:!reader.open}),
@@ -214,7 +233,7 @@ function placePianoKey(){
  else if(reader.open&&lyricView==='melodies'&&!song?.pitchCue)$('melodyTools').append(control);
  else if(home.nextSibling!==control)home.after(control);
 }
-let readerNative=false,deferredAudio=null,readerExitUrl=null;
+let readerNative=false,deferredAudio=null,audioDemand=null,libraryLoad=null,readerExitUrl=null;
 const pendingReaderSteps=[];
 const sheetKey=s=>s.id+'/'+(s.referenceId||'playlist');
 async function getBandChart(){
@@ -223,7 +242,7 @@ async function getBandChart(){
  let plan;
  if(selected.pitchCue)plan={bars:[{n:0,label:'Starting pitches',t:null}],signature:'00000000'};
  else{
-  const [book,entry]=await Promise.all([leadBook(),lyricsFor(selected).catch(()=>null)]);
+  const [book,entry]=await Promise.all([leadBook(selected),lyricsFor(selected).catch(()=>null)]);
   const raw=book.recordings?.[sheetKey(selected)];
   if(token!==revision)return null;
   if(!raw||raw.sourceVersion!==selected.tracks.map(t=>t.sha256).join(':'))throw Error('No matching measure map for this recording.');
@@ -299,7 +318,7 @@ function pointBand(target,pane){
 async function followBand(c,active){
  if(!active()||!catalog||locked()||playing||waitingPlay)return false;
  const base=catalog.songs.find(s=>s.id===c.song);
- if(!base||rehearsalSource(base).key!==c.ref)return false;
+ if(!base)return false;
  if(c.song!==song?.id||c.edited!==!!edit)await choose(c.song,{bandEdit:c.edited});
  if(!active())return false;
  const plan=await getBandChart();
@@ -309,14 +328,15 @@ async function followBand(c,active){
 async function showSinger(selected,token){
  const run=++singerRun;
  singerBody.dataset.for=sheetKey(selected);singerBody.setAttribute('aria-busy','true');singerBody.textContent='Loading lyrics…';
- singerRequest??=Book.read('full-practice-slide-lyrics.json',{cache:'no-store'}).then(r=>{
+ const all=()=>singerRequest??=Book.read('full-practice-slide-lyrics.json',{cache:'no-store'}).then(r=>{
   if(!r.ok)throw Error();return r.json();
  }).catch(e=>{singerRequest=null;throw e;});
  try{
-  const book=await singerRequest;if(run!==singerRun||token!==revision)return;
-  const edition=Singer.editionFor(book.songs.find(s=>s.id===selected.id),selected.referenceId||'playlist');
+  const row=readerIndex?readerIndex.choirSlides[selected.id]||(await pageFor(selected.id))?.slides:(await all()).songs.find(s=>s.id===selected.id);
+  if(run!==singerRun||token!==revision)return;
+  const edition=Singer.editionFor(row,selected.referenceId||'playlist');
   if(!edition)throw Error();
-  singerBook=book;singerEdition=edition;
+  singerEdition=edition;
   const matched=edition.vocal===selected.tracks.find(t=>t.id==='vocals')?.playback?.sha256;
   singerFollow.reset(Singer.render(singerBody,edition,(t,exact=false)=>lyricJump(Math.max(0,exact?t:t-.15),token,{preload:!reader.open}),matched,edit?.tail?.entrances?.[0]));
   syncHarmonyColors();
@@ -344,9 +364,9 @@ $('copySongLyrics').onclick=async()=>{
   if(edition===singerEdition){clearTimeout(copyTimer);copyState(true);copyTimer=setTimeout(()=>copyState(false),1600);}
  }catch{status('Could not copy lyrics. Select the text to copy, or download the Markdown.',true);}
 };
-$('downloadAllLyrics').onclick=()=>{
- if(!singerBook)return;
- download(new Blob([Singer.setMarkdown(singerBook)],{type:'text/markdown;charset=utf-8'}),'2026-solstice-lyrics.md');
+$('downloadAllLyrics').onclick=async()=>{
+ try{const text=readerIndex?await Book.read('2026-solstice-lyrics.md').then(r=>{if(!r.ok)throw Error('Lyrics download unavailable');return r.text();}):Singer.setMarkdown(await singerRequest);
+ download(new Blob([text],{type:'text/markdown;charset=utf-8'}),'2026-solstice-lyrics.md');}catch(e){setError(e);}
 };
 // A screen offset alone cannot survive folding. Anchor to the performed bar,
 // using the current pass when several performances share the same printed bar.
@@ -480,7 +500,7 @@ async function showLead(selected,token){
  }
  body.dataset.for=sheetKey(selected);body.setAttribute('aria-busy','true');body.textContent='Loading lead sheet…';
  try{
-  const [book,entry]=await Promise.all([leadBook(),lyricsFor(selected)]);
+  const [book,entry]=await Promise.all([leadBook(selected),lyricsFor(selected)]);
   if(run!==leadRun||token!==revision)return;
   lyricChart=entry?.performance||null;syncLyricDisplay();
   let sheet=book.version===1&&book.recordings?.[sheetKey(selected)];
@@ -496,7 +516,7 @@ async function showLead(selected,token){
 }
 function resetChart(selected,token){
  pendingLyric=null;pendingReaderSteps.length=0;lyricChart=null;leadMaterial=null;leadGuitarGrips=null;
- melodies?.clear();piano.clear();
+ melodies?.clear();piano?.clear();
  singerRun++;singerEdition=null;singerFollow.reset();singerBody.replaceChildren();delete singerBody.dataset.for;singerBody.removeAttribute('aria-busy');
  $('copySongLyrics').disabled=$('downloadAllLyrics').disabled=true;$('audienceCue').textContent='';
  const lead=$('leadBody');leadRun++;entrances.clear();leadFollow.reset();lead.replaceChildren();delete lead.dataset.for;delete lead.dataset.key;lead.removeAttribute('aria-busy');
@@ -515,12 +535,12 @@ function referencePitch(s){
 }
 function viewOptions(){
  const vocal=!song?.instrumental,views=['lead'];
- if(vocal&&melodyModule)views.push('melodies');
+ if(vocal)views.push('melodies');
  if(!song?.pitchCue&&staffPart?.view==='trio')views.push('trio');
  if(vocal)views.push('lyrics');
  if(MeleteFullPracticeKronos.available(song))views.push('keys');
  if(song?.pitchCue)return views;
- if(guitarScore())views.push('guitar1','guitar2');else if(Piano.available(song)&&song.id!=='losing-it')views.push('piano');
+ if(guitarScore())views.push('guitar1','guitar2');else if(song?.id==='auld-lang-syne'&&['playlist','james-taylor'].includes(song.referenceId||'playlist'))views.push('piano');
  if(staffPart&&staffPart.view!=='trio')views.push(staffPart.view);
  if(clapPart)views.push('claps');
  if(hasHarmony(song)||referencePitch(song))views.push('pitch');
@@ -577,7 +597,7 @@ function setLyricView(view,remember=false){
  if(was!==lyricView||tabArrival?.token!==revision)tabArrival=remember&&was!==lyricView?{view:lyricView,token:revision}:null;
  if(was!==lyricView&&song?.pitchCue)keys.cancelCues();
  if(was==='melodies'&&lyricView!==was)melodies?.cancelPreview();
- if(lyricView!==was){piano.cancelPreview();cancelTabPreview();}
+ if(lyricView!==was){piano?.cancelPreview();cancelTabPreview();}
  if(guitarSide(was)&&lyricView!==was)cancelGuitarPreview?.();
  const hardware=lyricView==='keys'&&!combinedKeys();
  const claps=lyricView==='claps';
@@ -699,7 +719,7 @@ function openReader(native){
  $('readerTransport').append($('livePulseControls'),$('loopDock'),$('countInControls'),$('vocalEdges'));$('readerOptions').append($('chordPitchControls'));
  $('readerPlay').after($('metronome'));
  $('readerFooter').querySelector('.reader-scrub').append($('bandDock'));
- reader.showModal();placeSongPulse();placeKeysLevel();placePianoKey();readerControls();syncViewPill();piano.refresh();
+ reader.showModal();placeSongPulse();placeKeysLevel();placePianoKey();readerControls();syncViewPill();piano?.refresh();
  $('readerError').textContent=$('status').classList.contains('error')?$('status').textContent:'';
  $('readerError').hidden=!$('readerError').textContent;
  const url=new URL(location.href);url.searchParams.set('reader','1');Book.writeHistory('replaceState',history.state,'',url);
@@ -708,16 +728,13 @@ function openReader(native){
  if(native&&document.fullscreenEnabled&&!document.fullscreenElement)
   $('readerPanel').requestFullscreen?.().catch(()=>{}); // The dialog also fills the viewport on iOS.
 }
-function resumeAudioLoad(){const load=deferredAudio;deferredAudio=null;return load?.();}
+function resumeAudioLoad(){
+ if(deferredAudio){const load=deferredAudio;deferredAudio=null;audioDemand=load();}
+ return audioDemand;
+}
 async function readerPlayback(){
  if($('readerPlay').disabled||song?.pitchCue)return;
- stopLiveClick();
- const token=revision;
- if(deferredAudio){
-  try{const resumed=ensureAudio();await Promise.all([resumed,resumeAudioLoad()]);}
-  catch(e){setError(e);return;}
- }
- if(token===revision&&reader.open)await play({countIn:true});
+ await play({countIn:true});
 }
 $('openChartReader').onclick=()=>openReader(true);
 function closeReader(){if(reader.open)reader.close();finishReaderClose();}
@@ -736,14 +753,14 @@ function finishReaderClose(){
  $('readerPanel').removeAttribute('data-focus');$('readerFocusExit').hidden=true;
  for(const [id,home] of readerHomes)home.after($(id));
  placeSongPulse();syncVisualPulse();
- piano.refresh();clearResetNotice();
+ piano?.refresh();clearResetNotice();
  placeKeysLevel();
  if(lyricView==='lead')refitLead();else if(lyricView==='bass')pitchView.move(presentationPosition(),playing,true);else fitTab();
  syncViewPill();$('openChartReader').focus({preventScroll:true});
  const url=new URL(location.href),pop=history.state?.chartReaderEntry&&url.searchParams.has('reader');
  url.searchParams.delete('reader');url.searchParams.delete('focus');url.searchParams.set('view',lyricView);url.hash=song.id;
  if(pop){readerExitUrl=url.href;history.back();}else Book.writeHistory('replaceState',history.state,'',url);
- requestRangeArt();void resumeAudioLoad();
+ requestRangeArt();
 }
 function followSongUrl(url){
  const id=url.hash.slice(1),linkedEdit=url.searchParams.get('edit');
@@ -786,7 +803,7 @@ $('readerSeek').onchange=e=>lyricJump(playToScore(playTime(Number(e.target.value
 function lyricJump(t,token,{preload=true}={}){
  if(token!==revision||locked())return;
  pendingReaderSteps.length=0;
- if(deferredAudio||loading){
+ if(deferredAudio&&!playing||loading){
   pendingLyric={token,t};
   if(lyricView==='lead')MeleteFullPracticeLead.markForm($('leadBody'),t);
   if(lyricView==='melodies')melodies?.mark(t,false);
@@ -794,7 +811,7 @@ function lyricJump(t,token,{preload=true}={}){
   if((lyricView==='bass'||lyricView==='pitch')&&pitchView.available){
    current=scoreToPlay(t);pitchView.move(current,false,true);
   }
-  if(deferredAudio&&preload)void resumeAudioLoad();
+  current=scoreToPlay(t);drawCursor();highlightLyrics(current);
   return;
  }
  if(duration())seek(scoreToPlay(t));
@@ -810,6 +827,7 @@ function highlightLyrics(t){
  }
 }
 function referenceCues(selected){
+ if(readerIndex)return pageFor(selected.id).then(p=>p.cues[sheetKey(selected)]);
  referenceCueRequest??=Book.read('full-practice-reference-cues.json').then(r=>{
   if(!r.ok)throw Error('Recording cues unavailable');return r.json();
  }).catch(e=>{referenceCueRequest=null;throw e;});
@@ -820,6 +838,7 @@ function referenceCues(selected){
 }
 function lyricsFor(selected){
  if(selected.referenceId)return referenceCues(selected).then(c=>c.lyrics);
+ if(readerIndex)return pageFor(selected.id).then(p=>p.lyrics);
  lyricRequest??=Book.read('full-practice-lyrics.json').then(r=>{
   if(!r.ok)throw Error('Lyrics unavailable');return r.json();
  }).catch(e=>{lyricRequest=null;throw e;});
@@ -828,6 +847,7 @@ function lyricsFor(selected){
 function recordingPulse(selected){
  if(selected.rehearsalPulse)return selected.rehearsalPulse;
  if(selected.referenceId)return referenceCues(selected).then(c=>c.beats);
+ if(readerIndex)return pageFor(selected.id).then(p=>p.beats);
  beatCatalog??=readBook('full-practice-beats.json',6000).catch(()=>{beatCatalog=null;return {};});
  return beatCatalog.then(b=>b.songs?.[selected.id]);
 }
@@ -839,6 +859,7 @@ async function showGuitarSets(){
  const selected=song,token=revision,side=guitarSide(lyricView),body=$('guitarPartScores'),state=$('guitarSetsState');
  if(!side)return;
  try{
+  await Promise.all([Book.feature('melodies'),Book.feature('guitar')]);if(token!==revision||side!==guitarSide(lyricView))return;
   guitarSetsRequest??=Promise.all(['timber-hearth-guitars','timber-hearth-left'].map(name=>readBook('scores/'+name+'.json',10000)))
    .then(([sets,picking])=>({...sets,picking})).catch(e=>{guitarSetsRequest=null;throw e;});
   const [book,engine]=await Promise.all([guitarSetsRequest,MeleteSingerMelodies.engraver(),Book.assetUrl(body.dataset.notation).then(src=>import(new URL(src,document.baseURI).href))]);
@@ -1015,13 +1036,13 @@ const phoneOutput=(navigator.maxTouchPoints>0||/Android|iPhone|iPad/i.test(navig
  pause:()=>{if(!recording)stop();},end:()=>{if(playing)stop();}
 }):null;
 function listenSnapshot(transport){
- if(!playing&&!transport||recording||!song||!buffers.length)return null;
+ if(!playing&&!transport||recording||!song||!buffers.length&&!deferredAudio)return null;
  if(!transport&&prefs.sing&&pitchView.available&&!document.hidden)return null;
  const tracks=audibleLanes().filter(l=>l.on&&l.level>0&&l.clips.length),stems=audibleStems(),t=recordingTuning(),edges=edgeSettings();
  const {loop,start,end,speed}=transport??{loop:playLoop,start:playLoopStart,end:playEnd,speed:playRate};
  const p={from:loop?start:0,end,loop,rate:speed,shift:shift()-deliveredShift,
   laneShift:shift(),tuning:t?.correctionCents??0,tuningUntil:t?.untilSeconds,edges:edges&&{intro:edges.intro,outro:edges.outro},
-  version:sourceVersion(),click:pulseOn('click')&&!clickTrack.unavailable&&clickTrack.times.length?clickLevel.value()/100:0};
+  version:sourceVersion(),click:pulseOn('click')&&!clickTrack?.unavailable&&clickTrack?.times.length?clickLevel.value()/100:0};
  // Everything that changes audible samples, including trims and recording edits.
  const key=JSON.stringify([song.id,formKey,selectedKeyPath,deck.ids,stems.map(m=>[m.on,m.level,m.channel]),tracks,p]);
  // A playlist mix is only interchangeable with an unmodified, complete band mix.
@@ -1031,7 +1052,7 @@ function listenSnapshot(transport){
   stems.every(m=>original.includes(m.id)?m.on&&m.level===1&&!m.channel:guides.includes(m.id)&&(!m.on||!m.level))&&
   original.every(id=>stems.some(m=>m.id===id))?
   {id:song.id,ref:song.referenceId||'playlist',shift:shift(),end:listeningEnd(null)}:null;
- return {...p,key,band,buffers,stream:streamEntry,ids:deck.ids,concertIds:[...deck.concertIds],mix:stems,
+ return {...p,key,band,buffers,stream:streamEntry,ids:deck.ids,concertIds:[...(deck.concertIds||[])],mix:stems,
   grid:clickTrack.grid,times:clickTrack.times,lanes:tracks,wav:id=>recorder.wav(id)};
 }
 function restoreLiveListen(){
@@ -1120,7 +1141,7 @@ function syncPianoLoop(){
 }
 $('pianoLoop').onclick=async()=>{
  const token=revision;
- if(deferredAudio)await resumeAudioLoad();
+ if(deferredAudio&&!bars.length)await resumeAudioLoad();
  if(token!==revision||song?.id!=='losing-it'||bars.length<10||locked()||loading)return;
  const off=introLoopOn();
  editLoop(s=>{
@@ -1345,6 +1366,8 @@ async function loadHarmony(selected,job){
  if(job.mode==='none')return;
  const part=job.mode==='bass'&&bassPart,ref=job.mode==='reference'&&referencePitch(selected);
  try{
+  await Book.feature('pitchDisplay');if(!active())return;
+  P.dependencies(MeleteTakePitch,MeleteFullPracticePitchRows,MeleteRecordingF0);
   let data,core;
   if(ref){
    [data,core]=await Promise.all([
@@ -1441,20 +1464,20 @@ $('clearHarmony').onclick=()=>{
 $('followHarmony').onclick=()=>pitchView.move(presentationPosition(),playing,true);
 function update(){
  if(pendingBandKeys)queueMicrotask(settleBandKeyReset);
- const ready=buffers.length>0,blocked=loading||busy||finishing,hold=blocked||recording||!!recorder?.recovery();
- syncEdges(hold||!ready);
+ const ready=buffers.length>0,available=ready||!!deferredAudio,blocked=loading||busy||finishing,hold=blocked||recording||!!recorder?.recovery();
+ syncEdges(hold||!available);
  rangeControl.setDisabled(locked(),loading||!ready);
  syncPianoLoop();
- $('play').disabled=(!ready&&!retryAudio)||blocked;$('play').setAttribute('aria-label',waitingPlay?'Cancel buffering':leadIn&&!recording?'Cancel count-in':playing?'Pause':retryAudio?'Retry playback':'Play');$('play').innerHTML=`<i data-lucide="${playing||waitingPlay?'pause':'play'}"></i>`;
- const recDisabled=!ready||!libraryReady||blocked||!!recorder?.recovery()||!recordBuffered();
+ $('play').disabled=(!available&&!retryAudio)||blocked;$('play').setAttribute('aria-label',waitingPlay?'Cancel buffering':leadIn&&!recording?'Cancel count-in':playing?'Pause':retryAudio?'Retry playback':'Play');$('play').innerHTML=`<i data-lucide="${playing||waitingPlay?'pause':'play'}"></i>`;
+ const recDisabled=!available||!!libraryError&&!libraryReady||blocked||!!recorder?.recovery();
  $('record').disabled=recDisabled;$('record').classList.toggle('recording',recording);$('record').innerHTML=`<i data-lucide="${recording?'square':'circle'}"></i><span>${recording?(leadIn?'Cancel':'Stop'):'Record'}</span>`;
  $('record').title=(recording?(leadIn?'Cancel count-in':'Stop recording'):'Record '+(activeLane()?.name||T.spec[$('trackKind').value].name))+' (R)';
  if(!recordBuffered())$('record').title='Buffering the backing for an uninterrupted recording';
  $('player').classList.toggle('counting-in',!!leadIn);$('countIn').disabled=busy||recording||finishing||!!leadIn;$('countInBeats').disabled=$('countIn').disabled||!pulseOn('countIn');
  $('countIn').title=(pulseOn('countIn')?'Disable':'Enable')+' preparatory beats before Play and Record';
- $('addTrack').disabled=hold||!ready||!libraryReady;$('trackKind').disabled=$('addTrack').disabled;
- $('rewind').disabled=hold||!ready;$('speed').disabled=hold;$('transpose').setAttribute('aria-disabled',String(hold));$('loop').disabled=hold||!ready;$('micDevice').disabled=hold;
- for(const id of ['loopStart','loopEnd','loopUnit'])$(id).disabled=hold||!ready;
+ $('addTrack').disabled=hold||!ready||!libraryReady;$('trackKind').disabled=hold||!available;
+ $('rewind').disabled=hold||!available;$('speed').disabled=hold;$('transpose').setAttribute('aria-disabled',String(hold));$('loop').disabled=hold||!available;$('micDevice').disabled=hold;
+ for(const id of ['loopStart','loopEnd','loopUnit'])$(id).disabled=hold||!available;
  readerControls();
  $('checkMicrophone').disabled=hold;document.querySelectorAll('#songList button').forEach(b=>b.disabled=locked());
  $('openTimingCheck').disabled=locked()||playing||!!waitingPlay||!!leadIn;
@@ -1463,7 +1486,7 @@ function update(){
  $('pitchPart').disabled=locked();
  $('harmonyPhrase').disabled=locked()||(!ready||loading)&&!chartSeek;$('micDevice').disabled=hold||!!singInput;
  for(const id of ['all','reharm','noVocals','playReharm'])$(id).disabled=loading||!ready;
- $('metronome').disabled=loading||!clickTrack?.times.length||clickTrack.unavailable;$('metronome').setAttribute('aria-pressed',String(pulseOn('click')));$('clickLevel').disabled=loading||!ready;
+ $('metronome').disabled=loading||!(chartPulse?.times.length||clickTrack?.times.length)||clickTrack?.unavailable;$('metronome').setAttribute('aria-pressed',String(pulseOn('click')));$('clickLevel').disabled=loading||!available;
  $('liveClick').disabled=!!(playing||waitingPlay||locked());
  $('undoDelete').disabled=hold;$('recovery').hidden=!recorder?.recovery();
  for(const dir of ['undo','redo']){
@@ -1540,12 +1563,25 @@ async function play({bypassLoop=false,countIn=false,interactive=false}={}){
  if(Book.portable)return;
  stopLiveClick();
  if(!catalog){if(!booting){const resumed=ensureAudio();await Promise.all([resumed,boot()]).catch(setError);if(song&&!loading&&buffers.length)await play({bypassLoop,countIn});}return;}
- if(recording){await finishRecord(false);return;}if(playing||waitingPlay){stop();return;}if(loading||busy||finishing)return;
+ if(recording){await finishRecord(false);return;}if(playing||waitingPlay){stop();return;}if(busy||finishing)return;
+ const coldNative=!!(deferredAudio&&phoneOutput&&!interactive&&(!prefs.sing||!pitchView.available));
+ if(!coldNative&&(deferredAudio||loading&&audioDemand)){
+  const token=revision;try{const audio=ensureAudio();phoneOutput?.arm(ctx);await Promise.all([audio,resumeAudioLoad()]);}
+  catch(e){if(token===revision)setError(e);return;}if(token!==revision||!buffers.length)return;
+ }
+ if(loading)return;
  if(retryAudio){const token=revision,reload=retryAudio;try{await Promise.all([ensureAudio(),reload()]);}catch(e){if(token===revision)setError(e);return;}if(token!==revision||retryAudio)return;}
- if(!buffers.length)return;
+ if(!buffers.length&&!coldNative)return;
  pitchView.cancelPreview();
  const token=revision,intent=++playToken,pending=waitingPlay=new AbortController();let ownsBusy=false;update();
- try{const region=bypassLoop?null:activeLoop(),end=listeningEnd(region),start=region?.start??0;
+ try{
+  if(coldNative){
+   const resume=ensureAudio();phoneOutput.arm(ctx);clickTrack.setMap(chartPulse,duration());
+   // A saved overdub must disqualify the stereo shortcut even on the first tap after reload.
+   libraryLoad??=loadTracks();await Promise.all([resume,libraryLoad]);pending.signal.throwIfAborted();
+   if(!libraryReady)throw Object.assign(Error('Load the mix'),{code:'NEED_STEMS'});
+  }
+  const region=bypassLoop?null:activeLoop(),end=listeningEnd(region),start=region?.start??0;
   phoneOutput?.arm(ctx);
   if(phoneOutput&&(document.hidden||!interactive&&(!prefs.sing||!pitchView.available))){
    const transport={loop:!!region,start,end,speed:rate()},target=current>=end-.01?start:Math.max(start,current);
@@ -1565,7 +1601,7 @@ async function play({bypassLoop=false,countIn=false,interactive=false}={}){
    if(file.intro)leadIn={media:file,target};
    const ok=await phoneOutput.playFile(file,playLoop,file.intro?file.from:target);
    if(!ok||intent!==playToken||token!==revision)return;
-   waitingPlay=null;mediaState('playing');status(libraryError,!!libraryError);return;
+   waitingPlay=null;pendingLyric=null;mediaState('playing');status(libraryError,!!libraryError);return;
   }
   await ensureAudio();
   if(countIn&&pulseOn('countIn'))await Book.feature('count');
@@ -1582,7 +1618,11 @@ async function play({bypassLoop=false,countIn=false,interactive=false}={}){
   if(!document.hidden&&prefs.sing&&pitchView.available)void preparePitch().then(()=>{
    if(intent===playToken&&playing&&prefs.sing&&sampler.input)sampler.start(pitchTransport());
   }).catch(()=>{}); // preparePitch reports the input error, without stopping playback.
- }catch(e){if(token===revision&&intent===playToken){stop();if(e.name!=='AbortError')status(e.message+(retryAudio?' Press Play to retry.':''),true);}}finally{if(waitingPlay===pending)waitingPlay=null;if(token===revision){if(ownsBusy)busy=false;update();}}
+ }catch(e){if(token===revision&&intent===playToken){
+  stop();
+  if(e.code==='NEED_STEMS'&&coldNative){await resumeAudioLoad();if(token===revision&&buffers.length)return play({bypassLoop,countIn,interactive});}
+  else if(e.name!=='AbortError')status(e.message+(retryAudio?' Press Play to retry.':''),true);
+ }}finally{if(waitingPlay===pending)waitingPlay=null;if(token===revision){if(ownsBusy)busy=false;update();}}
 }
 function seek(t,{startPlayback=playing||!!waitingPlay,bypassLoop=false}={}){if(recording||busy||loading||finishing)return;stop();current=Math.max(0,Math.min(t,duration()));playEnd=duration();drawCursor();pitchView.move(current,false,true);if(startPlayback)void play({bypassLoop});}
 function playFromCue(seconds){
@@ -1594,7 +1634,10 @@ function playFromCue(seconds){
 }
 function seekBeats(amount){
  if(locked())return;
- // Browsing a chart alone defers its stems. A deliberate seek loads them without starting playback.
+ if(deferredAudio&&chartPulse){
+  const end=duration(),grid=MeleteFullPracticeClick.pulseGrid(chartPulse,end);
+  lyricJump(playToScore(MeleteFullPracticeClick.stepBeats(grid,position(),amount,end)),revision);return;
+ }
  if(reader.open&&(deferredAudio||loading)){
   pendingReaderSteps.push(amount);if(deferredAudio)void resumeAudioLoad();return;
  }
@@ -1765,8 +1808,9 @@ for(const b of panelButtons)b.onclick=()=>{
  const key=b.dataset.panel;
  prefs.pocketPanels={...prefs.pocketPanels,[key]:b.getAttribute('aria-expanded')!=='true'};
  showPanelState();persist();
- if(key==='mix'&&prefs.pocketPanels.mix)draw();
+ if(key==='mix'&&prefs.pocketPanels.mix){void resumeAudioLoad();draw();}
 };
+$('loadStems').onclick=()=>void resumeAudioLoad();
 showPanelState();
 function renderSongs(){
  let group,lastSeason;$('songList').replaceChildren();
@@ -1796,7 +1840,7 @@ function renderSongs(){
   }
   const b=document.createElement('button');b.className='song-choice';b.dataset.id=item.id;b.dataset.season=season.toLowerCase();
   b.toggleAttribute('data-pitch-cue',!!item.pitchCue);
-  b.classList.toggle('selected',item.id===song?.id);b.classList.toggle('pending',!item.pitchCue&&!item.tracks.length);
+  b.classList.toggle('selected',item.id===song?.id);b.classList.toggle('pending',!item.pitchCue&&!item.hasTracks&&!item.tracks.length);
   b.setAttribute('aria-pressed',String(item.id===song?.id));b.setAttribute('aria-label',`${item.title} (${season})`);
   const name=songListTitle(item),slot=proposedSlot(item);
   if(slot){
@@ -1879,8 +1923,10 @@ const tabBody=$('tabBody'),tabSize=readerNumber('tabSize',{values:Array.from({le
  defaultValue:15,clickStep:1,pixelsPerStep:6,format:v=>v+' px',aria:v=>v+' pixels'},null,fitTab);
 function fitTab(){if(lyricView==='tabs'&&tabPart)MeleteFullPracticeTab.fit(tabBody,tabSize.value());}
 new ResizeObserver(fitTab).observe(tabBody);
-function drawTab(){
+async function drawTab(){
  if(!tabPart)return;
+ const token=revision;try{await Book.feature('guitar');}catch(e){if(token===revision)setError(e);return;}
+ if(token!==revision||lyricView!=='tabs')return;
  const fingers=layoutValue('tabFingers')!==false;
  setPressed('tabFingers',fingers);
  $('tabFingers').hidden=tabPart.hasFingers===false;
@@ -1993,9 +2039,20 @@ function renderStemRows(mixerTracks){
 }
 async function choose(id,{transition=null,bandEdit,linkedEdit=id===song?.id&&form&&!edit?'0':null}={}){
  if(locked())return;
+ const ticket=++selectionTicket,stub=catalog.songs.find(s=>s.id===id);
+ ++recordRequest;
+ if(stub?.page){
+  if(playing||waitingPlay)stop();
+  try{
+   const p=await pageFor(id);if(ticket!==selectionTicket||locked())return;
+   Object.assign(stub,p.song);Object.assign(editBook,p.edits);(catalog.parts??={})[id]=p.parts;
+   if(Object.keys(p.refs).length)(catalog.references??={})[id]=p.refs;
+   Object.assign(catalog.vocalParts??={},p.vocalParts);
+  }catch(e){if(ticket===selectionTicket){status('Could not load '+stub.title+'. Select the song to retry.',true);$('play').disabled=false;}return;}
+ }
  stopLiveClick();
  clearResetNotice();
- deferredAudio=null;retryAudio=null;++loadEpoch;
+ deferredAudio=audioDemand=libraryLoad=null;retryAudio=null;$('loadStems').hidden=true;++loadEpoch;
  const token=++revision;streamUnlisten?.();streamUnlisten=null;streamEntry=null;abort?.abort();const controller=abort=new AbortController();
  stop();phoneOutput?.invalidate();micCheck.close();current=0;playEnd=0;lanes=[];localRows.clear();targetId=null;
  if(!transition||id!==song?.id)soloIds.clear();
@@ -2047,7 +2104,7 @@ async function choose(id,{transition=null,bandEdit,linkedEdit=id===song?.id&&for
  $('note').textContent=referencePitch(song)?note.replace(' No full-song notation or pitch scoring.',''):note;
  $('stems').replaceChildren();$('layers').replaceChildren();
  renderSongs();
- bars=[];loopState={};pitchView.setMeasures([]);syncLoop();
+ bars=[];chartPulse=null;loopState={};pitchView.setMeasures([]);syncLoop();
  if(song.pitchCue){
   pitchView.setData(null);loading=false;normalListeningEnd=0;status();resetChart(song,token);update();return;
  }
@@ -2062,19 +2119,31 @@ async function choose(id,{transition=null,bandEdit,linkedEdit=id===song?.id&&for
   }
   return;
  }
- deliveredShift=0;loading=true;status('Loading '+source.title+'…');update();
+ deliveredShift=0;loading=false;previewDuration=edit?.seconds||Program.seconds(selected)||0;
  resetChart(song,token);
  if(!song.tracks.length){loading=false;status('No intended full recording found yet.');update();return;}
  // A musician browsing charts need not download six stems on every swipe through the songs.
- if((reader.open||bandEdit!=null)&&!transition?.resume){deferredAudio=loadChosenAudio;if(transition)current=playTime(transition.at);
-  loading=false;status();update();return;}
- await Book.afterPaint();if(token===revision)return loadChosenAudio();
+ deferredAudio=loadChosenAudio;if(transition)current=playTime(transition.at);
+ $('loadStems').hidden=false;status();update();
+ if(transition?.resume)return resumeAudioLoad();
+ const pulse=await Promise.resolve(recordingPulse(selected)).catch(()=>null);
+ if(token===revision&&deferredAudio&&pulse?.sourceVersion===recordingVersion()){
+  const map=chartPulse=edit&&!edit.rendered?edit.projectMap(pulse):pulse;
+  bars=L.measures(map,duration());pitchView.setMeasures(bars,MeleteFullPracticeClick.pulseGrid(map,duration()).times);
+  if(clickTrack)clickTrack.setMap(map,duration());dial?.setRecording(map,duration());restoreLoop(map);syncLoop();update();
+ }
+ return;
+ function restoreLoop(map){
+  const version=sourceVersion(),stored=edit&&!edit.rendered?config().editLoops?.[formKey]:selected.referenceId?(config().referenceLoops?.[selected.referenceId]??(config().loop?.sourceVersion===version?config().loop:null)):config().loop;
+  const compatible=taylorShapes()&&stored?.sourceVersion===version&&map?L.pairLegacyBars(stored,map.times,duration()):stored;
+  loopState=L.restore(compatible,bars,duration(),version)||(!stored&&prefs.loop?L.whole({},bars,duration()):{});
+ }
  function failed(e){
   retryAudio=()=>loadChosenAudio(true);status(e.message+' Press Play to retry.',true);update();
  }
  async function loadChosenAudio(completeFile=false){
- if(token!==revision)return;retryAudio=null;loading=true;update();
- if(!libraryReady){void loadTracks();void refreshMicrophones().catch(()=>{});}
+ if(token!==revision)return;retryAudio=null;loading=true;$('loadStems').hidden=true;status('Loading '+source.title+'…');update();
+ if(!libraryReady)libraryLoad??=loadTracks();
  try{await Promise.all([ensureAudio(false),Book.feature('mixer')]);if(token!==revision)return;
  const virtual=edit&&!edit.rendered?edit:null;
  const keyIndex=keyPath?await concertKeyIndex(keyPath,controller.signal):null;
@@ -2102,12 +2171,10 @@ async function choose(id,{transition=null,bandEdit,linkedEdit=id===song?.id&&for
   bufferMark();
   if(recordBuffered()!==lastReady){lastReady=recordBuffered();update();}
  });
- const version=sourceVersion(),matchedMap=beatMap?.sourceVersion===recordingVersion()?(virtual?virtual.projectMap(beatMap):beatMap):null;
+ const matchedMap=beatMap?.sourceVersion===recordingVersion()?(virtual?virtual.projectMap(beatMap):beatMap):null;
  clickTrack.setMap(matchedMap,duration());bars=L.measures(matchedMap,duration());pitchView.setMeasures(bars,clickTrack.grid.times);
  dial?.setRecording(matchedMap,duration());
- const stored=virtual?config().editLoops?.[formKey]:song.referenceId?(config().referenceLoops?.[song.referenceId]??(config().loop?.sourceVersion===version?config().loop:null)):config().loop;
- const compatible=taylorShapes()&&stored?.sourceVersion===version&&matchedMap?L.pairLegacyBars(stored,matchedMap.times,duration()):stored;
- loopState=L.restore(compatible,bars,duration(),version)||(!stored&&prefs.loop?L.whole({},bars,duration()):{});
+ restoreLoop(matchedMap);
  if(activeLoop())current=activeLoop().start;
  if(transition)current=Math.min(duration(),Math.max(0,playTime(transition.at)));
  syncLoop();pitchView.move(current,false,true);
@@ -2138,7 +2205,15 @@ async function addTrack(){
 async function startRecord(id=null){
  if(Book.portable||document.body.hasAttribute('data-cached-reader'))return;
  if(recording){if(!id||id===targetId)await finishRecord(false);return;}
- if(locked()||loading||!buffers.length||!libraryReady||!recordBuffered())return;
+ if(locked())return;
+ const selectedRevision=revision,request=++recordRequest;
+ if(playing||waitingPlay)stop();
+ try{
+  await Promise.all([ensureAudio(),resumeAudioLoad()]);await libraryLoad;
+  if(selectedRevision!==revision||request!==recordRequest||locked()||!buffers.length||!libraryReady)return;
+  if(!recordBuffered()){status('Buffering backing for recording…');await streamEntry.wait(activeLoop()?.end??duration(),abort.signal);}
+ }catch(e){if(selectedRevision===revision&&e.name!=='AbortError')setError(e);return;}
+ if(selectedRevision!==revision||request!==recordRequest||locked())return;
  stopLiveClick();
  pitchView.cancelPreview();
  if(id)targetId=id;
@@ -2606,7 +2681,7 @@ async function boot(){
  booting=true;$('play').disabled=true;
  try{
   // Every current recording carries its own pulse. Neither range art nor legacy maps should delay audio.
-  const [data,forms]=await Promise.all([readBook('full-practice.json',12000),readBook('full-practice-edits.json',12000)]);editBook=forms;
+  const [data,forms]=readerIndex?[structuredClone(readerIndex),{}]:await Promise.all([readBook('full-practice.json',12000),readBook('full-practice-edits.json',12000)]);editBook=forms;
   if(!data.songs?.length)throw Error('No practice songs available.');
   // Choir cues are program entries, not recordings; they have no stem, lyric or click assets.
   catalog={...data,songs:data.songs.flatMap(s=>[s,...window.MeleteChoirCues.filter(c=>c.after===s.id).map(c=>({...c,url:'',tracks:[]}))])};

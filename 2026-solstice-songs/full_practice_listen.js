@@ -37,7 +37,7 @@ async function render(p,signal){
  const start=Math.max(0,p.from),at=(start-p.from)/p.rate,music=p.end>start;
  if(music&&!p.premix&&p.stream&&!p.stream.complete)await p.stream.wait(p.end,signal);
  signal.throwIfAborted();
- const hz=p.buffers[0].sampleRate,frames=(p.end-p.from)/p.rate*hz;
+ const hz=p.buffers[0]?.sampleRate??24000,frames=(p.end-p.from)/p.rate*hz;
  // A full source clock converted through seconds can land one ULP above its integer frame.
  const ctx=new OfflineAudioContext(2,Math.max(1,Math.ceil(frames-Number.EPSILON*frames)),hz);
  const out=limiter(ctx);out.connect(ctx.destination);
@@ -80,7 +80,7 @@ class Output{
  async buffered(p,pos,plan,countLevel,signal){
   const lead=!!plan?.beats.length;
   let base=this.cache?.key===p.key?this.cache:null;
-  if(!base||lead&&!base.blob){
+  if(!base||lead&&(!base.blob||!p.buffers.length&&plan.from>0)){
    let url=null;
    if(p.band){
     this.index??=fetch('band-set/index.json',{signal:AbortSignal.timeout(5000)}).then(async r=>{
@@ -100,14 +100,16 @@ class Output{
       if(Math.abs(b.duration*p.rate-p.band.end)<.15)p={...p,premix:b};
      }catch{signal.throwIfAborted();} // The individual stems are an independent source.
     }
-    signal.throwIfAborted();const blob=await render(p,signal);signal.throwIfAborted();
+    signal.throwIfAborted();
+    if(!p.buffers.length&&!p.premix)throw Object.assign(Error('This mix needs individual stems'),{code:'NEED_STEMS'});
+    const blob=await render(p,signal);signal.throwIfAborted();
     base={url:URL.createObjectURL(blob),blob};
    }
    if(this.cache?.blob)URL.revokeObjectURL(this.cache.url);
    this.cache=Object.assign(base,{key:p.key,from:p.from,end:p.end,rate:p.rate});
   }
   if(!lead)return base;
-  const hz=p.buffers[0].sampleRate;
+  const hz=p.buffers[0]?.sampleRate??24000;
   const cue=await render({...p,from:plan.from,end:pos,loop:false,click:0,count:plan,countLevel},signal);
   signal.throwIfAborted();
   const byte=t=>44+4*Math.round((t-base.from)*hz/p.rate);

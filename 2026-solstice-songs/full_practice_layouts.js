@@ -105,8 +105,9 @@ function bind({$,ids,active,read,commit}){
   if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
    if(!message)hint.textContent='For QR sharing, open the player on a tablet-accessible address. JSON also works here.';
   }else{
-   try{root.DevhubQRCode.drawCanvas(qr,link(location.href,active(),exported),{size:640,level:'M'});qr.hidden=false;}
-   catch{if(!message)hint.textContent='QR unavailable. Use Copy JSON instead.';}
+   const value=exported;root.SolsticeBook.feature('qr').then(()=>{
+    if(exported===value&&!send.hidden){root.DevhubQRCode.drawCanvas(qr,link(location.href,active(),value),{size:640,level:'M'});qr.hidden=false;}
+   }).catch(()=>{if(!message&&exported===value)hint.textContent='QR unavailable. Use Copy JSON instead.';});
   }
   show();
  }

@@ -86,7 +86,9 @@ function bind({canLead,start,step,receive,leave}){
  function updateLink(){
   const u=new URL(location.href);u.search='';u.searchParams.set('reader','1');u.hash='band-room='+room+'.'+host.join+(lan?'&lan='+lan:'');
   roomLink=u.href;$('bandCode').value=roomLink;
-  $('bandQR').hidden=local;if(!local)root.DevhubQRCode?.drawCanvas($('bandQR'),roomLink,{size:240,level:'M'});
+  $('bandQR').hidden=true;if(!local)root.SolsticeBook.feature('qr').then(()=>{
+   if(roomLink===u.href){root.DevhubQRCode.drawCanvas($('bandQR'),roomLink,{size:240,level:'M'});$('bandQR').hidden=false;}
+  }).catch(()=>{});
  }
  function problem(e){return e.name==='AbortError'?'Pairing request timed out. Check the connection.':e.message;}
  async function poll(g){

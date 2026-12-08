@@ -523,5 +523,6 @@
    for(const [k,v]of Object.entries(fields))this.stats.querySelector(`[data-stat=${k}]`).textContent=v??'\u2014';
   }
  }
- return {expand,phraseRole,nearest,target,errorColor,assess,outputTime,sourceTime,Trace,Sampler,View};
+ function dependencies(shared,rows,ref){grade=shared;partRows=rows;f0=ref;}
+ return {dependencies,expand,phraseRole,nearest,target,errorColor,assess,outputTime,sourceTime,Trace,Sampler,View};
 });

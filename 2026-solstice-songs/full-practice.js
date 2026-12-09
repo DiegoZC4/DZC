@@ -96,7 +96,7 @@ let lanes=[],layerAudio=null,targetId=null,libraryReady=false,libraryError='',lo
 const soloIds=new Set();
 let recordingEdits={},finishingPunch=null,queuedPunchUndo=null;
 let pendingTrackEdits=0;
-let lyricRequest,referenceCueRequest,pendingLyric=null,lyricChart=null;
+let lyricRequest,referenceCueRequest,pendingLyric=null,leadHasHarmony=false;
 const readerIndex=JSON.parse($('readerSongIndex')?.textContent||'null'),pages=new Map();
 let selectionTicket=0,recordRequest=0;
 function pageFor(id){
@@ -244,7 +244,7 @@ function syncHarmonyColors(){
  const singer=lyricView==='lyrics',on=layoutValue('lyricHarmony')!==false,button=$('leadHarmony');
  const next=$(singer?'singerSize':'leadInstruments');
  if(button.nextElementSibling!==next)next.before(button);
- button.hidden=!(singer?Singer.hasRoles(singerEdition):C.hasRoles(lyricChart));
+ button.hidden=!(singer?Singer.hasRoles(singerEdition):leadHasHarmony);
  button.disabled=!singer&&layoutValue('leadLyrics')===false;
  setPressed('leadHarmony',on);$('leadBody').dataset.harmony=String(on);
  Singer.displayHarmony(singerBody,on);
@@ -443,6 +443,8 @@ function drawLead({sheet,entry,token},reflow=false){
  const wasProse=body.dataset.format==='chords',compact=!editing&&layoutValue('leadCompact')===true;
  const base=original?sheet:MeleteFullPracticeLead.displaySheet(sheet,!prose&&compact);
  const view=circleEditor?.project(base)??base,edition=view.id||'';
+ leadHasHarmony=C.hasRoles(entry.performance)||Object.values(view.songbook?.spans||{}).some(spans=>spans.length);
+ syncHarmonyColors();
  if(view.chordKey)body.dataset.symbolKey=view.chordKey;else delete body.dataset.symbolKey;
  $('leadDisplay').dataset.format=prose?'chords':'grid';setPressed('leadChordLyrics',prose);
  voicings.hide();
@@ -553,7 +555,7 @@ async function showLead(selected,token){
  try{
   const [book,entry]=await Promise.all([leadBook(selected),lyricsFor(selected)]);
   if(run!==leadRun||token!==revision)return;
-  lyricChart=entry?.performance||null;syncLyricDisplay();
+  syncLyricDisplay();
   let sheet=book.version===1&&book.recordings?.[sheetKey(selected)];
   if(!MeleteFullPracticeLead.matches(sheet,selected,entry))throw Error();
   if(staffPart?.cueEdits&&sheet.band){
@@ -573,7 +575,7 @@ async function showLead(selected,token){
 }
 function resetChart(selected,token){
  circleEditor?.dispose();circleEditor=null;$('editCircleChords').disabled=true;
- pendingLyric=null;pendingReaderSteps.length=0;lyricChart=null;leadMaterial=null;leadGuitarGrips=null;
+ pendingLyric=null;pendingReaderSteps.length=0;leadHasHarmony=false;leadMaterial=null;leadGuitarGrips=null;
  melodies?.clear();piano?.clear();
  singerRun++;singerEdition=null;singerFollow.reset();singerBody.replaceChildren();delete singerBody.dataset.for;singerBody.removeAttribute('aria-busy');
  $('copySongLyrics').disabled=$('downloadAllLyrics').disabled=true;$('audienceCue').textContent='';

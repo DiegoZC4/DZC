@@ -4684,7 +4684,8 @@ const liveTempos={
  'songs-stay-sung':{bpm:57,unit:'half',note:'Between phrase holds; equivalent to quarter = 114.'},
  'ballad-of-smallpox-gone':{bpm:122,unit:'quarter',note:'Verse pulse, before the coda slows.'},
  'here-comes-the-sun':{bpm:130,unit:'quarter',note:'Verse and chorus pulse.'},
- 'a-toast-for-unknown-heroes':{bpm:119,unit:'quarter'}
+ 'a-toast-for-unknown-heroes':{bpm:119,unit:'quarter'},
+ 'brighter-than-today':{bpm:79,unit:'quarter',note:'Set at dress rehearsal. Count four from the piano intro.'}
 };
 const liveMin=30,liveMax=300;
 const validLiveBpm=n=>Number.isInteger(n)&&n>=liveMin&&n<=liveMax;

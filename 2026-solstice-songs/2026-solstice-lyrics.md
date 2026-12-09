@@ -299,21 +299,10 @@ Drink a toast to bold Orion on the rise.
 **See the summer fall before him.**  
 **Bold Orion's on the rise.**
 
-Summer comes on all too slowly,  
-and it passes far too fast,  
-And you wonder, is there nothin' that can last?
-
-Here today and gone tomorrow  
-as the green leaves turn to red,  
-As the present quickly turns into the past.
-
-Cut the wood and stack it high now.  
-Stoke the fires in your home.  
-Burnin' nightly send the smoke up to the sky.
-
-Keep the winter at your door  
-and keep the summer in your heart.  
-Drink a toast to bold Orion on the rise.
+**Bold Orion, mighty hunter,**  
+**Rising in a clear cold sky,**  
+**See the summer fall before him.**  
+**Bold Orion's on the rise.**
 
 **Bold Orion's on the rise.**  
 **Bold Orion's on the rise.**

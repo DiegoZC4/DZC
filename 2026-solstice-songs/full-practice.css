@@ -731,6 +731,8 @@ body:has(#concertPitch[aria-pressed=false],button[data-mode=guitar][aria-pressed
 #readerViewTools :is(#lyricView,#leadDisplay){margin:0}
 #readerViewTools #tabDisplay{flex:1 1 auto;margin:0;border:0;padding:0}
 #readerViewTools #lyricView{background:#242424;color:#ddd;border-color:#666}
+#hearOpening:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:40px;padding:3px 8px;white-space:nowrap}
+#hearOpening span{color:inherit;font-size:12px}#hearOpening[data-playing=true]{background:var(--accent);color:var(--bg)}
 #readerViewTools #lyricView button{background:transparent;color:inherit}
 #readerViewTools #lyricView button[aria-selected=true]{color:#161616}
 #readerViewTools #lyricView .pill-thumb{background:#eee}

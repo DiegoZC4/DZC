@@ -263,6 +263,7 @@ function syncLyricDisplay(){
 }
 let lyricView=null,preferredView=null;
 const reader=$('chartReader');
+const openingCue=SolsticeOpening.attach($('hearOpening'),Book.read);
 const keysLevelGroup=$('keysLevelGroup');
 function placeKeysLevel(){
  const cue=reader.open&&song?.pitchCue&&$('leadBody').querySelector('.choir-cue');
@@ -271,7 +272,7 @@ function placeKeysLevel(){
 }
 // The same controls and music move into the reader so their settings and listeners stay shared.
 const readerHomes=new Map(['lyricView','songSoloist','leadDisplay','tabDisplay','singerTools','melodyTools','melodyBody','leadBody','leadReturn','lyricBody','singerReturn','kronosBody','pianoBody','clapsBody','guitarParts','bassBody','guitarTab',
- 'loopDock','countInControls','metronome','livePulseControls','vocalEdges','chordPitchControls','soundKeyControl','bandDock'].map(id=>{
+ 'loopDock','countInControls','metronome','livePulseControls','vocalEdges','chordPitchControls','soundKeyControl','bandDock','hearOpening'].map(id=>{
  const home=document.createComment(id);$(id).before(home);return [id,home];
 }));
 function placePianoKey(){
@@ -776,7 +777,7 @@ function openReader(native){
  if(song.pitchCue)keys.cancelCues();
  rangeControl.cancel();
  if(native)Book.writeHistory('pushState',{...history.state,chartReaderEntry:true},'',location.href);
- $('readerViewTools').append($('lyricView'),$('songSoloist'),$('leadDisplay'),$('tabDisplay'),$('singerTools'),$('melodyTools'));
+ $('readerViewTools').append($('lyricView'),$('hearOpening'),$('songSoloist'),$('leadDisplay'),$('tabDisplay'),$('singerTools'),$('melodyTools'));
  $('readerContent').append($('leadBody'),$('leadReturn'),singerBody,$('singerReturn'),$('melodyBody'),$('kronosBody'),$('pianoBody'),$('clapsBody'),$('guitarParts'),$('bassBody'),$('guitarTab'));
  $('readerTransport').append($('livePulseControls'),$('loopDock'),$('countInControls'),$('vocalEdges'));$('readerOptions').append($('chordPitchControls'));
  $('readerPlay').after($('metronome'));
@@ -1510,6 +1511,7 @@ $('clearHarmony').onclick=()=>{
 };
 $('followHarmony').onclick=()=>pitchView.move(presentationPosition(),playing,true);
 function update(){
+ openingCue.block(!!(playing||waitingPlay||leadIn||busy||recording||finishing));
  const ready=buffers.length>0,available=ready||!!deferredAudio,blocked=loading||busy||finishing,hold=blocked||recording||!!recorder?.recovery();
  syncEdges(hold||!available);
  rangeControl.setDisabled(locked(),loading||!ready);
@@ -1606,6 +1608,7 @@ function startWithEntry(entry,loop,end,loopStart=0){
 }
 // Only deliberate transport starts request a count. Seeks and mix/speed edits resume directly.
 async function play({bypassLoop=false,countIn=false,interactive=false}={}){
+ openingCue.stop();
  if(Book.portable)return;
  stopLiveClick();
  if(!catalog){if(!booting){const resumed=ensureAudio();await Promise.all([resumed,boot()]).catch(setError);if(song&&!loading&&buffers.length)await play({bypassLoop,countIn});}return;}
@@ -2081,6 +2084,7 @@ function renderStemRows(mixerTracks){
 async function choose(id,{transition=null,bandEdit,freshVisit=false,linkedEdit=id===song?.id&&form&&!edit?'0':null}={}){
  if(locked())return;
  const ticket=++selectionTicket,stub=catalog.songs.find(s=>s.id===id);
+ void openingCue.select(stub&&!stub.pitchCue&&stub.season!=='Reserve'&&(stub.hasTracks||stub.tracks?.length)?id:null,stub?.title);
  ++recordRequest;
  if(stub?.page){
   if(playing||waitingPlay)stop();
@@ -2268,6 +2272,7 @@ async function addTrack(){
  lanes.push(lane);targetId=lane.id;renderTracks();return lane;
 }
 async function startRecord(id=null){
+ openingCue.stop();
  if(Book.portable||document.body.hasAttribute('data-cached-reader'))return;
  if(recording){if(!id||id===targetId)await finishRecord(false);return;}
  if(locked())return;
@@ -2641,6 +2646,7 @@ $('record').setAttribute('aria-keyshortcuts','R');$('rewind').setAttribute('aria
 const help={speed:'Change tempo without changing pitch. Click +5%; drag vertically.',transpose:'Change key by semitone; vocals retain formants. Drums retain their pitch.',record:'R: start or stop recording to the selected track. Captures one pass through the selected loop or to the song end. Headphones keep the backing out.',rewind:'Up or Home: return to the beginning.',loop:'Repeat the selected bars or time range. Turning off keeps endpoints. Without a range, selects the whole recording.',scale:'Resize waveform and pitchbar height; lyrics keep their size.',stretch:'Change waveform and pitchbar horizontal scale.',play:'Space/K: play or pause. Left/Right: four estimated beats.',source:'Open the selected full recording source.'};for(const [id,text]of Object.entries(help))$(id).dataset.help=text;MeleteSettingsHelp($('player'),$('settingsHelp'),$('settingsTooltip'));
 $('downloadRecovery').onclick=async()=>{const r=recorder.recovery();if(r)download(await recorder.recoveryWav(),`${song.id}-recovery.wav`);};$('retryRecovery').onclick=async()=>{try{await recorder.retry();await loadTracks();update();}catch(e){status(e.message,true);}};
 function playbackKey(e){
+ if(e.code==='Space'&&e.target.closest('#hearOpening'))return;
  if($('bandDialog').open||$('layoutDialog').open||e.target.closest('.circle-inline-chord'))return;
  if(e.code==='Space'&&e.target.closest('#kronosBody summary,#losingKeysPatch summary'))return;
  if(band?.session.role==='lead'&&![...document.querySelectorAll('dialog[open]')].some(d=>d!==reader)){

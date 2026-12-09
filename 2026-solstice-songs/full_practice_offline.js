@@ -129,7 +129,7 @@
  }
  save.onclick=download;
  if(portable){
-  status.textContent='Offline songbook · no recordings';
+  status.textContent='Offline songbook · 5s song cues';
   const live=document.createElement('a');live.textContent='Live player';live.className='play-set-link';
   const update=()=>{live.href='https://diegozc.com/2026-solstice-songs/'+location.search+location.hash;};
   update();live.onclick=update;tools.append(live);return;
@@ -155,7 +155,7 @@
    try{localStorage.setItem(offlinePref,'1');}catch{}
    status.textContent='Saving songbook for offline use…';retry.hidden=true;
    const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();failed();},90000);
-   channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();if(!e.data)return failed();status.textContent='Ready offline · charts and parts';retry.hidden=true;};
+   channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();if(!e.data)return failed();status.textContent='Ready offline · charts, parts and 5s cues';retry.hidden=true;};
    r.active.postMessage('ensure-songbook',[channel.port2]);
   }catch{if(explicit)failed();}
  }

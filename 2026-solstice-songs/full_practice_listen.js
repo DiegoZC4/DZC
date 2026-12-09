@@ -61,7 +61,7 @@ async function render(p,signal){
  }finally{deck.clear();click.stop();lanes.clear();out.disconnect();}
 }
 function presetUrl(row,p){
- if(!row||!p.band||row.id!==p.band.id||row.ref!==p.band.ref||row.shift!==p.band.shift||row.tempo!==p.rate||
+ if(!row||row.arrangement||!p.band||row.id!==p.band.id||row.ref!==p.band.ref||row.shift!==p.band.shift||row.tempo!==p.rate||
     Math.abs(row.frames/row.rate*p.rate-p.band.end)>.002||!Number.isSafeInteger(row.frames)||row.frames<1||row.rate!==24000||
     !/^[a-f0-9]{64}$/.test(row.sha256)||row.file!==row.id+'-'+row.sha256.slice(0,16)+'.mp3')return null;
  return 'band-set/'+row.file;

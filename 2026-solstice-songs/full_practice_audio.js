@@ -4,7 +4,10 @@ const CONTROL_HZ=1000,BUFFER_HZ=8000,CLOCK_RATIO=CONTROL_HZ/BUFFER_HZ;
 const isVocal=id=>['vocals','vocal','harmony-vocals'].includes(id);
 function keyAudioPath(song,shift){
  // Both forms of the current edit use the playlist clock, including in the static release.
- if(song.id==='losing-it'&&(song.referenceId||'playlist')==='playlist'&&shift===3)return 'key-audio/losing-it-fs-minor/index.json';
+ if(song.id==='losing-it'&&(song.referenceId||'playlist')==='playlist'){
+  if(shift===6)return 'key-audio/losing-it-a-minor/index.json';
+  if(shift===3)return 'key-audio/losing-it-fs-minor/index.json';
+ }
  return song.id==='auld-lang-syne'&&song.referenceId==='james-taylor'&&shift===-2?'key-audio/taylor-c/index.json':null;
 }
 function keyedAudio(song,index,shift){

@@ -13,7 +13,7 @@ window.MeleteFullPracticeKronos=(()=>{
   tine:['GM','005','Electric Piano 1'], marimba:['GM','013','Marimba'],
   flute:['GM','074','Flute'], trumpet:['GM','060','Muted Trumpet 1'],
   concertina:['GM','024','Bandoneon'], tack:['GM','004','Honkey-Tonk'],
-  harmonica:['GM','023','Harmonica'], clean:['GM','028','Clean Guitar']
+  harmonica:['GM','023','Harmonica'], tubeGuitar:['U-E','078','Tube Sat SemiDist Guitar']
  };
  // IDs are the browser rehearsal palette's keys, never KRONOS program numbers.
  const recipes={
@@ -38,17 +38,17 @@ window.MeleteFullPracticeKronos=(()=>{
   28:{name:'Analog polysynth',one:'brass',extra:'If it is too bright, select RT KNOBS/KARMA and ease knob 1 (filter cutoff) just left of center. If the preload lacks OB Four Voice Brass, find “Power Ana Brass” by name for a substitute.'},
   29:{name:'Choir pitch cue',one:'hymn',cue:true},30:{name:'Novachord-style harmonium',one:'nova'},
   31:{name:'Pump reed organ',one:'reed'},32:{name:'Quiet drawbar organ',one:'hymn'},
-  33:{name:'Analog synth / clean electric guitar',low:'brass',high:'clean',at:60,lowerOctave:1,upperOctave:-1,
-      balance:'Play the five-note vamp without sustain. Keep the synth attack distinct; leave KARMA and DRUM TRACK off. Start with lower Volume 100, upper 80, then balance by ear. For a wider, doubled guitar sound, compare g(1) 028 · Detuned Clean Gt in UPPER PROG before saving; use GM 028 for the cleaner Logic sound.',
+  33:{name:'OB synth / lightly driven guitar',low:'brass',high:'tubeGuitar',at:60,lowerOctave:1,upperOctave:-1,
+      balance:'Start at lower Volume 100, upper 80. Play without sustain; leave KARMA and DRUM TRACK off.',
       saveAs:'Losing It',
-      check:'The score shows physical keys, not sounding pitch. Test left-hand E3: it sounds E4 on synth. Test right-hand E4: it sounds E3 on guitar. The song is already in F♯ minor; do not transpose the whole keyboard.'}
+      check:'In concert A minor, play A2 C3 E3 D3 G3 with the left hand: it sounds A3 C4 E4 D4 G4. The score shows physical keys. Leave master and Set List transpose at zero.'}
  };
  const songs={
   'the-circle':[0,'Diego plays violin; Mark plays steel-string guitar.'],
   autumn:[29,'Buck gives the pitches. Release before the choir breathes; no accompaniment.'],
   'old-devil-time':[0,'Zach sings. Guitar (player TBD): fingerpick verses 1 through 3 and strum verse 4.'],
   'hymn-to-breaking-strain':[0,'Diego stays on violin. Mark plays steel-string guitar.'],
-  'losing-it':[33,'Left hand: 5/8 synth and sustained refrain chords. Right hand: electric guitar, sounding one octave below the printed keys. Split shown for concert F♯ minor.'],
+  'losing-it':[33,'Concert A minor. Left hand: synth (+1 octave). Right hand: electric guitar (−1 octave). Middle C is the first guitar key.'],
   'bold-orion':[0,'Diego starts on guitar and switches to fiddle for the chorus.'],
   'who-by-fire':[0,'Mark picks the intro. Diego stays on violin from Orion, returns at the first refrain, and plays the outro alone. No concert keyboard part.'],
   'no-one-survives':[4,'Mark plays keys; Diego is on violin. Play one opening piano chord, release, and come back at m9. Use the upper vibes for the answers.'],
@@ -139,7 +139,12 @@ window.MeleteFullPracticeKronos=(()=>{
   if(song.pitchCue?.notes?.length)body.append(element('p','Starting pitches: '+song.pitchCue.notes.join(' · '),'kronos-pitches'));
   if(recipes[main].cue)body.append(element('p','Short on soundcheck time? Step 1 gives a usable stock cue. Do the remaining steps once for the drier Melete-like sound.'));
   const primary=element('div');recipe(primary,recipes[main],false);body.append(primary);
-  if(showRig)body.append(concertSetList());
+  if(showRig){
+   body.append(element('h3','Soundcheck the split'),
+    element('p','Lower synth (T01): COMBI → Play → Control Surface → TONE ADJ/EQ → Tone Adjust. Select T01. Start Attack, Release and Cutoff offsets at 0. If notes swell late, try Filter/Amp EG Attack Time −8. If they stop too abruptly, try Release +6. If the PA is buzzy, try Cutoff −4. These are relative offsets, not milliseconds. Let the phrase grow without slowing each attack.'),
+    element('p','Upper guitar (T02): keep the pick attack, with a little grit on accents. If 078 is too dirty, try U-E 077 · Elec Guitar + Twin. For width, optional chorus on T02 only: about 0.6 Hz and 20% wet. No added tempo delay. Write Combination again to your own slot after soundcheck.'),
+    concertSetList());
+  }
   const alt=fold('Rehearsal alternatives');alt.hidden=true;body.append(alt);
   Promise.resolve(catalog).then(book=>{
    if(!body.isConnected)return;
@@ -158,7 +163,8 @@ window.MeleteFullPracticeKronos=(()=>{
   const help=fold('Bank numbers and manuals');
   help.append(element('p','These are hardware matches for the concert sounds, not copies of the browser instruments. Locations use the 2014 KRONOS factory preload. If a name does not match, tap the magnifying glass on Program Play, enter part of the name, then Find. Step through matches with Next and press OK. User banks can be rearranged.'),
    source('Korg factory voice list',voiceList),' · ',source('Quick Split',params+'#page=24'),' · ',source('CX-3 controls',params+'#page=249'),' · ',source('Add to Set List',params+'#page=168'));
-  if(showRig)help.append(' · ',source('Set List slot controls',operation+'#page=139'),' · ',source('Write Set List',operation+'#page=142'));
+  if(showRig)help.append(' · ',source('Tone Adjust in a Combi',operation+'#page=88'),' · ',source('Set List slot controls',operation+'#page=139'),' · ',source('Write Set List',operation+'#page=142'),
+   ' · ',source('Rush: Signals tour rig','https://cygnus-x1.net/links/rush/tourbook-signals.php'));
   body.append(help);
  }
  return {available,show};

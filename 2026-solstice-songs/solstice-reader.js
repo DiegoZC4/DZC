@@ -4840,6 +4840,25 @@ function presetUrl(row,p){
     !/^[a-f0-9]{64}$/.test(row.sha256)||row.file!==row.id+'-'+row.sha256.slice(0,16)+'.mp3')return null;
  return 'band-set/'+row.file;
 }
+// Identifies the actual beat positions and accents, not just a tempo estimate.
+function pulseStamp(grid,rate){
+ let h=2166136261;
+ grid.times.forEach((t,i)=>{h=Math.imul(h^(2*Math.round(t*rate)+(grid.accents[i]?1:0)),16777619);});
+ return grid.times.length+':'+(h>>>0).toString(16);
+}
+function openingFile(row,p,pos,plan,level){
+ const lead=!!plan?.beats.length,b=p.band;
+ if(!b||row?.version!==1||row.id!==b.id||row.ref!==b.ref||row.source!==p.version||
+    row.shift!==b.shift||p.rate!==1||row.rate!==24000||!Number.isSafeInteger(row.frames)||
+    Math.abs(row.frames/row.rate-p.end)>.002||p.end!==b.end||p.from!==0||p.loop||
+    !Number.isFinite(row.from)||row.from>=0||row.from< -16)return null;
+ if(lead&&(pos!==0||Math.abs(plan.from-row.from)>.001||level!==row.level||!Array.isArray(row.beats)||
+    plan.beats.length!==row.beats.length||!plan.beats.every((b,i)=>Math.abs(b.seconds-row.beats[i])<.001)))return null;
+ if(p.click&&(p.click!==row.level||!p.grid?.aligned||pulseStamp(p.grid,row.rate)!==row.pulse))return null;
+ const variant=p.click?'click':'plain',name=row.files?.[variant];
+ if(!/^(click|plain)-[a-f0-9]{16}\.mp3$/.test(name)||!name.startsWith(variant+'-'))return null;
+ return {url:'listen-mixes/'+b.id+'/'+name,key:p.key,from:row.from,end:p.end,rate:1,intro:lead,plan,target:pos,nativeStream:true};
+}
 class Output{
  constructor({pause,end}){
   Object.assign(this,{pause,end});this.audio=new Audio();this.serial=0;
@@ -4851,8 +4870,14 @@ class Output{
    if(next){void this.playFile(next,true,next.from).catch(()=>this.end());}else this.end();
   };
  }
- async buffered(p,pos,plan,countLevel,signal){
+ async buffered(p,pos,plan,countLevel,signal,preferProgressive=()=>false){
   const lead=!!plan?.beats.length;
+  if(p.band?.id==='the-circle'&&!p.loop&&(!lead||pos===0)){
+   this.openingIndex??=fetch('listen-mixes/the-circle/index.json',{signal:AbortSignal.timeout(2500)}).then(r=>r.ok?r.json():null)
+    .catch(()=>{this.openingIndex=null;return null;});
+   const ready=openingFile(await this.openingIndex,p,pos,plan,countLevel);signal.throwIfAborted();
+   if(ready&&!this.failedStreams?.has(ready.url))return ready;
+  }
   let base=this.cache?.key===p.key?this.cache:null;
   if(!base||lead&&(!base.blob||!p.buffers.length&&plan.from>0)){
    let url=null;
@@ -4866,6 +4891,9 @@ class Output{
    const whole=url&&!p.click&&p.from===0&&Math.abs(p.end-p.band.end)<.002;
    if(whole&&!lead){base={url};}
    else{
+    // Foreground practice can play the first decoded blocks, including local takes and click.
+    // Keep the native, self-contained render for a locked screen where JS may be suspended.
+    if(preferProgressive())throw Object.assign(Error('Use progressive mixer'),{code:'STREAM_STEMS'});
     if(url){
      try{
       const r=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
@@ -4900,7 +4928,13 @@ class Output{
    this.audio.currentTime=Math.max(0,(pos-file.from)/file.rate);
    await this.audio.play();
    return seq===this.serial;
-  }finally{if(old?.intro)URL.revokeObjectURL(old.url);if(seq===this.serial)this.switching=false;}
+  }catch(e){
+   if(file.nativeStream&&seq===this.serial&&e.name!=='NotAllowedError'&&e.name!=='AbortError'){
+    (this.failedStreams??=new Set()).add(file.url);
+    throw Object.assign(Error('Use the individual stems'),{code:'RETRY_LISTEN'});
+   }
+   throw e;
+  }finally{if(old?.intro&&!old.nativeStream)URL.revokeObjectURL(old.url);if(seq===this.serial)this.switching=false;}
  }
  arm(ctx){
   if(this.active)return;
@@ -4917,13 +4951,13 @@ class Output{
  }
  stop(){
   if(!this.active)return;
-  ++this.serial;this.active=false;this.switching=false;if(this.file?.intro)URL.revokeObjectURL(this.file.url);this.file=null;
+  ++this.serial;this.active=false;this.switching=false;if(this.file?.intro&&!this.file.nativeStream)URL.revokeObjectURL(this.file.url);this.file=null;
   this.audio.pause();this.audio.removeAttribute('src');this.audio.load();this.audio.loop=false;
   try{if(navigator.audioSession?.type==='playback')navigator.audioSession.type='auto';}catch{}
  }
  invalidate(){if(this.cache?.url.startsWith('blob:'))URL.revokeObjectURL(this.cache.url);this.cache=null;}
 }
-root.MeleteFullPracticeListen={Output,limiter,render,wave,presetUrl};
+root.MeleteFullPracticeListen={Output,limiter,render,wave,presetUrl,openingFile,pulseStamp};
 })(globalThis);
 
 ;
@@ -8719,10 +8753,13 @@ async function play({bypassLoop=false,countIn=false,interactive=false}={}){
  const token=revision,intent=++playToken,pending=waitingPlay=new AbortController();let ownsBusy=false;update();
  try{
   if(coldNative){
-   const resume=ensureAudio();phoneOutput.arm(ctx);clickTrack.setMap(chartPulse,duration());
+   const resume=ensureAudio();phoneOutput.arm(ctx);
    // A saved overdub must disqualify the stereo shortcut even on the first tap after reload.
-   await Promise.all([resume,ensureTrackLibrary()]);pending.signal.throwIfAborted();
-   if(!libraryReady)throw Object.assign(Error('Load the mix'),{code:'NEED_STEMS'});
+   const [map,,empty]=await Promise.all([chartPulse?null:Promise.resolve(recordingPulse(song)).catch(()=>null),resume,restoreExistingTracks(token)]);pending.signal.throwIfAborted();
+   if(!chartPulse&&map?.sourceVersion===recordingVersion())chartPulse=edit&&!edit.rendered?edit.projectMap(map):map;
+   clickTrack.setMap(chartPulse,duration());
+   if(!empty&&!libraryReady){await ensureTrackLibrary();pending.signal.throwIfAborted();}
+   if(!empty&&!libraryReady)throw Object.assign(Error('Load the mix'),{code:'NEED_STEMS'});
   }
   const region=bypassLoop?null:activeLoop(),end=listeningEnd(region),start=region?.start??0;
   phoneOutput?.arm(ctx);
@@ -8734,9 +8771,9 @@ async function play({bypassLoop=false,countIn=false,interactive=false}={}){
    let file;
    while(!pending.signal.aborted){
     const p=listenSnapshot(transport);
-    file=await phoneOutput.buffered(p,target,plan,clickLevel.value()/100,pending.signal);
+    file=await phoneOutput.buffered(p,target,plan,clickLevel.value()/100,pending.signal,()=>!document.hidden);
     if(listenSnapshot(transport)?.key!==p.key||pending.signal.aborted){
-     if(file.intro)URL.revokeObjectURL(file.url);pending.signal.throwIfAborted();continue;}
+     if(file.intro&&!file.nativeStream)URL.revokeObjectURL(file.url);pending.signal.throwIfAborted();continue;}
     break;
    }
    pending.signal.throwIfAborted();
@@ -8763,6 +8800,8 @@ async function play({bypassLoop=false,countIn=false,interactive=false}={}){
   }).catch(()=>{}); // preparePitch reports the input error, without stopping playback.
  }catch(e){if(token===revision&&intent===playToken){
   stop();
+  if(e.code==='STREAM_STEMS')return play({bypassLoop,countIn,interactive:true});
+  if(e.code==='RETRY_LISTEN')return play({bypassLoop,countIn,interactive:!document.hidden});
   if(e.code==='NEED_STEMS'&&coldNative){await resumeAudioLoad();if(token===revision&&buffers.length)return play({bypassLoop,countIn,interactive});}
   else if(e.name!=='AbortError')status(e.message+(retryAudio?' Press Play to retry.':''),true);
  }}finally{if(waitingPlay===pending)waitingPlay=null;if(token===revision){if(ownsBusy)busy=false;update();}}
@@ -9353,7 +9392,7 @@ function ensureTrackLibrary(){
 async function restoreExistingTracks(token){
  // Restore existing takes without fetching recorder code for a first-time chart reader.
  try{
-  if(!recorder&&indexedDB.databases&&!(await indexedDB.databases()).some(db=>db.name==='melete-full-song-takes-v1'))return;
+  if(!recorder&&!libraryLoad&&indexedDB.databases&&!(await indexedDB.databases()).some(db=>db.name==='melete-full-song-takes-v1'))return true;
  }catch{return;} // An explicit Add/Record will report any storage error.
  if(token===revision)await ensureTrackLibrary();
 }

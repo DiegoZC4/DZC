@@ -1625,10 +1625,13 @@ async function play({bypassLoop=false,countIn=false,interactive=false}={}){
  const token=revision,intent=++playToken,pending=waitingPlay=new AbortController();let ownsBusy=false;update();
  try{
   if(coldNative){
-   const resume=ensureAudio();phoneOutput.arm(ctx);clickTrack.setMap(chartPulse,duration());
+   const resume=ensureAudio();phoneOutput.arm(ctx);
    // A saved overdub must disqualify the stereo shortcut even on the first tap after reload.
-   await Promise.all([resume,ensureTrackLibrary()]);pending.signal.throwIfAborted();
-   if(!libraryReady)throw Object.assign(Error('Load the mix'),{code:'NEED_STEMS'});
+   const [map,,empty]=await Promise.all([chartPulse?null:Promise.resolve(recordingPulse(song)).catch(()=>null),resume,restoreExistingTracks(token)]);pending.signal.throwIfAborted();
+   if(!chartPulse&&map?.sourceVersion===recordingVersion())chartPulse=edit&&!edit.rendered?edit.projectMap(map):map;
+   clickTrack.setMap(chartPulse,duration());
+   if(!empty&&!libraryReady){await ensureTrackLibrary();pending.signal.throwIfAborted();}
+   if(!empty&&!libraryReady)throw Object.assign(Error('Load the mix'),{code:'NEED_STEMS'});
   }
   const region=bypassLoop?null:activeLoop(),end=listeningEnd(region),start=region?.start??0;
   phoneOutput?.arm(ctx);
@@ -1640,9 +1643,9 @@ async function play({bypassLoop=false,countIn=false,interactive=false}={}){
    let file;
    while(!pending.signal.aborted){
     const p=listenSnapshot(transport);
-    file=await phoneOutput.buffered(p,target,plan,clickLevel.value()/100,pending.signal);
+    file=await phoneOutput.buffered(p,target,plan,clickLevel.value()/100,pending.signal,()=>!document.hidden);
     if(listenSnapshot(transport)?.key!==p.key||pending.signal.aborted){
-     if(file.intro)URL.revokeObjectURL(file.url);pending.signal.throwIfAborted();continue;}
+     if(file.intro&&!file.nativeStream)URL.revokeObjectURL(file.url);pending.signal.throwIfAborted();continue;}
     break;
    }
    pending.signal.throwIfAborted();
@@ -1669,6 +1672,8 @@ async function play({bypassLoop=false,countIn=false,interactive=false}={}){
   }).catch(()=>{}); // preparePitch reports the input error, without stopping playback.
  }catch(e){if(token===revision&&intent===playToken){
   stop();
+  if(e.code==='STREAM_STEMS')return play({bypassLoop,countIn,interactive:true});
+  if(e.code==='RETRY_LISTEN')return play({bypassLoop,countIn,interactive:!document.hidden});
   if(e.code==='NEED_STEMS'&&coldNative){await resumeAudioLoad();if(token===revision&&buffers.length)return play({bypassLoop,countIn,interactive});}
   else if(e.name!=='AbortError')status(e.message+(retryAudio?' Press Play to retry.':''),true);
  }}finally{if(waitingPlay===pending)waitingPlay=null;if(token===revision){if(ownsBusy)busy=false;update();}}
@@ -2259,7 +2264,7 @@ function ensureTrackLibrary(){
 async function restoreExistingTracks(token){
  // Restore existing takes without fetching recorder code for a first-time chart reader.
  try{
-  if(!recorder&&indexedDB.databases&&!(await indexedDB.databases()).some(db=>db.name==='melete-full-song-takes-v1'))return;
+  if(!recorder&&!libraryLoad&&indexedDB.databases&&!(await indexedDB.databases()).some(db=>db.name==='melete-full-song-takes-v1'))return true;
  }catch{return;} // An explicit Add/Record will report any storage error.
  if(token===revision)await ensureTrackLibrary();
 }

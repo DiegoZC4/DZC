@@ -1306,6 +1306,11 @@ function cueTime(seconds){
  const t=Math.round(seconds*10);
  return Math.floor(t/600)+':'+String(Math.floor(t%600/10)).padStart(2,'0')+'.'+t%10;
 }
+function cueClock(seconds,edit){
+ // A rendered edit has its own fingerprinted vocal and its own cue clock.
+ if(!edit||edit.rendered)return {seconds,original:false};
+ return edit.contains(seconds)?{seconds:edit.toPlay(seconds),original:false}:{seconds,original:true};
+}
 // Compare ledger lines at sounding pitch. The tenor clef's written E4 sounds E3.
 const treble={bottom:30,glyph:'\uE050',name:'Treble clef',octave:0};
 const tenor={bottom:23,glyph:'\uE052',name:'Treble clef, sounding one octave lower',octave:-1};
@@ -1344,7 +1349,7 @@ function tone(ctx,out,pitch){
   gain.gain.cancelScheduledValues(at);gain.gain.setTargetAtTime(0,at,.004);osc.stop(at+.024);
  }};
 }
-function bind(box,{openAudio,transposeChord,onError,playFromCue}){
+function bind(box,{openAudio,transposeChord,onError,playFromCue,clockForCue=t=>cueClock(t)}){
  const stage=box.querySelector('.range-pitches'),svg=stage.querySelector('svg');
  const buttons=[...stage.querySelectorAll('button')],times=box.querySelector('.range-times'),jumps=[...times.querySelectorAll('button')];
  let data=null,active=null,voice=null,disabled=false,seekDisabled=true,cues={};
@@ -1397,7 +1402,7 @@ function bind(box,{openAudio,transposeChord,onError,playFromCue}){
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
  window.addEventListener('blur',cancel);window.addEventListener('pagehide',cancel);
- return {cancel,show(url,shift,row,vocal){
+ return {cancel,refreshArt(){if(data)staff(svg,data);},show(url,shift,row,vocal){
   cancel();data=resolve(url,shift,transposeChord);
   cues=cuesFor(row,vocal,data,shift);
   box.hidden=false;stage.hidden=times.hidden=!data;availability();
@@ -1412,14 +1417,16 @@ function bind(box,{openAudio,transposeChord,onError,playFromCue}){
   for(const b of jumps){
    const side=b.dataset.rangeCue,cue=cues[side],name=data[side].name;
    const approx=cue&&!['score','score+stem'].includes(cue.evidence);
-   const time=cue?cueTime(cue.seconds):'';
+   const stamp=cue&&clockForCue(cue.seconds),time=cue?cueTime(stamp.seconds):'';
    b.textContent=cue?(approx?'≈':'')+time:'—';
-   b.setAttribute('aria-label',cue?`Play recording near ${side} note ${name} at ${approx?'about ':''}${time}`:`No reliable timestamp for ${side} note ${name}`);
-   b.title=b.dataset.help=cue?'Play just before '+(cue.location||'this note')+'. '+evidence[cue.evidence]:'No reliable solo timestamp for this note.';
+   b.setAttribute('aria-label',cue?`Play ${stamp.original?'original ':''}recording near ${side} note ${name} at ${approx?'about ':''}${time}`:`No reliable timestamp for ${side} note ${name}`);
+   const context=cue&&(stamp.original?' This note is cut; opens the original recording.':
+    Math.abs(stamp.seconds-cue.seconds)>.05?' Original recording: '+cueTime(cue.seconds)+'.':'');
+   b.title=b.dataset.help=cue?'Play just before '+(cue.location||'this note')+'. '+evidence[cue.evidence]+context:'No reliable solo timestamp for this note.';
   }
  },setDisabled(value,blockSeek=false){if(value&&!disabled)cancel();disabled=value;seekDisabled=blockSeek;availability();}};
 }
-const api={resolve,bind,tone,cuesFor,cueTime,rangeClef};
+const api={resolve,bind,tone,cuesFor,cueTime,cueClock,rangeClef};
 if(typeof module!=='undefined')module.exports=api;
 root.MeleteFullPracticeRange=api;
 })(typeof window==='undefined'?globalThis:window);
@@ -7920,7 +7927,7 @@ function openReader(native){
   $('readerPanel').requestFullscreen?.().catch(()=>{}); // The dialog also fills the viewport on iOS.
 }
 function resumeAudioLoad(){
- if(deferredAudio){const load=deferredAudio;deferredAudio=null;audioDemand=load();}
+ if(deferredAudio){const load=deferredAudio;deferredAudio=null;audioDemand=load();update();}
  return audioDemand;
 }
 async function readerPlayback(){
@@ -8479,7 +8486,8 @@ const clickLevel=practiceNumber($('clickLevel'),{values:Array.from({length:21},(
 clickLevel.setValue(prefs.clickLevel,false);
 let notePreview=null,pendingPreview=null;
 const rangeControl=MeleteFullPracticeRange.bind($('soloRange'),{
- transposeChord:C.transposeChord,openAudio:async()=>{await ensureAudio();return {ctx,output:master};},onError:setError,playFromCue
+ transposeChord:C.transposeChord,openAudio:async()=>{await ensureAudio();return {ctx,output:master};},onError:setError,playFromCue,
+ clockForCue:t=>MeleteFullPracticeRange.cueClock(t,edit)
 });
 async function previewPitch(note,interrupt=true,minimum=0){
  if(!note&&minimum&&pendingPreview){
@@ -8642,7 +8650,7 @@ function update(){
  openingCue.block(!!(playing||waitingPlay||leadIn||busy||recording||finishing));
  const ready=buffers.length>0,available=ready||!!deferredAudio,blocked=loading||busy||finishing,hold=blocked||recording||!!recorder?.recovery();
  syncEdges(hold||!available);
- rangeControl.setDisabled(locked(),loading||!ready);
+ rangeControl.setDisabled(locked(),!available&&!retryAudio&&!(loading&&audioDemand));
  syncPianoLoop();
  $('play').disabled=(!available&&!retryAudio)||blocked;$('play').setAttribute('aria-label',waitingPlay?'Cancel buffering':leadIn&&!recording?'Cancel count-in':playing?'Pause':retryAudio?'Retry playback':'Play');$('play').innerHTML=`<i data-lucide="${playing||waitingPlay?'pause':'play'}"></i>`;
  const recDisabled=!available||!!libraryError&&!libraryReady||blocked||!!recorder?.recovery();
@@ -8735,13 +8743,13 @@ function startWithEntry(entry,loop,end,loopStart=0){
  });
 }
 // Only deliberate transport starts request a count. Seeks and mix/speed edits resume directly.
-async function play({bypassLoop=false,countIn=false,interactive=false}={}){
+async function play({bypassLoop=false,countIn=false,interactive=false,from=null}={}){
  openingCue.stop();
  if(Book.portable)return;
  stopLiveClick();
- if(!catalog){if(!booting){const resumed=ensureAudio();await Promise.all([resumed,boot()]).catch(setError);if(song&&!loading&&buffers.length)await play({bypassLoop,countIn});}return;}
+ if(!catalog){if(!booting){const resumed=ensureAudio();await Promise.all([resumed,boot()]).catch(setError);if(song&&!loading&&buffers.length)await play({bypassLoop,countIn,interactive,from});}return;}
  if(recording){await finishRecord(false);return;}if(playing||waitingPlay){stop();return;}if(busy||finishing)return;
- const coldNative=!!(deferredAudio&&phoneOutput&&!interactive&&(!prefs.sing||!pitchView.available));
+ const seekIntent=playToken,coldNative=!!(deferredAudio&&phoneOutput&&!interactive&&(!prefs.sing||!pitchView.available));
  if(!coldNative&&(deferredAudio||loading&&audioDemand)){
   const token=revision;try{const audio=ensureAudio();phoneOutput?.arm(ctx);await Promise.all([audio,resumeAudioLoad()]);}
   catch(e){if(token===revision)setError(e);return;}if(token!==revision||!buffers.length)return;
@@ -8749,6 +8757,7 @@ async function play({bypassLoop=false,countIn=false,interactive=false}={}){
  if(loading)return;
  if(retryAudio){const token=revision,reload=retryAudio;try{await Promise.all([ensureAudio(),reload()]);}catch(e){if(token===revision)setError(e);return;}if(token!==revision||retryAudio)return;}
  if(!buffers.length&&!coldNative)return;
+ if(seekIntent!==playToken)return;
  pitchView.cancelPreview();
  const token=revision,intent=++playToken,pending=waitingPlay=new AbortController();let ownsBusy=false;update();
  try{
@@ -8761,6 +8770,8 @@ async function play({bypassLoop=false,countIn=false,interactive=false}={}){
    if(!empty&&!libraryReady){await ensureTrackLibrary();pending.signal.throwIfAborted();}
    if(!empty&&!libraryReady)throw Object.assign(Error('Load the mix'),{code:'NEED_STEMS'});
   }
+  // Loading the mixer restores its saved loop. An explicit seek still owns the start position.
+  if(from!==null)current=Math.max(0,Math.min(from,duration()));
   const region=bypassLoop?null:activeLoop(),end=listeningEnd(region),start=region?.start??0;
   phoneOutput?.arm(ctx);
   if(phoneOutput&&(document.hidden||!interactive&&(!prefs.sing||!pitchView.available))){
@@ -8800,19 +8811,28 @@ async function play({bypassLoop=false,countIn=false,interactive=false}={}){
   }).catch(()=>{}); // preparePitch reports the input error, without stopping playback.
  }catch(e){if(token===revision&&intent===playToken){
   stop();
-  if(e.code==='STREAM_STEMS')return play({bypassLoop,countIn,interactive:true});
-  if(e.code==='RETRY_LISTEN')return play({bypassLoop,countIn,interactive:!document.hidden});
-  if(e.code==='NEED_STEMS'&&coldNative){await resumeAudioLoad();if(token===revision&&buffers.length)return play({bypassLoop,countIn,interactive});}
+  if(e.code==='STREAM_STEMS')return play({bypassLoop,countIn,interactive:true,from});
+  if(e.code==='RETRY_LISTEN')return play({bypassLoop,countIn,interactive:!document.hidden,from});
+  if(e.code==='NEED_STEMS'&&coldNative){const retryIntent=playToken;await resumeAudioLoad();if(token===revision&&buffers.length&&retryIntent===playToken)return play({bypassLoop,countIn,interactive,from});}
   else if(e.name!=='AbortError')status(e.message+(retryAudio?' Press Play to retry.':''),true);
  }}finally{if(waitingPlay===pending)waitingPlay=null;if(token===revision){if(ownsBusy)busy=false;update();}}
 }
-function seek(t,{startPlayback=playing||!!waitingPlay,bypassLoop=false}={}){if(recording||busy||loading||finishing)return;stop();current=Math.max(0,Math.min(t,duration()));playEnd=duration();drawCursor();pitchView.move(current,false,true);if(startPlayback)void play({bypassLoop});}
+function parkCursor(t){current=Math.max(0,Math.min(t,duration()));playEnd=duration();drawCursor();pitchView.move(current,false,true);}
+function seek(t,{startPlayback=playing||!!waitingPlay,bypassLoop=false}={}){
+ if(recording||busy||finishing||loading&&!(startPlayback&&audioDemand))return;
+ stop();parkCursor(t);if(startPlayback)void play({bypassLoop,from:current});
+}
 function playFromCue(seconds){
- if(locked()||loading||!duration())return;
- seconds=scoreToPlay(seconds);
- const region=activeLoop(),inside=region&&seconds>=region.start&&seconds<region.end;
+ if(locked()||loading&&!audioDemand||!duration())return;
+ pendingLyric=null;pendingReaderSteps.length=0;
+ const cue=MeleteFullPracticeRange.cueClock(seconds,edit);
+ if(cue.original){
+  void ensureAudio().catch(setError);phoneOutput?.arm(ctx);
+  void choose(song.id,{bandEdit:false,transition:{at:seconds,rangeCue:true}});return;
+ }
+ const region=activeLoop(),inside=region&&cue.seconds>=region.start&&cue.seconds<region.end;
  // Audition outside the practice loop without changing either saved endpoint.
- seek(Math.max(inside?region.start:0,seconds-1.25),{startPlayback:true,bypassLoop:!!region&&!inside});
+ seek(Math.max(inside?region.start:0,cue.seconds-1.25),{startPlayback:true,bypassLoop:!inside});
 }
 function seekBeats(amount){
  if(locked())return;
@@ -8831,13 +8851,16 @@ function applyBeatSteps(steps){
  seek(steps.reduce((at,n)=>MeleteFullPracticeClick.stepBeats(grid,at,n,end),position()));
 }
 function showSoloRange(){rangeControl.show(song.url,shift(),rangeCueBook[sheetKey(song)]??rangeCueBook[song.url],song.tracks.find(t=>t.id==='vocals'));}
-let rangeAssets=null;
+let rangeAssets=null,rangeCues=null;
 function requestRangeArt(){
- if(rangeAssets||!song||reader.open||!$('soloRange').getClientRects().length)return;
- rangeAssets=Book.afterPaint().then(async()=>{
+ if(!song||reader.open||!$('soloRange').getClientRects().length)return;
+ const refresh=()=>{if(song&&!song.pitchCue)showSoloRange();};
+ rangeCues??=readBook('full-practice-range-cues.json',6000).then(r=>{
+  rangeCueBook=r.version===1?r.recordings||{}:{};refresh();
+ }).catch(()=>{rangeCues=null;});
+ rangeAssets??=Book.afterPaint().then(async()=>{
   if(reader.open){rangeAssets=null;return;}
-  const [,r]=await Promise.all([Book.feature('range'),readBook('full-practice-range-cues.json',6000)]);
-  rangeCueBook=r.version===1?r.recordings||{}:{};if(song&&!song.pitchCue)showSoloRange();
+  await Book.feature('range');rangeControl.refreshArt();
  }).catch(()=>{rangeAssets=null;});
 }
 new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))requestRangeArt();}).observe($('soloRange'));
@@ -9307,6 +9330,7 @@ async function choose(id,{transition=null,bandEdit,freshVisit=false,linkedEdit=i
  deferredAudio=loadChosenAudio;if(transition)current=playTime(transition.at);
  $('loadStems').hidden=false;status();update();
  void restoreExistingTracks(token);
+ if(transition?.rangeCue){playFromCue(transition.at);return;}
  if(transition?.resume)return resumeAudioLoad();
  const pulse=await Promise.resolve(recordingPulse(selected)).catch(()=>null);
  if(token===revision&&deferredAudio&&pulse?.sourceVersion===recordingVersion()){
@@ -9363,7 +9387,9 @@ async function choose(id,{transition=null,bandEdit,freshVisit=false,linkedEdit=i
  $('clickQuality').textContent=clickTrack.grid.aligned?(beatMap.label||'Estimated recording pulse'):'Count-in only';$('clickQuality').title=clickTrack.grid.aligned?beatMap.notes||'':'No matching beat map for this recording.';
  if(!earlyDraw)renderStemRows(mixerTracks);volumes();renderTracks();draw();status(libraryError,!!libraryError);
  }catch(e){if(token===revision&&e.name!=='AbortError'){buffers=[];failed(e);}}finally{
-  if(token===revision){loading=false;update();if(pendingLyric?.token===token&&buffers.length)seek(scoreToPlay(pendingLyric.t));pendingLyric=null;
+  if(token===revision){loading=false;update();if(pendingLyric?.token===token&&buffers.length){
+    const t=scoreToPlay(pendingLyric.t);if(playing||waitingPlay)seek(t);else parkCursor(t);
+   }pendingLyric=null;
    if(reader.open&&buffers.length)applyBeatSteps(pendingReaderSteps);pendingReaderSteps.length=0;
    if(transition?.resume&&buffers.length&&current<duration()-.01){transition.resume=false;void play();}}
  }

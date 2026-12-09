@@ -64,6 +64,11 @@ function cueTime(seconds){
  const t=Math.round(seconds*10);
  return Math.floor(t/600)+':'+String(Math.floor(t%600/10)).padStart(2,'0')+'.'+t%10;
 }
+function cueClock(seconds,edit){
+ // A rendered edit has its own fingerprinted vocal and its own cue clock.
+ if(!edit||edit.rendered)return {seconds,original:false};
+ return edit.contains(seconds)?{seconds:edit.toPlay(seconds),original:false}:{seconds,original:true};
+}
 // Compare ledger lines at sounding pitch. The tenor clef's written E4 sounds E3.
 const treble={bottom:30,glyph:'\uE050',name:'Treble clef',octave:0};
 const tenor={bottom:23,glyph:'\uE052',name:'Treble clef, sounding one octave lower',octave:-1};
@@ -102,7 +107,7 @@ function tone(ctx,out,pitch){
   gain.gain.cancelScheduledValues(at);gain.gain.setTargetAtTime(0,at,.004);osc.stop(at+.024);
  }};
 }
-function bind(box,{openAudio,transposeChord,onError,playFromCue}){
+function bind(box,{openAudio,transposeChord,onError,playFromCue,clockForCue=t=>cueClock(t)}){
  const stage=box.querySelector('.range-pitches'),svg=stage.querySelector('svg');
  const buttons=[...stage.querySelectorAll('button')],times=box.querySelector('.range-times'),jumps=[...times.querySelectorAll('button')];
  let data=null,active=null,voice=null,disabled=false,seekDisabled=true,cues={};
@@ -155,7 +160,7 @@ function bind(box,{openAudio,transposeChord,onError,playFromCue}){
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
  window.addEventListener('blur',cancel);window.addEventListener('pagehide',cancel);
- return {cancel,show(url,shift,row,vocal){
+ return {cancel,refreshArt(){if(data)staff(svg,data);},show(url,shift,row,vocal){
   cancel();data=resolve(url,shift,transposeChord);
   cues=cuesFor(row,vocal,data,shift);
   box.hidden=false;stage.hidden=times.hidden=!data;availability();
@@ -170,14 +175,16 @@ function bind(box,{openAudio,transposeChord,onError,playFromCue}){
   for(const b of jumps){
    const side=b.dataset.rangeCue,cue=cues[side],name=data[side].name;
    const approx=cue&&!['score','score+stem'].includes(cue.evidence);
-   const time=cue?cueTime(cue.seconds):'';
+   const stamp=cue&&clockForCue(cue.seconds),time=cue?cueTime(stamp.seconds):'';
    b.textContent=cue?(approx?'≈':'')+time:'—';
-   b.setAttribute('aria-label',cue?`Play recording near ${side} note ${name} at ${approx?'about ':''}${time}`:`No reliable timestamp for ${side} note ${name}`);
-   b.title=b.dataset.help=cue?'Play just before '+(cue.location||'this note')+'. '+evidence[cue.evidence]:'No reliable solo timestamp for this note.';
+   b.setAttribute('aria-label',cue?`Play ${stamp.original?'original ':''}recording near ${side} note ${name} at ${approx?'about ':''}${time}`:`No reliable timestamp for ${side} note ${name}`);
+   const context=cue&&(stamp.original?' This note is cut; opens the original recording.':
+    Math.abs(stamp.seconds-cue.seconds)>.05?' Original recording: '+cueTime(cue.seconds)+'.':'');
+   b.title=b.dataset.help=cue?'Play just before '+(cue.location||'this note')+'. '+evidence[cue.evidence]+context:'No reliable solo timestamp for this note.';
   }
  },setDisabled(value,blockSeek=false){if(value&&!disabled)cancel();disabled=value;seekDisabled=blockSeek;availability();}};
 }
-const api={resolve,bind,tone,cuesFor,cueTime,rangeClef};
+const api={resolve,bind,tone,cuesFor,cueTime,cueClock,rangeClef};
 if(typeof module!=='undefined')module.exports=api;
 root.MeleteFullPracticeRange=api;
 })(typeof window==='undefined'?globalThis:window);

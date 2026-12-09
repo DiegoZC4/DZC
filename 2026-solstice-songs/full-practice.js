@@ -102,10 +102,17 @@ let selectionTicket=0,recordRequest=0;
 function pageFor(id){
  const stub=readerIndex?.songs.find(s=>s.id===id);
  if(!stub)return null;
- if(!pages.has(id))pages.set(id,Book.read(stub.page,{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Song download failed');return r.json();}).then(p=>{
-  if(p.song?.id!==id)throw Error('Wrong song download');
-  return p;
- }).catch(e=>{pages.delete(id);throw e;}));
+ if(!pages.has(id)){
+  const inline=readerIndex.inlinePages?.[stub.page];
+  const read=async opts=>{
+   const r=await Book.read(stub.page,opts);if(!r.ok)throw Error('Song download failed');
+   const p=await r.json();if(p?.song?.id!==id)throw Error('Wrong song download');return p;
+  };
+  const fetchPage=cache=>MeleteFullPracticeLoader.bounded(null,6000,signal=>read({cache,signal}));
+  const request=inline?.song?.id===id?Promise.resolve(inline):Book.portable?read({}):
+   fetchPage('force-cache').catch(()=>fetchPage('reload'));
+  pages.set(id,request.catch(e=>{pages.delete(id);throw e;}));
+ }
  return pages.get(id);
 }
 let leadGuitarGrips=null;
@@ -2076,6 +2083,7 @@ async function choose(id,{transition=null,bandEdit,freshVisit=false,linkedEdit=i
  if(stub?.page){
   if(playing||waitingPlay)stop();
   try{
+   if(!pages.has(id)&&!readerIndex.inlinePages?.[stub.page])status('Opening '+stub.title+'…');
    const p=await pageFor(id);if(ticket!==selectionTicket||locked())return;
    Object.assign(stub,p.song);Object.assign(editBook,p.edits);(catalog.parts??={})[id]=p.parts;
    if(Object.keys(p.refs).length)(catalog.references??={})[id]=p.refs;

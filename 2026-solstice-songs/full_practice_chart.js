@@ -1,7 +1,7 @@
 /* Performance cues are separate from lyric text, seek timing, and the audio mix. */
 (function(root){
 'use strict';
-const roles={harmony:'Harmony',unison:'Unison',solo:'Soloist only'};
+const roles={harmony:'Harmony',unison:'Unison',solo:'Soloist only','backing-harmony':'Backing harmony'};
 const sharp=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const flat=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 const pc={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
@@ -239,7 +239,8 @@ function bars(parent,groups,makeSeek){
 function legend(el,chart){
  el.replaceChildren();el.hidden=!chart;if(!chart)return;
  const doc=el.ownerDocument;
- for(const [role,label] of hasRoles(chart)?Object.entries(roles):[]){
+ const used=new Set(chart.sections?.flatMap(s=>s.lines.flatMap(l=>[l.role,...(l.spans||[]).map(p=>p.role)])));
+ for(const [role,label] of Object.entries(roles).filter(([role])=>used.has(role))){
   const span=doc.createElement('span');span.dataset.role=role;span.textContent=label;el.append(span);
  }
  if(chart.status){const status=doc.createElement('span');status.className='lyric-chart-status';status.textContent=chart.status;status.title=chart.note||chart.source||'';el.append(status);}

@@ -13,6 +13,16 @@ class Edit {
   if(!this.frames||!this.cuts.length)throw Error('Empty concert edit');
   this.seconds=this.frames/this.rate;this.id=row.keep.map(x=>x.join('-')).join('.');
   this.rendered=row.rendered;this.waves=row.waves;this.tail=row.tail;
+  this.overdubs=row.overdubs;
+  for(const lane of Object.values(this.overdubs||{})){
+   let end=0;
+   for(const [a,z] of lane.spans){
+    if(!Number.isSafeInteger(a)||!Number.isSafeInteger(z)||a<end||a>=z||!this.spans.some(s=>s.a<=a&&z<=s.z))
+     throw Error('Invalid rehearsal overdub');
+    end=z;
+   }
+   this.id+=':'+Object.values(lane.keys).map(t=>t.sha256).join('.');
+  }
   if(this.tail){
    const last=this.spans.at(-1);
    if(this.tail.end!==last.z||!Number.isSafeInteger(this.tail.start)||
@@ -21,23 +31,37 @@ class Edit {
   }
  }
  async prepareTail(ctx,load,shift=0){
-  if(!this.tail||(this.guide&&this.guideShift===shift))return;
-  const tracks=shift?this.tail.byShift?.[shift]:this.tail.tracks;
+  if((!this.tail&&!this.overdubs)||(this.guide&&this.guideShift===shift))return;
+  const tracks=this.tail?(shift?this.tail.byShift?.[shift]:this.tail.tracks):{};
   if(!tracks)throw Error('Rehearsal ending unavailable in this recording key.');
-  const channels=await Promise.all(Object.entries(tracks).map(async([id,t])=>{
+  const decode=async(t,length)=>{
+   if(!t)throw Error('Rehearsal guide unavailable in this recording key.');
    const b=await ctx.decodeAudioData(await load(t.file));
-   if(b.sampleRate!==this.rate||b.length!==this.tail.end-this.tail.start)throw Error('Rehearsal ending does not match the recording clock.');
-   return [id,Array.from({length:b.numberOfChannels},(_,i)=>b.getChannelData(i))];
-  }));this.guide=Object.fromEntries(channels);this.guideShift=shift;
+   if(b.sampleRate!==this.rate||b.length!==length)throw Error('Rehearsal guide does not match the recording clock.');
+   return Array.from({length:b.numberOfChannels},(_,i)=>b.getChannelData(i));
+  };
+  const [channels,overdubs]=await Promise.all([
+   Promise.all(Object.entries(tracks).map(async([id,t])=>[id,await decode(t,this.tail.end-this.tail.start)])),
+   Promise.all(Object.entries(this.overdubs||{}).map(async([id,lane])=>{
+    const data=await decode(lane.keys[shift],lane.spans.reduce((n,[a,z])=>n+z-a,0));let offset=0;
+    return [id,lane.spans.map(([a,z])=>{const start=offset;offset+=z-a;return {a,z,start,data};})];
+   })),
+  ]);
+  this.guide=Object.fromEntries(channels);this.dubs=Object.fromEntries(overdubs);this.guideShift=shift;
  }
  preview(peaks,tracks){
-  if(!this.tail||!this.guide)return peaks;
+  if(!this.guide)return peaks;
   return peaks.map((p,i)=>{
-   const out=p.slice(),step=this.full*this.rate/p.length,tail=this.tail,data=this.guide[tracks[i].id]||[];
-   for(let k=Math.ceil(tail.start/step);k*step<tail.end;k++){
-    let v=0;for(const ch of data)for(let j=Math.floor(k*step-tail.start);j<Math.min(ch.length,(k+1)*step-tail.start);j++)v=Math.max(v,Math.abs(ch[j]));
-    out[k]=v;
-   }return out;
+   const out=p.slice(),step=this.full*this.rate/p.length,id=tracks[i].id;
+   const fill=(a,z,offset,data)=>{
+    for(let k=Math.ceil(a/step);k*step<z;k++){
+     let v=0;for(const ch of data)for(let j=offset+Math.floor(k*step-a);j<Math.min(offset+z-a,offset+(k+1)*step-a);j++)v=Math.max(v,Math.abs(ch[j]));
+     out[k]=v;
+    }
+   };
+   for(const d of this.dubs?.[id]||[])fill(d.a,d.z,d.start,d.data);
+   if(this.tail)fill(this.tail.start,this.tail.end,0,this.guide[id]||[]);
+   return out;
   });
  }
  compactFrame(f){
@@ -66,6 +90,16 @@ class Edit {
    const lo=Math.max(a,from),hi=Math.min(z,from+src.length);
    if(lo>=hi)continue;
    dst.set(src.subarray(lo-from,hi-from),at+lo-a);
+   if(this.overdubs?.[track]&&!this.dubs?.[track])throw Error('Rehearsal overdub not loaded');
+   for(const d of this.dubs?.[track]||[]){
+    const first=Math.max(d.a,lo),last=Math.min(d.z,hi),data=d.data[channel]||d.data[0];
+    if(first>=last)continue;
+    const edge=Math.round(this.rate*.008);
+    for(let f=first;f<last;f++){
+     const gain=Math.min(1,(f-d.a)/edge,(d.z-1-f)/edge),i=at+f-a;
+     dst[i]+=gain*(data[d.start+f-d.a]-dst[i]);
+    }
+   }
    if(at)for(let f=lo;f<Math.min(hi,a+fade);f++)dst[at+f-a]*=(f-a)/fade;
    if(at+z-a<this.frames)for(let f=Math.max(lo,z-fade);f<hi;f++)dst[at+f-a]*=(z-1-f)/fade;
    if(this.tail){

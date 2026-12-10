@@ -2393,7 +2393,7 @@
           <root-step>F</root-step>
           <root-alter>1</root-alter>
         </root>
-        <kind text="m7">minor-seventh</kind>
+        <kind text="">major</kind>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2407,7 +2407,7 @@
           <root-step>F</root-step>
           <root-alter>1</root-alter>
         </root>
-        <kind text="m7">minor-seventh</kind>
+        <kind text="">major</kind>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2421,10 +2421,6 @@
           <root-step>B</root-step>
         </root>
         <kind text="">major</kind>
-        <bass>
-          <bass-step>F</bass-step>
-          <bass-alter>1</bass-alter>
-        </bass>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2438,10 +2434,6 @@
           <root-step>B</root-step>
         </root>
         <kind text="">major</kind>
-        <bass>
-          <bass-step>F</bass-step>
-          <bass-alter>1</bass-alter>
-        </bass>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2455,7 +2447,7 @@
           <root-step>F</root-step>
           <root-alter>1</root-alter>
         </root>
-        <kind text="m7">minor-seventh</kind>
+        <kind text="">major</kind>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2469,7 +2461,7 @@
           <root-step>F</root-step>
           <root-alter>1</root-alter>
         </root>
-        <kind text="m7">minor-seventh</kind>
+        <kind text="">major</kind>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2480,10 +2472,9 @@
     <measure number="130">
       <harmony placement="above">
         <root>
-          <root-step>G</root-step>
-          <root-alter>1</root-alter>
+          <root-step>B</root-step>
         </root>
-        <kind text="m7">minor-seventh</kind>
+        <kind text="">major</kind>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2494,10 +2485,9 @@
     <measure number="131">
       <harmony placement="above">
         <root>
-          <root-step>G</root-step>
-          <root-alter>1</root-alter>
+          <root-step>B</root-step>
         </root>
-        <kind text="m7">minor-seventh</kind>
+        <kind text="">major</kind>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2506,6 +2496,114 @@
       </note>
     </measure>
     <measure number="132">
+      <harmony placement="above">
+        <root>
+          <root-step>F</root-step>
+          <root-alter>1</root-alter>
+        </root>
+        <kind text="">major</kind>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="133">
+      <harmony placement="above">
+        <root>
+          <root-step>F</root-step>
+          <root-alter>1</root-alter>
+        </root>
+        <kind text="">major</kind>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="134">
+      <harmony placement="above">
+        <root>
+          <root-step>B</root-step>
+        </root>
+        <kind text="">major</kind>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="135">
+      <harmony placement="above">
+        <root>
+          <root-step>B</root-step>
+        </root>
+        <kind text="">major</kind>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="136">
+      <harmony placement="above">
+        <root>
+          <root-step>F</root-step>
+          <root-alter>1</root-alter>
+        </root>
+        <kind text="">major</kind>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="137">
+      <harmony placement="above">
+        <root>
+          <root-step>F</root-step>
+          <root-alter>1</root-alter>
+        </root>
+        <kind text="">major</kind>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="138">
+      <harmony placement="above">
+        <root>
+          <root-step>B</root-step>
+        </root>
+        <kind text="">major</kind>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="139">
+      <harmony placement="above">
+        <root>
+          <root-step>B</root-step>
+        </root>
+        <kind text="">major</kind>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="140">
       <attributes>
         <time>
           <beats>6</beats>
@@ -2545,7 +2643,7 @@
         <dot />
       </note>
     </measure>
-    <measure number="133">
+    <measure number="141">
       <harmony placement="above">
         <root>
           <root-step>D</root-step>
@@ -2573,7 +2671,7 @@
         <dot />
       </note>
     </measure>
-    <measure number="134">
+    <measure number="142">
       <harmony placement="above">
         <root>
           <root-step>F</root-step>
@@ -2602,7 +2700,7 @@
         <dot />
       </note>
     </measure>
-    <measure number="135">
+    <measure number="143">
       <harmony placement="above">
         <root>
           <root-step>D</root-step>
@@ -2630,7 +2728,7 @@
         <dot />
       </note>
     </measure>
-    <measure number="136">
+    <measure number="144">
       <harmony placement="above">
         <root>
           <root-step>F</root-step>
@@ -2659,7 +2757,7 @@
         <dot />
       </note>
     </measure>
-    <measure number="137">
+    <measure number="145">
       <harmony placement="above">
         <root>
           <root-step>D</root-step>
@@ -2687,7 +2785,7 @@
         <dot />
       </note>
     </measure>
-    <measure number="138">
+    <measure number="146">
       <harmony placement="above">
         <root>
           <root-step>F</root-step>
@@ -2716,7 +2814,7 @@
         <dot />
       </note>
     </measure>
-    <measure number="139">
+    <measure number="147">
       <harmony placement="above">
         <root>
           <root-step>D</root-step>
@@ -2744,7 +2842,7 @@
         <dot />
       </note>
     </measure>
-    <measure number="140">
+    <measure number="148">
       <attributes>
         <time>
           <beats>5</beats>
@@ -2773,21 +2871,21 @@
         <voice>1</voice>
       </note>
     </measure>
-    <measure number="141">
+    <measure number="149">
       <note>
         <rest measure="yes" />
         <duration>5</duration>
         <voice>1</voice>
       </note>
     </measure>
-    <measure number="142">
+    <measure number="150">
       <note>
         <rest measure="yes" />
         <duration>5</duration>
         <voice>1</voice>
       </note>
     </measure>
-    <measure number="143">
+    <measure number="151">
       <direction placement="above">
         <direction-type>
           <rehearsal>Hits</rehearsal>
@@ -2829,7 +2927,7 @@
         <type>quarter</type>
       </note>
     </measure>
-    <measure number="144">
+    <measure number="152">
       <harmony placement="above" color="#A62936">
         <root>
           <root-step>D</root-step>
@@ -2866,7 +2964,7 @@
         <type>quarter</type>
       </note>
     </measure>
-    <measure number="145">
+    <measure number="153">
       <harmony placement="above" color="#A62936">
         <root>
           <root-step>D</root-step>
@@ -2903,7 +3001,7 @@
         <type>quarter</type>
       </note>
     </measure>
-    <measure number="146">
+    <measure number="154">
       <attributes>
         <time>
           <beats>4</beats>
@@ -2915,130 +3013,6 @@
           <rehearsal>Final refrain: sustain chords</rehearsal>
         </direction-type>
       </direction>
-      <harmony placement="above">
-        <root>
-          <root-step>D</root-step>
-        </root>
-        <kind text="">major</kind>
-        <degree>
-          <degree-value>9</degree-value>
-          <degree-alter>0</degree-alter>
-          <degree-type>add</degree-type>
-        </degree>
-      </harmony>
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="147">
-      <harmony placement="above">
-        <root>
-          <root-step>E</root-step>
-        </root>
-        <kind text="9">dominant-ninth</kind>
-      </harmony>
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="148">
-      <harmony placement="above">
-        <root>
-          <root-step>D</root-step>
-        </root>
-        <kind text="">major</kind>
-        <degree>
-          <degree-value>9</degree-value>
-          <degree-alter>0</degree-alter>
-          <degree-type>add</degree-type>
-        </degree>
-      </harmony>
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="149">
-      <harmony placement="above">
-        <root>
-          <root-step>E</root-step>
-        </root>
-        <kind text="9">dominant-ninth</kind>
-      </harmony>
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="150">
-      <harmony placement="above">
-        <root>
-          <root-step>D</root-step>
-        </root>
-        <kind text="">major</kind>
-        <degree>
-          <degree-value>9</degree-value>
-          <degree-alter>0</degree-alter>
-          <degree-type>add</degree-type>
-        </degree>
-      </harmony>
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="151">
-      <harmony placement="above">
-        <root>
-          <root-step>E</root-step>
-        </root>
-        <kind text="9">dominant-ninth</kind>
-      </harmony>
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="152">
-      <harmony placement="above">
-        <root>
-          <root-step>D</root-step>
-        </root>
-        <kind text="">major</kind>
-        <degree>
-          <degree-value>9</degree-value>
-          <degree-alter>0</degree-alter>
-          <degree-type>add</degree-type>
-        </degree>
-      </harmony>
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="153">
-      <harmony placement="above">
-        <root>
-          <root-step>E</root-step>
-        </root>
-        <kind text="9">dominant-ninth</kind>
-      </harmony>
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="154">
       <harmony placement="above">
         <root>
           <root-step>D</root-step>
@@ -3088,11 +3062,6 @@
       </note>
     </measure>
     <measure number="157">
-      <direction placement="above">
-        <direction-type>
-          <rehearsal>Outro</rehearsal>
-        </direction-type>
-      </direction>
       <harmony placement="above">
         <root>
           <root-step>E</root-step>
@@ -3137,6 +3106,135 @@
       </note>
     </measure>
     <measure number="160">
+      <harmony placement="above">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="161">
+      <harmony placement="above">
+        <root>
+          <root-step>E</root-step>
+        </root>
+        <kind text="9">dominant-ninth</kind>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="162">
+      <harmony placement="above">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="163">
+      <harmony placement="above">
+        <root>
+          <root-step>E</root-step>
+        </root>
+        <kind text="9">dominant-ninth</kind>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="164">
+      <harmony placement="above">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="165">
+      <direction placement="above">
+        <direction-type>
+          <rehearsal>Outro</rehearsal>
+        </direction-type>
+      </direction>
+      <harmony placement="above">
+        <root>
+          <root-step>E</root-step>
+        </root>
+        <kind text="9">dominant-ninth</kind>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="166">
+      <harmony placement="above">
+        <root>
+          <root-step>D</root-step>
+        </root>
+        <kind text="">major</kind>
+        <degree>
+          <degree-value>9</degree-value>
+          <degree-alter>0</degree-alter>
+          <degree-type>add</degree-type>
+        </degree>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="167">
+      <harmony placement="above">
+        <root>
+          <root-step>E</root-step>
+        </root>
+        <kind text="9">dominant-ninth</kind>
+      </harmony>
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="168">
       <harmony placement="above">
         <root>
           <root-step>F</root-step>
@@ -9123,6 +9221,62 @@
       </note>
     </measure>
     <measure number="132">
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="133">
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="134">
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="135">
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="136">
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="137">
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="138">
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="139">
+      <note>
+        <rest measure="yes" />
+        <duration>11</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="140">
       <attributes>
         <time>
           <beats>6</beats>
@@ -9193,7 +9347,7 @@
         <beam number="1">end</beam>
       </note>
     </measure>
-    <measure number="133">
+    <measure number="141">
       <note>
         <pitch>
           <step>D</step>
@@ -9257,7 +9411,7 @@
         <beam number="1">end</beam>
       </note>
     </measure>
-    <measure number="134">
+    <measure number="142">
       <note>
         <pitch>
           <step>F</step>
@@ -9322,7 +9476,7 @@
         <beam number="1">end</beam>
       </note>
     </measure>
-    <measure number="135">
+    <measure number="143">
       <note>
         <pitch>
           <step>D</step>
@@ -9386,7 +9540,7 @@
         <beam number="1">end</beam>
       </note>
     </measure>
-    <measure number="136">
+    <measure number="144">
       <note>
         <pitch>
           <step>F</step>
@@ -9451,7 +9605,7 @@
         <beam number="1">end</beam>
       </note>
     </measure>
-    <measure number="137">
+    <measure number="145">
       <note>
         <pitch>
           <step>D</step>
@@ -9515,7 +9669,7 @@
         <beam number="1">end</beam>
       </note>
     </measure>
-    <measure number="138">
+    <measure number="146">
       <note>
         <pitch>
           <step>F</step>
@@ -9580,7 +9734,7 @@
         <beam number="1">end</beam>
       </note>
     </measure>
-    <measure number="139">
+    <measure number="147">
       <note>
         <pitch>
           <step>D</step>
@@ -9644,7 +9798,7 @@
         <beam number="1">end</beam>
       </note>
     </measure>
-    <measure number="140">
+    <measure number="148">
       <attributes>
         <time>
           <beats>5</beats>
@@ -9704,7 +9858,7 @@
         <beam number="1">end</beam>
       </note>
     </measure>
-    <measure number="141">
+    <measure number="149">
       <attributes>
         <measure-style>
           <measure-repeat type="start">1</measure-repeat>
@@ -9763,7 +9917,7 @@
         <beam number="1">end</beam>
       </note>
     </measure>
-    <measure number="142">
+    <measure number="150">
       <note>
         <pitch>
           <step>D</step>
@@ -9817,7 +9971,7 @@
         <beam number="1">end</beam>
       </note>
     </measure>
-    <measure number="143">
+    <measure number="151">
       <attributes>
         <measure-style>
           <measure-repeat type="stop" />
@@ -9908,7 +10062,7 @@
         <type>quarter</type>
       </note>
     </measure>
-    <measure number="144">
+    <measure number="152">
       <note>
         <pitch>
           <step>D</step>
@@ -9994,7 +10148,7 @@
         <type>quarter</type>
       </note>
     </measure>
-    <measure number="145">
+    <measure number="153">
       <note>
         <pitch>
           <step>D</step>
@@ -10080,69 +10234,13 @@
         <type>quarter</type>
       </note>
     </measure>
-    <measure number="146">
+    <measure number="154">
       <attributes>
         <time>
           <beats>4</beats>
           <beat-type>4</beat-type>
         </time>
       </attributes>
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="147">
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="148">
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="149">
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="150">
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="151">
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="152">
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="153">
-      <note>
-        <rest measure="yes" />
-        <duration>8</duration>
-        <voice>1</voice>
-      </note>
-    </measure>
-    <measure number="154">
       <note>
         <rest measure="yes" />
         <duration>8</duration>
@@ -10185,6 +10283,62 @@
       </note>
     </measure>
     <measure number="160">
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="161">
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="162">
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="163">
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="164">
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="165">
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="166">
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="167">
+      <note>
+        <rest measure="yes" />
+        <duration>8</duration>
+        <voice>1</voice>
+      </note>
+    </measure>
+    <measure number="168">
       <note>
         <pitch>
           <step>F</step>

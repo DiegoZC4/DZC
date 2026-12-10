@@ -2218,8 +2218,8 @@ async function choose(id,{transition=null,bandEdit,freshVisit=false,linkedEdit=i
  try{await Promise.all([ensureAudio(false),Book.feature('mixer')]);if(token!==revision)return;
  const virtual=edit&&!edit.rendered?edit:null;
  const keyIndex=keyPath?await concertKeyIndex(keyPath,controller.signal):null;
- if(virtual?.tail)await virtual.prepareTail(ctx,file=>MeleteFullPracticeLoader.bounded(controller.signal,12000,async signal=>{
-  const r=await Book.read(file,{signal});if(!r.ok)throw Error('Rehearsal ending unavailable.');return r.arrayBuffer();
+ if(virtual?.tail||virtual?.overdubs)await virtual.prepareTail(ctx,file=>MeleteFullPracticeLoader.bounded(controller.signal,12000,async signal=>{
+  const r=await Book.read(file,{signal});if(!r.ok)throw Error('Rehearsal audio guide unavailable.');return r.arrayBuffer();
  }),keyIndex?assetShift:0);
  const original={...selected,tracks:mixerTracks,vocalSplit,instrumentSplit,audioEdit:virtual};
  const withGuides=keyIndex?MeleteFullPracticeAudio.keyedAudio(original,keyIndex,assetShift):original;

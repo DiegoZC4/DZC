@@ -42,7 +42,8 @@ function displaySheet(source,compact){
     continue;
    }
    view.bars.push({...(skippedMeter?{meter:skippedMeter}:{}),...(!b.sections?.length&&!b.label?heading:null),
-    ...b,referenceMeasure:b.number,number:view.bars.length+1});
+    ...b,...(edition.chordsBySourceBar?.[b.number]?{bandChords:edition.chordsBySourceBar[b.number]}:{}),
+    referenceMeasure:b.number,number:view.bars.length+1});
    skippedMeter=heading=null;
   }
   if(edition.finalChord)view.bars.at(-1).bandChords=[[edition.finalChord,0]];

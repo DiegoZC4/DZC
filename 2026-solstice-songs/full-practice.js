@@ -2751,7 +2751,7 @@ function timedFrame(now){
   g=t.geom=chartGeometry(t.follow,false);if(!g){stopChartScroll();return;}
  }
  const at=t.from+(now-t.start)*t.speed/1000,value=g.plan.position(at);
- if(g.paged){if(g.pages.index!==value)g.pages.turn(value);}else if(Math.abs(g.port.scrollTop-value)>=.5)g.port.scrollTop=value;
+ if(g.paged){if(g.pages.index!==value)g.pages.turn(value,false,'smooth');}else if(Math.abs(g.port.scrollTop-value)>=.5)g.port.scrollTop=value;
  if(at>=g.end){stopChartScroll();return;}
  chartFrame=requestAnimationFrame(timedFrame);
 }

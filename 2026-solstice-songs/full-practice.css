@@ -1077,6 +1077,7 @@ html[data-songbook] #offlineTools .play-set-link{display:inline-flex!important}
  #lyricSheet [data-reader-paged=inline]{box-sizing:border-box;height:var(--read-pane-height);max-height:var(--read-pane-height)}
  .reader-page-window{overflow:clip;min-width:0}
  .reader-paper{column-fill:auto;width:100%}
+ @media (prefers-reduced-motion:no-preference){.reader-paper[data-glide]{transition:transform 180ms ease-out}}
  .reader-paper :is(.prose-flow,.prose-column,.singer-columns){display:contents}
  .reader-paper[data-singer-layout]{position:relative}
  .reader-paper[data-singer-layout] :is(.singer-slide,.singer-sections,.singer-entrances){position:absolute;box-sizing:border-box;top:var(--stanza-y,0px);left:var(--stanza-x,0px);width:var(--stanza-width,100%)}

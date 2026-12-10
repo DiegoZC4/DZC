@@ -3904,16 +3904,18 @@ class Pages{
   if(!this.paper||!rect)return 0;
   return Math.min(this.count-1,Math.max(0,Math.floor((rect.left-this.paper.getBoundingClientRect().left+1)/this.stride)));
  }
- turn(n,manual=false){
+ turn(n,manual=false,behavior='instant'){
   if(!this.paper)return;
-  this.index=Math.max(0,Math.min(this.count-1,n));
+  const index=Math.max(0,Math.min(this.count-1,n));
+  this.paper.toggleAttribute('data-glide',behavior==='smooth'&&Math.abs(index-this.index)===1);
+  this.index=index;
   this.paper.style.transform='translateX('+(-this.index*this.stride)+'px)';
   this.anchor=[...this.paper.querySelectorAll(anchors)].find(e=>e.getClientRects().length&&this.pageOf(e)===this.index);
   const [prev,next]=this.nav.querySelectorAll('button');prev.disabled=!this.index;next.disabled=this.index+1>=this.count;
   this.nav.querySelector('output').textContent=(this.index+1)+' / '+this.count;
   if(manual)this.manual();
  }
- step(d){if(this.count<2)return false;this.turn(this.index+d,true);return true;}
+ step(d){if(this.count<2)return false;this.turn(this.index+d,true,'smooth');return true;}
  show(el,manual=false){
   if(!this.paper?.contains(el))return false;
   const n=this.pageOf(el);if(n!==this.index){this.turn(n,manual);this.anchor=el;}return true;
@@ -7087,11 +7089,27 @@ function scrollPort(pane){
  const root=pane.ownerDocument.scrollingElement;
  return root?.scrollHeight>root?.clientHeight+1?root:null;
 }
+let pedalGlide=null;
+function clearPedalGlide(){pedalGlide?.events.abort();pedalGlide=null;}
 function pedalPage(pane,pages,direction){
  if(pages?.count>1)return pages.step(direction);
  const port=scrollPort(pane);if(!port)return false;
- const h=Math.min(port.clientHeight,pane.ownerDocument.defaultView.innerHeight);
- port.scrollBy({top:direction*Math.max(1,Math.round(h*.85)),behavior:'instant'});
+ const doc=pane.ownerDocument,win=doc.defaultView;
+ const reduced=win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ // Count quick taps from the intended landing, not a frame halfway through a turn.
+ const pending=pedalGlide?.pane===pane&&pedalGlide.port===port?pedalGlide:null;
+ const step=Math.max(1,Math.round(win.innerHeight*.35));
+ const top=Math.max(0,Math.min(port.scrollHeight-port.clientHeight,(pending?.top??port.scrollTop)+direction*step));
+ if(!reduced&&pending?.top===top)return true;
+ clearPedalGlide();
+ if(!reduced&&Math.abs(top-port.scrollTop)>1){
+  const events=new AbortController(),options={signal:events.signal,passive:true,capture:true};
+  pedalGlide={pane,port,top,events};
+  for(const type of ['wheel','pointerdown','visibilitychange'])doc.addEventListener(type,clearPedalGlide,options);
+  const source=port===doc.scrollingElement?doc:port;
+  source.addEventListener('scroll',()=>{if(Math.abs(port.scrollTop-top)<=1)clearPedalGlide();},options);
+ }
+ port.scrollTo({top,behavior:reduced?'instant':'smooth'});
  return true;
 }
 // Geometry is sampled once per layout, never per animation frame. A printed repeat
@@ -9981,7 +9999,7 @@ function timedFrame(now){
   g=t.geom=chartGeometry(t.follow,false);if(!g){stopChartScroll();return;}
  }
  const at=t.from+(now-t.start)*t.speed/1000,value=g.plan.position(at);
- if(g.paged){if(g.pages.index!==value)g.pages.turn(value);}else if(Math.abs(g.port.scrollTop-value)>=.5)g.port.scrollTop=value;
+ if(g.paged){if(g.pages.index!==value)g.pages.turn(value,false,'smooth');}else if(Math.abs(g.port.scrollTop-value)>=.5)g.port.scrollTop=value;
  if(at>=g.end){stopChartScroll();return;}
  chartFrame=requestAnimationFrame(timedFrame);
 }

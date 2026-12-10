@@ -44,11 +44,27 @@ function scrollPort(pane){
  const root=pane.ownerDocument.scrollingElement;
  return root?.scrollHeight>root?.clientHeight+1?root:null;
 }
+let pedalGlide=null;
+function clearPedalGlide(){pedalGlide?.events.abort();pedalGlide=null;}
 function pedalPage(pane,pages,direction){
  if(pages?.count>1)return pages.step(direction);
  const port=scrollPort(pane);if(!port)return false;
- const h=Math.min(port.clientHeight,pane.ownerDocument.defaultView.innerHeight);
- port.scrollBy({top:direction*Math.max(1,Math.round(h*.85)),behavior:'instant'});
+ const doc=pane.ownerDocument,win=doc.defaultView;
+ const reduced=win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ // Count quick taps from the intended landing, not a frame halfway through a turn.
+ const pending=pedalGlide?.pane===pane&&pedalGlide.port===port?pedalGlide:null;
+ const step=Math.max(1,Math.round(win.innerHeight*.35));
+ const top=Math.max(0,Math.min(port.scrollHeight-port.clientHeight,(pending?.top??port.scrollTop)+direction*step));
+ if(!reduced&&pending?.top===top)return true;
+ clearPedalGlide();
+ if(!reduced&&Math.abs(top-port.scrollTop)>1){
+  const events=new AbortController(),options={signal:events.signal,passive:true,capture:true};
+  pedalGlide={pane,port,top,events};
+  for(const type of ['wheel','pointerdown','visibilitychange'])doc.addEventListener(type,clearPedalGlide,options);
+  const source=port===doc.scrollingElement?doc:port;
+  source.addEventListener('scroll',()=>{if(Math.abs(port.scrollTop-top)<=1)clearPedalGlide();},options);
+ }
+ port.scrollTo({top,behavior:reduced?'instant':'smooth'});
  return true;
 }
 // Geometry is sampled once per layout, never per animation frame. A printed repeat

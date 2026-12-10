@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="chart-edition" content="1d6ce1a0">
+<meta name="chart-edition" content="58c6a250">
 <title>2026 Solstice · Band charts</title>
 <style>
 :root{color-scheme:light dark;--page:light-dark(#fbfcfa,#141917);--ink:light-dark(#18231e,#f0f3ed);--muted:light-dark(#50625a,#b2bfb7);--accent:light-dark(#076155,#90d9c8);--line:light-dark(#c4cfc7,#47564d);--surface:light-dark(#edf2ee,#232c26);--lyric-harmony:light-dark(#a32a40,#ff94a6);--lyric-unison:light-dark(#235da0,#9cc8ff);--sheet-ink:var(--ink);--bar-rule:var(--line);--guitar-diego-ink:var(--lyric-harmony);--guitar-mark-ink:var(--lyric-unison);font:15px/1.38 system-ui,sans-serif;color:var(--ink);background:var(--page)}
@@ -104,6 +104,8 @@ header{position:sticky;top:0;z-index:3;display:flex;align-items:center;flex-wrap
 .lead-bar:has(.lead-lyrics[data-score-timed]) .lead-chord{padding-inline-end:0}
 .lead-chord .sheet-name{font-size:var(--lead-chord-size,16px);line-height:1.35;letter-spacing:0}
 .lead-sheet[data-for^="ballad-of-smallpox-gone/"] :is(.sheet-name,.lyric-chord)[data-display-chord="G"]{color:light-dark(#176b36,#86df9c)}
+.lead-sheet[data-for="the-circle/playlist"]:not([data-symbol-key="C"]) [data-section="Verse 4"] :is([data-sheet-chord="C#m"] .sheet-name,.lyric-chord[data-chord="C#m"]),
+.lead-sheet[data-for="the-circle/playlist"][data-symbol-key="C"] [data-section="Verse 4"] :is([data-sheet-chord="Am"] .sheet-name,.lyric-chord[data-chord="Am"]){color:light-dark(#ad1830,#ff8189)}
 .lead-sheet[data-for="losing-it/playlist"] :is(
  .lead-bar[data-measure="98"] .lead-slot[data-beat="0"] .sheet-name,
  .lyric-chord[data-measure="98"][data-beat="0"]
@@ -248,7 +250,7 @@ body:has(#concertPitch[aria-pressed=false],button[data-mode=guitar][aria-pressed
 @media print{header{position:static;border:0;padding:0}.choices,.songs button,.lead-form,#save{display:none!important}header select{appearance:none}main{padding:0}.lead-bar,.lead-section{break-inside:avoid}.lead-section{break-after:avoid}}
 </style></head>
 <body><header>
- <div class="songs"><button id="prev" aria-label="Previous song" title="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><select id="song" aria-label="Song"></select><button id="next" aria-label="Next song" title="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button id="save" aria-label="Download offline chart book" title="Download offline chart book · 1d6ce1a0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button></div>
+ <div class="songs"><button id="prev" aria-label="Previous song" title="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><select id="song" aria-label="Song"></select><button id="next" aria-label="Next song" title="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button id="save" aria-label="Download offline chart book" title="Download offline chart book · 58c6a250"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button></div>
  <button id="hearOpening" type="button" hidden><span>Hear 5s</span></button>
  <div class="choices" role="group" aria-label="Chord display"><button data-mode="concert" title="Concert chord names">Concert</button><button data-mode="guitar" title="Chord shapes at the band's fixed capo">Guitar</button><button data-mode="off" title="Hide chord names; keep rhythm and playing cues">No chords</button></div>
  <span id="pitch"></span>
@@ -1197,12 +1199,13 @@ function fit(body,spacingPercent=100){
   }
  }
  for(const b of wrapped){
-  let row=0;
-  for(const [i,w] of b.words.entries()){
-   if(i&&w.newRow)row++;
-   w.row=row;row+=Math.max(0,Math.round(w.el.offsetHeight/(font*1.38))-1);
+  let row=0,height=0;
+  for(const w of b.words){
+   // Chord-aligned columns share a baseline; only a genuinely new row advances it.
+   if(w.newRow){row+=height;height=0;}
+   w.row=row;height=Math.max(height,1,Math.round(w.el.offsetHeight/(font*1.38)));
   }
-  b.rows=row+1;
+  b.rows=row+height;
  }
  for(const b of wrapped)for(const w of b.words)if(w.row)w.el.style.top='calc(1px + var(--lead-verse-line) * '+w.row+')';
  verticalLanes(layout);
@@ -1382,6 +1385,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
    heading.classList.add('lead-coda');heading.lastChild.replaceWith(glyph,detail&&detail!=='Coda'?'Coda: '+detail:'Coda');
   }
   if(!reuse){
+   grid.dataset.section=block.label||'';
    if(block.label){heading.tabIndex=-1;frag.append(heading);}
    if(compact&&block.kind)heading.dataset.formKind=block.kind;
    const entryLabels=block.passes.map(p=>p.entryLabel).filter(Boolean);

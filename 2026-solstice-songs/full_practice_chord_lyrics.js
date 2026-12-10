@@ -282,6 +282,7 @@ function render(body,sheet,entry,seek,keepLyric,counted){
   const newSection=row.section!==section;
   if(newSection){
    stanza=make('section','prose-stanza');opening=make('div','prose-opening');
+   stanza.dataset.section=row.label;
    if(phrases)stanza.dataset.phrases='';
    opening.append(C.leadHeading(doc,row.label,counted&&bar?nextMeter:null,changed));stanza.append(opening);flow.append(stanza);
    section=row.section;system=measure=previous=null;

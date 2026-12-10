@@ -479,12 +479,13 @@ function fit(body,spacingPercent=100){
   }
  }
  for(const b of wrapped){
-  let row=0;
-  for(const [i,w] of b.words.entries()){
-   if(i&&w.newRow)row++;
-   w.row=row;row+=Math.max(0,Math.round(w.el.offsetHeight/(font*1.38))-1);
+  let row=0,height=0;
+  for(const w of b.words){
+   // Chord-aligned columns share a baseline; only a genuinely new row advances it.
+   if(w.newRow){row+=height;height=0;}
+   w.row=row;height=Math.max(height,1,Math.round(w.el.offsetHeight/(font*1.38)));
   }
-  b.rows=row+1;
+  b.rows=row+height;
  }
  for(const b of wrapped)for(const w of b.words)if(w.row)w.el.style.top='calc(1px + var(--lead-verse-line) * '+w.row+')';
  verticalLanes(layout);
@@ -664,6 +665,7 @@ function render(body,sheet,entry,seek,seekSection=seek,compact=false,prose=false
    heading.classList.add('lead-coda');heading.lastChild.replaceWith(glyph,detail&&detail!=='Coda'?'Coda: '+detail:'Coda');
   }
   if(!reuse){
+   grid.dataset.section=block.label||'';
    if(block.label){heading.tabIndex=-1;frag.append(heading);}
    if(compact&&block.kind)heading.dataset.formKind=block.kind;
    const entryLabels=block.passes.map(p=>p.entryLabel).filter(Boolean);

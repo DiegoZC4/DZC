@@ -500,6 +500,8 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 @media print{#visualPulse{display:none}}
 #readerTransport.count-only>#vocalEdges:has(#concertEdit:not([hidden])){display:flex}
 #readerTransport.count-only #vocalEdges button:not(#concertEdit){display:none}
+body[data-stage-reader] [data-fullscreen-omit],
+body[data-stage-reader] #livePulseControls:not(:has(> :not([data-fullscreen-omit]))) {display:none!important}
 #measureRuler .form-cut{fill:currentColor;opacity:.18}
 #readerError{flex:none;padding:4px 10px;color:var(--pink)}
 @media(max-width:650px){.reader-nav{grid-template-columns:40px minmax(0,1fr) repeat(3,40px);gap:3px;padding:4px}.reader-nav button,.reader-nav select{height:44px}#readerPanel #readerPlay{width:44px;height:44px}#readerOptions{grid-row:2;grid-column:1/-1}#readerOptions select,#readerOptions #capoFret{height:36px}.reader-nav #readerFocus{grid-column:4}.reader-nav #readerClose{grid-column:5}#readerContent #chartBody{padding:6px 0 20px}}
@@ -625,6 +627,8 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 .lead-bar:has(.lead-lyrics[data-score-timed]) .lead-chord{padding-inline-end:0}
 .lead-chord .sheet-name{font-size:var(--lead-chord-size,16px);line-height:1.35;letter-spacing:0}
 .lead-sheet[data-for^="ballad-of-smallpox-gone/"] :is(.sheet-name,.lyric-chord)[data-display-chord="G"]{color:light-dark(#176b36,#86df9c)}
+.lead-sheet[data-for="the-circle/playlist"]:not([data-symbol-key="C"]) [data-section="Verse 4"] :is([data-sheet-chord="C#m"] .sheet-name,.lyric-chord[data-chord="C#m"]),
+.lead-sheet[data-for="the-circle/playlist"][data-symbol-key="C"] [data-section="Verse 4"] :is([data-sheet-chord="Am"] .sheet-name,.lyric-chord[data-chord="Am"]){color:light-dark(#ad1830,#ff8189)}
 .lead-sheet[data-for="losing-it/playlist"] :is(
  .lead-bar[data-measure="98"] .lead-slot[data-beat="0"] .sheet-name,
  .lyric-chord[data-measure="98"][data-beat="0"]
@@ -732,6 +736,11 @@ body:has(#concertPitch[aria-pressed=false],button[data-mode=guitar][aria-pressed
 .lead-display[hidden],.lead-display [hidden]{display:none}
 .lead-display .lead-layer{display:inline-flex;align-items:center;gap:4px}
 .lead-display .scale-number{font:600 12px/1 system-ui;font-variant-numeric:tabular-nums;min-width:43px;height:25px;min-height:25px;padding:2px 5px}
+:is(.lead-display .lead-layer:not(.lead-spacing),#pulseTempo){display:inline-flex;align-items:stretch;gap:0;flex:none}
+:is(.lead-display .lead-layer:not(.lead-spacing),#pulseTempo)>button:first-child{border-radius:999px 0 0 999px;padding-inline-start:9px}
+:is(.lead-display .lead-layer:not(.lead-spacing),#pulseTempo)>button:last-child{height:auto;border-inline-start:0;border-radius:0 999px 999px 0;padding-inline-end:9px}
+:is(.lead-display .lead-layer:not(.lead-spacing),#pulseTempo)>button:focus-visible{position:relative;z-index:1}
+#pulseTempo[hidden]{display:none}
 .lead-spacing label{font-size:12px;white-space:nowrap}
 #leadBeatSpacing{width:49px;cursor:ns-resize;touch-action:none}
 #beatSpacingTip{position:fixed;z-index:30;max-width:min(240px,calc(100vw - 16px));padding:5px 8px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--lyric-ink,currentColor);font:500 12px/1.4 system-ui;pointer-events:none}

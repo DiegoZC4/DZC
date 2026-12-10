@@ -621,6 +621,10 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 .lead-bar:has(.lead-lyrics[data-score-timed]) .lead-chord{padding-inline-end:0}
 .lead-chord .sheet-name{font-size:var(--lead-chord-size,16px);line-height:1.35;letter-spacing:0}
 .lead-sheet[data-for^="ballad-of-smallpox-gone/"] :is(.sheet-name,.lyric-chord)[data-display-chord="G"]{color:light-dark(#176b36,#86df9c)}
+.lead-sheet[data-for="losing-it/playlist"] :is(
+ .lead-bar[data-measure="98"] .lead-slot[data-beat="0"] .sheet-name,
+ .lyric-chord[data-measure="98"][data-beat="0"]
+){color:light-dark(#176b36,#86df9c)}
 body:has(#concertPitch[aria-pressed=false],button[data-mode=guitar][aria-pressed=true]) .lead-sheet[data-for="brighter-than-today/bay-2025"] :is(
  :is(.lead-bar[data-measures~="74"],.lead-bar[data-measure="74"]) [data-sheet-chord="E7"] .sheet-name[data-display-chord="B7"],
  .lyric-chord[data-measure="74"][data-beat="2"][data-display-chord="B7"]

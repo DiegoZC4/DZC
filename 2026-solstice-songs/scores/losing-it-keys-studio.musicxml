@@ -1784,17 +1784,12 @@
           <rehearsal>Bridge intro</rehearsal>
         </direction-type>
       </direction>
-      <harmony placement="above">
+      <harmony placement="above" color="#176B36">
         <root>
           <root-step>F</root-step>
           <root-alter>1</root-alter>
         </root>
         <kind text="">major</kind>
-        <degree>
-          <degree-value>9</degree-value>
-          <degree-alter>0</degree-alter>
-          <degree-type>add</degree-type>
-        </degree>
       </harmony>
       <note>
         <rest measure="yes" />

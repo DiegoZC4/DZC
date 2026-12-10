@@ -157,7 +157,7 @@ function engraveGuitarTab(A,score,displayShift,position){
  return true;
 }
 const pickupBarLabels=new WeakMap();
-const keysCueNames=new WeakMap(),keysAccentBars=new WeakSet();
+const keysCueNames=new WeakMap(),keysAccentBars=new WeakSet(),keysGreenChords=new WeakSet();
 function finishKeysSystem(svg,cues,trebleGlyph){
  const texts=[...svg.querySelectorAll('text')],treble=texts.find(t=>t.textContent===trebleGlyph);
  if(!treble)return false;
@@ -275,7 +275,7 @@ function staffScore(A,source,delta,settings,part,focus=-1){
  const keyboardMarks=part.keyboardForm?Array.from(measures,m=>{
   const names=[];let beat=0;
   for(const el of [...m.children]){
-   if(el.tagName==='harmony'){names.push([beat,harmony(el,0,part.relativeMajor),el.hasAttribute('color')]);el.remove();}
+   if(el.tagName==='harmony'){names.push([beat,harmony(el,0,part.relativeMajor),el.getAttribute('color')]);el.remove();}
    if(el.tagName==='note'&&!el.querySelector('chord'))beat++;
   }
   return names;
@@ -318,17 +318,18 @@ function staffScore(A,source,delta,settings,part,focus=-1){
   }));
   const [staff,bass]=score.tracks.map(t=>t.staves[0]),cues=new Set();
   keysCueNames.set(score,cues);
-  const putChord=(s,b,name)=>{
+  const putChord=(s,b,name,color)=>{
    if(!s.hasChord(name)){const c=new A.model.Chord();c.name=name;c.showDiagram=false;s.addChord(name,c);}
    b.chordId=name;
+   if(color==='#176B36')keysGreenChords.add(b);
   };
   keyboardMarks.forEach((marks,i)=>{
    const bar=staff.bars[i],beats=bar.voices[0].beats.filter(b=>!b.isEmpty);
    const lower=bass.bars[i].voices[0].beats,cutaway=bar.isEmpty||bar.isRestOnly;
-   for(const [j,name,accent] of marks){
-    if(accent)keysAccentBars.add(score.masterBars[i]);
-    putChord(staff,beats[j],name);cues.add(name);
-    if(cutaway)putChord(bass,lower.find(b=>b.playbackStart===beats[j].playbackStart),name);
+   for(const [j,name,color] of marks){
+    if(color==='#A62936')keysAccentBars.add(score.masterBars[i]);
+    putChord(staff,beats[j],name,color);cues.add(name);
+    if(cutaway)putChord(bass,lower.find(b=>b.playbackStart===beats[j].playbackStart),name,color);
    }
    const section=score.masterBars[i].section;
    if(cutaway&&section){
@@ -350,10 +351,10 @@ function staffScore(A,source,delta,settings,part,focus=-1){
  if(staves.length===1)score.stylesheet.perTrackMultiBarRest=new Set([0]);
  return score;
 }
-function rehearsalInk(A,score,ink){
+function rehearsalInk(A,score,ink,green){
  const M=A.model,staves=score.tracks.flatMap(track=>track.staves);
- const paint=(item,Style,elements)=>{
-  item.style??=new Style();for(const e of elements)item.style.colors.set(e,ink);
+ const paint=(item,Style,elements,color=ink)=>{
+  item.style??=new Style();for(const e of elements)item.style.colors.set(e,color);
  };
  let last=null;
  for(const [i,master] of score.masterBars.entries()){
@@ -361,8 +362,10 @@ function rehearsalInk(A,score,ink){
   if(last&&last!==meter)for(const staff of staves)
    paint(staff.bars[i],M.BarStyle,[M.BarSubElement.StandardNotationTimeSignature,M.BarSubElement.GuitarTabsTimeSignature]);
   last=meter;
-  if(!keysAccentBars.has(master))continue;
+  if(!keysAccentBars.has(master)&&!keysCueNames.has(score))continue;
   for(const staff of staves)for(const beat of staff.bars[i].voices[0].beats){
+   if(keysGreenChords.has(beat))paint(beat,M.BeatStyle,[M.BeatSubElement.Effects],green);
+   if(!keysAccentBars.has(master))continue;
    paint(beat,M.BeatStyle,[M.BeatSubElement.Effects,M.BeatSubElement.StandardNotationStem,M.BeatSubElement.StandardNotationFlags]);
    for(const note of beat.notes)paint(note,M.NoteStyle,[M.NoteSubElement.StandardNotationNoteHead,M.NoteSubElement.StandardNotationAccidentals]);
   }
@@ -447,7 +450,8 @@ function bind(body,ink,key,status,preview,onLayout){
    }
    if(p.guitar)Object.assign(cfg.display,{systemPaddingTop:22,firstSystemPaddingTop:22});
    const score=(instrument?staffScore:p.score)(A,scoreText,d,cfg,p,focus);
-   rehearsalInk(A,score,C.fromJson(cueInk));
+   const greenInk=dark?'#86df9c':'#176b36';
+   rehearsalInk(A,score,C.fromJson(cueInk),C.fromJson(greenInk));
    const withTab=!!position&&engraveGuitarTab(A,score,d,position);
    if(withTab){
     cfg.display.staveProfile=A.StaveProfile.ScoreTab;
@@ -468,7 +472,7 @@ function bind(body,ink,key,status,preview,onLayout){
     for(const t of ink.querySelectorAll('svg text')){
      const label=t.textContent.trim();if(label==='rendered by alphaTab'){t.remove();continue;}
      // alphaTab uses the chord's effect color for a rehearsal label on the same beat.
-     if(keysCues&&label.startsWith('[')&&t.getAttribute('fill')?.toLowerCase()===cueInk.toLowerCase())t.setAttribute('fill',tones.mainGlyphColor.rgba);
+     if(keysCues&&label.startsWith('[')&&[cueInk.toLowerCase(),greenInk].includes(t.getAttribute('fill')?.toLowerCase()))t.setAttribute('fill',tones.mainGlyphColor.rgba);
      // alphaTab numbers from its array index even when the first bar is a pickup.
      if(labels&&/^\d+$/.test(label)&&t.getAttribute('fill')===tones.barNumberColor.rgba&&!t.hasAttribute('data-score-measure')){
       const authored=labels[Number(label)-1];if(authored!=null){t.dataset.scoreMeasure=authored;t.textContent=authored==='0'?'':authored+'  ';}

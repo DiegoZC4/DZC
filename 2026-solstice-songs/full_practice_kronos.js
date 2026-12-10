@@ -53,12 +53,12 @@ window.MeleteFullPracticeKronos=(()=>{
   'who-by-fire':[0,'Mark picks the intro. Diego stays on violin from Orion, returns at the first refrain, and plays the outro alone. No concert keyboard part.'],
   'no-one-survives':[4,'Mark plays keys; Diego is on violin. Play one opening piano chord, release, and come back at m9. Use the upper vibes for the answers.'],
   'auld-lang-syne':[21,'Diego: four-bar James Taylor intro in C, then accompany Leila on grand piano through the final tag. Use the full keyboard; no split.'],
-  'songs-stay-sung':[26,'No concert keyboard part. Diego plays the fingerstyle guitar intro and accompanies the trio.'],
+  'songs-stay-sung':[0,'Diego plays the fingerstyle guitar intro and accompanies the trio.'],
   'the-seed':[29,'Buck gives the pitches. Release before the choir breathes; no accompaniment.'],
   'ballad-of-smallpox-gone':[0,'Diego plays steel-string guitar; fingerpick verse 3. No concert keyboard part.'],
-  'here-comes-the-sun':[8,'Diego: guitar for the opening riff, high synth answers in the bridge, keys out in verse 3, then a low organ dyad in the last chorus.'],
-  'a-toast-for-unknown-heroes':[27,'Diego: high bell answers in the choruses. Let each answer ring; leave the verses to the storyteller and guitar.'],
-  'brighter-than-today':[10,'Diego opens on grand piano alone; bring in the upper organ in chorus 3.'],
+  'here-comes-the-sun':[0,'Diego plays the guitar intro; Mark joins on rhythm guitar. No keyboard part.'],
+  'a-toast-for-unknown-heroes':[0,'Mark opens with a four-bar guitar vamp. No keyboard part.'],
+  'brighter-than-today':[21,'Diego opens alone and stays on grand piano throughout; no split.'],
   'timber-hearth':[0,'Walkout for two guitars; no keyboard patch to load.'],
   'song-of-the-artesian-water':[11,'Archive arrangement: tack piano for the pump rhythm; upper harmonica for the whistle answers.']
  };

@@ -247,10 +247,16 @@ function legend(el,chart){
  const key=doc.createElement('span');key.className='lyric-concert-key';key.dataset.chartKey=chart.key;el.append(key);
 }
 const unchanged=s=>s;
-function transpose(el,shift,key,keyLabel,shapeName=unchanged){
+function addWrittenGrip(el,name,grips){
+ if(!grips||!Object.hasOwn(grips,name))return;
+ const hint=el.ownerDocument.createElement('small');hint.className='written-grip';
+ hint.textContent=' '+grips[name];hint.title='Guitar fingering, lowest string first';el.append(hint);
+}
+function transpose(el,shift,key,keyLabel,shapeName=unchanged,grips){
  for(const chord of el.querySelectorAll('[data-chord]')){
   if(!chord.dataset.chord)continue;
   const name=shapeName(transposeChord(chord.dataset.chord,shift,key),chord);chord.textContent=name;chord.dataset.displayChord=name;
+  addWrittenGrip(chord,name,grips);
  }
  for(const label of el.querySelectorAll('[data-chart-key]'))label.textContent=keyLabel||'Concert '+transposeChord(label.dataset.chartKey,shift,key);
  describe(el);
@@ -422,9 +428,12 @@ function sheet(body,found,{recordings={},choose,disabled=false}={}){
  }
  body.append(meta,note,list);
 }
-function sheetTranspose(el,shift,key,keyLabel,shapeName=unchanged){
+function sheetTranspose(el,shift,key,keyLabel,shapeName=unchanged,grips){
  const name=(s,at)=>shapeName(transposeChord(s,shift,key),at);
- for(const chord of el.querySelectorAll('[data-sheet-chord]'))paintChord(chord.querySelector('.sheet-name'),name(chord.dataset.sheetChord,chord));
+ for(const chord of el.querySelectorAll('[data-sheet-chord]')){
+  const ink=chord.querySelector('.sheet-name'),symbol=name(chord.dataset.sheetChord,chord);
+  paintChord(ink,symbol);addWrittenGrip(ink,symbol,grips);
+ }
  for(const label of el.querySelectorAll('[data-sheet-key]'))label.textContent=keyLabel||'Concert '+transposeChord(label.dataset.sheetKey,shift,key);
  for(const bar of el.querySelectorAll('.sheet-bar')){
   const cell=barOf.get(bar),say=bar.querySelector('.sheet-say');

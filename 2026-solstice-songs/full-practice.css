@@ -536,7 +536,7 @@ body[data-stage-reader] #livePulseControls:not(:has(> :not([data-fullscreen-omit
 .range-times button:disabled{text-decoration:none}
 .lead-sheet{--sheet-ink:var(--lyric-ink,currentColor);--bar-rule:color-mix(in srgb,currentColor 36%,transparent);container-type:inline-size;min-width:0;overflow-x:auto;padding:3px 7px 15px 1px}
 .lead-sheet[hidden]{display:none}
-.lead-display[data-format=chords] :is(#leadCompact,#leadNumbers,.lead-spacing,#leadInstruments,#leadAnnotate){display:none}
+.lead-display[data-format=chords] :is(#leadNumbers,.lead-spacing,#leadInstruments,#leadAnnotate){display:none}
 .prose-line,.prose-bar{border:0;border-radius:2px;background:transparent;color:var(--sheet-ink);box-shadow:none;min-height:0;min-width:0;text-align:start}
 .prose-flow{font-size:max(var(--lead-lyric-size,13px),var(--lead-chord-size,16px));column-width:max(10em,var(--prose-bar-width,16em));column-gap:.5em;column-fill:balance}
 .prose-flow[data-packed]{display:grid;align-items:start}
@@ -626,6 +626,7 @@ body[data-stage-reader] #livePulseControls:not(:has(> :not([data-fullscreen-omit
 .lead-chord-pass{font:650 0.7em/1 system-ui;color:var(--muted);margin-inline-end:2px}
 .lead-bar:has(.lead-lyrics[data-score-timed]) .lead-chord{padding-inline-end:0}
 .lead-chord .sheet-name{font-size:var(--lead-chord-size,16px);line-height:1.35;letter-spacing:0}
+.lead-sheet .written-grip{margin-inline-start:.35em;color:var(--muted);font:550 .8em/1.1 ui-monospace,monospace;white-space:nowrap}
 .lead-sheet[data-for^="ballad-of-smallpox-gone/"] :is(.sheet-name,.lyric-chord)[data-display-chord="G"]{color:light-dark(#176b36,#86df9c)}
 .lead-sheet[data-for="the-circle/playlist"]:not([data-symbol-key="C"]) [data-section="Verse 4"] :is([data-sheet-chord="C#m"] .sheet-name,.lyric-chord[data-chord="C#m"]),
 .lead-sheet[data-for="the-circle/playlist"][data-symbol-key="C"] [data-section="Verse 4"] :is([data-sheet-chord="Am"] .sheet-name,.lyric-chord[data-chord="Am"]){color:light-dark(#ad1830,#ff8189)}

@@ -5,7 +5,8 @@ const type='solstice-reader-layouts',v=1,maxSongs=128,maxText=65536;
 // Field order is part of the v1 QR format. JSON uses the named settings.
 const ranges={leadChordSize:[16,10,40],leadLyricSize:[13,10,40],leadBeatSpacing:[100,1,300],singerSize:[20,14,52],tabSize:[15,10,32]};
 const flags={leadCompact:false,leadChordLyrics:false,leadNumbers:true,lyricChords:true,leadLyrics:true,lyricHarmony:true,leadInstruments:false,tabFingers:true};
-const nums=Object.keys(ranges),bits=Object.keys(flags),keys=[...nums,...bits];
+// Bit zero stays reserved so old tablets' other v1 switches never move.
+const nums=Object.keys(ranges),bits=Object.keys(flags),keys=[...nums,...bits.filter(k=>k!=='leadCompact')];
 const defaults=Object.fromEntries(keys.map(k=>[k,ranges[k]?.[0]??flags[k]]));
 // In v1 exports an omitted instrument-table flag means on, even on a new tablet.
 const wireDefaults={...defaults,leadInstruments:true};
@@ -19,7 +20,7 @@ function effective(prefs,id){
  return Object.fromEntries(keys.map(k=>[k,valid(k,overrides?.[k])?overrides[k]:valid(k,prefs[k])?prefs[k]:defaults[k]]));
 }
 function fingerprint(settings){
- return [...nums.map(k=>settings[k]),bits.reduce((n,k,i)=>n+(Number(settings[k])<<i),0)].join('.');
+ return [...nums.map(k=>settings[k]),bits.reduce((n,k,i)=>n+(Number(k!=='leadCompact'&&settings[k])<<i),0)].join('.');
 }
 function capture(prefs,ids){
  const groups=new Map();
@@ -41,7 +42,8 @@ function validate(data){
    if(!slug(id)||seen.has(id))fail('Invalid or duplicate song in layout export.');
    seen.add(id);
   }
-  return {songs:[...g.songs],settings:{...g.settings}};
+  const settings={...g.settings};delete settings.leadCompact;
+  return {songs:[...g.songs],settings};
  });
  return {type,v,groups};
 }

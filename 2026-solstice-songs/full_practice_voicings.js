@@ -74,6 +74,7 @@ const taylorFrets={
  Fmaj7:[1,0,2,2,1,0],Cadd9:[null,3,2,0,3,0],'F/G':[3,3,3,2,1,1],
  Bb:[null,1,3,3,3,null],Bm7b5:[null,2,3,2,3,null]
 };
+const taylorInlineGrips={Bm7b5:taylorFrets.Bm7b5.map(f=>f??'x').join('')};
 const taylorFingers={Am7:[0,0,2,3,1,4],'Dm7/A':[0,0,0,2,1,1],Dm7:[0,0,0,2,1,1],
  'Cmaj7/E':[0,0,1,4,0,0],'F/G':[3,3,4,2,1,1],Bb:[0,1,3,3,3,0]};
 function taylorGrip(chord,intro=false){
@@ -184,6 +185,6 @@ function bind({tip,enabled,shapeFor}){
   }
  }};
 }
-const api={parse,guitar,frettingHand,taylorGuitarSymbol,taylorDisplaySymbol,taylorGrip,piano,bind};root.MeleteFullPracticeVoicings=api;
+const api={parse,guitar,frettingHand,taylorGuitarSymbol,taylorDisplaySymbol,taylorGrip,taylorInlineGrips,piano,bind};root.MeleteFullPracticeVoicings=api;
 if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

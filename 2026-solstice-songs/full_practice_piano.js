@@ -13,7 +13,9 @@ const available=s=>!!parts[s?.id]&&Object.hasOwn(parts[s.id].offset,s.referenceI
 function keysPart(s,concert){
  if(s?.id!=='losing-it'||!available(s))return null;
  const part=parts[s.id];
- return concert?part:{...part,file:'losing-it-keys-studio',title:'Studio keys'};
+ if(!concert)return {...part,file:'losing-it-keys-studio',title:'Studio keys'};
+ return {...part,file:'losing-it-performance',native:true,tonic:'A',relativeMajor:0,
+  offset:{concert:-6,playlist:-6},staves:['Electric Guitar','Tenor Saxophone']};
 }
 const text=(n,tag)=>n.querySelector(tag)?.textContent;
 const keyLine=k=>7*Math.floor(k/12)+letters.indexOf(keys[mod(k,12)][0]);
@@ -248,6 +250,13 @@ function staffScore(A,source,delta,settings,part,focus=-1){
  const staves=[...doc.querySelectorAll('part-list > score-part > part-name')].map(n=>n.textContent);
  if(doc.querySelector('parsererror')||doc.querySelectorAll('score-partwise > part').length!==part.staves.length||
     staves.some((s,i)=>s!==part.staves[i])||staves.length!==part.staves.length)throw Error('Score parts do not match the rehearsal edition');
+ if(part.native){
+  // The sax is the synth playback patch in the native concert-pitch score.
+  [...doc.querySelectorAll('part-list > score-part')].forEach((el,i)=>{
+   el.querySelector('part-name').textContent=['Guitar','Synth'][i];
+   el.querySelector('part-abbreviation').textContent=['Gtr.','Syn.'][i];
+  });
+ }
  // Reflow for the available width, keeping authored section breaks as layout hints.
  for(const m of doc.querySelectorAll('part > measure')){
   m.removeAttribute('width');m.querySelector('print')?.remove();
@@ -300,6 +309,32 @@ function staffScore(A,source,delta,settings,part,focus=-1){
  }):null;
  if(focus>=0)addSingerCues(doc,focus);
  const score=A.importer.ScoreLoader.loadScoreFromBytes(new TextEncoder().encode(new XMLSerializer().serializeToString(doc)),settings);
+ if(part.native){
+  const staff=score.tracks[0].staves[0],M=A.model,gray=M.Color.fromJson('#808080');
+  measures.forEach((m,i)=>{
+   const bar=staff.bars[i],beats=bar.voices[0].beats;
+   // MuseScore writes editorial color on individual noteheads, not on the chord.
+   // Match by written event and sounding pitch, including tied continuations.
+   let index=-1;
+   for(const note of m.querySelectorAll(':scope > note')){
+    if(text(note,'voice')!=='1')continue;
+    if(!note.querySelector('chord'))index++;
+    if(note.querySelector('notehead')?.getAttribute('color')!=='#808080')continue;
+    const p=note.querySelector('pitch'),value=12*(1+Number(text(p,'octave')))+natural[letters.indexOf(text(p,'step'))]+Number(text(p,'alter')||0);
+    const beat=beats[index],n=beat?.notes.find(x=>x.realValue===value);
+    if(!n)throw Error('Optional guitar note mismatch in bar '+(i+1));
+    n.style??=new M.NoteStyle();
+    for(const e of ['StandardNotationNoteHead','StandardNotationAccidentals','StandardNotationEffects'])n.style.colors.set(M.NoteSubElement[e],gray);
+    if(note.querySelector('stem')?.getAttribute('color')==='#808080'){
+     beat.style??=new M.BeatStyle();
+     for(const e of ['StandardNotationStem','StandardNotationFlags'])beat.style.colors.set(M.BeatSubElement[e],gray);
+    }
+   }
+   // A silent guitar bar may still carry the lyric cue between the staves.
+   if(bar.isRestOnly&&bar.voices.some(v=>v.beats.some(b=>b.lyrics?.some(Boolean))))
+    Object.defineProperties(bar,{isEmpty:{value:false},isRestOnly:{value:false}});
+  });
+ }
  if(focus>=0){
   installSingerEngraving(A);focusScores.add(score);
   const mark=score.tracks[focus].staves[0];
@@ -420,12 +455,13 @@ function bind(body,ink,key,status,preview,onLayout){
   body.setAttribute('aria-label',focus<0?p.label:p.focusStaff+' with entrance cues');
   const xml=body.querySelector('.part-xml');xml.hidden=!p.guitar&&!instrument;
   xml.removeAttribute('href');
-  if(!xml.hidden){xml.download=p.file.split('/').pop()+'.musicxml';xml.title=instrument?'Download '+p.staves.join(' and ').toLowerCase()+' score for MuseScore':'Download capo-3 guitar score for MuseScore';xml.setAttribute('aria-label',xml.title);}
+  const extension=p.native?'.mscz':'.musicxml';
+  if(!xml.hidden){xml.download=p.file.split('/').pop()+extension;xml.title=p.native?'Download the edited A minor MuseScore part':instrument?'Download '+p.staves.join(' and ').toLowerCase()+' score for MuseScore':'Download capo-3 guitar score for MuseScore';xml.setAttribute('aria-label',xml.title);}
   key.textContent=tonic.replace('#','♯').replace('b','♭')+(p.minor?' minor':' major');body.setAttribute('aria-busy','true');delete body.dataset.renderedKey;delete body.dataset.renderedTab;
   if(!api)status.textContent='Loading notation…';
   const fail=()=>{if(run===generation){last='';body.removeAttribute('aria-busy');status.textContent='Could not load notation. ';const retry=document.createElement('button');retry.textContent='Retry';retry.onclick=draw;status.append(retry);}};
   try{
-   const [[A,scoreText],href]=await Promise.all([assets(p.file),xml.hidden?null:SolsticeBook.assetUrl('scores/'+p.file+'.musicxml')]);if(run!==generation)return;
+   const [[A,scoreText],href]=await Promise.all([assets(p.file),xml.hidden?null:SolsticeBook.assetUrl('scores/'+p.file+extension)]);if(run!==generation)return;
    if(href)xml.href=href;
    const cfg=new A.Settings();Object.assign(cfg.core,{useWorkers:false,enableLazyLoading:false,includeNoteBounds:true});
    cfg.core.smuflFontSources=new Map([[A.FontFileFormat.Woff2,SolsticeBook.url('vendor/Bravura.woff2')]]);

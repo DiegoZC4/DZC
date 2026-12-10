@@ -2,6 +2,11 @@
 (function(root){
 'use strict';
 const wpm=130;
+const markHarmonies=Object.freeze({
+ 'songs-stay-sung':'Bass part in the trio',
+ 'here-comes-the-sun':'Unison and harmony as marked in the lyrics',
+ 'brighter-than-today':'End of each chorus and the following Oh'
+});
 // Final v5 order; spoken word counts from the most recent scripts (v3).
 const breaks={
  'the-circle':[['Spoken','The Roman Oration',{words:1752}]],
@@ -45,6 +50,6 @@ function timing(catalog){
  }
  return {songs,music,spoken,total:music+spoken,unknownSongs,unknownSpeeches};
 }
-const api={wpm,breaks,reference,rehearsalRecording,seconds,cueSeconds,clock,timing};
+const api={wpm,breaks,markHarmonies,reference,rehearsalRecording,seconds,cueSeconds,clock,timing};
 root.MeleteFullPracticeProgram=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

@@ -8,7 +8,7 @@
   <script type="application/json" id="practiceFeatures">{"mixer":["full_practice_stream.js?v=808c765246b0"],"count":["shared/loop_recorder.js?v=33bd6fc8544c"],"recording":["shared/loop_recorder.js?v=33bd6fc8544c","full_practice_recording.js?v=92fc7901040d"],"pitch":["shared/live_pitch.js?v=22db73490ab4"],"range":["full_practice_range_art.js?v=4780b0513ef2"],"pitchDisplay":["shared/vocal_pitch.js?v=f3674f59cb33","shared/take_pitch.js?v=12a39ea5792d","full_practice_pitch_rows.js?v=56f4f083d3cb","full_practice_f0.js?v=d5026c795e92"],"melodies":["full_practice_melodies.js?v=c3f79dc2e7b0"],"guitar":["full_practice_guitar_frets.js?v=b2e9d2368733"],"piano":["full_practice_piano.js?v=25e0581f9b19"],"qr":["vendor/qrcode-local.js?v=cc6ae25e9b1d"],"circleChords":["full_practice_circle_chords.js?v=1c48bad1fdf2"]}</script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8E%A4%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css?v=c36d67d4adf8">
-  <script type="application/json" id="readerSources">["full_practice_key_reset.js","vendor/solstice-icons.js","shared/microphone_check.js","full_practice_timing.js","full_practice_input.js","full_practice_loop.js","full_practice_pitch.js","full_practice_range.js","full_practice_note_preview.js","full_practice_tab.js","vendor/infinite-pager.js","vendor/settings-help.js","full_practice_choir_cues.js","full_practice_keys.js","full_practice_program.js","full_practice_opening.js","full_practice_edits.js","full_practice_layouts.js","full_practice_band_sync.js","full_practice_band_controls.js","full_practice_chord_lyrics.js","full_practice_pages.js","full_practice_kronos.js","full_practice_opening_meters.js","full_practice_pulse_dial.js","full_practice_audio.js","full_practice_tracks.js","full_practice_loader.js","full_practice_click.js","full_practice_listen.js","full_practice_chart.js","full_practice_lead.js","full_practice_singer.js","full_practice_entrances.js","full_practice_voicings.js","full_practice_lyric_follow.js","full-practice.js"]</script><script defer src="solstice-reader.js?v=ba492f3e1cf0"></script>
+  <script type="application/json" id="readerSources">["full_practice_key_reset.js","vendor/solstice-icons.js","shared/microphone_check.js","full_practice_timing.js","full_practice_input.js","full_practice_loop.js","full_practice_pitch.js","full_practice_range.js","full_practice_note_preview.js","full_practice_tab.js","vendor/infinite-pager.js","vendor/settings-help.js","full_practice_choir_cues.js","full_practice_keys.js","full_practice_program.js","full_practice_opening.js","full_practice_edits.js","full_practice_layouts.js","full_practice_band_sync.js","full_practice_band_controls.js","full_practice_chord_lyrics.js","full_practice_pages.js","full_practice_kronos.js","full_practice_opening_meters.js","full_practice_pulse_dial.js","full_practice_audio.js","full_practice_tracks.js","full_practice_loader.js","full_practice_click.js","full_practice_listen.js","full_practice_chart.js","full_practice_lead.js","full_practice_singer.js","full_practice_entrances.js","full_practice_voicings.js","full_practice_lyric_follow.js","full-practice.js"]</script><script defer src="solstice-reader.js?v=03a084e66663"></script>
   <link rel="stylesheet" href="vendor/settings-help.css?v=3e0107c0135b">
   
   
@@ -54,7 +54,7 @@
 
 
 
-<link rel="stylesheet" href="full-practice.css?v=35dec62e777b"></head>
+<link rel="stylesheet" href="full-practice.css?v=ebaac66c2b07"></head>
 <body>
   <div class="workspace" id="practiceView">
     <header id="pocketNav" class="pocket-only">
@@ -233,6 +233,7 @@
               <button type="button" role="tab" data-view="tabs" aria-selected="false" aria-controls="guitarTab" tabindex="-1" hidden>Tabs</button>
             </div>
             <small id="songSoloist" hidden></small>
+            <strong id="markHarmonyCue" hidden>Mark on harmonies</strong>
             <button id="hearOpening" type="button" hidden><i data-lucide="volume-2" aria-hidden="true"></i><span>Hear 5s</span></button>
             <button id="openChartReader" class="icon" type="button" aria-haspopup="dialog" aria-controls="chartReader" title="Fullscreen reader" aria-label="Fullscreen reader"><i data-lucide="maximize-2"></i></button>
             <div id="chordPitchControls" class="chord-pitch-controls" role="group" aria-label="Written chord pitch" hidden>

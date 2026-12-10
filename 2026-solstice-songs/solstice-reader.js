@@ -2601,6 +2601,11 @@ root.MeleteFullPracticeKeys={bind};
 (function(root){
 'use strict';
 const wpm=130;
+const markHarmonies=Object.freeze({
+ 'songs-stay-sung':'Bass part in the trio',
+ 'here-comes-the-sun':'Unison and harmony as marked in the lyrics',
+ 'brighter-than-today':'End of each chorus and the following Oh'
+});
 // Final v5 order; spoken word counts from the most recent scripts (v3).
 const breaks={
  'the-circle':[['Spoken','The Roman Oration',{words:1752}]],
@@ -2644,7 +2649,7 @@ function timing(catalog){
  }
  return {songs,music,spoken,total:music+spoken,unknownSongs,unknownSpeeches};
 }
-const api={wpm,breaks,reference,rehearsalRecording,seconds,cueSeconds,clock,timing};
+const api={wpm,breaks,markHarmonies,reference,rehearsalRecording,seconds,cueSeconds,clock,timing};
 root.MeleteFullPracticeProgram=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
 
@@ -7450,7 +7455,7 @@ function placeKeysLevel(){
  else if(keysLevelGroup.previousElementSibling!==$('keysPreview'))$('keysPreview').after(keysLevelGroup);
 }
 // The same controls and music move into the reader so their settings and listeners stay shared.
-const readerHomes=new Map(['lyricView','songSoloist','leadDisplay','tabDisplay','singerTools','melodyTools','melodyBody','leadBody','leadReturn','lyricBody','singerReturn','kronosBody','pianoBody','clapsBody','guitarParts','bassBody','guitarTab',
+const readerHomes=new Map(['lyricView','songSoloist','markHarmonyCue','leadDisplay','tabDisplay','singerTools','melodyTools','melodyBody','leadBody','leadReturn','lyricBody','singerReturn','kronosBody','pianoBody','clapsBody','guitarParts','bassBody','guitarTab',
  'loopDock','countInControls','metronome','livePulseControls','vocalEdges','chordPitchControls','soundKeyControl','bandDock','hearOpening'].map(id=>{
  const home=document.createComment(id);$(id).before(home);return [id,home];
 }));
@@ -7923,12 +7928,20 @@ new ResizeObserver(([entry])=>{
  leadPaneWidth=width;if(width>0)refitLead();
 }).observe(leadBody);
 document.fonts?.addEventListener('loadingdone',refitLead);
+function placeSongArrows(){
+ const prev=$('readerPrev'),next=$('readerNext'),pick=$('readerSongPicker');
+ if(!Book.portable&&!reader.open&&document.fullscreenElement===document.documentElement){
+  const anchor=$('pocketNav').offsetWidth?$('pickSong'):$('programList').querySelector('.play-set-link');
+  if(anchor.nextElementSibling!==prev)anchor.after(prev,next);
+ }else if(pick.previousElementSibling!==prev){pick.before(prev);pick.after(next);}
+}
 function readerControls(){
+ for(const id of ['readerPrev','readerNext'])$(id).disabled=!song||locked();
  if(!reader.open||!song)return;
  const pick=$('readerSong');
  if(!pick.length)for(const s of catalog.songs)pick.add(new Option(s.title,s.id));
  pick.value=song.id;
- for(const id of ['readerPrev','readerNext','readerSong'])$(id).disabled=locked();
+ pick.disabled=locked();
  const b=$('readerPlay'),cue=!!song.pitchCue,cancel=!!waitingPlay||!!leadIn&&!recording;
  const label=cue?'Play starting pitches':waitingPlay?'Cancel buffering':cancel?'Cancel count-in':playing?'Pause recording':retryAudio?'Retry playback':'Play recording';
  b.disabled=locked()||!cue&&(loading||!deferredAudio&&!retryAudio&&!buffers.length);
@@ -7956,12 +7969,12 @@ function openReader(native){
  if(song.pitchCue)keys.cancelCues();
  rangeControl.cancel();
  if(native)Book.writeHistory('pushState',{...history.state,chartReaderEntry:true},'',location.href);
- $('readerViewTools').append($('lyricView'),$('hearOpening'),$('songSoloist'),$('leadDisplay'),$('tabDisplay'),$('singerTools'),$('melodyTools'));
+ $('readerViewTools').append($('lyricView'),$('hearOpening'),$('songSoloist'),$('markHarmonyCue'),$('leadDisplay'),$('tabDisplay'),$('singerTools'),$('melodyTools'));
  $('readerContent').append($('leadBody'),$('leadReturn'),singerBody,$('singerReturn'),$('melodyBody'),$('kronosBody'),$('pianoBody'),$('clapsBody'),$('guitarParts'),$('bassBody'),$('guitarTab'));
  $('readerTransport').append($('livePulseControls'),$('loopDock'),$('countInControls'),$('vocalEdges'));$('readerOptions').append($('chordPitchControls'));
  $('readerPlay').after($('metronome'));
  $('readerFooter').querySelector('.reader-scrub').append($('bandDock'));
- reader.showModal();placeSongPulse();placeKeysLevel();placePianoKey();readerControls();syncViewPill();piano?.refresh();
+ reader.showModal();placeSongArrows();placeSongPulse();placeKeysLevel();placePianoKey();readerControls();syncViewPill();piano?.refresh();
  $('readerError').textContent=$('status').classList.contains('error')?$('status').textContent:'';
  $('readerError').hidden=!$('readerError').textContent;
  const url=new URL(location.href);url.searchParams.set('reader','1');Book.writeHistory('replaceState',history.state,'',url);
@@ -7994,7 +8007,7 @@ function finishReaderClose(){
  readerNative=false;pendingReaderSteps.length=0;
  $('readerPanel').removeAttribute('data-focus');$('readerFocusExit').hidden=true;
  for(const [id,home] of readerHomes)home.after($(id));
- placeSongPulse();syncVisualPulse();
+ placeSongArrows();placeSongPulse();syncVisualPulse();
  piano?.refresh();clearResetNotice();
  placeKeysLevel();
  if(lyricView==='lead')refitLead();else if(lyricView==='bass')pitchView.move(presentationPosition(),playing,true);else fitTab();
@@ -8023,6 +8036,7 @@ window.addEventListener('popstate',()=>{
  followSongUrl(url);
 });
 document.addEventListener('fullscreenchange',()=>{
+ placeSongArrows();readerControls();
  if(document.fullscreenElement===$('readerPanel'))readerNative=true;
  else if(readerNative&&reader.open){
   readerNative=false;
@@ -9020,7 +9034,7 @@ function dockProgram(){
  if($('pocketNav').offsetWidth){
   if(programList.parentNode!==programDialog)programDialog.append(programList);
  }else if(programList.parentNode===programDialog)$('pocketNav').after(programList);
- placeSongPulse();
+ placeSongArrows();placeSongPulse();
 }
 function closeProgram(){
  if(programDialog.open)programDialog.close();
@@ -9327,6 +9341,8 @@ async function choose(id,{transition=null,bandEdit,freshVisit=false,linkedEdit=i
  byline.textContent=credit?.names.length
   ? (credit.names.length===1?'Soloist: ':'Soloists: ')+credit.names.join(' and ')+(credit.tentative?' (tentative)':'') : '';
  byline.hidden=!byline.textContent;
+ const harmony=Program.markHarmonies[song.id],cue=$('markHarmonyCue');
+ cue.hidden=!harmony;cue.title=harmony||'';
  if(transition)targetId=transition.target??null;
  const targetKey=transposeKey?C.transposeChord(transposeKey,C.recordingShift({},song),transposeKey):null;
  $('soloistKey').textContent=song.pitchCue?'':song.soloistKey===null?'Soloist key: TBD':song.bandPitch?'Band key: '+targetKey:'Soloist key: '+(song.soloistKey||'TBD')+(song.soloistKeyTrial?' (trial)':'');
@@ -9844,7 +9860,10 @@ $('playReharm').onclick=()=>{
  for(const m of mix)if(m.id==='vocals'||m.id===song.reharmPractice.guide){m.on=true;soloIds.add('stem:'+m.id);}
  volumes();updateLaneMix();
 };
-$('fullscreen').onclick=()=>{void(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(e=>status(e.message,true));};
+$('fullscreen').onclick=()=>{
+ if(!document.fullscreenEnabled)return openReader(true);
+ void(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(e=>status(e.message,true));
+};
 $('record').setAttribute('aria-keyshortcuts','R');$('rewind').setAttribute('aria-keyshortcuts','ArrowUp Home');$('rewind').title='Return to beginning (Up / Home)';
 const help={speed:'Change tempo without changing pitch. Click +5%; drag vertically.',transpose:'Change key by semitone; vocals retain formants. Drums retain their pitch.',record:'R: start or stop recording to the selected track. Captures one pass through the selected loop or to the song end. Headphones keep the backing out.',rewind:'Up or Home: return to the beginning.',loop:'Repeat the selected bars or time range. Turning off keeps endpoints. Without a range, selects the whole recording.',scale:'Resize waveform and pitchbar height; lyrics keep their size.',stretch:'Change waveform and pitchbar horizontal scale.',play:'Space/K: play or pause. Left/Right: four estimated beats.',source:'Open the selected full recording source.'};for(const [id,text]of Object.entries(help))$(id).dataset.help=text;MeleteSettingsHelp($('player'),$('settingsHelp'),$('settingsTooltip'));
 $('downloadRecovery').onclick=async()=>{const r=recorder.recovery();if(r)download(await recorder.recoveryWav(),`${song.id}-recovery.wav`);};$('retryRecovery').onclick=async()=>{try{await recorder.retry();await loadTracks();update();}catch(e){status(e.message,true);}};

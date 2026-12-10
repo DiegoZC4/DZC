@@ -343,6 +343,8 @@ body[data-chord-shapes] :is(.lyric-chord:not([data-chord=""]),.sheet-name){curso
 /* Chord chart view (iReal-style): bars, barlines and repeats from full-practice-charts.json */
 .lyric-heading .lyric-view{margin:0 auto 0 0}
 #songSoloist{align-self:center;max-width:100%;color:var(--muted);font:500 13px/1.35 system-ui;overflow-wrap:anywhere}
+#markHarmonyCue{align-self:center;white-space:nowrap;font:700 14px/1.35 system-ui}
+#markHarmonyCue,#capoChoice label,#capoFret,#readerCapo{color:light-dark(#176b36,#86df9c)}
 #songRehearsalCue:not([hidden]){display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:2px 8px;color:var(--muted);font:500 13px/1.4 system-ui}
 #songRehearsalCue :is(button,a){color:var(--accent);text-decoration:underline;text-underline-offset:2px}
 #songRehearsalCue button{background:none;border:0;padding:3px 0;min-height:0;font:inherit;cursor:pointer}
@@ -424,6 +426,8 @@ html:has(#chartReader[open]){overflow:hidden}
 #readerPlay svg{fill:currentColor;width:17px;height:17px}
 #readerPlay[data-playing=false] [data-lucide=pause],#readerPlay[data-playing=true] [data-lucide=play]{display:none}
 .reader-nav button,.reader-nav select{height:40px;min-width:0}.reader-nav button{padding:0}.reader-nav select{width:100%;text-overflow:ellipsis}
+#practiceView :is(#readerPrev,#readerNext){display:inline-grid;place-items:center;width:44px;height:44px;padding:0;vertical-align:middle}
+#programList>.play-set-link:has(+#readerPrev){display:inline-flex;vertical-align:middle}
 #readerOptions{grid-row:1;grid-column:4;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
 #readerOptions select{min-width:0;width:0;max-width:24rem;flex:1 1 0}
 #readerContent{flex:1;min-height:0;min-width:0;display:flex}
@@ -477,7 +481,7 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 #liveBpm{min-width:7ch;white-space:nowrap;font-variant-numeric:tabular-nums}
 #readerSongPicker{grid-column:2;grid-row:1;display:flex;align-items:center;gap:5px;min-width:0}
 #readerSongPicker #readerSong{min-width:0;flex:1}
-#readerCapo{flex:none;white-space:nowrap;color:var(--lyric-ink);font:700 14px/1.15 system-ui;font-variant-numeric:tabular-nums}
+#readerCapo{flex:none;white-space:nowrap;font:700 14px/1.15 system-ui;font-variant-numeric:tabular-nums}
 #visualPulse{flex:none;gap:3px;padding:0 6px 0 2px}
 #visualPulse>.pulse-idle{flex:none;box-sizing:border-box;width:32px;height:32px;padding:6px}
 #visualPulse[aria-pressed=true]>.pulse-idle{display:none}
@@ -1038,6 +1042,11 @@ html[data-songbook] #offlineTools .play-set-link{display:inline-flex!important}
  #pocketNav .pocket-tools{flex-wrap:nowrap;gap:0}
  #pocketNav .pocket-tools button{width:44px;height:44px;padding:0;justify-content:center}
  #pocketNav .pocket-tools svg{width:19px;height:19px}
+}
+@media screen and (max-width:800px),screen and (pointer:coarse) and (max-width:1100px){
+ #pocketNav:has(>#readerPrev){display:grid;grid-template-columns:minmax(0,1fr) 44px 44px auto;gap:0 4px}
+ #pocketNav>#pickSong{justify-self:start}
+ #pocketNav>#readerPrev{grid-column:2}#pocketNav>#readerNext{grid-column:3}
 }
 @media print{#pocketNav,#closeProgram,#readerDisplayToggle,#programDialog{display:none}}
 .sounding-key-controls .transpose-pager{width:8.5ch;flex:none;white-space:nowrap}

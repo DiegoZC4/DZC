@@ -3,10 +3,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="chart-edition" content="49f39858">
+<meta name="chart-edition" content="aca55a3f">
 <title>2026 Solstice · Band charts</title>
 <style>
-:root{color-scheme:light dark;--page:light-dark(#fbfcfa,#141917);--ink:light-dark(#18231e,#f0f3ed);--muted:light-dark(#50625a,#b2bfb7);--accent:light-dark(#076155,#90d9c8);--line:light-dark(#c4cfc7,#47564d);--surface:light-dark(#edf2ee,#232c26);--lyric-harmony:light-dark(#a32a40,#ff94a6);--lyric-unison:light-dark(#235da0,#9cc8ff);--sheet-ink:var(--ink);--bar-rule:var(--line);--guitar-diego-ink:var(--lyric-harmony);--guitar-mark-ink:var(--lyric-unison);font:15px/1.38 system-ui,sans-serif;color:var(--ink);background:var(--page)}
+:root{color-scheme:light dark;--page:light-dark(#fbfcfa,#141917);--ink:light-dark(#18231e,#f0f3ed);--muted:light-dark(#50625a,#b2bfb7);--accent:light-dark(#076155,#90d9c8);--line:light-dark(#c4cfc7,#47564d);--surface:light-dark(#edf2ee,#232c26);--lyric-unison:light-dark(#235da0,#9cc8ff);--sheet-ink:var(--ink);--bar-rule:var(--line);--guitar-mark-ink:var(--lyric-unison);font:15px/1.38 system-ui,sans-serif;color:var(--ink);background:var(--page)}
 *{box-sizing:border-box}body{margin:0;background:var(--page)}button,select{font:inherit;color:inherit}button:enabled,select{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 header{position:sticky;top:0;z-index:3;display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;padding:5px max(8px,env(safe-area-inset-right)) 5px max(8px,env(safe-area-inset-left));background:var(--page);border-bottom:1px solid var(--line)}
@@ -50,6 +50,8 @@ header{position:sticky;top:0;z-index:3;display:flex;align-items:center;flex-wrap
 .lead-sheet[data-format=chords][data-lyrics=false] .prose-line:not(:has(.lyric-chord:not(:empty))){display:none}
 .lead-sheet:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .lead-section{margin:16px 0 4px;font-size:13px;line-height:1.4;font-weight:700;color:var(--accent)}
+/* This chart rule is also embedded in the standalone band book. */
+:root{--solstice-red:#ff0000;--lyric-harmony:var(--solstice-red);--guitar-diego-ink:var(--solstice-red)}
 .lead-postlude{break-inside:avoid;font-size:var(--lead-lyric-size,13px);line-height:1.4}
 .lead-overview{display:flex;justify-content:space-between;align-items:baseline;gap:0 12px}
 .lead-unsynced{margin:4px 0 8px;padding-inline-start:8px;border-inline-start:2px solid var(--muted);font-size:var(--lead-lyric-size,13px)}
@@ -106,7 +108,7 @@ header{position:sticky;top:0;z-index:3;display:flex;align-items:center;flex-wrap
 .lead-sheet .written-grip{margin-inline-start:.35em;color:var(--muted);font:550 .8em/1.1 ui-monospace,monospace;white-space:nowrap}
 .lead-sheet[data-for^="ballad-of-smallpox-gone/"] :is(.sheet-name,.lyric-chord)[data-display-chord="G"]{color:light-dark(#176b36,#86df9c)}
 .lead-sheet[data-for="the-circle/playlist"]:not([data-symbol-key="C"]) [data-section="Verse 4"] :is([data-sheet-chord="C#m"] .sheet-name,.lyric-chord[data-chord="C#m"]),
-.lead-sheet[data-for="the-circle/playlist"][data-symbol-key="C"] [data-section="Verse 4"] :is([data-sheet-chord="Am"] .sheet-name,.lyric-chord[data-chord="Am"]){color:light-dark(#ad1830,#ff8189)}
+.lead-sheet[data-for="the-circle/playlist"][data-symbol-key="C"] [data-section="Verse 4"] :is([data-sheet-chord="Am"] .sheet-name,.lyric-chord[data-chord="Am"]){color:var(--solstice-red)}
 .lead-sheet[data-for="losing-it/playlist"] :is(
  .lead-bar[data-measure="98"] .lead-slot[data-beat="0"] .sheet-name,
  .lyric-chord[data-measure="98"][data-beat="0"]
@@ -114,14 +116,14 @@ header{position:sticky;top:0;z-index:3;display:flex;align-items:center;flex-wrap
 body:has(#concertPitch[aria-pressed=false],button[data-mode=guitar][aria-pressed=true]) .lead-sheet[data-for="brighter-than-today/bay-2025"] :is(
  :is(.lead-bar[data-measures~="74"],.lead-bar[data-measure="74"]) [data-sheet-chord="E7"] .sheet-name[data-display-chord="B7"],
  .lyric-chord[data-measure="74"][data-beat="2"][data-display-chord="B7"]
-){color:light-dark(#ad1830,#ff8189)}
+){color:var(--solstice-red)}
 /* The D shape on "no" is a rehearsal cue, regardless of capo or concert display. */
 .lead-sheet[data-for="ballad-of-smallpox-gone/bay-2024"] :is(
  .lead-bar[data-measure="38"] .lead-slot[data-beat="3"] .sheet-name,
  .lyric-chord[data-measure="38"][data-beat="3"]
-){color:#ff0000}
+){color:var(--solstice-red)}
 .lead-sheet .single-hit{display:inline-flex;align-items:baseline;gap:.2em;white-space:nowrap}
-.lead-sheet .single-hit :is(.sheet-name,.lyric-chord){color:#ff0000}
+.lead-sheet .single-hit :is(.sheet-name,.lyric-chord){color:var(--solstice-red)}
 .lead-sheet .single-hit small{font:600 .7em/1 system-ui;color:var(--muted)}
 .lead-sheet[data-chords=false] .single-hit{display:none}
 .lead-lyrics{position:relative;min-width:0}
@@ -157,9 +159,9 @@ body:has(#concertPitch[aria-pressed=false],button[data-mode=guitar][aria-pressed
 .lead-entrance-items{position:relative;width:100%}
 .lead-entrance{position:absolute;display:inline-flex;align-items:center;gap:2px;max-width:calc(100% - 4px);min-height:0;height:auto;overflow:hidden;white-space:nowrap;background:none;border:0;padding:1px 0;margin:0;color:inherit;font:600 10px/1.2 system-ui}
 .entrance-icon{display:inline-block;flex:0 0 auto;width:16px;height:16px;background:currentColor;mask:var(--entrance-art) center/contain no-repeat;-webkit-mask:var(--entrance-art) center/contain no-repeat}
-.entrance-icon[data-part=guitar-diego]{color:var(--guitar-diego-ink,#ac2735)}
+.entrance-icon[data-part=guitar-diego]{color:var(--guitar-diego-ink)}
 .entrance-icon[data-part=guitar-mark]{color:var(--guitar-mark-ink,#205e9a)}
-@media(prefers-color-scheme:dark){:root{--guitar-diego-ink:#ffa198;--guitar-mark-ink:#91c9ff}}
+@media(prefers-color-scheme:dark){:root{--guitar-mark-ink:#91c9ff}}
 .lead-entrance svg{width:13px;height:13px;flex:none}
 #entranceEditor{width:min(335px,calc(100vw - 24px));padding:14px;background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:6px}
 #entranceEditor::backdrop{background:rgba(0,0,0,.38)}
@@ -207,7 +209,7 @@ body:has(#concertPitch[aria-pressed=false],button[data-mode=guitar][aria-pressed
 .lead-sheet[data-harmony=true] [data-role=unison]{color:var(--lyric-unison);font-weight:600}
 .lead-sheet[data-harmony=true] [data-role=solo]{color:var(--lead-solo,var(--muted))}
 .lead-sheet[data-harmony=false] .lead-word[data-role]{color:inherit;font-weight:inherit}
-:is(#leadBody,#lyricBody) [data-extra-beats],#leadBody [data-held-change]{color:light-dark(#ac1927,#ff695f);font-weight:700}
+:is(#leadBody,#lyricBody) [data-extra-beats],#leadBody [data-held-change]{color:var(--solstice-red);font-weight:700}
 :is(#leadBody,#lyricBody) [data-extra-beats]::after{content:"+" attr(data-extra-beats);margin-inline-start:.2em;font:.75em/1 system-ui;vertical-align:super}
 .lead-sheet[data-measure-chart] .lead-section{margin:6px 0 1px}
 .lead-sheet[data-measure-chart] .lead-bars{row-gap:2px}
@@ -251,7 +253,7 @@ body:has(#concertPitch[aria-pressed=false],button[data-mode=guitar][aria-pressed
 @media print{header{position:static;border:0;padding:0}.choices,.songs button,.lead-form,#save{display:none!important}header select{appearance:none}main{padding:0}.lead-bar,.lead-section{break-inside:avoid}.lead-section{break-after:avoid}}
 </style></head>
 <body><header>
- <div class="songs"><button id="prev" aria-label="Previous song" title="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><select id="song" aria-label="Song"></select><button id="next" aria-label="Next song" title="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button id="save" aria-label="Download offline chart book" title="Download offline chart book · 49f39858"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button></div>
+ <div class="songs"><button id="prev" aria-label="Previous song" title="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><select id="song" aria-label="Song"></select><button id="next" aria-label="Next song" title="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button id="save" aria-label="Download offline chart book" title="Download offline chart book · aca55a3f"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button></div>
  <button id="hearOpening" type="button" hidden><span>Hear 5s</span></button>
  <div class="choices" role="group" aria-label="Chord display"><button data-mode="concert" title="Concert chord names">Concert</button><button data-mode="guitar" title="Chord shapes at the band's fixed capo">Guitar</button><button data-mode="off" title="Hide chord names; keep rhythm and playing cues">No chords</button></div>
  <span id="pitch"></span>

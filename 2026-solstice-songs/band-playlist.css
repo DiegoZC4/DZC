@@ -10,7 +10,7 @@
 .set-deck{flex-wrap:wrap}.set-deck audio{flex:1 1 230px;width:100%;min-width:min(100%,210px);height:40px}
 .set-buttons{gap:4px;margin-left:auto}.set-buttons button{height:40px;width:40px;padding:0}
 #setRepeat[aria-pressed=true]{background:var(--accent);color:var(--page);border-color:var(--accent)}
-#setError:not(:empty){padding-top:6px;color:var(--pink)}
+#setError:not(:empty){padding-top:6px;color:#ff0000}
 #setList{margin:4px 0 0;padding:0;list-style:none}
 #setList li{display:flex;align-items:center;border-bottom:1px solid var(--line)}
 #setList .set-track{flex:1;min-width:0;display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:9px;text-align:left;justify-content:normal;min-height:48px;padding:5px 8px;background:transparent;border:0;border-radius:0}

@@ -139,10 +139,10 @@ body:has(#player.counting-in) #status:not(.error){clip-path:inset(50%)}
 #trackTimingMode[aria-checked=false]~.track-timing-values #trackTimingMs{color:var(--muted)}
 #trackTimingOriginal,#trackTimingHint{color:var(--muted);font-size:13px}
 @media(max-width:600px){.local-track .track-actions{gap:2px}.local-track .track-actions button{min-width:22px;padding-inline:3px}}
-.track-actions .lane-record{color:var(--pink)}.local-track.is-recording .lane-record{background:#a62b48;color:white}
+.track-actions .lane-record{color:var(--pink)}.local-track.is-recording .lane-record{background:var(--solstice-red);color:#000}
 .local-track.is-target .track-name{border-bottom-color:var(--lane)}
 .local-track .wave-bed canvas{background:color-mix(in srgb,var(--lane) 6%,transparent)}
-.local-track.is-recording .wave-bed canvas{background:color-mix(in srgb,#aa3757 9%,transparent)}
+.local-track.is-recording .wave-bed canvas{background:color-mix(in srgb,var(--solstice-red) 9%,transparent)}
 .clip-warning{color:var(--muted);font-size:11px}
 #recovery{margin-top:8px;color:var(--pink)}#clipDownload{max-width:calc(100% - 24px)}
 #clipDownload form{display:grid;gap:8px;font-size:13px}#clipFile{min-width:0;max-width:100%}
@@ -183,7 +183,7 @@ button.setting-toggle[hidden]{display:none}
 #referenceContour[aria-pressed=true] [data-lucide=eye-off],#referenceContour[aria-pressed=false] [data-lucide=eye],
 .harmony-practice:has(#referenceContour[aria-pressed=false]) .f0-reference{display:none}
 .f0-you{display:inline-flex;align-items:center;gap:5px}
-.f0-you:before{content:"";width:16px;height:3px;background:linear-gradient(to right,#198447 0 55%,#d24f3a 55%)}
+.f0-you:before{content:"";width:16px;height:3px;background:linear-gradient(to right,#198447 0 55%,var(--solstice-red) 55%)}
 .f0-lane{fill:var(--f0-stripe)}.f0-lane.tonic{fill:var(--f0-tonic)}
 .f0-center{stroke:var(--muted);opacity:.32;stroke-width:.65}
 .f0-reference{fill:none;stroke:var(--f0-ink);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
@@ -199,7 +199,7 @@ button.setting-toggle[hidden]{display:none}
 .pitch-guide.degree-3{stroke-dasharray:4 3}
 .harmony-note{fill:#789eb7}.pitch-guide{stroke:var(--muted);opacity:.2}.pitch-guide.degree-0{opacity:.55}.pitch-guide.degree-4{stroke-dasharray:4 3}
 .harmony-slur{fill:none;stroke:var(--ink);stroke-width:1.2;pointer-events:none}
-.harmony-stage{user-select:none}.harmony-stage [data-role=harmony] .harmony-note{fill:var(--lyric-harmony,#c05359)}.harmony-stage [data-role=unison] .harmony-note{fill:var(--lyric-unison,#3976ae)}
+.harmony-stage{user-select:none}.harmony-stage [data-role=harmony] .harmony-note{fill:var(--lyric-harmony)}.harmony-stage [data-role=unison] .harmony-note{fill:var(--lyric-unison,#3976ae)}
 .harmony-stage .note-hover .harmony-note{fill:#8b9296;stroke:currentColor;stroke-width:1}.harmony-stage .note-held .harmony-note{fill:#168fe5;stroke:#07569b;stroke-width:1.5}
 .pitch-second{font:11px system-ui;fill:var(--muted)}.harmony-lyric{font:italic 14px Georgia,serif;fill:var(--ink)}
 .harmony-cursor{position:absolute;top:20px;left:0;width:2px;background:#e29b46;pointer-events:none;will-change:transform}
@@ -293,8 +293,10 @@ body:has(#status:not(:empty)) .lyric-return{bottom:max(64px,env(safe-area-inset-
 .lyric-seek:focus-visible{outline:2px solid var(--accent);outline-offset:-1px}
 @media(hover:hover){.lyric-stanza .lyric-seek:enabled:hover{background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent)}}
 .lyric-stanza .lyric-seek:disabled{color:inherit;opacity:1;cursor:text}
-:root{--lyric-harmony:#a62936;--lyric-unison:#235da4}
-@media(prefers-color-scheme:dark){:root{--lyric-harmony:#ff9a9d;--lyric-unison:#8bbaff}}
+:root{--lyric-unison:#235da4;--pink:var(--solstice-red);--outline:color-mix(in srgb,var(--solstice-red) 40%,transparent)}
+@media(prefers-color-scheme:dark){:root{--lyric-unison:#8bbaff}}
+.record{color:var(--solstice-red)}.record.recording,#status.error{color:#000;background:var(--solstice-red)}.record.recording{border-color:var(--solstice-red)}
+.playhead,.trace-off{stroke:var(--solstice-red)}
 .lyric-sheet [data-role=harmony]{color:var(--lyric-harmony);font-weight:600}
 .lyric-sheet [data-role=unison]{color:var(--lyric-unison);font-weight:600}
 .lyric-sheet [data-role=solo]{color:var(--muted)}
@@ -445,7 +447,7 @@ html:has(#chartReader[open]){overflow:hidden}
 #bandDock button[hidden],#bandDialog [hidden]{display:none}
 #bandBar{padding:0 3px;font:700 13px/1.2 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
 #bandDock:not([data-role=off]) #bandOpen,#bandBar{color:var(--accent)}
-#bandDock[data-link-warning] #bandOpen,#bandDock[data-link-warning] #bandBar{color:var(--danger,#cf5940)}
+#bandDock[data-link-warning] #bandOpen,#bandDock[data-link-warning] #bandBar{color:var(--solstice-red)}
 [data-band-current]{outline:2px solid var(--accent);outline-offset:-2px;background-color:color-mix(in srgb,var(--accent) 14%,transparent)}
 [data-band-stanza]{box-shadow:inset 3px 0 var(--accent);background-color:color-mix(in srgb,var(--accent) 18%,transparent)}
 body[data-band-leading] :is(#leadBody,#lyricBody,.prose-measure){touch-action:pan-y pinch-zoom}
@@ -490,11 +492,11 @@ body[data-band-leading] .lead-bar :is(.lead-words,.lead-number):disabled{pointer
 #songPulse>svg,#songPulse>.pulse-hand{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #songPulse .pulse-hand{will-change:transform}
 #songPulse line{stroke:#c9d3d4;stroke-width:1.6;stroke-linecap:round}
-#songPulse .noon{stroke:#ff7979;stroke-width:2.4}
+#songPulse .noon{stroke:var(--solstice-red);stroke-width:2.4}
 #songPulse>.pulse-hand::before{content:"";position:absolute;bottom:50%;left:calc(50% - 1px);width:2px;height:39%;background:#e2f2f4;border-radius:1px}
 #songPulse>.pulse-hand::after{content:"";position:absolute;inset:calc(50% - 2px);border-radius:50%;background:#e2f2f4}
 #songPulse :is(.pulse-white,.pulse-red){position:absolute;inset:2px;border:2px solid #fff;border-radius:50%;opacity:0;pointer-events:none;will-change:opacity}
-#songPulse .pulse-red{border-color:#ff6666}
+#songPulse .pulse-red{border-color:var(--solstice-red)}
 @media(prefers-reduced-motion:reduce){#songPulse .pulse-white,#songPulse .pulse-red{visibility:hidden}}
 @media(pointer:coarse){#visualPulse:not([hidden]){min-height:44px}}
 @media print{#visualPulse{display:none}}
@@ -573,6 +575,8 @@ body[data-stage-reader] #livePulseControls:not(:has(> :not([data-fullscreen-omit
 .lead-sheet[data-format=chords][data-lyrics=false] .prose-line:not(:has(.lyric-chord:not(:empty))){display:none}
 .lead-sheet:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .lead-section{margin:16px 0 4px;font-size:13px;line-height:1.4;font-weight:700;color:var(--accent)}
+/* This chart rule is also embedded in the standalone band book. */
+:root{--solstice-red:#ff0000;--lyric-harmony:var(--solstice-red);--guitar-diego-ink:var(--solstice-red)}
 .lead-postlude{break-inside:avoid;font-size:var(--lead-lyric-size,13px);line-height:1.4}
 .lead-overview{display:flex;justify-content:space-between;align-items:baseline;gap:0 12px}
 .lead-unsynced{margin:4px 0 8px;padding-inline-start:8px;border-inline-start:2px solid var(--muted);font-size:var(--lead-lyric-size,13px)}
@@ -629,7 +633,7 @@ body[data-stage-reader] #livePulseControls:not(:has(> :not([data-fullscreen-omit
 .lead-sheet .written-grip{margin-inline-start:.35em;color:var(--muted);font:550 .8em/1.1 ui-monospace,monospace;white-space:nowrap}
 .lead-sheet[data-for^="ballad-of-smallpox-gone/"] :is(.sheet-name,.lyric-chord)[data-display-chord="G"]{color:light-dark(#176b36,#86df9c)}
 .lead-sheet[data-for="the-circle/playlist"]:not([data-symbol-key="C"]) [data-section="Verse 4"] :is([data-sheet-chord="C#m"] .sheet-name,.lyric-chord[data-chord="C#m"]),
-.lead-sheet[data-for="the-circle/playlist"][data-symbol-key="C"] [data-section="Verse 4"] :is([data-sheet-chord="Am"] .sheet-name,.lyric-chord[data-chord="Am"]){color:light-dark(#ad1830,#ff8189)}
+.lead-sheet[data-for="the-circle/playlist"][data-symbol-key="C"] [data-section="Verse 4"] :is([data-sheet-chord="Am"] .sheet-name,.lyric-chord[data-chord="Am"]){color:var(--solstice-red)}
 .lead-sheet[data-for="losing-it/playlist"] :is(
  .lead-bar[data-measure="98"] .lead-slot[data-beat="0"] .sheet-name,
  .lyric-chord[data-measure="98"][data-beat="0"]
@@ -637,14 +641,14 @@ body[data-stage-reader] #livePulseControls:not(:has(> :not([data-fullscreen-omit
 body:has(#concertPitch[aria-pressed=false],button[data-mode=guitar][aria-pressed=true]) .lead-sheet[data-for="brighter-than-today/bay-2025"] :is(
  :is(.lead-bar[data-measures~="74"],.lead-bar[data-measure="74"]) [data-sheet-chord="E7"] .sheet-name[data-display-chord="B7"],
  .lyric-chord[data-measure="74"][data-beat="2"][data-display-chord="B7"]
-){color:light-dark(#ad1830,#ff8189)}
+){color:var(--solstice-red)}
 /* The D shape on "no" is a rehearsal cue, regardless of capo or concert display. */
 .lead-sheet[data-for="ballad-of-smallpox-gone/bay-2024"] :is(
  .lead-bar[data-measure="38"] .lead-slot[data-beat="3"] .sheet-name,
  .lyric-chord[data-measure="38"][data-beat="3"]
-){color:#ff0000}
+){color:var(--solstice-red)}
 .lead-sheet .single-hit{display:inline-flex;align-items:baseline;gap:.2em;white-space:nowrap}
-.lead-sheet .single-hit :is(.sheet-name,.lyric-chord){color:#ff0000}
+.lead-sheet .single-hit :is(.sheet-name,.lyric-chord){color:var(--solstice-red)}
 .lead-sheet .single-hit small{font:600 .7em/1 system-ui;color:var(--muted)}
 .lead-sheet[data-chords=false] .single-hit{display:none}
 .lead-lyrics{position:relative;min-width:0}
@@ -680,9 +684,9 @@ body:has(#concertPitch[aria-pressed=false],button[data-mode=guitar][aria-pressed
 .lead-entrance-items{position:relative;width:100%}
 .lead-entrance{position:absolute;display:inline-flex;align-items:center;gap:2px;max-width:calc(100% - 4px);min-height:0;height:auto;overflow:hidden;white-space:nowrap;background:none;border:0;padding:1px 0;margin:0;color:inherit;font:600 10px/1.2 system-ui}
 .entrance-icon{display:inline-block;flex:0 0 auto;width:16px;height:16px;background:currentColor;mask:var(--entrance-art) center/contain no-repeat;-webkit-mask:var(--entrance-art) center/contain no-repeat}
-.entrance-icon[data-part=guitar-diego]{color:var(--guitar-diego-ink,#ac2735)}
+.entrance-icon[data-part=guitar-diego]{color:var(--guitar-diego-ink)}
 .entrance-icon[data-part=guitar-mark]{color:var(--guitar-mark-ink,#205e9a)}
-@media(prefers-color-scheme:dark){:root{--guitar-diego-ink:#ffa198;--guitar-mark-ink:#91c9ff}}
+@media(prefers-color-scheme:dark){:root{--guitar-mark-ink:#91c9ff}}
 .lead-entrance svg{width:13px;height:13px;flex:none}
 #entranceEditor{width:min(335px,calc(100vw - 24px));padding:14px;background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:6px}
 #entranceEditor::backdrop{background:rgba(0,0,0,.38)}
@@ -730,7 +734,7 @@ body:has(#concertPitch[aria-pressed=false],button[data-mode=guitar][aria-pressed
 .lead-sheet[data-harmony=true] [data-role=unison]{color:var(--lyric-unison);font-weight:600}
 .lead-sheet[data-harmony=true] [data-role=solo]{color:var(--lead-solo,var(--muted))}
 .lead-sheet[data-harmony=false] .lead-word[data-role]{color:inherit;font-weight:inherit}
-:is(#leadBody,#lyricBody) [data-extra-beats],#leadBody [data-held-change]{color:light-dark(#ac1927,#ff695f);font-weight:700}
+:is(#leadBody,#lyricBody) [data-extra-beats],#leadBody [data-held-change]{color:var(--solstice-red);font-weight:700}
 :is(#leadBody,#lyricBody) [data-extra-beats]::after{content:"+" attr(data-extra-beats);margin-inline-start:.2em;font:.75em/1 system-ui;vertical-align:super}
 #lyricSheet[data-view=lead] #leadReturn:not([hidden]){display:inline-flex}
 .lead-display{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;margin:4px 0 6px;color:var(--muted)}
@@ -782,8 +786,8 @@ body:has(#concertPitch[aria-pressed=false],button[data-mode=guitar][aria-pressed
  #practiceView>main{position:relative;min-height:0;overflow:auto;overscroll-behavior:contain}
  #readerPanel:has(#leadBody){
   color-scheme:dark;color:#fff;--page:#000;--surface:#000;--lyric-ink:#fff;--muted:#fff;--accent:#fff;--hover:#242424;--line:#686868;
-  --lyric-harmony:#ffa2ac;--lyric-unison:#9bcaff;--lead-solo:#c2c2c2;
-  --guitar-diego-ink:#ffa198;--guitar-mark-ink:#91c9ff;
+  --lyric-unison:#9bcaff;--lead-solo:#c2c2c2;
+  --guitar-mark-ink:#91c9ff;
  }
  :where(#readerPanel:has(#leadBody)) :is(button,select){background-color:var(--surface)}
  :where(#readerPanel:has(#leadBody)) button:enabled:hover{background-color:var(--hover)}

@@ -56,7 +56,7 @@
  }
  function errorColor(error){
   const a=clamp((Math.abs(error)-10)/40,0,1);
-  return `rgb(${Math.round(32+223*a)},${Math.round(216-163*a)},${Math.round(70-17*a)})`;
+  return `rgb(${Math.round(32+223*a)},${Math.round(216*(1-a))},${Math.round(70*(1-a))})`;
  }
  function assess(frames,notes,from,to){
   if(!(to>from))return null;
@@ -491,7 +491,7 @@
     if(!Number.isFinite(f.cents)||xx<36){last=null;continue;}
     const pitch=f.cents/100;
     const n=target(this.notes,t),error=this.reference?this.keyCore.nearestNote(f.cents,this.pcs).error:n?grade.octaveError(f.cents-n.pitch*100):100;
-    const yy=this.y(pitch);c.strokeStyle=this.reference?this.keyCore.errorColor(error):errorColor(error);c.fillStyle=c.strokeStyle;c.lineWidth=this.reference?2.5:1.7;
+    const yy=this.y(pitch);c.strokeStyle=errorColor(error);c.fillStyle=c.strokeStyle;c.lineWidth=this.reference?2.5:1.7;
     if(last&&f.start-last.end<.05&&Math.abs(last.pitch-pitch)<5){c.beginPath();c.moveTo(last.x,last.y);c.lineTo(xx,yy);c.stroke();}
     else{c.beginPath();c.arc(xx,yy,1.3,0,Math.PI*2);c.fill();}
     last={x:xx,y:yy,end:f.end,pitch};

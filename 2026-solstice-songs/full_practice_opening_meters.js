@@ -7,7 +7,7 @@ const openings={
   source:"Taylor's banjo reference opens with four beats from 0.67 to 2.74 s. Live, let the violin play freely until the shuffle bow cues the band."},
  'autumn':{meter:[3,4],bpm:48,unit:'quarter',
   source:'The Autumn choir score marks quarter = 48 in bar 1. The starting chord is a pitch cue; follow the conductor into three.'},
- 'old-devil-time':{meter:[12,8],bpm:71,unit:'dotted quarter',grouping:[3,3,3,3],
+ 'old-devil-time':{meter:[12,8],bpm:71,unit:'dotted quarter',grouping:[3,3,3,3],ticksPerBar:4,
   source:"Pete Seeger's opening guitar bar has four dotted beats in 3.37 s. The live chart fits three picked eighth notes into each beat."},
  'hymn-to-breaking-strain':{meter:[4,4],bpm:72,unit:'quarter',
   source:'Leave the violin and clipped guitar chords free. Count four from verse 1; that bar takes 3.34 s in the 2019 Solstice reference.'},

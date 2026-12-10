@@ -4003,7 +4003,7 @@ window.MeleteFullPracticeKronos=(()=>{
   'hymn-to-breaking-strain':[0,'Diego stays on violin. Mark plays steel-string guitar.'],
   'losing-it':[33,'Concert A minor. Left hand: synth (+1 octave). Right hand: electric guitar (−1 octave). Middle C is the first guitar key.'],
   'bold-orion':[0,'Diego starts on guitar and switches to fiddle for the chorus.'],
-  'who-by-fire':[0,'Mark picks the intro. Diego stays on violin from Orion, returns at the first refrain, and plays the outro alone. No concert keyboard part.'],
+  'who-by-fire':[0,'Mark picks the intro. Diego stays on violin from Orion and returns at the first refrain. No concert keyboard part.'],
   'no-one-survives':[4,'Mark plays keys; Diego is on violin. Play one opening piano chord, release, and come back at m9. Use the upper vibes for the answers.'],
   'auld-lang-syne':[21,'Diego: four-bar James Taylor intro in C, then accompany Leila on grand piano through the final tag. Use the full keyboard; no split.'],
   'songs-stay-sung':[0,'Diego plays the fingerstyle guitar intro and accompanies the trio.'],
@@ -4133,7 +4133,7 @@ const openings={
   source:"Taylor's banjo reference opens with four beats from 0.67 to 2.74 s. Live, let the violin play freely until the shuffle bow cues the band."},
  'autumn':{meter:[3,4],bpm:48,unit:'quarter',
   source:'The Autumn choir score marks quarter = 48 in bar 1. The starting chord is a pitch cue; follow the conductor into three.'},
- 'old-devil-time':{meter:[12,8],bpm:71,unit:'dotted quarter',grouping:[3,3,3,3],
+ 'old-devil-time':{meter:[12,8],bpm:71,unit:'dotted quarter',grouping:[3,3,3,3],ticksPerBar:4,
   source:"Pete Seeger's opening guitar bar has four dotted beats in 3.37 s. The live chart fits three picked eighth notes into each beat."},
  'hymn-to-breaking-strain':{meter:[4,4],bpm:72,unit:'quarter',
   source:'Leave the violin and clipped guitar chords free. Count four from verse 1; that bar takes 3.34 s in the 2019 Solstice reference.'},
@@ -4238,12 +4238,12 @@ class Dial{
   }else if(this.frame)this.animate(this.frame,true);
  }
  cancelAnimations(){this.animations?.forEach(a=>a.cancel());this.animations=null;}
- face(meter,grouping){
-  const key=meter.join('/')+':'+(grouping||[]).join();
+ face(meter,grouping,stride){
+  const key=meter.join('/')+':'+(grouping||[]).join()+':'+stride;
   if(key===this.faceKey)return;this.faceKey=key;this.ink.replaceChildren();
   const n=meter[0],groups=new Set([0]);let end=0;
   for(const count of grouping||[]){end+=count;groups.add(end);}
-  for(let i=0;i<n;i++){
+  for(let i=0;i<n;i+=stride){
    const mark=document.createElementNS('http://www.w3.org/2000/svg','line');
    mark.setAttribute('x1',20);mark.setAttribute('x2',20);mark.setAttribute('y1',2);
    mark.setAttribute('y2',groups.has(i)?7:5);
@@ -4254,8 +4254,11 @@ class Dial{
  animate(f,force=false){
   // The live audio click can use the opening epoch without a single visual animation.
   this.frame=f;if(!this.enabled)return;
-  const n=f.meter[0],reduced=this.motion.matches,offsets=f.offsets;
-  this.face(f.meter,f.grouping);
+  const ticks=this.spec.ticksPerBar,numerator=f.meter[0];
+  const stride=ticks>0&&numerator%ticks===0&&f.meter.join('/')===this.spec.meter.join('/')?numerator/ticks:1;
+  const reduced=this.motion.matches,offsets=stride===1?f.offsets:f.offsets.filter((_,i)=>i%stride===0);
+  const n=offsets.length-1;
+  this.face(f.meter,f.grouping,stride);
   const definitions=[
    [this.hand,offsets.map((at,i)=>({offset:at,transform:'rotate('+360*i/n+'deg)',easing:reduced?'steps(1, end)':'linear'}))],
    [this.white,flashFrames(offsets,f.ms,false)],[this.red,flashFrames(offsets,f.ms,true)]

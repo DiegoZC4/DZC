@@ -69,12 +69,12 @@ class Dial{
   }else if(this.frame)this.animate(this.frame,true);
  }
  cancelAnimations(){this.animations?.forEach(a=>a.cancel());this.animations=null;}
- face(meter,grouping){
-  const key=meter.join('/')+':'+(grouping||[]).join();
+ face(meter,grouping,stride){
+  const key=meter.join('/')+':'+(grouping||[]).join()+':'+stride;
   if(key===this.faceKey)return;this.faceKey=key;this.ink.replaceChildren();
   const n=meter[0],groups=new Set([0]);let end=0;
   for(const count of grouping||[]){end+=count;groups.add(end);}
-  for(let i=0;i<n;i++){
+  for(let i=0;i<n;i+=stride){
    const mark=document.createElementNS('http://www.w3.org/2000/svg','line');
    mark.setAttribute('x1',20);mark.setAttribute('x2',20);mark.setAttribute('y1',2);
    mark.setAttribute('y2',groups.has(i)?7:5);
@@ -85,8 +85,11 @@ class Dial{
  animate(f,force=false){
   // The live audio click can use the opening epoch without a single visual animation.
   this.frame=f;if(!this.enabled)return;
-  const n=f.meter[0],reduced=this.motion.matches,offsets=f.offsets;
-  this.face(f.meter,f.grouping);
+  const ticks=this.spec.ticksPerBar,numerator=f.meter[0];
+  const stride=ticks>0&&numerator%ticks===0&&f.meter.join('/')===this.spec.meter.join('/')?numerator/ticks:1;
+  const reduced=this.motion.matches,offsets=stride===1?f.offsets:f.offsets.filter((_,i)=>i%stride===0);
+  const n=offsets.length-1;
+  this.face(f.meter,f.grouping,stride);
   const definitions=[
    [this.hand,offsets.map((at,i)=>({offset:at,transform:'rotate('+360*i/n+'deg)',easing:reduced?'steps(1, end)':'linear'}))],
    [this.white,flashFrames(offsets,f.ms,false)],[this.red,flashFrames(offsets,f.ms,true)]

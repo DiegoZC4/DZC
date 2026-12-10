@@ -141,7 +141,7 @@ window.MeleteFullPracticeKronos=(()=>{
   const primary=element('div');recipe(primary,recipes[main],false);body.append(primary);
   if(showRig){
    body.append(element('h3','Soundcheck the split'),
-    element('p','Lower synth (T01): COMBI → Play → Control Surface → TONE ADJ/EQ → Tone Adjust. Select T01. Start Attack, Release and Cutoff offsets at 0. If notes swell late, try Filter/Amp EG Attack Time −8. If they stop too abruptly, try Release +6. If the PA is buzzy, try Cutoff −4. These are relative offsets, not milliseconds. Let the phrase grow without slowing each attack.'),
+    element('p','Lower synth (T01): COMBI → Play → Control Surface → TONE ADJ/EQ → Tone Adjust. Select T01 only. Start Filter/Amp EG Attack Time at −8; shorten it further until a detached eighth speaks on the beat without a click. Start Release and Cutoff at 0. These are offsets, not milliseconds. Leave the upper guitar unchanged.'),
     element('p','Upper guitar (T02): keep the pick attack, with a little grit on accents. If 078 is too dirty, try U-E 077 · Elec Guitar + Twin. For width, optional chorus on T02 only: about 0.6 Hz and 20% wet. No added tempo delay. Write Combination again to your own slot after soundcheck.'),
     concertSetList());
   }

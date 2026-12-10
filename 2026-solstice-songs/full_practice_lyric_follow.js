@@ -36,6 +36,52 @@ function revealInPane(pane,target,pages){
  if(Math.abs(delta)>1)port.scrollBy({top:delta,behavior:'instant'});
  return true;
 }
+function scrollPort(pane){
+ if(!pane||!pane.getClientRects().length)return null;
+ for(let p=pane;p;p=p.parentElement){
+  if(p.scrollHeight>p.clientHeight+1&&/auto|scroll/.test(getComputedStyle(p).overflowY))return p;
+ }
+ const root=pane.ownerDocument.scrollingElement;
+ return root?.scrollHeight>root?.clientHeight+1?root:null;
+}
+function pedalPage(pane,pages,direction){
+ if(pages?.count>1)return pages.step(direction);
+ const port=scrollPort(pane);if(!port)return false;
+ const h=Math.min(port.clientHeight,pane.ownerDocument.defaultView.innerHeight);
+ port.scrollBy({top:direction*Math.max(1,Math.round(h*.85)),behavior:'instant'});
+ return true;
+}
+// Geometry is sampled once per layout, never per animation frame. A printed repeat
+// starts another run: jump back at the musical boundary, not gradually during the tag.
+function readingPlan(rows,top,height,limit,paged=false){
+ const runs=[];
+ for(const row of rows){
+  let run=runs.at(-1),prev=run?.at(-1);
+  if(!Number.isFinite(row.at)||!Number.isFinite(row.pos))continue;
+  if(prev&&Math.abs(row.pos-prev.pos)<(paged ? .5 : 3))continue;
+  if(!run||row.pos<prev.pos){run=[];runs.push(run);}
+  run.push(row);
+ }
+ if(!runs.length)return null;
+ const clamp=y=>Math.min(limit,Math.max(0,y));
+ const initial=rows.find(r=>r.pos>=top-(paged?0:1))?.at??0;
+ const from=(paged?top>0:top>1)?initial:0;
+ const segments=runs.map((run,i)=>{
+  const a=i?clamp(run[0].pos):clamp(top),z=i===runs.length-1?limit:clamp(run.at(-1).pos-height*.4);
+  const gate=run.find(r=>r.pos>=a+height*.60)?.at??run.at(-1).at;
+  // Aim to have the last page settled with ten lines left, but never
+  // scroll a line out of sight before it is due on a short screen.
+  const arrive=run.find((r,j)=>j>=run.length-10&&r.pos>=z)?.at??run.at(-1).at;
+  return {run,a,z:Math.max(a,z),gate,arrive:Math.max(gate,arrive)};
+ });
+ return {from,position(time){
+  const seg=segments.findLast(s=>s.run[0].at<=time)||segments[0];
+  if(paged)return (seg.run.findLast(r=>r.at<=time)||seg.run[0]).pos;
+  if(time<=seg.gate)return seg.a;
+  const f=Math.min(1,(time-seg.gate)/Math.max(.01,seg.arrive-seg.gate));
+  return clamp(seg.a+(seg.z-seg.a)*f);
+ }};
+}
 class Follower{
  constructor(body,button){
   this.body=body;this.button=button;this.win=body.ownerDocument.defaultView;
@@ -134,6 +180,6 @@ class Follower{
   if(start||now>=this.automaticUntil)this.pan(start);
  }
 }
-root.MeleteFullPracticeLyricFollow={Follower,activeRow,scrollDelta,revealInPane,notationMeasure};
+root.MeleteFullPracticeLyricFollow={Follower,activeRow,scrollDelta,revealInPane,notationMeasure,scrollPort,pedalPage,readingPlan};
 if(typeof module!=='undefined')module.exports=root.MeleteFullPracticeLyricFollow;
 })(globalThis);

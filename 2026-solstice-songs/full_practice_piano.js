@@ -14,7 +14,7 @@ function keysPart(s,concert){
  if(s?.id!=='losing-it'||!available(s))return null;
  const part=parts[s.id];
  if(!concert)return {...part,file:'losing-it-keys-studio',title:'Studio keys'};
- return {...part,file:'losing-it-performance',native:true,tonic:'A',relativeMajor:0,
+ return {...part,file:'losing-it-performance-five-hits',native:true,tonic:'A',relativeMajor:0,
   offset:{concert:-6,playlist:-6},staves:['Electric Guitar','Tenor Saxophone']};
 }
 const text=(n,tag)=>n.querySelector(tag)?.textContent;

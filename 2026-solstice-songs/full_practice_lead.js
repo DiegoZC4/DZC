@@ -46,7 +46,8 @@ function displaySheet(source,compact){
     referenceMeasure:b.number,number:view.bars.length+1});
    skippedMeter=heading=null;
   }
-  if(edition.finalChord)view.bars.at(-1).bandChords=[[edition.finalChord,0]];
+  if(edition.endingBars)view.bars.push(...edition.endingBars);
+  else if(edition.finalChord)view.bars.at(-1).bandChords=[[edition.finalChord,0]];
  }
  return view;
 }

@@ -27,6 +27,11 @@ class Edit {
    const last=this.spans.at(-1);
    if(this.tail.end!==last.z||!Number.isSafeInteger(this.tail.start)||
       this.tail.start<last.a||this.tail.start>=last.z)throw Error('Invalid concert ending');
+   if(this.tail.pulseSource){
+    const [a,z]=this.tail.pulseSource;
+    if(!Number.isSafeInteger(a)||!Number.isSafeInteger(z)||a<0||z>row.frames||z-a!==this.tail.end-this.tail.start)
+     throw Error('Invalid concert ending pulse');
+   }
    this.id+=':'+this.tail.start+':'+[this.tail.tracks,...Object.values(this.tail.byShift||{})].flatMap(ts=>Object.values(ts).map(t=>t.sha256)).join('.');
   }
  }
@@ -77,10 +82,20 @@ class Edit {
  contains(s){const f=Math.round(s*this.rate);return this.spans.some(({a,z})=>f>=a&&f<z);}
  projectMap(map){
   if(!map)return null;
-  const kept=map.times.flatMap((t,i)=>this.contains(t)?[i]:[]);
-  return {...map,duration:this.seconds,times:kept.map(i=>this.toPlay(map.times[i])),
-   beatLabels:kept.map(i=>map.beatLabels?.[i]),downbeats:(map.downbeats||[]).filter(t=>this.contains(t)).map(t=>this.toPlay(t)),
-   meterReview:{...map.meterReview,bars:(map.meterReview?.bars||[]).filter(b=>this.contains(b.start)).map(b=>({...b,start:this.toPlay(b.start)}))}};
+  const donor=this.tail?.pulseSource;
+  const project=(items,time)=>{
+   const original=[],ending=[];
+   items.forEach((x,i)=>{
+    const t=time(x),f=Math.round(t*this.rate);
+    if(this.contains(t)&&(!donor||f<this.tail.start))original.push([i,this.toPlay(t)]);
+    if(donor&&f>=donor[0]&&f<donor[1])ending.push([i,this.compactFrame(this.tail.start+f-donor[0])/this.rate]);
+   });
+   return original.concat(ending);
+  };
+  const beats=project(map.times,t=>t),bars=map.meterReview?.bars||[];
+  return {...map,duration:this.seconds,times:beats.map(p=>p[1]),beatLabels:beats.map(([i])=>map.beatLabels?.[i]),
+   downbeats:project(map.downbeats||[],t=>t).map(p=>p[1]),
+   meterReview:{...map.meterReview,bars:project(bars,b=>b.start).map(([i,start])=>({...bars[i],start}))}};
  }
  // Write only kept samples, even for a decoder block straddling a cut. A 3 ms
  // taper on either side of internal joins removes clicks without shifting a beat.

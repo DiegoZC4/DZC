@@ -2393,7 +2393,7 @@
           <root-step>F</root-step>
           <root-alter>1</root-alter>
         </root>
-        <kind text="">major</kind>
+        <kind text="m7">minor-seventh</kind>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2407,7 +2407,7 @@
           <root-step>F</root-step>
           <root-alter>1</root-alter>
         </root>
-        <kind text="">major</kind>
+        <kind text="m7">minor-seventh</kind>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2421,6 +2421,10 @@
           <root-step>B</root-step>
         </root>
         <kind text="">major</kind>
+        <bass>
+          <bass-step>F</bass-step>
+          <bass-alter>1</bass-alter>
+        </bass>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2434,6 +2438,10 @@
           <root-step>B</root-step>
         </root>
         <kind text="">major</kind>
+        <bass>
+          <bass-step>F</bass-step>
+          <bass-alter>1</bass-alter>
+        </bass>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2447,7 +2455,7 @@
           <root-step>F</root-step>
           <root-alter>1</root-alter>
         </root>
-        <kind text="">major</kind>
+        <kind text="m7">minor-seventh</kind>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2461,7 +2469,7 @@
           <root-step>F</root-step>
           <root-alter>1</root-alter>
         </root>
-        <kind text="">major</kind>
+        <kind text="m7">minor-seventh</kind>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2472,9 +2480,10 @@
     <measure number="130">
       <harmony placement="above">
         <root>
-          <root-step>B</root-step>
+          <root-step>G</root-step>
+          <root-alter>1</root-alter>
         </root>
-        <kind text="">major</kind>
+        <kind text="m7">minor-seventh</kind>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2485,9 +2494,10 @@
     <measure number="131">
       <harmony placement="above">
         <root>
-          <root-step>B</root-step>
+          <root-step>G</root-step>
+          <root-alter>1</root-alter>
         </root>
-        <kind text="">major</kind>
+        <kind text="m7">minor-seventh</kind>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2498,8 +2508,7 @@
     <measure number="132">
       <harmony placement="above">
         <root>
-          <root-step>F</root-step>
-          <root-alter>1</root-alter>
+          <root-step>A</root-step>
         </root>
         <kind text="">major</kind>
       </harmony>
@@ -2512,8 +2521,7 @@
     <measure number="133">
       <harmony placement="above">
         <root>
-          <root-step>F</root-step>
-          <root-alter>1</root-alter>
+          <root-step>A</root-step>
         </root>
         <kind text="">major</kind>
       </harmony>
@@ -2555,7 +2563,7 @@
           <root-step>F</root-step>
           <root-alter>1</root-alter>
         </root>
-        <kind text="">major</kind>
+        <kind text="m7">minor-seventh</kind>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2569,7 +2577,7 @@
           <root-step>F</root-step>
           <root-alter>1</root-alter>
         </root>
-        <kind text="">major</kind>
+        <kind text="m7">minor-seventh</kind>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2583,6 +2591,10 @@
           <root-step>B</root-step>
         </root>
         <kind text="">major</kind>
+        <bass>
+          <bass-step>F</bass-step>
+          <bass-alter>1</bass-alter>
+        </bass>
       </harmony>
       <note>
         <rest measure="yes" />
@@ -2596,6 +2608,10 @@
           <root-step>B</root-step>
         </root>
         <kind text="">major</kind>
+        <bass>
+          <bass-step>F</bass-step>
+          <bass-alter>1</bass-alter>
+        </bass>
       </harmony>
       <note>
         <rest measure="yes" />

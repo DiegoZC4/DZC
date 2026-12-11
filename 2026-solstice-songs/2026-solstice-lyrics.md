@@ -362,40 +362,40 @@ No one survives.
 # Auld Lang Syne
 <!-- Sing along on bold lines. -->
 
-Should old acquaintance be forgot  
-And never brought to mind?  
-Should old acquaintance be forgot  
-And days of auld lang syne?
-
-**For auld lang syne**  
-**For auld lang syne**  
-**Should old acquaintance be forgot**  
-**And days of auld lang syne**
-
-We two have run about the hills  
-And gathered up the flowers fine  
-We've wandered many a weary foot  
-Since auld lang syne
-
-We two have sported in the brook  
-From morning sun till night  
-But the seas between us have roared and swelled  
-Since auld lang syne
-
-**For auld lang syne**  
-**For auld lang syne**  
-**The seas between us have roared and swelled**  
-**Since auld lang syne**
-
-So here is a hand, my trusted friend  
-And give me a hand of thine  
-We'll take a cup of kindness yet  
-For auld lang syne
+Should auld acquaintance be forgot  
+and never brought to mind?  
+Should auld acquaintance be forgot  
+and days of auld lang syne?
 
 **For auld lang syne, my dear**  
-**For auld lang syne**  
+**for auld lang syne!**  
 **We'll take a cup of kindness yet**  
-**For auld lang syne**
+**for days of auld lang syne.**
+
+Shall memory be laid to rest  
+beside its source of light?  
+What wine could warm us, newly pressed  
+on this, the longest night?
+
+So here's a hand, my trusted friends,  
+for all that have held mine!  
+Each heart and soul an ember lends  
+our hearth when no stars shine.
+
+**For auld lang syne, my dear**  
+**for auld lang syne!**  
+**This cup of kindness warms us yet,**  
+**from days of auld lang syne.**
+
+And joinéd by this gentle chain  
+to old and newfound kin,  
+with summer in our sight again  
+we'll bring the future in.
+
+**For auld lang syne, my dear**  
+**for auld lang syne!**  
+**We'll fill a cup of kindness yet**  
+**with auld lang syne.**
 
 # Songs Stay Sung
 <!-- Sing along on bold lines. -->

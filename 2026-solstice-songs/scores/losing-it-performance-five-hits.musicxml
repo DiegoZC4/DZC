@@ -7737,7 +7737,7 @@
         <type>eighth</type>
         <lyric number="1" default-y="-24.89" relative-y="-30">
           <syllabic>begin</syllabic>
-          <text>Sad</text>
+          <text>Bet</text>
           </lyric>
         </note>
       <note default-x="85.94" default-y="-30" print-object="no">
@@ -7747,7 +7747,7 @@
         <type>quarter</type>
         <lyric number="1" default-y="-24.89" relative-y="-30">
           <syllabic>end</syllabic>
-          <text>der</text>
+          <text>ter</text>
           </lyric>
         </note>
       <note default-x="127" default-y="-30" print-object="no">

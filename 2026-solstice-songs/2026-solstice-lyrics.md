@@ -221,7 +221,7 @@ To live their fantasies
 But most of us just dream about  
 The things we'd like to be
 
-Sadder still to watch it die  
+Better still to watch it die  
 Than never to have known it
 
 For you, the blind who once could see  

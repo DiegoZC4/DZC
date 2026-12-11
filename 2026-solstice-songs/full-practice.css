@@ -417,7 +417,7 @@ body[data-chord-shapes] :is(.lyric-chord:not([data-chord=""]),.sheet-name){curso
 @media(max-width:1110px){#chartBody{max-height:none;overflow:visible;padding-inline:0;scrollbar-gutter:auto}}
 @media(max-width:600px){.sheet-row{grid-template-columns:1.6em minmax(0,1fr)}.sheet-label{margin-left:1.6em}.sheet-number{padding-right:4px}.sheet-name{font-size:15px}.sheet-chord{padding-left:4px}.sheet-beats{min-height:33px}}
 #openChartReader{align-self:center;width:32px;padding:4px}
-html:has(#chartReader[open]){overflow:hidden}
+html:has(#chartReader[open]){overflow:hidden;overscroll-behavior-y:none}
 #chartReader{inset:0;margin:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;border:0;border-radius:0;padding:0;overflow:hidden;background:var(--page)}
 #readerPanel{position:relative;display:flex;flex-direction:column;width:100%;height:100%;background:var(--page);color:inherit;padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}
 #readerPanel :is(.reader-nav,#readerFooter){margin-inline:env(safe-area-inset-left) env(safe-area-inset-right)}

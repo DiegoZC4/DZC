@@ -264,6 +264,11 @@ function syncLyricDisplay(){
 }
 let lyricView=null,preferredView=null;
 const reader=$('chartReader');
+// Native iPad fullscreen treats downward pans as an exit, including in scrollable music.
+// Desktop-site mode reports a Mac, but still exposes the iPad's multitouch screen.
+const iPadReader=/\biPad\b/i.test(navigator.userAgent)||
+ (navigator.maxTouchPoints>1&&(/\bMacintosh\b/i.test(navigator.userAgent)||navigator.platform==='MacIntel'));
+const nativeStageAvailable=()=>document.fullscreenEnabled&&!iPadReader;
 // Remove a control (or a shared wrapper) from this set to restore it in performance fullscreen.
 const fullscreenOmit=new Set(['leadAnnotate','editCircleChords','circleChordTools','leadInstruments',
  'metronome','clickLevel','countInControls','concertEdit','liveClick','bandDock','capoChoice']);
@@ -805,11 +810,11 @@ function setReaderFocus(on,focusButton=true){
 }
 $('readerFocus').onclick=()=>setReaderFocus(true);
 $('readerFocusExit').onclick=()=>setReaderFocus(false);
-function openReader(native){
+function openReader(userInitiated){
  if(reader.open||!song)return;
  if(song.pitchCue)keys.cancelCues();
  rangeControl.cancel();
- if(native)Book.writeHistory('pushState',{...history.state,chartReaderEntry:true},'',location.href);
+ if(userInitiated)Book.writeHistory('pushState',{...history.state,chartReaderEntry:true},'',location.href);
  $('readerViewTools').append($('lyricView'),$('hearOpening'),$('chartAutoScroll'),$('songSoloist'),$('markHarmonyCue'),$('leadDisplay'),$('tabDisplay'),$('singerTools'),$('melodyTools'));
  $('readerContent').append($('leadBody'),$('leadReturn'),singerBody,$('singerReturn'),$('melodyBody'),$('kronosBody'),$('pianoBody'),$('clapsBody'),$('guitarParts'),$('bassBody'),$('guitarTab'));
  $('readerTransport').append($('livePulseControls'),$('loopDock'),$('countInControls'),$('vocalEdges'));$('readerOptions').append($('chordPitchControls'));
@@ -821,8 +826,8 @@ function openReader(native){
  const url=new URL(location.href);url.searchParams.set('reader','1');Book.writeHistory('replaceState',history.state,'',url);
  if(url.searchParams.get('focus')==='1')setReaderFocus(true);else $('readerClose').focus({preventScroll:true});
  if(lyricView==='lead')refitLead();else if(lyricView==='bass')pitchView.move(presentationPosition(),playing,true);else fitTab();
- if(native&&document.fullscreenEnabled&&!document.fullscreenElement)
-  $('readerPanel').requestFullscreen?.().catch(()=>{}); // The dialog also fills the viewport on iOS.
+ if(userInitiated&&nativeStageAvailable()&&!document.fullscreenElement)
+  $('readerPanel').requestFullscreen?.().catch(()=>{});
 }
 function resumeAudioLoad(){
  if(deferredAudio){const load=deferredAudio;deferredAudio=null;audioDemand=load();update();}
@@ -2700,7 +2705,7 @@ $('playReharm').onclick=()=>{
  volumes();updateLaneMix();
 };
 $('fullscreen').onclick=()=>{
- if(!document.fullscreenEnabled)return openReader(true);
+ if(!document.fullscreenElement&&!nativeStageAvailable())return openReader(true);
  void(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(e=>status(e.message,true));
 };
 $('record').setAttribute('aria-keyshortcuts','R');$('rewind').setAttribute('aria-keyshortcuts','ArrowUp Home');$('rewind').title='Return to beginning (Up / Home)';

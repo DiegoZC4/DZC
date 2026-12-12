@@ -1,2 +1,5 @@
+# Preserve the 2026 edition for previously shared links and printed QR codes.
 Options -Indexes
-DirectoryIndex index.html
+RewriteEngine On
+RewriteRule ^(?:index\.html)?$ /2026-solstice-singalong/ [R=301,L]
+RewriteRule ^Solstice-Hymnal\.pdf$ /2026-solstice-singalong/Solstice-Hymnal.pdf [R=301,L]

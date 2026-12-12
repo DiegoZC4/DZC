@@ -1,0 +1,5 @@
+# The spoken address follows the current edition. Do not cache the destination.
+Options -Indexes
+Header always set Cache-Control "no-store"
+RewriteEngine On
+RewriteRule ^(?:index\.html)?$ /2026-solstice-singalong/ [R=302,L]

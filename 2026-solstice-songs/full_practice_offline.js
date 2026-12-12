@@ -134,31 +134,80 @@
   const update=()=>{live.href='https://diegozc.com/2026-solstice-songs/'+location.search+location.hash;};
   update();live.onclick=update;tools.append(live);return;
  }
- let prompt=null;
- window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e;install.hidden=false;});
- install.onclick=async()=>{const p=prompt;if(!p)return;install.hidden=true;prompt=null;await p.prompt();if((await p.userChoice).outcome==='accepted')void prepare(true);};
- window.addEventListener('appinstalled',()=>{install.hidden=true;prompt=null;void prepare(true);});
  const offlinePref='solstice-keep-songbook-offline';
- function offer(){retry.hidden=false;retry.textContent='Keep offline';status.textContent='';}
- let registering;
- async function prepare(explicit=false){
-  if(explicit){try{localStorage.setItem(offlinePref,'1');}catch{}retry.hidden=true;}
-  if(!navigator.serviceWorker){status.textContent='Download HTML for offline use';return;}
-  const failed=()=>{status.textContent='Offline update incomplete';retry.textContent='Retry';retry.hidden=false;};
-  try{
-   registering??=navigator.serviceWorker.register('./solstice-sw.js',{scope:'./',updateViaCache:'none'}).catch(e=>{registering=null;throw e;});
-   await registering;const r=await navigator.serviceWorker.ready;
-   let enrolled=explicit||matchMedia('(display-mode: standalone)').matches;
-   try{enrolled||=localStorage.getItem(offlinePref)==='1';}catch{}
-   if(!enrolled&&globalThis.caches)enrolled=(await caches.keys()).some(k=>k.startsWith('solstice-charts:'+r.scope+':'));
-   if(!enrolled)return;
-   try{localStorage.setItem(offlinePref,'1');}catch{}
-   status.textContent='Saving songbook for offline use…';retry.hidden=true;
-   const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();failed();},90000);
-   channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();if(!e.data)return failed();status.textContent='Ready offline · charts, parts and 3s cues';retry.hidden=true;};
-   r.active.postMessage('ensure-songbook',[channel.port2]);
-  }catch{if(explicit)failed();}
+ const standalone=matchMedia('(display-mode: standalone)');
+ let enrolled=standalone.matches||!!navigator.standalone;
+ try{enrolled||=localStorage.getItem(offlinePref)==='1';}catch{}
+ let prompt=null,registering,saving,noticeTimer;
+ const notice=document.createElement('output');notice.id='pocketOffline';notice.hidden=true;
+ $('pocketNav').append(notice);
+ function progress(text,brief=false){
+  status.textContent=notice.textContent=text;notice.hidden=false;
+  clearTimeout(noticeTimer);
+  if(brief)noticeTimer=setTimeout(()=>{notice.hidden=true;},4500);
  }
- offer();retry.onclick=()=>void prepare(true);
- void afterPaint().then(()=>{if(window.requestIdleCallback)requestIdleCallback(()=>prepare(),{timeout:2200});else setTimeout(()=>prepare(),100);});
+ function installed(){install.hidden=true;prompt=null;void prepare();}
+ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e;install.hidden=false;});
+ install.onclick=async()=>{
+  if(!prompt)return;
+  const p=prompt;prompt=null;install.hidden=true;
+  // Installation and downloading the scores are separate operations. Begin
+  // both on the tap, before Android backgrounds the initiating browser tab.
+  void prepare();
+  try{await p.prompt();}catch{progress('Use the browser menu to install');}
+ };
+ window.addEventListener('appinstalled',installed);
+ standalone.addEventListener('change',()=>{if(standalone.matches)installed();});
+ function register(){
+  return registering??=navigator.serviceWorker.register('./solstice-sw.js',{scope:'./',updateViaCache:'none'})
+   .then(()=>navigator.serviceWorker.ready).catch(e=>{registering=null;throw e;});
+ }
+ async function saveCharts(){
+  progress('Saving all charts · stay online…');retry.hidden=true;
+  if(!navigator.serviceWorker){progress('Download HTML for offline use');return;}
+  try{
+   const r=await register();
+   // ready can refer to yesterday's worker while its replacement verifies
+   // today's songbook. Don't announce success on the older worker's reply.
+   const worker=r.installing||r.waiting||r.active;
+   await new Promise((resolve,reject)=>{
+    const channel=new MessageChannel();
+    const finish=ok=>{
+     clearTimeout(timer);worker.removeEventListener('statechange',send);channel.port1.close();
+     if(ok)resolve();else reject();
+    };
+    function send(){
+     if(worker.state==='redundant')return finish(false);
+     if(worker.state==='activated')worker.postMessage('ensure-songbook',[channel.port2]);
+    }
+    const timer=setTimeout(()=>finish(false),90000);
+    channel.port1.onmessage=e=>finish(e.data===true);
+    worker.addEventListener('statechange',send);send();
+   });
+   progress('Ready offline · all charts, parts and 3s cues',true);
+  }catch{
+   registering=null;progress('Offline save incomplete · retry online');retry.textContent='Retry';retry.hidden=false;
+  }
+ }
+ function prepare(){
+  enrolled=true;
+  try{localStorage.setItem(offlinePref,'1');}catch{}
+  return saving??=saveCharts().finally(()=>{saving=null;});
+ }
+ retry.onclick=()=>void prepare();
+ window.addEventListener('online',()=>{if(enrolled&&!retry.hidden)void prepare();});
+ if(enrolled)void prepare();
+ else{
+  retry.hidden=false;retry.textContent='Keep offline';
+  // Ordinary website visits stay lightweight. Recover a previous download
+  // even if the browser forgot its preference but retained the verified book.
+  const check=async()=>{
+   if(enrolled||!navigator.serviceWorker)return;
+   try{
+    const r=await register();
+    if(!enrolled&&globalThis.caches&&(await caches.keys()).some(k=>k.startsWith('solstice-charts:'+r.scope+':')))void prepare();
+   }catch{/* Keep offline can retry registration on demand. */}
+  };
+  void afterPaint().then(()=>{if(window.requestIdleCallback)requestIdleCallback(check,{timeout:2200});else setTimeout(check,100);});
+ }
 })();

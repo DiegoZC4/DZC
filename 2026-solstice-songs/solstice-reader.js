@@ -7524,6 +7524,7 @@ async function showMelodies(){
  const melodyModule=MeleteSingerMelodies;
  melodies??=melodyModule.bind({body:$('melodyBody'),mode:$('melodyMode'),harmony:$('melodyHarmony'),part:$('melodyPart'),
   prefs,save:persist,lyrics:lyricsFor,pulseFor:recordingPulse,keepLyric:inConcertLyrics,keepBar:t=>!edit||edit.rendered||edit.contains(t),
+  printedLyrics:async s=>Singer.songText(Singer.editionFor(await singerRow(s.id),s.referenceId||'playlist'),'plain'),
   shift:()=>song?.pitchCue?0:shift(),jump:t=>lyricJump(t,revision,{preload:!reader.open}),
   onMode:pitch=>{const url=new URL(location.href);url.searchParams.set('notation',pitch?'pitchbar':'staff');Book.writeHistory('replaceState',history.state,'',url);},
   preview:scoreTone});

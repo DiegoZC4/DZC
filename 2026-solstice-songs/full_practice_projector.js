@@ -29,7 +29,7 @@ function cards(songs,singer){
   pages.push({lines:[[[song.title,true]]],title:true,songId:id,hidden:id==='who-by-fire'});
   for(const [i,slide] of edition.slides.entries()){
    const instruction=slide[0][4]?.before;
-   if(id==='auld-lang-syne'&&instruction)cue(instruction);
+   if(instruction&&(id==='auld-lang-syne'||id==='songs-stay-sung'))cue(instruction);
    pages.push({id,lines:singer.slideLines(slide)});
    if(breaksAfter[id]?.includes(i+1))cue('[ Instrumental ]');
   }

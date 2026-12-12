@@ -994,10 +994,13 @@ html[data-songbook] .online-guide-pdf{display:none}
 .singer-system .melody-harmony.melody-rest{visibility:hidden}
 .singer-system .melody-note .at{pointer-events:none}
 .singer-pitch-svg .melody-rule{stroke:currentColor;opacity:.22;stroke-width:.8}
+.singer-pitch-svg [data-degree="1"]{opacity:.6;stroke-width:1}
+.singer-pitch-svg [data-degree="5"]{opacity:.32}
+.singer-pitch-svg [data-degree="3"]{stroke-dasharray:3 3}
 .singer-pitch-svg .singer-lead{fill:var(--accent)}
 .singer-pitch-svg .singer-harmony{fill:currentColor;opacity:.47}
 .singer-pitch-svg .melody-syllable{fill:currentColor;font:13px system-ui,sans-serif}
-.singer-pitch-svg .melody-pitch-name{fill:var(--muted);font:9px system-ui,sans-serif}
+.singer-pitch-svg :is(.melody-pitch-name,.melody-verse-number){fill:currentColor;font:600 11px system-ui,sans-serif}
 .melody-signature{fill:currentColor;font:600 11px system-ui,sans-serif}
 #melodyBody .melody-meter-change{color:#ff0000;fill:currentColor}
 .melody-pitch-rest{fill:var(--muted);font:24px SolsticeSigns}
@@ -1035,6 +1038,7 @@ html[data-songbook] .online-guide-pdf{display:none}
 #offlineTools button{min-height:34px;padding:3px 6px;background:transparent;color:inherit}
 #offlineTools svg{width:15px;height:15px}
 #offlineState{flex-basis:100%;font-size:12px;color:var(--muted)}
+#pocketOffline{flex-basis:100%;grid-column:1/-1;padding:2px 5px 4px;color:var(--muted);font:600 12px/1.3 system-ui}
 html[data-songbook] :is(.play-set-link,#excerpts,.reference-tools,#keyboardPatches,.transport,#loopDock,#countInControls,#vocalEdges,.settings-groups,#player>.full-presets,.rehearsal-mix,#bandDock,#readerTransport,#readerPlay,.reader-scrub,#metronome,#harmonySing,#clearHarmony,#songRehearsalCue,#pocketNav [data-panel=mix],#melodyChoirPlayer,#jumpLyrics,#speedLabel,#speed){display:none!important}
 html[data-songbook] .rehearsal-layout{grid-template-columns:minmax(0,1fr)}
 html[data-songbook] #lyricSheet{max-width:none}

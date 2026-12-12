@@ -7246,7 +7246,7 @@
         <type>eighth</type>
         <lyric number="1" default-y="-24.89" relative-y="-30">
           <syllabic>single</syllabic>
-          <text>But</text>
+          <text>And</text>
           </lyric>
         </note>
       </measure>
@@ -7312,7 +7312,7 @@
         <type>quarter</type>
         <lyric number="1" default-y="-24.89" relative-y="-30">
           <syllabic>single</syllabic>
-          <text>most</text>
+          <text>some</text>
           </lyric>
         </note>
       <note default-x="47.24" default-y="-30" print-object="no">

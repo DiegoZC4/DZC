@@ -41,7 +41,7 @@ every state and speech and skin?
 
 Think upon the mystery:  
 how alike is Humankind!  
-Tho' manifold in face and mind,  
+(Tho') manifold in face and mind,  
 conspecific sisters we!  
 **Circle, circle, grow and grow.**
 
@@ -61,8 +61,8 @@ And will we bring all creatures in,
 feather, fur, or silicon?  
 **Circle, grow and grow.**
 
-Though their unseen thought beguile —  
-strange the substrate they employ —  
+Though their unseen thought beguile  
+(strange the substrate they employ)  
 all who suffer or enjoy  
 are brother soul, in body wild.  
 **Circle, circle, grow and grow.**
@@ -81,9 +81,9 @@ will and hope, though dark the hour.
 # Old Devil Time
 <!-- Sing along throughout. -->
 
-Old devil time I'm gonna fool you now  
-Old devil time You'd like to bring me down  
-When I'm feeling low My lovers gather round  
+Old devil time, I'm gonna fool you now  
+Old devil time, you'd like to bring me down  
+When I'm feeling low, my lovers gather round  
 And help me rise to fight you one more time.
 
 Old devil fear, you with your icy hand.  
@@ -173,7 +173,7 @@ Yet we by which sole token
 We know we once were gods  
 Take shame in being broken  
 However great the odds  
-**The burden of the odds**
+**The burden of the odds!**
 
 Oh, veiled and secret power  
 Whose paths we seek in vain  
@@ -201,9 +201,9 @@ The flooding through her memory
 The echoes of old applause.
 
 She limps across the floor  
-And closes her bedroom door...
+And closes her bedroom door.
 
-The writer stare with glassy eyes  
+The writer stares with glassy eyes  
 Defies the empty page  
 His beard is white, his face is lined  
 And streaked with tears of rage
@@ -213,12 +213,12 @@ With passion and precision
 But now his mind is dark and dulled  
 By sickness and indecision
 
-And he stares out the kitchen door  
+And he stares out the kitchen door,  
 Where the sun will rise no more
 
 Some are born to move the world  
 To live their fantasies  
-But most of us just dream about  
+And some of us just dream about  
 The things we'd like to be
 
 Better still to watch it die  
@@ -229,8 +229,8 @@ The bell tolls for thee
 The bell tolls for
 
 For you the blind who once could see  
-The bell tolls for thee...  
-The bell tolls for thee...
+The bell tolls for thee  
+The bell tolls for thee
 
 # Bold Orion
 <!-- Sing along on bold lines. -->
@@ -400,41 +400,41 @@ we'll bring the future in.
 # Songs Stay Sung
 <!-- Sing along on bold lines. -->
 
-There is an end to everything,  
+There is an end... to everything,  
 The breath we take and the songs we sing,  
-And the last note rings and dies away,  
+And the last note rings... and dies away,  
 But the song stays sung 'til the end of days.
 
 **And all we do may be undone,**  
 **But love stays loved and songs stay sung;**  
-**Love stays loved and songs stay sung.**
+**Love... stays loved and songs stay sung.**
 
 And astronomers have yet to chart  
 The constellations of the heart,  
-For lovers part and lovers pine,  
+For lovers part... and lovers pine,  
 But the love stays loved 'til the end of time.
 
 **And all we do may be undone,**  
 **But love stays loved and songs stay sung;**  
-**Love stays loved and songs stay sung.**
+**Love... stays loved and songs stay sung.**
 
-And every life's a brief, bright spark  
+And every life... is a brief, bright spark  
 That dies and seems to leave no mark,  
-So we curse the dark and we mourn the flame,  
+So we curse the dark... and we mourn the flame,  
 But the things it showed us still remain.
 
 **And all we do may be undone,**  
 **But love stays loved and songs stay sung;**  
-**Love stays loved and songs stay sung.**
+**Love... stays loved and songs stay sung.**
 
-And even worlds one day may die  
+And even worlds... one day may die  
 And stars burn out in an empty sky;  
-Though time take all that life could give -  
+Though time take all that life could give,  
 When the last light fades, our lives stay lived.
 
 **And all we do may be undone,**  
 **But love stays loved and songs stay sung;**  
-**Love stays loved and songs stay sung.**
+**Love... stays loved and songs stay sung.**
 
 # The Seed
 <!-- Choir only. -->
@@ -502,7 +502,7 @@ The ancient plague was dead
 Then they spoke of curses new  
 AIDS and SARS, Ebola too
 
-And COVID rages on...  
+And COVID rages on  
 Ten new plagues may take its place  
 but at least this one is gone
 
@@ -511,12 +511,12 @@ but at least this one is gone
 **No more children dying hard**  
 **No more victims living scarred**
 
-**With the marks of the devils kiss**  
+**With the marks of the devil's kiss**  
 **We still may die of other things,**  
 **but we will not die of this**  
 **Oh no!**  
 **We still may die of other things,**  
-**but we will not die of this!**
+**But we will not die of this!**
 
 # Here Comes the Sun
 <!-- Sing along on bold lines. -->
@@ -535,7 +535,7 @@ it feels like years since it's been here
 **It's all right**
 
 Little darling,  
-the smiles returning to their faces  
+the smile's returning to the faces  
 Little darling,  
 it seems like years since it's been here
 
@@ -543,11 +543,11 @@ it seems like years since it's been here
 **Here comes the sun, and I say**  
 **It's all right**
 
-**Sun, sun sun, here it comes**  
-**Sun, sun sun, here it comes**  
-**Sun, sun sun, here it comes**  
-**Sun, sun sun, here it comes**  
-**Sun, sun sun, here it comes**
+**Sun, sun sun, here it comes...**  
+**Sun, sun sun, here it comes...**  
+**Sun, sun sun, here it comes...**  
+**Sun, sun sun, here it comes...**  
+**Sun, sun sun, here it comes...**
 
 Little darling,  
 I feel that ice is slowly melting  
@@ -614,7 +614,7 @@ to watch our dawning dreams
 For all the unknown heroes,  
 sing out to every shore:  
 "What makes one step a giant leap  
-is all the steps before
+is all the steps before!"
 
 **Step by step the longest march,**  
 **can be won, can be won**  
@@ -647,7 +647,7 @@ Had cloaked in mystery
 But she would not be satisfied,  
 And though she trembled, she defied them  
 Took her torch and raised it high  
-Set afire history.  
+Set afire history...  
 Oh...
 
 Tomorrow can be brighter than today,  
@@ -669,7 +669,7 @@ Against the drought and snow.
 
 Soon we had the time to fathom  
 Mountain peaks and tiny atoms,  
-Beating hearts electric sparks  
+Beating hearts, electric sparks  
 So much more to know.
 
 Tomorrow can be brighter than today,  
@@ -683,7 +683,7 @@ Make tomorrow brighter than today...
 
 Oh...  
 Oh...  
-Brighter than today.
+Brighter than today...
 
 The universe may seem unfair.  
 The laws of nature may not care.  
@@ -702,7 +702,7 @@ The stars may seem so very far away...
 But courage, hope and reason bloom  
 Across the world and one day soon, we’ll  
 Rise up to the stars and say:  
-Make tomorrow brighter than today
+Make tomorrow brighter than today.
 
 Oh...  
 Oh...  

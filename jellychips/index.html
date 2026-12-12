@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Design a one-piece casting master for 100 jellychips. Check its pattern and depth, rotate the print and download the current STL.">
+<meta name="description" content="Design a 100-chip mold, download the STL and scale an agar jellychip recipe by mold count and chip mass.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f2"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#16201e">
 <link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./workbench.css">
@@ -27,11 +27,30 @@
     <div class="caption"><span id="gesture">Drag to rotate · scroll or pinch to zoom</span><span id="extent"></span></div>
   </section>
   <section class="results" aria-label="Pour and export">
-    <dl class="values"><div><dt>Gummy thickness</dt><dd id="thickness">—</dd></div><div><dt>Mold cavity</dt><dd id="depth">—</dd></div><div><dt>Pour for 100 chips</dt><dd id="batch">—</dd></div></dl>
+    <dl class="values"><div><dt>Gummy thickness</dt><dd id="thickness">—</dd></div><div><dt>Mold cavity</dt><dd id="depth">—</dd></div><div><dt>Pour / mold</dt><dd id="batch">—</dd></div></dl>
     <button id="save" type="button" class="save" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download STL</button>
     <p class="note" id="status" role="status" aria-live="polite"></p>
   </section>
 </div>
+<section id="recipe" aria-labelledby="recipe-title">
+  <div class="recipe-head">
+    <div><h2 id="recipe-title">Agar recipe</h2><span id="yield" aria-live="polite" aria-atomic="true"></span></div>
+    <div id="mold-count"></div>
+  </div>
+  <div class="recipe-data">
+    <dl class="ingredients" aria-label="Ingredients for the whole batch">
+      <div><dt>Water</dt><dd id="water">—</dd></div>
+      <div><dt>Sugar</dt><dd id="sugar">—</dd></div>
+      <div><dt>Agar powder</dt><dd id="agar">—</dd></div>
+    </dl>
+    <div class="per-chip"><h3>Per chip</h3><p><span id="chip-sugar">—</span> <span id="chip-energy">—</span></p></div>
+  </div>
+  <details id="mixing"><summary>Mixing, pouring &amp; calories</summary>
+    <p>Combine the sugar and plain agar powder, then whisk them into the water. Heat and stir until dissolved, following the agar packet’s directions. For small batches, use a precision scale or make several molds’ worth at once.</p>
+    <p>Replace evaporated water with hot water until the mixture weighs <strong id="target-weight"></strong>, excluding the pot. Stir and pour <strong id="pour-weight"></strong> into each level silicone mold. Cover and let set before cutting into 100 equal pieces.</p>
+    <p>By weight: 86.8% water, 12% sugar and 1.2% agar. Estimates use <a href="https://extension.illinois.edu/diabetes/teachers-macronutrient-math#:~:text=Sugar%20has%204%20calories%20per%20gram" target="_blank" rel="noopener">4 kcal/g for sugar</a> and <a href="https://herbolariogandia.com/products/agar-agar-polvo-100g#:~:text=175%20Kcal" target="_blank" rel="noopener">1.75 kcal/g for agar</a>. Your agar label may differ. Flavorings and other additions aren’t included.</p>
+  </details>
+</section>
 <section class="below" aria-label="Making the mold">
   <p id="cut-note" class="cut-note"></p>
   <details id="how"><summary>Printing, casting &amp; cutting</summary>
@@ -56,6 +75,8 @@
 </section>
 <noscript>This designer needs JavaScript to generate a custom STL. <a href="./downloads/print-10mm/jellychip-pour-boxes-10mm-deep.zip?v=f1a99dfc">Download the original fixed 10 mm prints</a>.</noscript>
 <script id="source-ledger" type="application/json">[
+{"title":"University of Illinois Extension: Teachers: Macronutrient Math","canonicalUrl":"https://extension.illinois.edu/diabetes/teachers-macronutrient-math","passageLocator":"Sugar, 4 calories per gram","locatorUrl":"https://extension.illinois.edu/diabetes/teachers-macronutrient-math#:~:text=Sugar%20has%204%20calories%20per%20gram"},
+{"title":"Herbolario Raconet Verd: Agar Agar Polvo 100g","canonicalUrl":"https://herbolariogandia.com/products/agar-agar-polvo-100g","passageLocator":"Información nutricional por 100g, valor energético: 175 kcal","locatorUrl":"https://herbolariogandia.com/products/agar-agar-polvo-100g#:~:text=175%20Kcal"},
 {"title":"NISTIR 5078: Saturated water, Table 1","canonicalUrl":"https://www.nist.gov/system/files/documents/srd/NISTIR5078-Tab1.pdf","passageLocator":"PDF page 2, 100 °C row, liquid density 958.35 kg/m³","locatorUrl":"https://www.nist.gov/system/files/documents/srd/NISTIR5078-Tab1.pdf#page=2"},
 {"title":"The Impact of Tween 20 on the Physical Properties and Structure of Agar Gel","canonicalUrl":"https://pmc.ncbi.nlm.nih.gov/articles/PMC11942530/","passageLocator":"Table 1, Density row, plain gels A and B","locatorUrl":"https://pmc.ncbi.nlm.nih.gov/articles/PMC11942530/#gels-11-00159-t001"},
 {"title":"Development of healthier gummy candy by substituting glucose syrup with various fruit juice concentrates","canonicalUrl":"https://pmc.ncbi.nlm.nih.gov/articles/PMC11521684/","passageLocator":"Table 2, Density (g/mL) column","locatorUrl":"https://pmc.ncbi.nlm.nih.gov/articles/PMC11521684/#fsn34389-tbl-0002"},

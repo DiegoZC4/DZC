@@ -5,7 +5,17 @@ import {verify,cart,signedArea,minimumCircle} from './math.mjs';
 
 export const COUNT=100, DENSITY=Object.freeze([0.95,1.55]);
 export const SIDES=Object.freeze({square:5,triangle:10,hex:5});
-export const limits={side:[1,50],mass:[1,10000]};
+export const limits={side:[1,50],mass:[1,10000],molds:[1,999]};
+// Finished mixture, not the volume of silicone or the full cavity capacity.
+// Milligrams per chip × parts per thousand gives integer micrograms.
+export function recipe(mass,molds){
+  for(const [key,n] of Object.entries({mass,molds}))
+    if(!Number.isInteger(n)||n<limits[key][0]||n>limits[key][1])throw RangeError('Invalid '+key);
+  const chips=COUNT*molds,sugar=mass*120,agar=mass*12,water=mass*1000-sugar-agar;
+  return {chips,totalG:chips*mass/1000,perMoldG:COUNT*mass/1000,
+    waterG:water*chips/1e6,sugarG:sugar*chips/1e6,agarG:agar*chips/1e6,
+    sugarMg:sugar/1000,kcal:(sugar*4+agar*1.75)/1e6};
+}
 const SQ3=Math.sqrt(3), N=144, FLOOR=2, WALL=2.4, LAND=6, BACK=4, TAN=Math.tan(2*Math.PI/180);
 const mean=ps=>ps[0].map((_,i)=>ps.reduce((sum,p)=>sum+p[i],0)/ps.length);
 const cache=new Map(),key=p=>p.join(','),cross2=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);

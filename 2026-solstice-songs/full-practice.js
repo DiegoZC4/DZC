@@ -1741,6 +1741,17 @@ function seek(t,{startPlayback=playing||!!waitingPlay,bypassLoop=false}={}){
  if(recording||busy||finishing||loading&&!(startPlayback&&audioDemand))return;
  stop();parkCursor(t);if(startPlayback)void play({bypassLoop,from:current});
 }
+function rewindSong(){
+ if(!song||song.pitchCue||locked())return;
+ stopChartScroll();
+ pendingReaderSteps.length=0;pendingLyric=null;
+ // Replace any deferred chart seek too, so loading the stems cannot restore the old measure.
+ if(loading||deferredAudio&&!playing&&!waitingPlay)lyricJump(playToScore(0),revision);
+ else seek(0,{bypassLoop:activeLoop()?.start>0});
+ const pages=readingFollow()?.pages;
+ if(pages?.count>1)pages.turn(0);
+ else readingPane()?.scrollTo({top:0,behavior:'instant'});
+}
 function playFromCue(seconds){
  if(locked()||loading&&!audioDemand||!duration())return;
  pendingLyric=null;pendingReaderSteps.length=0;
@@ -2706,7 +2717,7 @@ trackTimingDialog.onclose=async()=>{
  }catch(e){setError(e);await loadTracks();}
  finally{busy=false;update();updateLaneMix();}
 };
-$('play').onclick=()=>void play({countIn:true});$('record').onclick=()=>void startRecord();$('rewind').onclick=()=>seek(0);$('loop').onclick=toggleLoop;
+$('play').onclick=()=>void play({countIn:true});$('record').onclick=()=>void startRecord();$('rewind').onclick=rewindSong;$('loop').onclick=toggleLoop;
 for(const side of ['start','end'])L.bindPoint($('loop'+(side==='start'?'Start':'End')),()=>setLoopPoint(side),clearLoop);
 $('measureRuler').onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),t=playTime((e.clientX-r.left)/r.width*waveDuration());seek(L.mode(loopState,bars)==='time'?t:L.at(bars,t).start);};
 new ResizeObserver(renderRuler).observe($('measureRuler'));
@@ -2820,6 +2831,9 @@ for(const kind of ['pointerdown','wheel'])document.addEventListener(kind,e=>{
 },{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopChartScroll();});
 function pagePedal(e){
+ // Desktop Up is transport. Touch readers still accept arrow-emulating pedals.
+ if(e.key==='ArrowUp'&&song&&!song.pitchCue&&!Book.portable&&!document.body.hasAttribute('data-cached-reader')&&
+    !iPadReader&&!matchMedia('(pointer:coarse)').matches)return false;
  const keys={PageDown:1,ArrowDown:1,PageUp:-1,ArrowUp:-1};
  const direction=keys[e.key]||keys[e.code]||({33:-1,34:1,38:-1,40:1})[e.keyCode];
  if(!direction||e.defaultPrevented||e.isComposing||e.shiftKey||e.metaKey||e.ctrlKey||e.altKey||e.target.isContentEditable||
@@ -2868,17 +2882,18 @@ function playbackKey(e){
  if(target.closest('[role=spinbutton]')&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','0'].includes(e.key))return;
  if(trackTimingDialog.open||timingDialog.open||programDialog.open||$('entranceEditor').open||target.closest('.lead-pass-detail')||(e.code==='Space'&&target.closest('.lead-entrance,.lead-pass-grid,.lead-prelude summary,.lead-route,.track-timing,#pickSong,#openTimingCheck,[data-panel]')))return;
  if(target.closest('#soloRange,.singer-line,#singerTools,#singerReading')&&(e.key===' '||e.key==='Enter'))return;
+ if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.isComposing||$('clipDownload').open||target.isContentEditable||
+    ['SELECT','TEXTAREA'].includes(target.tagName)||(target.tagName==='INPUT'&&!(reader.open?scrub:choice)))return;
+ if((e.key==='ArrowUp'||e.key==='Home')&&!e.shiftKey&&!target.closest('#transpose,#speed,.track-level,.scale-number,[role=tablist]')){
+  consume();if(!e.repeat)rewindSong();return;
+ }
  if(reader.open){
-  if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.isComposing||target.isContentEditable||
-     ['SELECT','TEXTAREA'].includes(target.tagName)||target.tagName==='INPUT'&&!scrub)return;
   if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&!e.shiftKey&&!target.closest('[role=tablist]')){
    consume();seekBeats(e.key==='ArrowLeft'?-4:4);return;
   }
   if(e.key==='['||e.key===']'){e.preventDefault();if(!e.repeat)setLoopPoint(e.key==='['?'start':'end');return;}
   return; // Keep dialog buttons and scrolling native; never record behind the chart.
  }
- if(e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||$('clipDownload').open||target.isContentEditable||
-  ['TEXTAREA','SELECT'].includes(target.tagName)||(target.tagName==='INPUT'&&!choice))return;
  if(e.code==='Space'||key==='k'){
   if((choice||target.closest('.setting-toggle,.scale-number,#lyricView,#countInBeats,#keepShapes,#leadDisplay,.lead-form-step,.full-mixer .mute,.full-mixer .solo'))&&e.code==='Space')return;
   consume();if(!e.repeat)void play({countIn:true});return;
@@ -2887,7 +2902,6 @@ function playbackKey(e){
  if(e.key==='['||e.key===']'){consume();if(!e.repeat)setLoopPoint(e.key==='['?'start':'end');return;}
  // Deliberately keyboard-focused numeric controls retain their own arrow keys.
  if(target.closest('#transpose,#speed,.track-level,.scale-number,#lyricView'))return;
- if(e.key==='ArrowUp'||e.key==='Home'){consume();if(!e.repeat)seek(0);return;}
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){consume();seekBeats(e.key==='ArrowLeft'?-4:4);return;}
  if(e.key==='<'||e.key==='>'){
   if(!recording&&!busy&&!finishing){consume();speed.setValue(Math.max(.5,Math.min(2,rate()+(e.key==='<'?-.25:.25))),false);changed();}return;

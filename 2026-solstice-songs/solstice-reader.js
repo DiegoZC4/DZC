@@ -2654,7 +2654,7 @@ root.MeleteFullPracticeProgram=api;if(typeof module!=='undefined')module.exports
 })(globalThis);
 
 ;
-/* A private five-second cue. No mixer, microphone, band sync or chart transport. */
+/* A private three-second cue. No mixer, microphone, band sync or chart transport. */
 (() => {
  'use strict';
  const path=id=>'band-set/openings/'+id+'.json';
@@ -2664,7 +2664,7 @@ root.MeleteFullPracticeProgram=api;if(typeof module!=='undefined')module.exports
   let id=null,generation=0,blocked=false,state='',title='';
   const paint=()=>{
    button.hidden=!id;button.disabled=blocked||state==='loading';
-   const label=state==='playing'?'Stop cue':state==='error'?'Retry cue':state==='loading'?'Loading cue':'Hear 5s';
+   const label=state==='playing'?'Stop cue':state==='error'?'Retry cue':state==='loading'?'Loading cue':'Hear 3s';
    button.querySelector('span').textContent=label;
    button.setAttribute('aria-label',label+' · '+title);
    button.title=state==='error'?'Cue unavailable. Tap to retry.':label+' · '+title+' · rehearsal key and tempo';
@@ -2676,7 +2676,7 @@ root.MeleteFullPracticeProgram=api;if(typeof module!=='undefined')module.exports
    const pending=(async()=>{
     const res=await read(path(song),{cache:'no-cache',signal:AbortSignal.timeout(10000)});if(!res.ok)throw Error('Cue unavailable');
     const cue=await res.json();
-    if(cue.seconds!==5||typeof cue.audio!=='string'||cue.audio.length<1000||cue.audio.length>54000)
+    if(cue.seconds!==3||typeof cue.audio!=='string'||cue.audio.length<1000||cue.audio.length>54000)
      throw Error('Invalid cue');
     return cue.audio;
    })();
@@ -2685,6 +2685,7 @@ root.MeleteFullPracticeProgram=api;if(typeof module!=='undefined')module.exports
   }
   function stop(){audio.pause();if(state==='playing'){state='ready';paint();}}
   async function select(song,name){
+   if(song===id&&state!=='error'){paint();return;}
    const seq=++generation;stop();id=song;title=name||'';
    audio.removeAttribute('src');audio.load();state='loading';paint();
    if(!id)return;
@@ -7962,6 +7963,8 @@ function setLyricView(view,remember=false){
  if(staffPart?.view==='trio'&&view==='duet')view='trio';
  const options=viewOptions();
  lyricView=options.includes(view)?view:'lead';
+ const cue=lyricView==='lead'&&song&&!song.pitchCue&&song.season!=='Reserve'&&(song.hasTracks||song.tracks?.length);
+ void openingCue.select(cue?song.id:null,song?.title);
  if(was!==lyricView)stopChartScroll();
  $('chartAutoScroll').hidden=!!song?.pitchCue||!['lead','lyrics'].includes(lyricView);
  if(was==='lead'&&lyricView!==was&&circleEditor?.active)circleEditor.close();
@@ -9449,7 +9452,7 @@ async function choose(id,{transition=null,bandEdit,freshVisit=false,linkedEdit=i
  stopChartScroll();
  if(locked())return;
  const ticket=++selectionTicket,stub=catalog.songs.find(s=>s.id===id);
- void openingCue.select(stub&&!stub.pitchCue&&stub.season!=='Reserve'&&(stub.hasTracks||stub.tracks?.length)?id:null,stub?.title);
+ void openingCue.select(null);
  ++recordRequest;
  if(stub?.page){
   if(playing||waitingPlay)stop();

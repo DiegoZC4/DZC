@@ -680,6 +680,8 @@ function setLyricView(view,remember=false){
  if(staffPart?.view==='trio'&&view==='duet')view='trio';
  const options=viewOptions();
  lyricView=options.includes(view)?view:'lead';
+ const cue=lyricView==='lead'&&song&&!song.pitchCue&&song.season!=='Reserve'&&(song.hasTracks||song.tracks?.length);
+ void openingCue.select(cue?song.id:null,song?.title);
  if(was!==lyricView)stopChartScroll();
  $('chartAutoScroll').hidden=!!song?.pitchCue||!['lead','lyrics'].includes(lyricView);
  if(was==='lead'&&lyricView!==was&&circleEditor?.active)circleEditor.close();
@@ -2167,7 +2169,7 @@ async function choose(id,{transition=null,bandEdit,freshVisit=false,linkedEdit=i
  stopChartScroll();
  if(locked())return;
  const ticket=++selectionTicket,stub=catalog.songs.find(s=>s.id===id);
- void openingCue.select(stub&&!stub.pitchCue&&stub.season!=='Reserve'&&(stub.hasTracks||stub.tracks?.length)?id:null,stub?.title);
+ void openingCue.select(null);
  ++recordRequest;
  if(stub?.page){
   if(playing||waitingPlay)stop();

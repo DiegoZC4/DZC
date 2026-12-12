@@ -214,7 +214,14 @@ button.setting-toggle[hidden]{display:none}
 .singer-tools .singer-cues{margin-inline-end:auto;display:flex;flex-wrap:wrap;gap:.2em 1em}
 #singerBeatKey{white-space:nowrap}
 .singer-tools button{height:30px;min-height:30px}
-.singer-tools .scale-number{font-size:12px;font-variant-numeric:tabular-nums;cursor:ns-resize;touch-action:none}
+#singerReading:not([hidden]){display:inline-flex;align-items:center;align-self:center;flex:none;gap:5px}
+#pocketNav #singerReading{margin-inline-start:auto}
+.reader-nav #singerReading{grid-row:1;grid-column:4;justify-self:end}
+#singerReading button{height:40px;padding:0 7px}
+#singerSize{min-width:74px;font:600 13px/1 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:ns-resize;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#singerSize::before{content:"Aa";color:var(--muted);font:600 16px/1 Georgia,serif}
+#singerTheme{width:40px}
+#singerTheme svg{fill:currentColor;stroke:none}
 .singer-tools .icon{width:32px;padding:3px}
 /* Start with one column until the font and the song's actual line widths are known. */
 .singer-columns{font:400 var(--singer-size,20px)/1.3 system-ui,sans-serif;column-width:var(--singer-line-width,auto);column-fill:balance;column-gap:.8em;padding-block-start:.3em}
@@ -784,11 +791,21 @@ body:has(#concertPitch[aria-pressed=false],button[data-mode=guitar][aria-pressed
  html,body{overflow:clip}
  #practiceView{height:100dvh;min-height:0;grid-template-rows:minmax(0,1fr);overflow:clip}
  #practiceView>main{position:relative;min-height:0;overflow:auto;overscroll-behavior:contain}
- #readerPanel:has(#leadBody){
+ #readerPanel:has(#leadBody),body[data-singer-theme=dark] #practiceView{
   color-scheme:dark;color:#fff;--page:#000;--surface:#000;--lyric-ink:#fff;--muted:#fff;--accent:#fff;--hover:#242424;--line:#686868;
   --lyric-unison:#9bcaff;--lead-solo:#c2c2c2;
   --guitar-mark-ink:#91c9ff;
  }
+ body[data-singer-theme=light] :is(#practiceView,#chartReader #readerPanel){
+  color-scheme:light;color:#151916;--page:#fff;--surface:#fff;--lyric-ink:#151916;--muted:#485b52;--accent:#196b59;--hover:#edf3f0;--line:#c7d2cc;
+  --lyric-unison:#235da4;--lead-solo:#44554d;
+ }
+ body[data-singer-theme] :is(#practiceView,#readerPanel){background:var(--page)}
+ body[data-singer-theme] :is(#practiceView,#readerPanel) #lyricView{background:var(--hover);border-color:var(--line);color:var(--lyric-ink)}
+ body[data-singer-theme] :is(#practiceView,#readerPanel) #lyricView .pill-thumb{background:var(--lyric-ink)}
+ body[data-singer-theme] :is(#practiceView,#readerPanel) #lyricView button[aria-selected=true]{color:var(--page)}
+ :where(body[data-singer-theme] #practiceView) :is(button,select,aside){background-color:var(--surface)}
+ :where(body[data-singer-theme] #practiceView) button:enabled:hover{background-color:var(--hover)}
  :where(#readerPanel:has(#leadBody)) :is(button,select){background-color:var(--surface)}
  :where(#readerPanel:has(#leadBody)) button:enabled:hover{background-color:var(--hover)}
  #readerContent #leadBody{background:var(--page)}
@@ -1061,6 +1078,7 @@ html[data-songbook] #offlineTools .play-set-link{display:inline-flex!important}
 }
 @media screen and (max-width:800px),screen and (pointer:coarse) and (max-width:1100px){
  #pocketNav:has(>#readerPrev){display:grid;grid-template-columns:minmax(0,1fr) 44px 44px auto;gap:0 4px}
+ #pocketNav:has(>#singerReading:not([hidden])){grid-auto-flow:column;grid-auto-columns:auto}
  #pocketNav>#pickSong{justify-self:start}
  #pocketNav>#readerPrev{grid-column:2}#pocketNav>#readerNext{grid-column:3}
 }

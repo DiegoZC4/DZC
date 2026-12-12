@@ -7525,7 +7525,7 @@ function transposeLead(){const body=$('leadBody');if(body.dataset.key){const key
  document.body.toggleAttribute('data-chord-shapes',chordShapes());voicings.focusable(body);}}
 function syncHarmonyColors(){
  const singer=lyricView==='lyrics',on=layoutValue('lyricHarmony')!==false,button=$('leadHarmony');
- const next=$(singer?'singerSize':'leadInstruments');
+ const next=$(singer?'copySongLyrics':'leadInstruments');
  if(button.nextElementSibling!==next)next.before(button);
  button.hidden=!(singer?Singer.hasRoles(singerEdition):leadHasHarmony);
  button.disabled=!singer&&layoutValue('leadLyrics')===false;
@@ -7579,7 +7579,7 @@ function placeKeysLevel(){
  else if(keysLevelGroup.previousElementSibling!==$('keysPreview'))$('keysPreview').after(keysLevelGroup);
 }
 // The same controls and music move into the reader so their settings and listeners stay shared.
-const readerHomes=new Map(['lyricView','songSoloist','markHarmonyCue','leadDisplay','tabDisplay','singerTools','melodyTools','melodyBody','leadBody','leadReturn','lyricBody','singerReturn','kronosBody','pianoBody','clapsBody','guitarParts','bassBody','guitarTab',
+const readerHomes=new Map(['lyricView','singerReading','songSoloist','markHarmonyCue','leadDisplay','tabDisplay','singerTools','melodyTools','melodyBody','leadBody','leadReturn','lyricBody','singerReturn','kronosBody','pianoBody','clapsBody','guitarParts','bassBody','guitarTab',
  'loopDock','countInControls','metronome','livePulseControls','vocalEdges','chordPitchControls','soundKeyControl','bandDock','hearOpening','chartAutoScroll'].map(id=>{
  const home=document.createComment(id);$(id).before(home);return [id,home];
 }));
@@ -7983,7 +7983,8 @@ function setLyricView(view,remember=false){
  $('leadBody').hidden=lyricView!=='lead';$('leadDisplay').hidden=lyricView!=='lead'||!!song?.pitchCue;$('guitarTab').hidden=$('tabDisplay').hidden=!tabs;
  $('leadChordLyrics').hidden=!!song?.instrumental||!!song?.pitchCue;
  $('editCircleChords').hidden=song?.id!=='the-circle';
- $('lyricView').hidden=options.length<2;$('chordPitchControls').hidden=hardware||lyrics||bass||pitch||music||keysView||claps||!!song?.pitchCue;singerBody.hidden=$('singerTools').hidden=!lyrics;
+ $('lyricView').hidden=options.length<2;$('chordPitchControls').hidden=hardware||lyrics||bass||pitch||music||keysView||claps||!!song?.pitchCue;singerBody.hidden=$('singerTools').hidden=$('singerReading').hidden=!lyrics;
+ syncSingerTheme();
  $('kronosBody').hidden=!hardware;
  $('kronosTab').setAttribute('aria-controls',combinedKeys()?'pianoBody':'kronosBody');
  $('losingKeysPatch').hidden=!combinedKeys();
@@ -8102,7 +8103,7 @@ function openReader(userInitiated){
  $('readerTransport').append($('livePulseControls'),$('loopDock'),$('countInControls'),$('vocalEdges'));$('readerOptions').append($('chordPitchControls'));
  $('readerPlay').after($('metronome'));
  $('readerFooter').querySelector('.reader-scrub').append($('bandDock'));
- reader.showModal();syncStageMode();placeSongArrows();placeSongPulse();placeKeysLevel();placePianoKey();readerControls();syncViewPill();piano?.refresh();
+ reader.showModal();placeSingerReading();syncSingerTheme();syncStageMode();placeSongArrows();placeSongPulse();placeKeysLevel();placePianoKey();readerControls();syncViewPill();piano?.refresh();
  $('readerError').textContent=$('status').classList.contains('error')?$('status').textContent:'';
  $('readerError').hidden=!$('readerError').textContent;
  const url=new URL(location.href);url.searchParams.set('reader','1');Book.writeHistory('replaceState',history.state,'',url);
@@ -8136,6 +8137,8 @@ function finishReaderClose(){
  readerNative=false;pendingReaderSteps.length=0;
  $('readerPanel').removeAttribute('data-focus');$('readerFocusExit').hidden=true;
  for(const [id,home] of readerHomes)home.after($(id));
+ placeSingerReading();
+ syncSingerTheme();
  syncStageMode();placeSongArrows();placeSongPulse();syncVisualPulse();
  piano?.refresh();clearResetNotice();
  placeKeysLevel();
@@ -8618,8 +8621,30 @@ for(const [id,css,initial] of [['leadChordSize','--lead-chord-size',16],['leadLy
   if(atFloor&&(pointerOver||interacting||el.matches(':focus-visible')))showLimit();else hideLimit();
  };
 }
-readerNumber('singerSize',{values:Array.from({length:39},(_,i)=>14+i),defaultValue:20,clickStep:1,pixelsPerStep:6,format:v=>v+' px',aria:v=>v+' pixels'},
+readerNumber('singerSize',{values:Array.from({length:39},(_,i)=>14+i),defaultValue:20,clickStep:1,pixelsPerStep:6,resetOnDoubleClick:false,format:v=>v+' px',aria:v=>v+' pixels'},
  v=>singerBody.style.setProperty('--singer-size',v+'px'),()=>singerFollow.pages.schedule(true));
+const narrowReader=matchMedia('(max-width:650px)'),darkDevice=matchMedia('(prefers-color-scheme:dark)');
+function placeSingerReading(){
+ const controls=$('singerReading'),nav=$('pocketNav');
+ if(reader.open){
+  if(narrowReader.matches)$('lyricView').after(controls);
+  else $('readerFocus').before(controls);
+ }else if(!narrowReader.matches&&nav.offsetWidth){
+  if(controls.parentElement!==nav)nav.append(controls);
+ }else if(controls.parentElement===nav)readerHomes.get('singerReading').after(controls);
+}
+function syncSingerTheme(){
+ // Preserve the stage's black default and the inline device theme until the singer chooses.
+ const theme=prefs.singerTheme;
+ if(lyricView==='lyrics'&&(theme==='light'||theme==='dark'))document.body.dataset.singerTheme=theme;
+ else delete document.body.dataset.singerTheme;
+ const light=theme?theme==='light':!reader.open&&!darkDevice.matches;
+ setPressed('singerTheme',light);
+ $('singerTheme').title='Switch lyrics to '+(light?'dark':'light')+' mode';
+}
+narrowReader.addEventListener('change',placeSingerReading);
+darkDevice.addEventListener('change',syncSingerTheme);
+bindToggle('singerTheme',light=>{prefs.singerTheme=light?'light':'dark';syncSingerTheme();persist();});
 bindToggle('concertPitch',on=>{saveConcert(on);persist();transposeLyrics();});
 resettable($('concertPitch'),()=>concertChoice()??'auto',v=>{saveConcert(v==='auto'?undefined:v);persist();transposeLyrics();},'auto');
 bindToggle('interlinearTab',on=>{
@@ -9158,7 +9183,7 @@ function dockProgram(){
  if($('pocketNav').offsetWidth){
   if(programList.parentNode!==programDialog)programDialog.append(programList);
  }else if(programList.parentNode===programDialog)$('pocketNav').after(programList);
- placeSongArrows();placeSongPulse();
+ placeSongArrows();placeSongPulse();placeSingerReading();
 }
 function closeProgram(){
  if(programDialog.open)programDialog.close();
@@ -10071,7 +10096,7 @@ scrollButton.onclick=()=>{
  chartFrame=requestAnimationFrame(timedFrame);
 };
 for(const kind of ['pointerdown','wheel'])document.addEventListener(kind,e=>{
- if(chartScroll&&(chartScroll.follow.body.contains(e.target)||e.target.closest('#leadDisplay,#singerTools,#readerPageNav,#bandOpen')))stopChartScroll();
+ if(chartScroll&&(chartScroll.follow.body.contains(e.target)||e.target.closest('#leadDisplay,#singerTools,#singerSize,#readerPageNav,#bandOpen')))stopChartScroll();
 },{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopChartScroll();});
 function pagePedal(e){
@@ -10122,7 +10147,7 @@ function playbackKey(e){
  if(song?.pitchCue)return; // Let Space and Enter activate the chord and navigation buttons natively.
  if(target.closest('[role=spinbutton]')&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','0'].includes(e.key))return;
  if(trackTimingDialog.open||timingDialog.open||programDialog.open||$('entranceEditor').open||target.closest('.lead-pass-detail')||(e.code==='Space'&&target.closest('.lead-entrance,.lead-pass-grid,.lead-prelude summary,.lead-route,.track-timing,#pickSong,#openTimingCheck,[data-panel]')))return;
- if(target.closest('#soloRange,.singer-line,#singerTools')&&(e.key===' '||e.key==='Enter'))return;
+ if(target.closest('#soloRange,.singer-line,#singerTools,#singerReading')&&(e.key===' '||e.key==='Enter'))return;
  if(reader.open){
   if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.isComposing||target.isContentEditable||
      ['SELECT','TEXTAREA'].includes(target.tagName)||target.tagName==='INPUT'&&!scrub)return;

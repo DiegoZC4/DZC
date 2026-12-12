@@ -8,7 +8,7 @@
   <script type="application/json" id="practiceFeatures">{"mixer":["full_practice_stream.js?v=808c765246b0"],"count":["shared/loop_recorder.js?v=33bd6fc8544c"],"recording":["shared/loop_recorder.js?v=33bd6fc8544c","full_practice_recording.js?v=92fc7901040d"],"pitch":["shared/live_pitch.js?v=22db73490ab4"],"range":["full_practice_range_art.js?v=4780b0513ef2"],"pitchDisplay":["shared/vocal_pitch.js?v=f3674f59cb33","shared/take_pitch.js?v=12a39ea5792d","full_practice_pitch_rows.js?v=56f4f083d3cb","full_practice_f0.js?v=d5026c795e92"],"melodies":["full_practice_melodies.js?v=c3f79dc2e7b0"],"guitar":["full_practice_guitar_frets.js?v=b2e9d2368733"],"piano":["full_practice_piano.js?v=b7f0ad7b5aff"],"qr":["vendor/qrcode-local.js?v=cc6ae25e9b1d"],"circleChords":["full_practice_circle_chords.js?v=1c48bad1fdf2"]}</script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8E%A4%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css?v=c36d67d4adf8">
-  <script type="application/json" id="readerSources">["full_practice_key_reset.js","vendor/solstice-icons.js","shared/microphone_check.js","full_practice_timing.js","full_practice_input.js","full_practice_loop.js","full_practice_pitch.js","full_practice_range.js","full_practice_note_preview.js","full_practice_tab.js","vendor/infinite-pager.js","vendor/settings-help.js","full_practice_choir_cues.js","full_practice_keys.js","full_practice_program.js","full_practice_opening.js","full_practice_edits.js","full_practice_layouts.js","full_practice_band_sync.js","full_practice_band_controls.js","full_practice_chord_lyrics.js","full_practice_pages.js","full_practice_kronos.js","full_practice_opening_meters.js","full_practice_pulse_dial.js","full_practice_audio.js","full_practice_tracks.js","full_practice_loader.js","full_practice_click.js","full_practice_listen.js","full_practice_chart.js","full_practice_lead.js","full_practice_singer.js","full_practice_entrances.js","full_practice_voicings.js","full_practice_lyric_follow.js","full-practice.js"]</script><script defer src="solstice-reader.js?v=784343a33d66"></script>
+  <script type="application/json" id="readerSources">["full_practice_key_reset.js","vendor/solstice-icons.js","shared/microphone_check.js","full_practice_timing.js","full_practice_input.js","full_practice_loop.js","full_practice_pitch.js","full_practice_range.js","full_practice_note_preview.js","full_practice_tab.js","vendor/infinite-pager.js","vendor/settings-help.js","full_practice_choir_cues.js","full_practice_keys.js","full_practice_program.js","full_practice_opening.js","full_practice_edits.js","full_practice_layouts.js","full_practice_band_sync.js","full_practice_band_controls.js","full_practice_chord_lyrics.js","full_practice_pages.js","full_practice_kronos.js","full_practice_opening_meters.js","full_practice_pulse_dial.js","full_practice_audio.js","full_practice_tracks.js","full_practice_loader.js","full_practice_click.js","full_practice_listen.js","full_practice_chart.js","full_practice_lead.js","full_practice_singer.js","full_practice_entrances.js","full_practice_voicings.js","full_practice_lyric_follow.js","full-practice.js"]</script><script defer src="solstice-reader.js?v=28d096eff63e"></script>
   <link rel="stylesheet" href="vendor/settings-help.css?v=3e0107c0135b">
   
   
@@ -54,7 +54,7 @@
 
 
 
-<link rel="stylesheet" href="full-practice.css?v=4a2d9526e003"></head>
+<link rel="stylesheet" href="full-practice.css?v=c7813b56982f"></head>
 <body>
   <div class="workspace" id="practiceView">
     <header id="pocketNav" class="pocket-only">
@@ -232,6 +232,14 @@
               <button type="button" role="tab" data-view="bass" aria-selected="false" aria-controls="bassBody" tabindex="-1" hidden>Bass</button>
               <button type="button" role="tab" data-view="tabs" aria-selected="false" aria-controls="guitarTab" tabindex="-1" hidden>Tabs</button>
             </div>
+            <div id="singerReading" role="group" aria-label="Lyric reading settings" hidden>
+              <button type="button" id="singerSize" class="scale-number" aria-label="Soloist lyric size" title="Lyric size for this song: drag, scroll, or tap for +1 px. Hold to reset.">20 px</button>
+              <button type="button" id="singerTheme" aria-label="Light mode for lyrics" aria-pressed="false" title="Switch to light lyrics">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">
+                  <path d="M 20 8.69 V 4 h -4.69 L 12 0.69 L 8.69 4 H 4 v 4.69 L 0.69 12 L 4 15.31 V 20 h 4.69 L 12 23.31 L 15.31 20 H 20 v -4.69 L 23.31 12 L 20 8.69 Z M 12 18 c -0.89 0 -1.74 -0.2 -2.5 -0.55 C 11.56 16.5 13 14.42 13 12 s -1.44 -4.5 -3.5 -5.45 C 10.26 6.2 11.11 6 12 6 c 3.31 0 6 2.69 6 6 s -2.69 6 -6 6 Z"/>
+                </svg>
+              </button>
+            </div>
             <small id="songSoloist" hidden></small>
             <strong id="markHarmonyCue" hidden>Mark on harmonies</strong>
             <button id="hearOpening" type="button" hidden><i data-lucide="volume-2" aria-hidden="true"></i><span>Hear 5s</span></button>
@@ -279,7 +287,6 @@
           <button id="leadReturn" class="lyric-return" type="button" hidden tabindex="-1" aria-hidden="true" aria-label="Return to current measure"><i data-lucide="arrow-up"></i></button>
           <div id="singerTools" class="singer-tools" role="group" aria-label="Soloist lyrics" hidden>
             <span class="singer-cues"><span id="audienceCue"></span><span id="singerBeatKey" hidden>Verse/chorus: <i aria-hidden="true"></i> &amp; of 1 · otherwise 2</span></span>
-            <button type="button" id="singerSize" class="scale-number" aria-label="Soloist lyric size" title="Lyric size for this song: drag, scroll, or click for +1 px.">20 px</button>
             <button type="button" id="copySongLyrics" class="icon" title="Copy this song with slide breaks and bold" aria-label="Copy formatted song lyrics" disabled><i data-lucide="copy"></i></button>
             <button type="button" id="downloadAllLyrics" class="icon" title="Download all songs as Markdown" aria-label="Download all songs as Markdown" disabled><i data-lucide="file-down"></i></button>
             <output id="singerFeedback" class="sr-only" aria-live="polite"></output>

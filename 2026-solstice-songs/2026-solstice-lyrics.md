@@ -180,7 +180,7 @@ Whose paths we seek in vain
 Be with us in our hour  
 Of overthrow and pain
 
-That we by which sole token  
+That we by which sure token  
 We know Thy ways are true  
 In spite of being broken  
 Or because of being broken  
@@ -311,9 +311,9 @@ Drink a toast to bold Orion on the rise.
 <!-- Sing along on bold lines. -->
 
 And who by fire, who by water  
-Who in the sunshine, who in the night time  
-Who by high ordeal, who by common trial
+Who in the sunshine, who in the night time
 
+Who by high ordeal, who by common trial  
 Who in your merry merry month of May  
 Who by very slow decay  
 **And who shall I say is calling?**

@@ -19,7 +19,7 @@ main.shell{min-height:0;flex:1;display:flex;flex-direction:column;padding-bottom
 .quiet,#status{color:var(--muted);font-size:.78rem}#status:empty{display:none}
 .tablebox{min-height:0;overflow:auto;overscroll-behavior:contain;border:1px solid #bdc9c4;background:white;isolation:isolate}
 table{border-spacing:0;width:100%;table-layout:fixed;min-width:calc(var(--program) + var(--n) * var(--track) + var(--notes));font-variant-numeric:tabular-nums}
-col.programcol{width:var(--program)}col.trackcol{width:var(--track)}
+col.programcol{width:var(--program)}col.trackcol{width:var(--track)}col.kitcol{width:80px}
 th,td{padding:0;text-align:center;border-bottom:1px solid var(--rule);border-right:1px solid #e5eae7}th:last-child,td:last-child{border-right:0}
 thead th{position:sticky;z-index:3;background:#f1f5f2;font-size:.75rem;line-height:1.2}
 thead tr:first-child th{top:0;height:var(--head);background:#263e36;color:#fff;font-weight:650;border-color:#54665f}
@@ -69,7 +69,7 @@ dialog{border:1px solid #a1b5ac;border-radius:6px;max-width:345px;padding:18px;b
  .paperhead{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.3pt solid black;padding-bottom:3pt}
  .paperhead h2{font-size:16pt;margin:0}.paperhead span{font-size:8.5pt}.paperlegend{margin:4pt 0 6pt;font-size:8.8pt}
  #paper table{min-width:0;width:100%;border-collapse:collapse;font-size:8pt;line-height:1.09}
- #paper col.programcol{width:21.5%}#paper col.trackcol{width:2.95%}
+ #paper col.programcol{width:21.5%}#paper col.trackcol{width:2.95%}#paper col.kitcol{width:8.6%}
  #paper thead{display:table-header-group}#paper tr{break-inside:avoid;page-break-inside:avoid}
  #paper th,#paper td{position:static;color:black;background:white;box-shadow:none;border:.42pt solid #9b9b9b;height:auto;padding:1.35pt 1pt;vertical-align:middle}
  #paper thead th{text-align:center;font-size:7.4pt;line-height:1.08;font-weight:650;border-bottom:.65pt solid #333}
@@ -78,7 +78,7 @@ dialog{border:1px solid #a1b5ac;border-radius:6px;max-width:345px;padding:18px;b
  #paper .identity{display:block}#paper .idx{font:normal 7pt Arial,sans-serif;color:#333;min-width:13pt}
  #paper .performer{display:inline;margin:0;font:normal 7.5pt Arial,sans-serif;color:#333}
  #paper .performer:before{content:" / "}#paper .speech .rowhead{font-weight:normal}#paper .speech .performer{display:none}
- #paper .mark{font:700 10pt/1 Arial,sans-serif}#paper .mark.off{font:normal 7.8pt/1 Arial,sans-serif;color:#777}
+ #paper .mark{font:700 10pt/1 Arial,sans-serif}#paper .mark.off{font:normal 7.8pt/1 Arial,sans-serif;color:#777}#paper .mark.mixed{font:700 7.6pt/1.1 Arial,sans-serif}
  #paper .note{font-size:8.1pt;white-space:pre-wrap;overflow-wrap:anywhere;padding-left:3pt}
  #paper .gstart{border-left:1pt solid #333}.paperfoot{margin:5pt 0 0;font-size:8pt}
 }
@@ -111,7 +111,7 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 <main class="shell">
 <div class="tools"><div class="marks"><div class="legend"><span><b>&#10003;</b> On when cued</span><span>&ndash; Off</span></div>
 <span class="quiet">Stage patch 01&ndash;18 &middot; Choir wedges are outputs</span></div>
-<div class="marks"><button id="columns" class="capsule" aria-label="Show all 18 inputs separately" aria-pressed="false" title="Group or separate stereo keys and the five choir mics"><span class="active">Instruments</span><span>All 18 inputs</span></button></div></div>
+<div class="marks"><button id="columns" class="capsule" aria-label="Show all 18 inputs separately" aria-pressed="false" title="Group or separate stereo keys, drums and choir mics"><span class="active">Instruments</span><span>All 18 inputs</span></button></div></div>
 <section id="pocket" aria-label="Program and active inputs"></section>
 <div class="tablebox"><table id="grid" aria-label="Editable stage input matrix"></table></div>
 <p class="foot">Unused DIs may stay up between cues; mute before repatching. Speeches assume mic 07 unless the house assigns a reader mic. Choir curtains subject to venue approval.</p>
@@ -119,7 +119,7 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 <div id="paper"><div class="paperhead"><h2>Booth input matrix</h2><span>Bay Area Secular Solstice &nbsp; / &nbsp; The Freight &nbsp; / &nbsp; 12 Dec 2026</span></div>
 <p class="paperlegend"><b>&#10003; ON when cued &nbsp; &ndash; OFF</b> &nbsp; | &nbsp; 07 Lead / reader &nbsp;&middot;&nbsp; 08 Mark's wired headset &nbsp;&middot;&nbsp; 13&ndash;17 Choir array &nbsp;&middot;&nbsp; 18 Second vocal boom</p>
 <table id="print-grid" aria-label="Printable stage input matrix"></table>
-<p class="paperfoot">Unused DIs may stay up between cues; mute before repatching. Speeches: 07 or house reader mic. Choir wedges off after each choir piece; curtain changes only if approved.</p></div>
+<p class="paperfoot"><b>Drum patch:</b> 09 hi-hat, 10 snare, 11 crash, 12 kick. Unused DIs may stay up; mute before repatching. Speeches: 07 or house reader mic. Choir wedges off after each choir piece; curtain changes only if approved.</p></div>
 <dialog id="confirm"><h2>Restore suggested mix?</h2><p>This replaces your saved inputs and booth notes on this device.</p><div class="dialog-actions"><button id="cancel" autofocus>Cancel</button><button id="restore" class="primary">Restore</button></div></dialog>
 <script id="matrix-data" type="application/json">{"channels":[["L","Keys L / mono","Keys"],["R","Keys R","Keys"],["Gtr 1","Main acoustic guitar","Strings"],["Gtr 2","Second acoustic guitar","Strings"],["Bass","Electric bass","Strings"],["Violin","Violin mic","Strings"],["Lead","Lead / reader mic","Voices"],["Mark","Mark: wired headset","Voices"],["Hat","Acoustic hi-hat","Drums"],["Snare","Acoustic snare","Drums"],["Crash","Acoustic crash","Drums"],["Kick","Electronic kick","Drums"],["1","Choir mic 1","Choir"],["2","Choir mic 2","Choir"],["3","Choir mic 3","Choir"],["4","Choir mic 4","Choir"],["5","Choir mic 5","Choir"],["Vox 2","Second vocal: movable boom","Vocal"]],"rows":[{"id":"the-circle","title":"The Circle","kind":"Song","who":"Leila","on":[3,5,6,7,9,10,11,12],"note":"06 solo intro. Band in on shuffle; 07 for Leila."},{"id":"cue-the-roman-oration","title":"The Roman Oration","kind":"Speech","who":"Reader","on":[7],"note":""},{"id":"old-devil-time","title":"Old Devil Time","kind":"Song","who":"Zach","on":[3,4,5,7],"note":"04 Diego intro; 03 Mark from v1. Confirm 04 and bass cue."},{"id":"autumn","title":"Autumn","kind":"Choir","who":"Choir","on":[1,2,13,14,15,16,17],"note":"Keys: starting pitches only. Choir wedges on; curtain if approved."},{"id":"cue-recessional","title":"Recessional","kind":"Speech","who":"Reader","on":[7],"note":"Choir mics and wedge sends off."},{"id":"hymn-to-breaking-strain","title":"Hymn to Breaking Strain","kind":"Song","who":"Kasey","on":[3,5,6,7,9,10,11,12],"note":"06 solo intro. Guitar and kit at v1; 05 at v3."},{"id":"cue-my-decline-story","title":"My Decline Story","kind":"Speech","who":"Reader","on":[7],"note":""},{"id":"losing-it","title":"Losing It","kind":"Song","who":"Leila","on":[1,2,3,5,7,9,10,11,12],"note":"Synth first. Open 06 only if the solo is on live violin; confirm."},{"id":"bold-orion","title":"Bold Orion","kind":"Song","who":"Haoxing","on":[3,5,6,7,9,10,11,12],"note":"03 picked intro, then 06; carry violin into Fire. Confirm guitar handoff."},{"id":"who-by-fire","title":"Who by Fire","kind":"Song","who":"V","on":[3,5,6,7],"note":"Carry 06 from Orion. No extra sung tag."},{"id":"cue-how-the-enlightenment-ends","title":"How the Enlightenment Ends","kind":"Speech","who":"Reader","on":[7],"note":""},{"id":"no-one-survives","title":"No One Survives","kind":"Song","who":"Mark","on":[1,2,5,6,8],"note":"08 is lead. Optional cymbal sizzle: confirm 11."},{"id":"cue-mother-s-death-story","title":"Mother’s Death Story","kind":"Speech","who":"Reader","on":[7],"note":""},{"id":"cue-moment-of-silence","title":"Moment of Silence","kind":"Silence","who":"","on":[],"note":"All stage inputs muted. Stream room tone is separate."},{"id":"auld-lang-syne","title":"Auld Lang Syne","kind":"Song","who":"Leila","on":[1,2,7],"note":"Start in the dark. Piano and voice only."},{"id":"songs-stay-sung","title":"Songs Stay Sung","kind":"Trio","who":"Haoxing / Cody / Mark","on":[1,2,3,7,8,18],"note":"Keys for pitch only. 07 Haoxing / 08 Mark / 18 Cody. Snare off."},{"id":"cue-someone-s-birth-story","title":"Someone’s Birth Story","kind":"Speech","who":"Reader","on":[7],"note":"Mute 08 and 18 after the trio."},{"id":"the-seed","title":"The Seed","kind":"Choir","who":"Choir","on":[1,2,13,14,15,16,17],"note":"Keys: starting pitches only. Choir wedges on; curtain if approved."},{"id":"cue-smallpox-eradication","title":"Smallpox Eradication","kind":"Speech","who":"Reader","on":[7],"note":"Choir mics and wedge sends off."},{"id":"ballad-of-smallpox-gone","title":"Ballad of Smallpox Gone","kind":"Song","who":"Adam","on":[3,5,7,9,10,11,12],"note":"Move muted 18 from Cody to Diego before Sun."},{"id":"here-comes-the-sun","title":"Here Comes the Sun","kind":"Song","who":"Blake","on":[3,4,5,7,8,9,10,11,12,18],"note":"04 intro; 08 Mark / 18 Diego on harmonies. Kit out last 2 bars."},{"id":"a-toast-for-unknown-heroes","title":"A Toast for Unknown Heroes","kind":"Song","who":"Lex","on":[3,5,7,9,10,11,12],"note":"03 vamps; bass and kit on choruses. No keys."},{"id":"cue-someone-s-career-story","title":"Someone’s Career Story","kind":"Speech","who":"Reader","on":[7],"note":""},{"id":"brighter-than-today","title":"Brighter Than Today","kind":"Song","who":"Leila","on":[1,2,3,5,7,8,9,10,11,12],"note":"Piano intro; 08 on chorus tail and following Oh."},{"id":"timber-hearth","title":"Timber Hearth","kind":"Walk-out","who":"Walk-out","on":[3,4,5],"note":"04 alone at ends; 03 at m9, 05 at m13. Confirm ambient percussion mic."}],"edition":"340496a4592f"}</script>
 <script>
@@ -170,19 +170,20 @@ function controls(){
 function remember(){past.push(clone(values));if(past.length>80)past.shift();future.length=0;}
 function travel(from,to){if(!from.length)return;to.push(values);values=from.pop();store();draw();}
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
-function columns(all){
+const kit=[9,10,11,12],bundles={1:{end:2,short:'Stereo',name:'Stereo keys'},9:{end:12,short:'Kit',name:'Drums'},13:{end:17,short:'Array',name:'Choir array'}};
+function columns(mode){
  const out=[];
- for(let i=1;i<=18;i++){
-  const end=all?i:i===1?2:i===13?17:i;
+ for(let i=1;i<=config.channels.length;i++){
+  const bundle=(mode==='instruments'||(mode==='print'&&i===kit[0]))&&bundles[i],end=bundle?.end||i;
   const nums=Array.from({length:end-i+1},(_,j)=>i+j),[short,name,group]=config.channels[i-1];
-  out.push({nums,group,short:end===i?short:i===1?'Stereo':'Array',name:end===i?name:i===1?'Stereo keys':'Choir array',
+  out.push({nums,group,short:bundle?.short||short,name:bundle?.name||name,
     patch:pad(i)+(end>i?'\u2013'+pad(end):'')});i=end;
  }
  return out;
 }
 function header(table,cols){
  table.replaceChildren();table.style.setProperty('--n',cols.length);
- const cg=el('colgroup');cg.append(el('col','programcol'),...cols.map(()=>el('col','trackcol')),el('col','notecol'));table.append(cg);
+ const cg=el('colgroup');cg.append(el('col','programcol'),...cols.map(c=>el('col',c.name==='Drums'?'trackcol kitcol':'trackcol')),el('col','notecol'));table.append(cg);
  const head=el('thead'),groups=el('tr'),patch=el('tr'),title=el('th','programhead','Running order');title.rowSpan=2;title.scope='col';groups.append(title);
  for(let i=0;i<cols.length;){
   let j=i+1;while(j<cols.length&&cols[j].group===cols[i].group)j++;
@@ -192,11 +193,24 @@ function header(table,cols){
  cols.forEach((c,i)=>{const h=el('th','patch'+(!i||cols[i-1].group!==c.group?' gstart':''));h.scope='col';h.title=c.name;h.append(el('span','num',c.patch),c.short);patch.append(h);});
  head.append(groups,patch);table.append(head);return table.createTBody();
 }
-function paint(btn,id,nums,name){
- const selected=nums.filter(n=>values[id].on.includes(n));
+function cellReading(nums,on){
+ const selected=nums.filter(n=>on.includes(n));
  const state=selected.length===0?'false':selected.length===nums.length?'true':'mixed';
- btn.setAttribute('aria-pressed',state);(btn.querySelector('.p-glyph')||btn).textContent=state==='true'?'\u2713':state==='false'?'\u2013':selected.length+'/'+nums.length;
- btn.setAttribute('aria-label',rows.get(id).title+': '+name+', '+(state==='true'?'on':state==='false'?'off':'partly on'));
+ const fraction=selected.length+'/'+nums.length;
+ let text=state==='true'?'\u2713':state==='false'?'\u2013':fraction;
+ if(state==='mixed'&&nums[0]===kit[0]&&nums.length===kit.length){
+  const drum=n=>n===9?'Hi-hat':config.channels[n-1][0];
+  text=selected.length===3?'No '+drum(kit.find(n=>!selected.includes(n))).toLowerCase():
+   selected.length===1?drum(selected[0])+' only':drum(selected[0])+' + '+drum(selected[1]).toLowerCase();
+ }
+ return {state,selected,text,fraction};
+}
+function paint(btn,id,nums,name){
+ const {state,selected,text,fraction}=cellReading(nums,values[id].on),glyph=btn.querySelector('.p-glyph');
+ const partialKit=name==='Drums'&&state==='mixed';
+ btn.setAttribute('aria-pressed',state);(glyph||btn).textContent=partialKit&&glyph?fraction:text;
+ if(glyph&&name==='Drums')btn.querySelector('.p-name').textContent=partialKit?'Drums: '+text:'Drums';
+ btn.setAttribute('aria-label',rows.get(id).title+': '+name+', '+(state==='true'?'on':state==='false'?'off':partialKit?text:'partly on'));
  btn.title=name+' ('+nums.map(pad).join(', ')+'): '+(state==='true'?'on':state==='false'?'off':'on '+selected.map(pad).join(', '));
 }
 function sizeNote(t){if(!t.offsetWidth)return;t.style.height='0px';t.style.height=Math.max(27,t.scrollHeight+2)+'px';}
@@ -209,7 +223,7 @@ function rowCell(row,i,tableCols,print){
  th.append(identity);tr.append(th);
  tableCols.forEach((c,j)=>{
   const td=el('td',((!j||c.group!==tableCols[j-1].group)?'gstart ':'')+(print?'mark':'cell'));
-  if(print){const on=values[row.id].on.includes(c.nums[0]);td.textContent=on?'\u2713':'\u2013';td.classList.toggle('off',!on);}
+  if(print){const {state,text}=cellReading(c.nums,values[row.id].on);td.textContent=text;td.classList.toggle('off',state==='false');td.classList.toggle('mixed',state==='mixed');}
   else{const b=el('button','toggle');b.type='button';b.dataset.col=j;paint(b,row.id,c.nums,c.name);td.append(b);}
   tr.append(td);
  });
@@ -218,19 +232,20 @@ function rowCell(row,i,tableCols,print){
  else{const t=el('textarea','cue-edit');t.rows=1;t.maxLength=220;t.value=values[row.id].note;t.spellcheck=false;t.setAttribute('aria-label',row.title+': booth cue');t.title='Edit booth cue';note.append(t);}
  tr.append(note);return tr;
 }
-const printCols=columns(true);
+const printCols=columns('print');
 const pocketRows=new Map();
 function summaryFor(row){
  const has=n=>values[row.id].on.includes(n),a=[],add=(n,text)=>{if(has(n))a.push(text);};
  if(has(1)&&has(2))a.push('Keys');else{add(1,'Keys L');add(2,'Keys R');}
  if(has(3)&&has(4))a.push('Guitars 1 & 2');else{add(3,'Guitar 1');add(4,'Guitar 2');}
  add(5,'Bass');add(6,'Violin');add(7,row.kind==='Speech'?'Reader mic':'Lead mic');add(8,'Mark headset');
- if([9,10,11,12].every(has))a.push('Drum kit');else{add(9,'Hi-hat');add(10,'Snare');add(11,'Crash');add(12,'Kick');}
+ const drums=cellReading(kit,values[row.id].on);
+ if(drums.state==='true')a.push('Drums');else if(drums.state==='mixed')a.push('Drums: '+drums.text);
  const choir=[13,14,15,16,17].filter(has);if(choir.length)a.push(choir.length===5?'Choir array':'Choir '+choir.join(', '));
  add(18,'Vocal 2');return a.length?a.join(' \u00b7 '):'All inputs off';
 }
 function pocketName(c){
- if(c.nums.length>1)return c.nums[0]===1?'Stereo keys':'Choir array';
+ if(c.nums.length>1)return c.name;
  const n=c.nums[0];return (['Keys L','Keys R','Guitar 1','Guitar 2','Bass','Violin','Lead / reader','Mark headset','Hi-hat','Snare','Crash','Kick'])[n-1]||(n===18?'Vocal 2':'Choir '+(n-12));
 }
 function pocketBody(d,row){
@@ -272,7 +287,7 @@ function refreshPaper(id){
  old.replaceWith(r);paperRows.set(id,r);
 }
 function draw(){
- editCols=columns(split);const body=header($('grid'),editCols),pb=header($('print-grid'),printCols);paperRows.clear();
+ editCols=columns(split?'all':'instruments');const body=header($('grid'),editCols),pb=header($('print-grid'),printCols);paperRows.clear();
  config.rows.forEach((r,i)=>{body.append(rowCell(r,i,editCols,false));const pr=rowCell(r,i,printCols,true);pb.append(pr);paperRows.set(r.id,pr);});
  $('columns').setAttribute('aria-pressed',String(split));
  Array.from($('columns').children).forEach((s,i)=>s.classList.toggle('active',i===Number(split)));
@@ -321,7 +336,7 @@ $('print').onclick=()=>window.print();
 let pdfModule;
 function getPDF(){
  if(!pdfModule)pdfModule=new Promise((ok,fail)=>{
-  const script=el('script');script.src='booth-pdf-916f75f0491b.js';
+  const script=el('script');script.src='booth-pdf-9ce61e7b293f.js';
   script.onload=()=>typeof window.boothPDF==='function'?ok(window.boothPDF):fail(Error('PDF renderer unavailable'));
   script.onerror=()=>{script.remove();fail(Error('PDF renderer unavailable'));};document.head.append(script);
  }).catch(e=>{pdfModule=null;throw e;});
@@ -331,7 +346,7 @@ $('pdf').onclick=async()=>{
  const btn=$('pdf'),label=btn.querySelector('span');btn.disabled=true;label.textContent='Preparing PDF';
  const snapshot=clone(values);
  try{
-  const render=await getPDF(),blob=await render(config,snapshot);
+  const render=await getPDF(),blob=await render(config,snapshot,printCols,cellReading);
   const u=URL.createObjectURL(blob),a=el('a');a.href=u;a.download='2026-Solstice-Booth-Matrix.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
  }catch{
   const fallback=el('button','','Print instead');fallback.onclick=()=>window.print();$('status').replaceChildren('PDF unavailable. ',fallback);

@@ -40,6 +40,58 @@ function rowsFor(p,book,entry,keepLyric=()=>true){
  }
  return out;
 }
+// Written extracts are clipped to the sung words. Reassemble consecutive lines
+// of the same stanza on the original bar phases, keeping each line's own clock.
+function writtenPhrases(section,book,entry,keepLyric=()=>true){
+ const parts=[];
+ let part;
+ for(const p of section.phrases){
+  if(p.unscored){parts.push(p);part=null;continue;}
+  const lines=p.rows.filter(r=>!Number.isFinite(r.at)||keepLyric(r.at));
+  if(!lines.length)continue;
+  const group=JSON.stringify([p.key,lines.map(r=>r.s)]);
+  if(!part||part.group!==group||p.mark||p.check){
+   const [,num,den,phase]=p.bars[0],pickup=96*num/den-phase<=Q?phase:0;
+   part={...p,group,pickup,len:0,bars:[],n:[],h:{},slurs:[],eighthTriplets:[],glyphs:[],
+    stanzas:lines.map(r=>({...r,text:'',u:[]})),rows:[]};
+   parts.push(part);
+  }
+  const [,n,d,phase]=p.bars[0],last=part.bars.at(-1);
+  const sameBar=last&&last[1]===n&&last[2]===d&&last[0]+phase>=part.len;
+  const start=last?last[0]+(sameBar?0:96*last[1]/last[2]):0,offset=start+phase;
+  if(!sameBar)part.bars.push([start,n,d,0]);
+  for(const [t,num,den] of p.bars.slice(1))part.bars.push([offset+t,num,den,0]);
+  part.len=offset+p.len;
+  const move=events=>events.map(([t,...rest])=>[t+offset,...rest]);
+  part.n.push(...move(p.n));part.glyphs.push(...move(p.glyphs||[]));
+  for(const [voice,notes] of Object.entries(p.h))(part.h[voice]??=[]).push(...move(notes));
+  for(const [a,z] of p.slurs||[])part.slurs.push([a+offset,z+offset]);
+  for(const t of p.eighthTriplets||[])part.eighthTriplets.push(t+offset);
+  lines.forEach((r,j)=>{
+   const row=part.stanzas[j],text=rowsFor({rows:[r]},book,entry)[0]?.text||'';
+   if(row.text&&text)row.text+=' ';
+   const i=row.text.length;
+   for(const [t,a,z] of r.u)row.u.push([offset+t,i+a,i+z]);
+   row.text+=text;
+   if(Number.isFinite(r.at))part.rows.push({...r,pass:row.at,
+    clock:move(r.clock||[[0,r.at],[p.len,r.to]])});
+  });
+ }
+ for(const p of parts){
+  if(p.unscored)continue;
+  const [t,n,d]=p.bars.at(-1);
+  p.len=t+96*n/d;
+  p.under=rowsFor({rows:p.stanzas},book,entry);
+  for(const row of p.under){
+   const visits=p.rows.filter(r=>r.pass===row.at);
+   for(const [tick,chunk] of row.chunks){
+    const visit=visits.find(r=>r.clock[0][0]<=tick&&r.clock.at(-1)[0]>tick);
+    if(visit)chunk.seek=visit.at;
+   }
+  }
+ }
+ return parts;
+}
 // Assemble the solo part on the recording's bar grid before making ANY screen-width decisions.
 // A lyric break is only an underlay reference. It does not create a pickup, barline or system.
 function soloSections(book,entry,pulse,keepLyric=()=>true,keepBar=()=>true){
@@ -149,17 +201,11 @@ function layout(p,h,rows,a,b){
  return {width,x};
 }
 function systems(p,rows,h,width){
- const cuts=[...new Set([0,...(p.solo?[]:p.n.map(n=>n[0])),...p.bars.map(b=>b[0]),p.len])].sort((a,b)=>a-b);
- const bars=new Set(p.bars.map(b=>b[0])),out=[];
- for(let a=0;a<p.len;){
-  const start=cuts.indexOf(a),maxBars=!p.n.length?16:atMeter(p,a)[2]===8?8:6;
-  let best=cuts[start+1],bar=0;
-  for(let j=start+1;j<cuts.length&&(!p.solo||j-start<=maxBars);j++){const b=cuts[j];
-   const w=layout(p,h,rows,a,b).width+64;
-   if(w>width&&b>best)break;
-   best=b;if(bars.has(b)&&w>width*.46)bar=b;
-  }
-  const end=p.solo||best===p.len?best:(bar||best);out.push([a,end]);a=end;
+ const cuts=[...p.bars.map(b=>b[0]),p.len],out=[];
+ for(let i=0;i<cuts.length-1;){
+  let end=Math.min(cuts.length-1,i===0&&p.pickup?2:i+1);
+  while(end+1<cuts.length&&layout(p,h,rows,cuts[i],cuts[end+1]).width+30<=width)end++;
+  out.push([cuts[i],cuts[end]]);i=end;
  }
  return out;
 }
@@ -171,7 +217,7 @@ function abcDuration(d){
 function voice(p,ns,a,b,key,transpose,tenor,ghost=false){
  const events=sliceNotes(ns,a,b),spell=spelling(key),syll=[],tokens=[],attacks=[],rests=[];
  const slurs=ghost?[]:(p.slurs||[]).filter(([s,e])=>s>=a&&e<b),glyphs=ghost?null:p.glyphs;
- let t=a,index=0,lastmeter=atMeter(p,a),prevBeam=false;
+ let t=a||p.pickup||0,index=0,lastmeter=atMeter(p,t),prevBeam=false;
  const split=[...new Set([a,b,...p.bars.map(x=>x[0]).filter(x=>x>a&&x<b)])].sort((x,y)=>x-y);
  while(t<b){
   const bar=p.bars.find(x=>x[0]===t),m=atMeter(p,t);
@@ -184,7 +230,7 @@ function voice(p,ns,a,b,key,transpose,tenor,ghost=false){
   let max=limit-t;
   const glyph=glyphs?.find(([s,d])=>s<=t&&t<s+d);
   if(!glyph&&phase&&max>beat-phase)max=beat-phase;
-  const fullRest=p.solo&&!sounds&&t===m[0]&&max===m[1]*4*Q/m[2];
+  const fullRest=!sounds&&t===m[0]&&max===m[1]*4*Q/m[2];
   const d=fullRest?max:glyph?Math.min(max,glyph[0]+glyph[1]-t):([144,96,72,48,36,24,18,12,9,6,3].find(x=>x<=max)??max);
   const tie=sounds&&(t+d<until||(t+d===b&&e[4]));
   const group=m[1]===5&&m[2]===8?mod(t-m[0]+m[3],60)!==36&&mod(t-m[0]+m[3],60)!==0:!!phase;
@@ -209,7 +255,7 @@ function abc(p,rows,h,a,b,key,shift,register){
  for(const row of v.attacks.length?rows:[]){
   const text=v.syll.map(t=>{
    const word=t===null?null:row.chunks.get(t);if(!word)return rows.length>1?'~':'*';
-   return (rows.length>1&&t===0?row.num+'.~':'')+word.s.replace(/[-_|*~\\]/g,s=>'\\'+s).replace(/\s+/g,'~')+(word.hyphen?'-':'~');
+   return (rows.length>1&&t===row.chunks.keys().next().value?row.num+'.~':'')+word.s.replace(/[-_|*~\\]/g,s=>'\\'+s).replace(/\s+/g,'~')+(word.hyphen?'-':'');
   }).join(' ');
   hdr.push('w: '+text);
  }
@@ -225,8 +271,8 @@ function pitchSystem(p,rows,h,a,b,w,shift,sigs){
  const {width,x}=layout(p,h,rows,a,b),lead=sliceNotes(p.n,a,b),optional=sliceNotes(h,a,b);
  const pitches=[...lead,...optional].map(n=>n[2]+shift),lo=pitches.length?Math.min(...pitches):60,hi=pitches.length?Math.max(...pitches):lo;
  const step=Math.min(8,Math.max(3.5,90/Math.max(1,hi-lo))),top=sigs&&(sigs.keyChange||sigs.meters.length)?22:8,bottom=top+(hi-lo+1)*step;
- const W=Math.max(width+23,w),scale=(W-35)/Math.max(1,width-12),xx=t=>28+(x.get(t)-6)*scale;
- const out=svg('svg',{viewBox:'0 0 '+W+' '+(bottom+(pitches.length?rows.length*18:0)+12),role:'img','aria-label':'Pitchbar: '+rows.map(r=>r.text).join('; '),class:'singer-pitch-svg'});
+ const W=width+27,xx=t=>27+x.get(t);
+ const out=svg('svg',{width:W,viewBox:'0 0 '+W+' '+(bottom+(pitches.length?rows.length*18:0)+12),role:'img','aria-label':'Pitchbar: '+rows.map(r=>r.text).join('; '),class:'singer-pitch-svg'});
  for(let pitch=lo;pitch<=hi;pitch++)if(mod(pitch,12)===0||pitch===lo||pitch===hi)out.append(svg('line',{x1:0,x2:W,y1:top+(hi-pitch+.5)*step,y2:top+(hi-pitch+.5)*step,class:'melody-rule'}));
  if(pitches.length)for(const pitch of (hi-lo>2?[hi,lo]:[lo]))out.append(svg('text',{x:1,y:top+(hi-pitch+.8)*step,class:'melody-pitch-name'},keys[mod(pitch,12)]+(Math.floor(pitch/12)-1)));
  for(const [t] of p.bars)if(t>=a&&t<b)out.append(svg('line',{x1:xx(t),x2:xx(t),y1:top-6,y2:bottom,class:'melody-rule'}));
@@ -248,7 +294,7 @@ function pitchSystem(p,rows,h,a,b,w,shift,sigs){
   out.append(g);
  }
  for(const [ns,cls] of [[optional,'singer-harmony'],[lead,'singer-lead']])for(const [t,d,pitch,,,on] of ns)out.append(svg('rect',{x:xx(t),y:top+(hi-pitch-shift)*step,width:Math.max(1,xx(t+d)-xx(t)-1),height:Math.max(2,step-1),class:cls,'data-midi':pitch+shift,'data-tick':t,'data-onset':on}));
- rows.forEach((r,j)=>{for(const [t,chunk] of r.chunks)if(t>=a&&t<b)out.append(svg('text',{x:xx(t),y:bottom+16+j*18,class:'melody-syllable','data-verse':j,...(r.at!=null?{'data-lyric-at':chunk.seek??r.at}:{})},(rows.length>1&&t===0?r.num+'. ':'')+chunk.s+(chunk.hyphen?'-':'')));});
+ rows.forEach((r,j)=>{for(const [t,chunk] of r.chunks)if(t>=a&&t<b)out.append(svg('text',{x:xx(t),y:bottom+16+j*18,class:'melody-syllable','data-verse':j,...(r.at!=null?{'data-lyric-at':chunk.seek??r.at}:{})},(rows.length>1&&t===r.chunks.keys().next().value?r.num+'. ':'')+chunk.s+(chunk.hyphen?'-':'')));});
  return {svg:out,points:[...x.keys()].map(t=>[t,xx(t)]),bottom};
 }
 let engraving;
@@ -256,67 +302,283 @@ function engraver(){
  if(globalThis.ABCJS)return Promise.resolve(globalThis.ABCJS);
  return engraving??=SolsticeBook.loadScript('vendor/abcjs/abcjs-basic-min.js').then(()=>globalThis.ABCJS).catch(e=>{engraving=null;throw e;});
 }
-function head(el){return el.querySelector('[data-name^="noteheads."],.abcjs-notehead')||el;}
-// Each responsive line is a separate ABC tune. Suppress courtesy signatures before layout,
-// not with CSS after engraving, so the first note reclaims their space.
-function prepareStaff(tune,sigs,previous,a,initialMeter){
- for(const line of tune.lines)for(const staff of line.staff||[]){
-  const acc=staff.key?.accidentals||[];
-  if(staff.key){
-   sigs.accidentals=acc;
-   if(!sigs.keyChange)staff.key={...staff.key,accidentals:[]};
-   else if(!acc.length&&previous?.accidentals?.length)staff.key={...staff.key,
-    accidentals:previous.accidentals.map(note=>({...note,acc:'natural'}))};
-  }
-  if(!sigs.meters.some(m=>m.t===a))delete staff.meter;
-  for(const v of staff.voices){
-   let size=initialMeter[1]/initialMeter[2];
-   for(const el of v){
-    if(el.el_type==='meter'&&el.value?.[0])size=Number(el.value[0].num)/Number(el.value[0].den);
-    // ABC Z is a full bar. Draw one ordinary whole rest, with the *current* meter's duration.
-    if(el.rest?.type==='multimeasure'){el.rest={type:'whole'};el.duration=size;}
+let notation;
+async function staffEngraver(){
+ if(!globalThis.alphaTab)await (notation??=SolsticeBook.loadScript('vendor/alphaTab.min.js').catch(e=>{notation=null;throw e;}));
+ await document.fonts.load('36px SolsticeSigns','\uE050');
+ return globalThis.alphaTab;
+}
+function head(el){return el.querySelector('.melody-head')||el;}
+function staffSettings(A){
+ const cfg=new A.Settings();
+ Object.assign(cfg.core,{engine:'svg',useWorkers:false,includeNoteBounds:true,enableLazyLoading:false});
+ Object.assign(cfg.display,{layoutMode:A.LayoutMode.Page,staveProfile:A.StaveProfile.Score,justifyLastSystem:false,stretchForce:.87,
+  padding:[0,0,0,0],firstSystemPaddingTop:0,systemPaddingTop:0,systemPaddingBottom:0,firstNotationStaffPaddingTop:0,
+  lastNotationStaffPaddingBottom:0,notationStaffPaddingTop:0,notationStaffPaddingBottom:0,lyricLinesPaddingBetween:7});
+ for(const name of ['ScoreTitle','ScoreSubTitle','ScoreArtist','ScoreAlbum','ScoreMusic','ScoreWords','ScoreWordsAndMusic',
+  'ScoreCopyright','TrackNames','ChordDiagrams','EffectTempo','EffectDynamics','BarNumber'])cfg.notation.elements.set(A.NotationElement[name],false);
+ const r=cfg.display.resources;r.elementFonts.set(A.NotationElement.EffectLyrics,new A.model.Font('Arial',16));
+ r.mainGlyphColor=r.secondaryGlyphColor=r.staffLineColor=r.barSeparatorColor=new A.model.Color(0,0,0);
+ return cfg;
+}
+const durations=new Map([[144,[1,1]],[96,[1]],[72,[2,1]],[48,[2]],[36,[4,1]],[24,[4]],[18,[8,1]],[12,[8]],[9,[16,1]],[6,[16]],[3,[32]]]);
+function staffScore(A,cells,base,shift,tenor,cfg){
+ const M=A.model,score=new M.Score(),track=new M.Track();
+ score.addTrack(track);track.ensureStaveCount(1);
+ const stave=track.staves[0],events=new Map(),harmony=cells.some(c=>c.h.length);
+ for(const c of cells){
+  const {p,rows,h}=c,key=shiftedKey(p.key||base,shift);
+  c.index=score.masterBars.length;
+  const bars=p.bars.map(([t,n,d],i)=>{
+   const master=new M.MasterBar(),bar=new M.Bar();
+   master.timeSignatureNumerator=n;master.timeSignatureDenominator=d;
+   master.isAnacrusis=!i&&!!p.pickup;
+   score.addMasterBar(master);stave.addBar(bar);
+   if(tenor)bar.clefOttava=M.Ottavia.M;
+   const minor=key.endsWith('m');
+   bar.keySignatureType=Number(minor);
+   bar.keySignature=(minor?['Abm','Ebm','Bbm','Fm','Cm','Gm','Dm','Am','Em','Bm','F#m','C#m','G#m','D#m','A#m']:
+    ['Cb','Gb','Db','Ab','Eb','Bb','F','C','G','D','A','E','B','F#','C#']).indexOf(key)-7;
+   return bar;
+  });
+  for(const [v,pitches] of [p.n,h].entries()){
+   // alphaTab links each voice across bars, even where the harmony drops out.
+   if(v&&!harmony)continue;
+   const {attacks,rests}=voice(p,pitches,0,p.len,key,shift,tenor,!!v);
+   const voices=bars.map(b=>{const voice=new M.Voice();b.addVoice(voice);return voice;});
+   let index=0,prior=null;
+   const heads=new Map();
+   for(const e of [...attacks,...rests].sort((l,r)=>l.t-r.t)){
+    while(index+1<bars.length&&p.bars[index+1][0]<=e.t)index++;
+    const beat=new M.Beat();
+    if(v&&!h.length)beat.isEmpty=true;
+    voices[index].addBeat(beat);
+    const triplet=!v&&p.eighthTriplets.some(t=>e.t>=t&&e.t<t+Q);
+    const [duration,dots=0]=e.full?[1]:durations.get(triplet?e.d*1.5:e.d)||[16];
+    beat.duration=duration;beat.dots=dots;
+    if(triplet){beat.tupletNumerator=3;beat.tupletDenominator=2;}
+    if(e.midi!=null){
+     const n=new M.Note();beat.addNote(n);
+     n.octave=Math.floor(e.midi/12);n.tone=mod(e.midi,12);
+     if(prior&&prior.on===e.on){
+      prior.n.tieDestination=n;n.tieOrigin=prior.n;n.isTieDestination=true;
+     }
+     if(e.t===e.on){
+      heads.set(e.on,n);
+      if(!v){
+       const labels=rows.map(r=>{
+        const word=r.chunks.get(e.t);
+        return word?(rows.length>1&&e.t===r.chunks.keys().next().value?r.num+'. ':'')+word.s+(word.hyphen?'-':''):'';
+       });
+       if(labels.some(Boolean))beat.lyrics=labels;
+      }
+     }
+     const authored=!v&&p.glyphs.find(([t])=>e.t===t);
+     if(prior&&authored&&prior.index===index)prior.n.beat.beamingMode=authored[2]?M.BeatBeamingMode.ForceMergeWithNext:M.BeatBeamingMode.ForceSplitToNext;
+     prior={on:e.on,n,index};
+    }else prior=null;
+    events.set(beat,e);
+   }
+   if(!v)for(const [a,z] of p.slurs){
+    const l=heads.get(a),r=heads.get(z);
+    if(l&&r){l.slurDestination=r;r.slurOrigin=l;r.isSlurDestination=true;}
    }
   }
  }
+ score.finish(cfg);
+ return {score,bars:stave.bars,events};
 }
-function markSignatures(staff,sigs){
- for(const g of staff.querySelectorAll('.abcjs-key-signature')){
-  g.dataset.key=sigs.key;g.setAttribute('aria-label','Key signature: '+sigs.key);
- }
- const groups=staff.querySelectorAll('.abcjs-time-signature');
- groups.forEach((g,i)=>{
-  const m=sigs.meters[i%sigs.meters.length];if(!m)return;
-  g.dataset.meter=m.value;if(m.bar)g.dataset.bar=m.bar;g.classList.toggle('melody-meter-change',m.changed);
-  g.setAttribute('aria-label',(m.changed?'Meter change to ':'Meter ')+m.value);
- });
-}
-function staffPoints(line,p,h,a,z,key,shift){
- const root=line.querySelector('svg'),inv=root.getScreenCTM().inverse(),points=[],bottoms=[],tops=[];
- function box(el){
-  const box=el.getBoundingClientRect(),lt=new DOMPoint(box.left,box.top).matrixTransform(inv),rb=new DOMPoint(box.right,box.bottom).matrixTransform(inv);
-  return {x:lt.x,y:lt.y,end:rb.x,bottom:rb.y};
- }
- for(const [i,notes] of [p.n,h].entries()){
-  if(!notes.length&&(i||!p.solo))continue;
-  const {attacks,rests}=voice(p,notes,a,z,key,shift,false,i===1);
-  for(const [cls,events] of [['note',attacks],['rest',rests]]){
-   const glyphs=line.querySelectorAll('.abcjs-'+cls+'.abcjs-v'+i);
-   if(glyphs.length!==events.length)continue;
-   glyphs.forEach((el,j)=>{
-    const e=events[j];
-    if(cls==='note')Object.assign(el.dataset,{midi:e.midi,tick:e.t,onset:e.on});
-    else if(i===0&&p.solo)Object.assign(el.dataset,{restAt:mapped(p.rows[0].clock,e.t),tick:e.t,...(e.full?{wholeRest:''}:{})});
-    if(i===0){const b=box(head(el));points.push([e.t,b.x]);tops.push(b.y);bottoms.push(b.bottom);}
+// alphaTab 1.8 puts lyrics in an effect band. Reserve their measured widths
+// in its beat spacing and suppress courtesy glyphs before it lays out a line.
+function renderStaff(A,renderer,score){
+ const factories=A.Environment.defaultRenderers,at=factories.findIndex(f=>f.staffId==='score'),factory=factories[at];
+ const ctx=document.createElement('canvas').getContext('2d');ctx.font='16px Arial';
+ const custom=Object.create(factory);
+ custom.create=function(...args){
+  const bar=factory.create(...args);
+  const apply=bar.applyLayoutingInfo;
+  bar.applyLayoutingInfo=function(){
+   const changed=apply.call(this);if(!changed)return false;
+   const lines=[];
+   for(const beat of this.bar.voices[0].beats){
+    beat.lyrics?.forEach((word,j)=>{
+     if(word)(lines[j]??=[]).push({x:this.getBeatX(beat),w:ctx.measureText(word).width});
+    });
+   }
+   // Ask alphaTab to expand only a crowded bar. A long word must not make
+   // every short rest in that bar as wide as the word itself.
+   let factor=1;
+   lines.forEach(words=>{
+    for(let i=0;i<words.length;i++){
+     let span=0;
+     for(let j=i+1;j<words.length;j++){
+      span+=(words[j-1].w+words[j].w)/2+5;
+      factor=Math.max(factor,(span-22)/(words[j].x-words[i].x));
+     }
+    }
    });
+   if(factor>1)this.computedWidth=this.width=Math.ceil(this.fixedOverhead+(this.width-this.fixedOverhead)*Math.min(2,factor));
+   return true;
+  };
+  const header=bar.createLinePreBeatGlyphs;
+  bar.createLinePreBeatGlyphs=function(){
+   const first=!this.bar.index,change=first||this.bar.keySignature!==this.bar.previousBar.keySignature;
+   const add=this.addPreBeatGlyph;
+   this.addPreBeatGlyph=function(g){
+    let cls;
+    if(g.symbol!=null)cls='melody-clef';
+    else if(g.barSubElement===A.model.BarSubElement.StandardNotationTimeSignature)cls='melody-meter';
+    else if(g.glyphs)cls='melody-key';
+    if(cls==='melody-clef'&&!first||cls==='melody-key'&&!change)return;
+    if(cls){
+     const paint=g.paint;
+     g.paint=function(x,y,canvas){canvas.beginGroup(cls);try{paint.call(this,x,y,canvas);}finally{canvas.endGroup();}};
+    }
+    add.call(this,g);
+   };
+   try{header.call(this);}finally{this.addPreBeatGlyph=add;}
+  };
+  return bar;
+ };
+ // ScoreRenderer is synchronous (no worker); keep other instrument renderers untouched.
+ factories[at]=custom;
+ try{renderer.renderScore(score,[0]);}finally{factories[at]=factory;}
+}
+function staffRows(A,cells,width,base,shift,tenor){
+ const cfg=staffSettings(A),{score,bars,events}=staffScore(A,cells,base,shift,tenor,cfg);
+ const track=score.tracks[0],required=cells.slice(1).map(c=>c.index);
+ track.lineBreaks=new Set(required);
+ function render(){
+  const renderer=new A.rendering.ScoreRenderer(cfg),parts=[];
+  renderer.width=100000;
+  // Page layout normally justifies rows with a forced break. Keep the
+  // calculated widths instead. A full-score pass retains ties between rows.
+  const create=renderer.layout.createEmptyStaffSystem.bind(renderer.layout);
+  renderer.layout.createEmptyStaffSystem=i=>{
+   const system=create(i);
+   Object.defineProperty(system,'isFull',{get:()=>false,set:()=>{}});
+   return system;
+  };
+  let error;
+  renderer.error.on(e=>error=e);
+  renderer.partialRenderFinished.on(e=>{if(e.firstMasterBarIndex>=0)parts.push(e);});
+  renderStaff(A,renderer,score);
+  if(error)throw error;
+  return {renderer,parts,bounds:renderer.boundsLookup};
+ }
+ let result=render();
+ for(const c of cells){
+  let used=0;
+  for(let j=0;j<c.p.bars.length;j++){
+   const bar=c.index+j,b=result.bounds.findMasterBarByIndex(bar).realBounds;
+   if(j&&used+b.w+10>width&&!(c.p.pickup&&j===1)){
+    track.lineBreaks.add(bar);used=0;
+   }
+   used+=b.w;
   }
  }
- points.sort((u,v)=>u[0]-v[0]);
- const endBar=line.querySelectorAll('.abcjs-bar.abcjs-v0');
- const right=endBar.length?box(endBar[endBar.length-1]).x:root.viewBox.baseVal.width-4;
- if(!points.length)return null;
- points.push([z,Math.max(right,points.at(-1)[1]+5)]);
- const staff=line.querySelector('.abcjs-staff');if(staff){const b=box(staff);tops.push(b.y);bottoms.push(b.bottom);}
- return {svg:root,points,top:Math.min(...tops)-5,bottom:Math.max(...bottoms)+5};
+ if(track.lineBreaks.size>required.length){result.renderer.destroy();result=render();}
+ const {renderer,parts,bounds}=result;
+ const font=document.createElement('canvas').getContext('2d');font.font='36px SolsticeSigns';
+ let cellIndex=0;
+ for(const part of parts){
+  const first=part.firstMasterBarIndex,last=part.lastMasterBarIndex;
+  while(cellIndex+1<cells.length&&cells[cellIndex+1].index<=first)cellIndex++;
+  const c=cells[cellIndex],{p,cell,rows,index}=c,a=p.bars[first-index][0],z=p.bars[last+1-index]?.[0]??p.len;
+  const staff=node('div',null,'singer-system');
+  staff.innerHTML=part.renderResult;
+  staff.dataset.start=a;staff.dataset.end=z;staff.dataset.bars=last-first+1;
+  const root=staff.querySelector('svg'),right=bounds.findMasterBarByIndex(last).realBounds;
+  const w=Math.ceil(right.x+right.w)+8,height=Math.ceil(part.height)+14;
+  root.setAttribute('viewBox','-4 -6 '+w+' '+height);
+  root.setAttribute('width',w);root.setAttribute('height',height);
+  root.setAttribute('role','img');root.setAttribute('aria-label','Vocal score');
+  const start=Array.from(root.children).find(g=>g.tagName==='rect'&&+g.getAttribute('height')>35&&+g.getAttribute('x')<3);
+  if(start)start.classList.add('melody-left');
+  const words=Array.from(root.querySelectorAll(':scope > text')),points=[],lyrics=[];
+  let wi=0;
+  for(const bar of bars.slice(first,last+1)){
+   for(const [v,voice] of bar.voices.entries())for(const beat of voice.beats){
+    const el=root.querySelector('.b'+beat.id),e=events.get(beat),box=bounds.findBeat(beat);
+    if(!box||!el)continue;
+    let x=box.onNotesX;
+    if(e.full){
+     const b=bounds.findMasterBarByIndex(bar.index).realBounds;
+     const center=(x-10+b.x+b.w-2)/2;
+     el.setAttribute('transform','translate('+(center-x)+' 0)');x=center;
+    }
+    if(v)el.classList.add('melody-harmony');
+    else points.push([e.t,x]);
+    el.dataset.tick=e.t;
+    if(e.midi!=null){
+     Object.assign(el.dataset,{midi:e.midi,onset:e.on});
+     el.classList.add('melody-note');
+     if(beat.tupletNumerator===3&&beat.tupletGroup?.beats?.[0]===beat)el.dataset.triplet='';
+     const b=box.notes[0]?.noteHeadBounds;
+     if(b)el.append(svg('rect',{x:b.x,y:b.y-part.y,width:b.w,height:b.h,fill:'transparent',class:'melody-head'}));
+    }else{
+     el.classList.add('melody-rest');
+     if(p.solo&&!v){el.dataset.restAt=mapped(p.rows[0].clock,e.t);if(e.full)el.dataset.wholeRest='';}
+    }
+    beat.lyrics?.forEach((word,j)=>{
+     if(!word)return;
+     const text=words[wi++];if(!text)return;
+     const row=rows[j];text.classList.add('melody-lyric');text.dataset.verse=j;
+     if(row.at!=null)text.dataset.lyricAt=row.chunks.get(e.t)?.seek??row.at;
+      (lyrics[j]??=[]).push({x,text});
+    });
+   }
+  }
+  points.push([z,w-5]);
+  cell.append(staff);
+  // Font boxes for SMuFL cover the entire character set, not the actual
+  // note / rest. Use the ink of the glyph and the extent of stems and ties.
+  let top=Infinity,bottom=-Infinity;
+  for(const g of root.querySelectorAll('path,rect,.at text')){
+   const box=g.getBBox();let t=box.y,b=box.y+box.height;
+   if(g.tagName==='text'){
+    const ink=font.measureText(g.textContent),origin=g.parentNode.transform.baseVal.getItem(0).matrix.f;
+    t=origin-ink.actualBoundingBoxAscent;b=origin+ink.actualBoundingBoxDescent;
+   }
+   top=Math.min(top,t);bottom=Math.max(bottom,b);
+  }
+  const y=Math.ceil(bottom)+8;
+  lyrics.forEach((words,j)=>placeSyllables(words,w,y+j*19));
+  const min=Math.floor(top)-3,h=y+lyrics.length*19-min;
+  root.setAttribute('viewBox','-4 '+min+' '+w+' '+h);root.setAttribute('height',h);
+  (c.engraved??=[]).push({a,z,surface:{svg:root,points,top,bottom}});
+ }
+ renderer.destroy();
+}
+// Center on the engraved attacks, moving touching syllables together by the
+// least distance needed for a gap. Each verse has its own baseline.
+function placeSyllables(words,width,y){
+ const lengths=words.map(v=>v.text.getComputedTextLength());
+ const ratio=Math.min(1,(width-8-4*(words.length-1))/lengths.reduce((a,b)=>a+b,0));
+ const groups=[];let offset=0;
+ words.forEach(({text,x},i)=>{
+  const w=lengths[i]*ratio;
+  if(ratio<1){text.setAttribute('textLength',w);text.setAttribute('lengthAdjust','spacingAndGlyphs');}
+  offset+=w/2;
+  text.setAttribute('y',y);
+  groups.push({start:x-offset,items:[{text,offset}]});
+  while(groups.length>1&&groups.at(-2).start>groups.at(-1).start){
+   const b=groups.pop(),a=groups.at(-1);
+   a.start=(a.start*a.items.length+b.start*b.items.length)/(a.items.length+b.items.length);
+   a.items.push(...b.items);
+  }
+  offset+=w/2+4;
+ });
+ for(const group of groups)for(const el of group.items)el.text.setAttribute('x',el.offset+Math.max(0,Math.min(group.start,width-4-offset)));
+}
+function signatures(root,sigs){
+ root.querySelectorAll('.melody-key').forEach(el=>{el.dataset.key=sigs.key;});
+ root.querySelectorAll('.melody-meter').forEach((g,j)=>{
+  const m=sigs.meters[j];if(!m)return;
+  g.dataset.meter=m.value;if(m.bar)g.dataset.bar=m.bar;
+  g.classList.toggle('melody-meter-change',m.changed);
+  g.setAttribute('aria-label',(m.changed?'Meter change to ':'Meter ')+m.value);
+ });
 }
 function cursorSystem(surface,a,z){
  if(!surface)return null;
@@ -329,7 +591,7 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,keepB
  const books=new Map(),occurrences=new WeakMap();
  let cursor;
  function pointAt(target,x,y){
-  if(!target||!body.contains(target)||target.closest('[data-rest-at],[data-lyric-at],.abcjs-rest,.abcjs-lyric,.melody-syllable'))return null;
+  if(!target||!body.contains(target)||target.closest('[data-rest-at],[data-lyric-at],.melody-rest,.melody-lyric,.melody-syllable,.melody-clef,.melody-key,.melody-meter'))return null;
   const explicit=target.closest('[data-midi]');if(explicit)return explicit;
   const surface=target.closest('.singer-system,.singer-pitch-svg');if(!surface)return null;
   let nearest=null,distance=Infinity;
@@ -340,8 +602,10 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,keepB
   return nearest;
  }
  function startAt(el){
-  const cell=el.closest('.melody-phrase'),r=active?.el===cell?active:occurrences.get(cell)?.[0];
-  if(r)jump(mapped(r.clock,+el.dataset.onset));
+  const cell=el.closest('.melody-phrase'),t=+el.dataset.onset;
+  const matches=occurrences.get(cell)?.filter(r=>r.clock[0][0]<=t&&t<r.clock.at(-1)[0])||[];
+  const r=matches.find(r=>r.verse===active?.verse)||matches[0];
+  if(r)jump(mapped(r.clock,t));
  }
  const release=globalThis.MeleteScorePreview.bind(body,{hit:pointAt,preview,tap:startAt,selector:'[data-midi]',midi:el=>Number(el.dataset.midi)});
  function controls(){
@@ -377,10 +641,10 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,keepB
   const px=body.clientWidth,trans=shift(),k=shiftedKey(b.key,trans);lastWidth=px;lastShift=trans;
   const missing=b.sections.every(s=>s.phrases.every(p=>p.unscored));
   let eng;
-  try{if(!pitch&&!missing)eng=await engraver();}catch(e){if(run===epoch){body.textContent=e.message;body.removeAttribute('aria-busy');}return;}
+  try{if(!pitch&&!missing)eng=await staffEngraver();}catch(e){if(run===epoch){body.textContent=e.message;body.removeAttribute('aria-busy');}return;}
   if(run!==epoch||book!==b||body.hidden)return;
   const frag=document.createDocumentFragment(),timed=[],cells=[];active=cursor=null;
-  const all=b.sections.flatMap(s=>s.phrases.flatMap(p=>p.n)),register=b.ref==='choir'||!all.length?undefined:all.reduce((s,v)=>s+v[2]*v[1],0)/all.reduce((s,v)=>s+v[1],0)+trans<59;
+  const all=b.sections.flatMap(s=>s.phrases.flatMap(p=>p.n)),register=!!all.length&&all.reduce((s,v)=>s+v[2]*v[1],0)/all.reduce((s,v)=>s+v[1],0)+trans<59;
   const solo=b.layout==='solo';body.classList.toggle('solo-edition',solo);
   if(missing){
    frag.append(node('p','No verified vocal score yet.','melody-mark'));
@@ -404,7 +668,7 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,keepB
     const link=node('a','Printed score');link.href=sourceUrl;link.target='_blank';link.rel='noopener noreferrer';
     heading.append(link);
    }
-   for(const p of sec.phrases){
+   for(const p of solo?sec.phrases:writtenPhrases(sec,b,entry,keepLyric)){
     const rows=p.under||rowsFor(p,b,entry,keepLyric),cell=node('div',null,'melody-phrase');
     if(!rows.length)continue;
     cell.title=[p.src,p.check].filter(Boolean).join(' · ');cell.dataset.source=p.src;
@@ -413,8 +677,8 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,keepB
     if(!allDraft&&p.src.includes('draft'))cell.append(node('small','Vocal-stem draft','melody-mark'));
     grid.append(cell);
     if(p.unscored){cell.append(node('small',p.src,'melody-mark'),...rows.map(r=>node('p',r.text)));continue;}
-    const systemsForCell=[],visits=p.rows.filter(r=>Number.isFinite(r.at)&&rows.some(x=>x.times.includes(r.at))).map(r=>({t:r.at,end:r.to,el:cell,systems:systemsForCell,
-     clock:r.clock||[[0,r.at],[p.len,r.to]],verse:rows.findIndex(x=>x.times.includes(r.at))}));
+    const systemsForCell=[],visits=p.rows.filter(r=>Number.isFinite(r.at)).map(r=>({t:r.at,end:r.to,el:cell,systems:systemsForCell,
+     clock:r.clock||[[0,r.at],[p.len,r.to]],verse:rows.findIndex(x=>x.times.includes(r.pass??r.at))}));
     occurrences.set(cell,visits);timed.push(...visits);
     if(!p.solo&&!p.n.length&&!Object.keys(p.h).length){cell.append(node('small',p.src,'melody-mark'),...rows.map(r=>node('p',r.text)));continue;}
     const primary=rows.find(r=>Number.isFinite(r.at));
@@ -432,12 +696,14 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,keepB
    if(grid.childElementCount)frag.append(block);
   }
   body.replaceChildren(frag);clockRows=timed.sort((x,y)=>x.t-y.t);
+  if(eng&&cells.length)staffRows(eng,cells,Math.max(120,cells[0].cell.clientWidth-2),b.key,trans,register);
   let previousSigs;
-  for(const {cell,p,rows,h,systemsForCell} of cells){
+  for(const c of cells){
+   const {cell,p,rows,h,systemsForCell}=c;
    const w=Math.max(120,cell.clientWidth-2),key=shiftedKey(p.key||b.key,trans);
-   for(const [a,z] of systems(p,rows,h,w)){
-    const sigs=systemSignatures(p,a,z,key,previousSigs);
-    let surface;
+   const lines=pitch?systems(p,rows,h,w).map(([a,z])=>({a,z})):c.engraved;
+   for(const {a,z,surface:engraved,sigs=systemSignatures(p,a,z,key,previousSigs)} of lines){
+    let surface=engraved;
     let line;
     if(p.solo){
      line=node('div',null,'solo-system');
@@ -446,20 +712,7 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,keepB
      line.append(node('small',String(first),'solo-bar-number'));cell.append(line);
     }
     if(pitch){surface=pitchSystem(p,rows,h,a,z,w,trans,sigs);(line||cell).append(surface.svg);}
-    else{
-     const staff=node('div',null,'singer-system');(line||cell).append(staff);
-     eng.renderAbc(staff,abc(p,rows,h,a,z,key,trans,register),{staffwidth:w-6,add_classes:true,paddingtop:1,paddingbottom:2,paddingleft:2,paddingright:2,
-      afterParsing:tune=>prepareStaff(tune,sigs,previousSigs,a,atMeter(p,a)),
-      responsive:'resize',foregroundColor:'currentColor',selectionColor:'currentColor',format:{vocalfont:'Arial 12',gchordfont:'Arial 12',musicspace:2,staffsep:20,stretchlast:.78}});
-     markSignatures(staff,sigs);
-     surface=staffPoints(staff,p,h,a,z,key,trans);
-     const sylls=p.solo?[...rows[0].chunks].filter(([t])=>t>=a&&t<z):[];
-     for(const [i,lyric] of [...staff.querySelectorAll('text.abcjs-lyric')].entries()){
-      const spans=Array.from(lyric.querySelectorAll('tspan'));
-      (spans.length?spans:[lyric]).forEach((s,j)=>{if(rows[j]){s.dataset.verse=j;if(rows[j].at!=null)s.dataset.lyricAt=
-       rows[j].chunks.get(Number(lyric.closest('[data-onset]')?.dataset.onset))?.seek??sylls[i]?.[1].seek??rows[j].at;}});
-     }
-    }
+    else{signatures(surface.svg,sigs);if(line)line.append(surface.svg.parentNode);}
     const system=cursorSystem(surface,a,z);if(system)systemsForCell.push(system);
     previousSigs=sigs;
    }
@@ -491,5 +744,5 @@ function bind({body,mode,harmony,part,prefs,save,lyrics,pulseFor,keepLyric,keepB
  new ResizeObserver(()=>{if(body.clientWidth&&lastWidth!==body.clientWidth&&!body.hidden){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>void draw());}}).observe(body);
  return {show,clear,mark,cancelPreview:release,transpose:()=>{if(shift()!==lastShift)void draw();}};
 }
-return {bind,rowsFor,abc,systems,soloSections,layout,pitchbar:(...args)=>pitchSystem(...args).svg,shiftedKey,spelling,engraver};
+return {bind,rowsFor,writtenPhrases,abc,systems,soloSections,layout,pitchbar:(...args)=>pitchSystem(...args).svg,shiftedKey,spelling,engraver};
 });

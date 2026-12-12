@@ -722,6 +722,12 @@
         </root>
         <kind text="">major</kind>
       </harmony>
+      <direction placement="above">
+        <direction-type>
+          <words>Arpeggiate freely on V and I; follow the fermata.</words>
+        </direction-type>
+        <staff>1</staff>
+      </direction>
       <note>
         <pitch>
           <step>A</step>

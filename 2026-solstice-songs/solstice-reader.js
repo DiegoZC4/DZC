@@ -2606,17 +2606,53 @@ const markHarmonies=Object.freeze({
  'here-comes-the-sun':'Unison and harmony as marked in the lyrics',
  'brighter-than-today':'End of each chorus and the following Oh'
 });
-// Final v5 order; spoken word counts from the most recent scripts (v3).
+// Master script, Dec 12. Count spoken words only, never speaker names or partials.
 const breaks={
- 'the-circle':[['Spoken','The Roman Oration',{words:1752}]],
- 'autumn':[['Spoken','Recessional',{words:303}]],
- 'hymn-to-breaking-strain':[['Spoken','My Decline Story']],
- 'who-by-fire':[['Spoken','How the Enlightenment Ends',{words:342}]],
- 'no-one-survives':[['Spoken','Mother’s Death Story'],['Silence','Moment of Silence',{seconds:60}]],
- 'songs-stay-sung':[['Spoken','Someone’s Birth Story']],
- 'the-seed':[['Spoken','Smallpox Eradication']],
- 'a-toast-for-unknown-heroes':[['Spoken','Someone’s Career Story']]
+ 'the-circle':[['Spoken','Welcome',{id:'welcome',words:415}],
+  ['Spoken','The Roman Oration',{id:'roman-oration',words:1005}]],
+ 'autumn':[['Spoken','Recessional',{id:'recessional',words:306}]],
+ 'hymn-to-breaking-strain':[['Spoken','Managed Decline',{id:'managed-decline',personal:true,words:516}]],
+ 'who-by-fire':[['Spoken','How the Enlightenment Ends',{id:'enlightenment',words:345}]],
+ 'no-one-survives':[['Spoken','Daughter',{id:'daughter',personal:true,words:417}],
+  ['Silence','Moment of Silence',{id:'silence',seconds:60}]],
+ 'songs-stay-sung':[['Spoken','Mother',{id:'mother',personal:true,partial:'Introduction only'}]],
+ 'the-seed':[['Spoken','500 Million, but Not a Single One More',{id:'500-million',words:719}]],
+ 'a-toast-for-unknown-heroes':[['Spoken','Rise to the Occasion',{id:'rise',personal:true,partial:'Introduction only'}]],
+ 'brighter-than-today':[['Spoken','Gratitude',{id:'gratitude',partial:'Closing line only'}]]
 };
+function items(songs){
+ return songs.flatMap(s=>[s,...(breaks[s.id]||[]).map(([kind,title,cue])=>({...cue,kind,title,after:s.id}))]);
+}
+function duration(cue){
+ const seconds=cueSeconds(cue);
+ return seconds==null?'TBD':(cue.words?'≈':'')+clock(seconds);
+}
+// Only fetch a personal reading on explicit selection. Never put it in the songbook.
+async function showReading(article,cue,read){
+ const heading=document.createElement('h2'),detail=document.createElement('small'),body=document.createElement('div');
+ heading.textContent=cue.title;
+ detail.textContent=[duration(cue),cue.words?cue.words+' words at '+wpm+' wpm':cue.partial].filter(Boolean).join(' · ');
+ article.replaceChildren(heading,detail,body);article.scrollTop=0;
+ if(cue.kind==='Silence')return;
+ body.textContent='Loading…';
+ try{
+  const path=cue.personal?'solstice-speech.php?item='+encodeURIComponent(cue.id):'full-practice-readings.json';
+  const result=await read(path,{cache:'no-store'});
+  if(!result.ok)throw Error();
+  const data=await result.json(),paragraphs=cue.personal?data:data[cue.id];
+  if(!Array.isArray(paragraphs)||!paragraphs.length)throw Error();
+  body.replaceChildren();
+  for(const text of paragraphs){
+   const p=document.createElement('p'),prefix=text.match(/^(Vaniver|Jennifer|Julia|Ross|Vlad|Dave):\s*/)?.[0]||'';
+   if(prefix){
+    const speaker=document.createElement('strong');speaker.textContent=prefix;p.append(speaker);
+   }
+   p.append(text.slice(prefix.length));body.append(p);
+  }
+ }catch{
+  body.textContent=cue.personal?'Personal script unavailable.':'Could not load this reading.';
+ }
+}
 function reference(base,group,choice){
  const id=choice??group?.preferredReference;
  return group?.alternatives&&Object.hasOwn(group.alternatives,id)?group.alternatives[id]:base;
@@ -2649,7 +2685,7 @@ function timing(catalog){
  }
  return {songs,music,spoken,total:music+spoken,unknownSongs,unknownSpeeches};
 }
-const api={wpm,breaks,markHarmonies,reference,rehearsalRecording,seconds,cueSeconds,clock,timing};
+const api={wpm,breaks,items,duration,showReading,markHarmonies,reference,rehearsalRecording,seconds,cueSeconds,clock,timing};
 root.MeleteFullPracticeProgram=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
 
@@ -8089,13 +8125,34 @@ function placeSongArrows(){
   if(anchor.nextElementSibling!==prev)anchor.after(prev,next);
  }else if(pick.previousElementSibling!==prev){pick.before(prev);pick.after(next);}
 }
+let programOrder=[],readingCue=null;
+function neighbor(step){
+ const order=reader.open?programOrder:catalog.songs;
+ const i=order.findIndex(s=>s.id===(readingCue||song).id);
+ return order[(i+step+order.length)%order.length];
+}
 function readerControls(){
  for(const id of ['readerPrev','readerNext'])$(id).disabled=!song||locked();
- if(!reader.open||!song)return;
+ if(!song)return;
+ for(const [id,step,dir] of [['readerPrev',-1,'Previous'],['readerNext',1,'Next']]){
+  const b=$(id),item=neighbor(step),label=dir+' '+(item.kind==='Spoken'?'speech':item.kind?'pause':'song')+': '+item.title;
+  if(b.title===label)continue;
+  b.title=label;b.setAttribute('aria-label',label);
+  const name=b.querySelector('span');name.textContent=item.title;
+  if(item.kind){
+   const icon=document.createElement('i');icon.dataset.lucide=item.kind==='Spoken'?'book-open':'pause';
+   name.prepend(icon);window.lucide?.createIcons({root:name});
+  }
+ }
+ if(!reader.open)return;
  const pick=$('readerSong');
- if(!pick.length)for(const s of catalog.songs)pick.add(new Option(s.title,s.id));
- pick.value=song.id;
+ if(!pick.length)for(const s of programOrder){
+  const label=s.kind?(s.kind==='Spoken'?'Speech: ':'')+s.title+' ('+Program.duration(s)+')':s.title;
+  pick.add(new Option(label,s.id));
+ }
+ pick.value=(readingCue||song).id;
  pick.disabled=locked();
+ if(readingCue)return;
  const b=$('readerPlay'),cue=!!song.pitchCue,cancel=!!waitingPlay||!!leadIn&&!recording;
  const label=cue?'Play starting pitches':waitingPlay?'Cancel buffering':cancel?'Cancel count-in':playing?'Pause recording':retryAudio?'Retry playback':'Play recording';
  b.disabled=locked()||!cue&&(loading||!deferredAudio&&!retryAudio&&!buffers.length);
@@ -8132,6 +8189,8 @@ function openReader(userInitiated){
  $('readerError').textContent=$('status').classList.contains('error')?$('status').textContent:'';
  $('readerError').hidden=!$('readerError').textContent;
  const url=new URL(location.href);url.searchParams.set('reader','1');Book.writeHistory('replaceState',history.state,'',url);
+ const cue=programOrder.find(c=>c.kind&&c.id===url.searchParams.get('speech'));
+ if(cue)selectProgram(cue.id);
  if(url.searchParams.get('focus')==='1')setReaderFocus(true);else $('readerClose').focus({preventScroll:true});
  if(lyricView==='lead')refitLead();else if(lyricView==='bass')pitchView.move(presentationPosition(),playing,true);else fitTab();
  if(userInitiated&&nativeStageAvailable()&&!document.fullscreenElement)
@@ -8156,6 +8215,7 @@ reader.oncancel=e=>{
 reader.onclose=()=>{if(!reader.open)finishReaderClose();};
 function finishReaderClose(){
  if(!$('readerContent').childElementCount)return;
+ clearSpeech();
  stopChartScroll();
  if(song?.pitchCue)keys.cancelCues();
  if(document.fullscreenElement===$('readerPanel'))void document.exitFullscreen().catch(()=>{});
@@ -8200,10 +8260,38 @@ document.addEventListener('fullscreenchange',()=>{
   if($('readerPanel').hasAttribute('data-focus'))setReaderFocus(false);else closeReader();
  }
 });
-function stepReader(d){const s=catalog.songs,i=s.findIndex(v=>v.id===song.id);void choose(s[(i+d+s.length)%s.length].id);}
+function clearSpeech(){
+ if(!readingCue)return;
+ readingCue=null;
+ $('readerPanel').removeAttribute('data-speech');
+ $('readerSpeech').hidden=true;$('readerSpeech').replaceChildren();
+ const url=new URL(location.href);url.searchParams.delete('speech');
+ Book.writeHistory('replaceState',history.state,'',url);
+}
+function selectProgram(id){
+ if(!song||locked())return;
+ const cue=programOrder.find(c=>c.id===id);
+ if(!cue)return;
+ if(!cue.kind){void choose(id);return;}
+ if(programDialog.open)closeProgram();
+ if(!reader.open)openReader(true);
+ // Keep the loaded song separate from the reader's place in the program.
+ ++selectionTicket;pendingReaderSteps.length=0;
+ stopChartScroll();stopLiveClick();keys.cancelCues();void openingCue.select(null);
+ if(playing||waitingPlay||leadIn)stop();
+ readingCue=cue;
+ $('readerPanel').setAttribute('data-speech',id);
+ const article=$('readerSpeech');article.hidden=false;
+ void Program.showReading(article,cue,Book.read);
+ readerControls();
+ const url=new URL(location.href);url.searchParams.set('speech',id);
+ Book.writeHistory('replaceState',history.state,'',url);
+ article.focus({preventScroll:true});
+}
+function stepReader(d){selectProgram(neighbor(d).id);}
 $('readerPrev').onclick=()=>stepReader(-1);$('readerNext').onclick=()=>stepReader(1);
 {
- const pick=$('readerSong');pick.onchange=e=>void choose(e.target.value);
+ const pick=$('readerSong');pick.onchange=e=>selectProgram(e.target.value);
  let pointerPick=false;
  pick.addEventListener('pointerdown',()=>{pointerPick=true;});
  pick.addEventListener('keydown',()=>{pointerPick=false;});
@@ -9162,9 +9250,13 @@ const rehearsalNames={
 };
 // These follow a song in the live program; they are not playable catalog entries.
 const stageBreaks=Program.breaks;
-function programCue(kind,title){
- const cue=document.createElement('span'),icon=document.createElement('i'),label=document.createElement('span');
+function programCue(kind,title,meta){
+ const cue=document.createElement(meta?'button':'span'),icon=document.createElement('i'),label=document.createElement('span');
  cue.className='program-cue';cue.dataset.kind=kind;cue.title=kind;
+ if(meta){
+  cue.type='button';cue.dataset.id=meta.id;cue.onclick=()=>selectProgram(meta.id);
+  cue.title=title+' · '+Program.duration(meta);
+ }
  icon.dataset.lucide={Spoken:'book-open',Silence:'pause','Next song':'arrow-right'}[kind];icon.setAttribute('aria-hidden','true');
  label.className='sr-only';label.textContent=kind+': ';cue.append(icon,label,document.createTextNode(title));return cue;
 }
@@ -9298,7 +9390,7 @@ function renderSongs(){
    b.setAttribute('aria-label',item.title+' ('+season+'), reference '+value);}
   b.onclick=()=>{if(programDialog.open){closeProgram();if(item.id===song?.id)return;}void choose(item.id);};group.append(b);
   for(const [kind,title,meta] of stageBreaks[item.id]||[]){
-   const cue=programCue(kind,title),d=Program.cueSeconds(meta);
+   const cue=programCue(kind,title,meta),d=Program.cueSeconds(meta);
    if(show)cue.append(stamp((meta?.words?'≈':'')+Program.clock(d),meta?.words?meta.words+' spoken words at '+Program.wpm+' words per minute':d==null?'Script incomplete or not provided':'Scripted silence'));
    group.append(cue);
   }
@@ -9497,7 +9589,7 @@ async function choose(id,{transition=null,bandEdit,freshVisit=false,linkedEdit=i
    Object.assign(catalog.vocalParts??={},p.vocalParts);
   }catch(e){if(ticket===selectionTicket){status('Could not load '+stub.title+'. Select the song to retry.',true);$('play').disabled=false;}return;}
  }
- stopLiveClick();
+ clearSpeech();stopLiveClick();
  clearResetNotice();
  deferredAudio=audioDemand=libraryLoad=null;retryAudio=null;$('loadStems').hidden=true;++loadEpoch;
  const token=++revision;streamUnlisten?.();streamUnlisten=null;streamEntry=null;abort?.abort();const controller=abort=new AbortController();
@@ -10157,6 +10249,16 @@ function pagePedal(e){
  return true;
 }
 function playbackKey(e){
+ if(readingCue){
+  if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.target.closest('select,input')){
+   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();if(!e.repeat)stepReader(e.key==='ArrowLeft'?-1:1);}
+   if(e.key==='PageDown'||e.key==='PageUp'){
+    e.preventDefault();const pane=$('readerSpeech');
+    pane.scrollBy({top:(e.key==='PageUp'?-1:1)*pane.clientHeight*.85,behavior:'smooth'});
+   }
+  }
+  return;
+ }
  if(e.code==='Space'&&e.target.closest('#hearOpening'))return;
  if($('bandDialog').open||$('layoutDialog').open||e.target.closest('.circle-inline-chord'))return;
  if(e.code==='Space'&&e.target.closest('#kronosBody summary,#losingKeysPatch summary'))return;
@@ -10267,13 +10369,16 @@ async function boot(){
   if(!data.songs?.length)throw Error('No practice songs available.');
   // Choir cues are program entries, not recordings; they have no stem, lyric or click assets.
   catalog={...data,songs:data.songs.flatMap(s=>[s,...window.MeleteChoirCues.filter(c=>c.after===s.id).map(c=>({...c,url:'',tracks:[]}))])};
+  programOrder=Program.items(catalog.songs);
   const id=location.hash.slice(1);await choose(catalog.songs.some(s=>s.id===id)?id:catalog.songs[0].id,{linkedEdit:new URLSearchParams(location.search).get('edit')});
  }catch(e){status(e.message+' Press Play to retry.',true);$('play').disabled=false;}
  finally{booting=false;if(song){if(!Book.portable)band.ready();$('layoutOpen').disabled=false;layoutTransfer.ready();}}
 }
 window.addEventListener('pageshow',e=>{
- if(e.persisted&&song&&!recording&&!finishing&&!recorder?.recovery()){busy=false;void choose(song.id,{freshVisit:true});}
+ if(e.persisted&&readingCue?.personal)void Program.showReading($('readerSpeech'),readingCue,Book.read);
+ if(e.persisted&&song&&!readingCue&&!recording&&!finishing&&!recorder?.recovery()){busy=false;void choose(song.id,{freshVisit:true});}
 });
+window.addEventListener('pagehide',()=>{if(readingCue?.personal)$('readerSpeech').replaceChildren();});
 const layoutTransfer=MeleteReaderLayouts.bind({$,ids:()=>catalog.songs.map(s=>s.id),active:()=>song?.id,read:()=>prefs,commit(result){
  localStorage.setItem(PREF,JSON.stringify(result.prefs));prefs=result.prefs;
  if(!result.matched.includes(song.id))return;
@@ -10286,7 +10391,7 @@ const layoutTransfer=MeleteReaderLayouts.bind({$,ids:()=>catalog.songs.map(s=>s.
 band=MeleteBandControls.bind({canLead:()=>!!song&&!locked()&&!playing&&!waitingPlay,start:()=>leaderHere(false),step:stepBand,receive:followBand,leave:clearBandCue});
 MeleteBandControls.bindChartGestures({panes:[$('leadBody'),$('lyricBody')],enabled:()=>band.session.role==='lead'&&!locked()&&!$('bandDialog').open&&!circleEditor?.active,
  point:pointBand,verse:d=>void stepBand(d,true).catch(e=>status(e.message,true))});
-window.addEventListener('online',()=>{if(song&&document.body.hasAttribute('data-cached-reader')&&!locked())void choose(song.id);});
+window.addEventListener('online',()=>{if(song&&!readingCue&&document.body.hasAttribute('data-cached-reader')&&!locked())void choose(song.id);});
 void boot();
 })();
 

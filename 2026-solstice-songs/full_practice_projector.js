@@ -26,7 +26,7 @@ function cards(songs,singer){
   const song=songs.get(id),edition=song&&singer.editionFor(song,song.default);
   if(!edition?.slides?.length)throw Error('Missing projector lyrics: '+id);
   before.forEach(cue);
-  pages.push({lines:[[[song.title,true]]],title:true,hidden:id==='who-by-fire'});
+  pages.push({lines:[[[song.title,true]]],title:true,songId:id,hidden:id==='who-by-fire'});
   for(const [i,slide] of edition.slides.entries()){
    const instruction=slide[0][4]?.before;
    if(id==='auld-lang-syne'&&instruction)cue(instruction);
@@ -37,16 +37,7 @@ function cards(songs,singer){
  ['','Gratitude','Afterparty\n2740 Telegraph Ave\nBuses for the next hour',''].forEach(cue);
  return pages;
 }
-async function exportDeck(read,singer){
- const songs=new Map(await Promise.all(show.map(async([id])=>[id,await read(id)])));
- const deck=new root.PptxGenJS();
- deck.layout='LAYOUT_WIDE';deck.title='2026 Solstice';deck.author='Bay Solstice';
- const ctx=document.createElement('canvas').getContext('2d');
- for(const page of cards(songs,singer)){
-  const slide=deck.addSlide();
-  slide.background={color:'000000'};
-  if(page.hidden)slide.hidden=true;
-  if(!page.lines.length)continue;
+function layout(page,ctx){
   // One editable, transparent text box. Fit authored lines in a 16:9 safe area
   // measured at a fixed font size, never using the tablet's current wrapping.
   const runs=[];
@@ -62,11 +53,24 @@ async function exportDeck(read,singer){
    widest=Math.max(width,widest);
   }
   const fontSize=Math.floor(Math.min(page.title?54:page.cue?42:36,84000/widest,335/page.lines.length));
+  return {runs,fontSize};
+}
+async function exportDeck(read,singer){
+ const songs=new Map(await Promise.all(show.map(async([id])=>[id,await read(id)])));
+ const deck=new root.PptxGenJS();
+ deck.layout='LAYOUT_WIDE';deck.title='2026 Solstice';deck.author='Bay Solstice';
+ const ctx=document.createElement('canvas').getContext('2d');
+ for(const page of cards(songs,singer)){
+  const slide=deck.addSlide();
+  slide.background={color:'000000'};
+  if(page.hidden)slide.hidden=true;
+  if(!page.lines.length)continue;
+  const {runs,fontSize}=layout(page,ctx);
   slide.addText(runs,{x:0.5,y:0.45,w:12.333,h:6.6,margin:0,fontFace:'Arial',fontSize,
    color:'FFFFFF',align:'center',valign:'middle',paraSpaceBefore:0,paraSpaceAfter:0,wrap:false});
  }
  return deck.write({outputType:'blob',compression:true});
 }
-const api={cards,exportDeck};
+const api={cards,layout,exportDeck};
 root.MeleteFullPracticeProjector=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

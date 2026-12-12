@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Slides | 2026 Solstice</title>
+  <link rel="stylesheet" href="../full-practice-reading.css">
+  <link rel="stylesheet" href="slides.css">
+  <script defer src="../vendor/solstice-icons.js"></script>
+  <script defer src="../full_practice_program.js"></script>
+  <script defer src="../full_practice_singer.js"></script>
+  <script defer src="../full_practice_projector.js"></script>
+  <script defer src="slides.js"></script>
+  <script defer src="../vendor/pptxgen.bundle.js"></script>
+</head>
+<body>
+  <aside>
+    <a class="back" href="../" title="Return to the band player"><i data-lucide="chevron-left"></i>2026 Solstice</a>
+    <nav id="order" aria-label="Running order"></nav>
+  </aside>
+  <main>
+    <header>
+      <a class="mobile" href="../" title="Band player" aria-label="Band player"><i data-lucide="chevron-left"></i></a>
+      <select class="mobile" id="jump" aria-label="Program item"></select>
+      <div class="tools">
+        <button id="prev" title="Previous slide" aria-label="Previous slide" disabled><i data-lucide="chevron-left"></i></button>
+        <label><input id="number" type="text" inputmode="numeric" maxlength="3" aria-label="Slide number" disabled> / <span id="total"></span></label>
+        <button id="next" title="Next slide" aria-label="Next slide" disabled><i data-lucide="chevron-right"></i></button>
+        <button id="downloadSlides" disabled title="Download the editable PowerPoint for offline projection" aria-label="Download PowerPoint"><i data-lucide="download"></i><span>PowerPoint</span></button>
+        <button id="present" title="Present slides fullscreen" aria-label="Present slides fullscreen" disabled><i data-lucide="maximize-2"></i></button>
+      </div>
+    </header>
+    <div class="current">
+      <strong id="title"></strong>
+      <button id="read" hidden aria-pressed="false"><i data-lucide="book-open"></i><span></span></button>
+    </div>
+    <div id="viewport">
+      <div id="stage" tabindex="0" aria-label="Projected slide"><div id="slide"></div></div>
+      <article id="script" class="spoken-reading" hidden tabindex="0" aria-label="Speech preview"></article>
+    </div>
+    <output id="status">Loading slides…</output>
+  </main>
+</body>
+</html>

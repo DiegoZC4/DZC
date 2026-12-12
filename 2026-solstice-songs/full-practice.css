@@ -9,6 +9,7 @@
 .play-set-link,#downloadSlides{display:flex;align-items:center;gap:4px;min-height:36px;padding:3px 4px;color:var(--accent);font-size:13px;font-weight:650;text-decoration:none}
 .program-actions svg{width:16px;height:16px}
 #downloadSlides{background:transparent;border:0}
+html:not([data-songbook]) body:not([data-cached-reader]) #downloadSlides,body[data-cached-reader] #slidesLink{display:none}
 .play-set-link:hover,#downloadSlides:hover{text-decoration:underline}
 #showRuntimes{flex:none;inline-size:30px;min-height:30px;padding:4px}
 .program-duration,.reference-duration,#programTotals dd{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -26,6 +27,8 @@
 .program-cue{display:flex;align-items:baseline;gap:5px;min-width:0;color:var(--muted);line-height:1.3}
 .program-cue svg{align-self:flex-start;flex:none;width:13px;height:13px;margin-top:1px}
 #songList .program-cue{margin:2px 4px 5px 18px;font-size:12px}
+#songList button.program-cue{background:transparent;border:0;text-align:start;padding:3px 0;min-height:24px;width:calc(100% - 28px);white-space:normal;justify-content:start}
+#songList button.program-cue:enabled:hover{color:var(--accent);text-decoration:underline}
 #readerRunningOrder{flex:none;display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:3px 10px;padding:4px max(10px,env(safe-area-inset-right)) 4px max(10px,env(safe-area-inset-left));border-top:1px solid var(--line);font-size:13px;line-height:1.3}
 #readerRunningOrder[hidden]{display:none}
 @media(max-width:800px){#songList .program-cue{flex:none;max-width:10rem;margin:0 3px}}
@@ -431,7 +434,17 @@ html:has(#chartReader[open]){overflow:hidden;overscroll-behavior-y:none}
 #chartReader{inset:0;margin:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;border:0;border-radius:0;padding:0;overflow:hidden;background:var(--page)}
 #readerPanel{position:relative;display:flex;flex-direction:column;width:100%;height:100%;background:var(--page);color:inherit;padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}
 #readerPanel :is(.reader-nav,#readerFooter){margin-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
-.reader-nav{flex:none;display:grid;grid-template-columns:40px minmax(0,min(27%,24rem)) 40px minmax(0,1fr) 40px 40px;align-items:center;gap:5px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--surface)}
+.reader-nav{flex:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(31%,25rem)) minmax(0,1fr) 142px 40px 40px;align-items:center;gap:5px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--surface)}
+.reader-nav :is(#readerPrev,#readerNext){display:flex;justify-content:space-between;align-items:center;gap:4px;padding:0 7px;font-size:13px}
+.reader-nav :is(#readerPrev,#readerNext) svg{flex:none;width:16px}
+.reader-nav :is(#readerPrev,#readerNext) span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.2}
+.reader-nav :is(#readerPrev,#readerNext) span svg{display:inline-block;vertical-align:-2px;width:14px;height:14px;margin-right:4px}
+.reader-nav #readerPrev{text-align:end}.reader-nav #readerNext{text-align:start}
+@media(min-width:651px) and (max-width:880px){.reader-nav :is(#readerPrev,#readerNext){font-size:12px;padding-inline:3px;gap:2px}}
+#practiceView :is(#readerPrev,#readerNext) span{display:none}
+#readerPanel[data-speech]>:not(.reader-nav,#readerSpeech,#readerFocusExit),
+#readerPanel[data-speech] :is(#readerOptions,#readerCapo,#singerReading){display:none!important}
+#readerSpeech{flex:1;color:var(--lyric-ink);outline:none}
 .reader-nav :is(#readerPrev,#readerSong,#readerNext,#readerFocus,#readerClose){grid-row:1}
 #readerPrev{grid-column:1}#readerSong{grid-column:2}#readerNext{grid-column:3}#readerFocus{grid-column:5}#readerClose{grid-column:6}
 #readerPanel #readerPlay{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;color:var(--page);background:var(--lyric-ink);border-color:var(--lyric-ink)}
@@ -516,7 +529,13 @@ body[data-stage-reader] #livePulseControls:not(:has(> :not([data-fullscreen-omit
 #measureRuler .form-cut{fill:currentColor;opacity:.18}
 #readerError{flex:none;padding:4px 10px;color:var(--pink)}
 @media(max-width:650px){.reader-nav{grid-template-columns:40px minmax(0,1fr) repeat(3,40px);gap:3px;padding:4px}.reader-nav button,.reader-nav select{height:44px}#readerPanel #readerPlay{width:44px;height:44px}#readerOptions{grid-row:2;grid-column:1/-1}#readerOptions select,#readerOptions #capoFret{height:36px}.reader-nav #readerFocus{grid-column:4}.reader-nav #readerClose{grid-column:5}#readerContent #chartBody{padding:6px 0 20px}}
-@media(max-width:650px){#readerOptions #keepShapes{height:36px}}
+@media(max-width:650px){
+ .reader-nav{grid-template-columns:calc(50% - 2px) minmax(0,1fr) 44px 44px}
+ .reader-nav #readerSongPicker{grid-column:1/3}.reader-nav #readerFocus{grid-column:3}.reader-nav #readerClose{grid-column:4}
+ .reader-nav #readerPrev,.reader-nav #readerNext{grid-row:2}
+ .reader-nav #readerNext{grid-column:2/-1}
+ #readerOptions{grid-row:3}#readerOptions #keepShapes{height:36px}
+}
 @media(prefers-reduced-motion:reduce){#loopUnit::before,#trackTimingMode::before{transition:none}}
 @media(max-width:650px){
  #readerContent .sheet-line:has(.sheet-grid .sheet-chord:nth-child(3)){display:grid;grid-template-columns:repeat(2,minmax(min-content,1fr))!important;row-gap:5px}
@@ -1092,7 +1111,8 @@ html[data-songbook] #offlineTools .play-set-link{display:inline-flex!important}
 #readerFocusExit svg{box-sizing:content-box;width:17px;height:17px;padding:6px;border:1px solid var(--line);border-radius:4px;background:var(--surface)}
 #readerFocusExit:focus-visible{outline:0}
 #readerFocusExit:focus-visible svg{outline:2px solid var(--accent);outline-offset:2px}
-#readerPanel[data-focus]>:not(#readerContent,#readerFocusExit),
+#readerPanel[data-focus] #readerSpeech h2{padding-inline-start:42px}
+#readerPanel[data-focus]>:not(#readerContent,#readerSpeech,#readerFocusExit),
 #readerPanel[data-focus] #readerContent :is(.lyric-return,#pianoBody>header,#guitarParts>header,.harmony-heading,.harmony-stats,#keysLevelGroup,.singer-sections,.singer-entrances){display:none!important}
 #readerPanel[data-focus] :is(#readerContent,#readerContent>*){scroll-padding-block-start:46px}
 #readerPanel[data-focus] :is(#tabBody>section:first-child>h3,.melody-section:first-child>h3,.choir-cue>h2){padding-inline-start:50px}

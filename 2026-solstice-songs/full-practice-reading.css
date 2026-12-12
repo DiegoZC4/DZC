@@ -1,0 +1,6 @@
+.spoken-reading{min-height:0;overflow:auto;overscroll-behavior:contain;padding:1.25rem max(18px,calc((100% - 62ch)/2)) 3rem;text-align:start;font:400 19px/1.55 system-ui;color:inherit;overflow-wrap:anywhere}
+.spoken-reading h2{font-size:1.3em;line-height:1.2;margin:0 0 5px;text-transform:none;color:inherit}
+.spoken-reading small{display:block;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;margin-bottom:1em}
+.spoken-reading p{font:inherit;margin:0 0 .9em;white-space:pre-line}
+.spoken-reading strong{color:var(--accent)}
+@media(max-width:540px){.spoken-reading{font-size:17px}}

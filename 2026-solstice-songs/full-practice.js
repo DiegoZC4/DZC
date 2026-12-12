@@ -447,13 +447,13 @@ $('downloadAllLyrics').onclick=async()=>{
  download(new Blob([text],{type:'text/markdown;charset=utf-8'}),'2026-solstice-lyrics.md');}catch(e){setError(e);}
 };
 $('downloadSlides').onclick=async function(){
- const feedback=$('singerFeedback');
+ const feedback=$('slideFeedback');
  this.disabled=true;this.setAttribute('aria-busy','true');feedback.textContent='Preparing PowerPoint…';
  try{
   await Book.feature('projector');
   download(await MeleteFullPracticeProjector.exportDeck(singerRow,Singer),'2026-solstice-slides.pptx');
   feedback.textContent='PowerPoint ready.';
- }catch(e){feedback.textContent='';setError(e);}
+ }catch(e){feedback.textContent='PowerPoint export failed. Try again.';setError(e);}
  finally{this.disabled=false;this.removeAttribute('aria-busy');}
 };
 // A screen offset alone cannot survive folding. Anchor to the performed bar,

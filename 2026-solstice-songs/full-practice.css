@@ -5,8 +5,11 @@
 #timingStatus[data-result=error]{color:var(--pink)}
 .program-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 4px 6px}
 .program-heading .sidebar-title{min-width:0;white-space:normal;padding:2px 0}
-.play-set-link{display:flex;align-items:center;gap:7px;min-height:36px;padding:3px 7px;color:var(--accent);font-weight:650;text-decoration:none}
-.play-set-link:hover{text-decoration:underline}
+.program-actions{display:flex;align-items:center;flex-wrap:wrap;gap:2px;contain:inline-size}
+.play-set-link,#downloadSlides{display:flex;align-items:center;gap:4px;min-height:36px;padding:3px 4px;color:var(--accent);font-size:13px;font-weight:650;text-decoration:none}
+.program-actions svg{width:16px;height:16px}
+#downloadSlides{background:transparent;border:0}
+.play-set-link:hover,#downloadSlides:hover{text-decoration:underline}
 #showRuntimes{flex:none;inline-size:30px;min-height:30px;padding:4px}
 .program-duration,.reference-duration,#programTotals dd{font-variant-numeric:tabular-nums;white-space:nowrap}
 .program-duration{margin-inline-start:auto;color:var(--muted);font-size:11px;align-self:center}
@@ -436,7 +439,6 @@ html:has(#chartReader[open]){overflow:hidden;overscroll-behavior-y:none}
 #readerPlay[data-playing=false] [data-lucide=pause],#readerPlay[data-playing=true] [data-lucide=play]{display:none}
 .reader-nav button,.reader-nav select{height:40px;min-width:0}.reader-nav button{padding:0}.reader-nav select{width:100%;text-overflow:ellipsis}
 #practiceView :is(#readerPrev,#readerNext){display:inline-grid;place-items:center;width:44px;height:44px;padding:0;vertical-align:middle}
-#programList>.play-set-link:has(+#readerPrev){display:inline-flex;vertical-align:middle}
 #readerOptions{grid-row:1;grid-column:4;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
 #readerOptions select{min-width:0;width:0;max-width:24rem;flex:1 1 0}
 #readerContent{flex:1;min-height:0;min-width:0;display:flex}

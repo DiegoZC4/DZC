@@ -1,0 +1,3 @@
+Options -Indexes
+RewriteEngine On
+RewriteRule ^$ /2026-solstice-songs/hymnal/Solstice-Hymnal.pdf [R=302,L]

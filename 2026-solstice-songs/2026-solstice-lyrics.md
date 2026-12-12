@@ -78,6 +78,30 @@ Lights unborn, for you we keep
 will and hope, though dark the hour.  
 **Circle, circle, grow and grow.**
 
+# Old Devil Time
+<!-- Sing along throughout. -->
+
+Old devil time I'm gonna fool you now  
+Old devil time You'd like to bring me down  
+When I'm feeling low My lovers gather round  
+And help me rise to fight you one more time.
+
+Old devil fear, you with your icy hand.  
+Old devil fear, you'd like to freeze me cold.  
+But when I'm afraid, my lovers gather round  
+And help me rise to fight you one more time.
+
+Old devil hate, I knew you long ago  
+Then I found out the poison in your breath.  
+Now when we hear your lies, my lovers gather round  
+And help me rise to fight you one more time.
+
+No storm or fire can ever beat us down  
+No wind that blows but carries us further on  
+And you who fear, all lovers gather round  
+And we can rise and sing it one more time  
+And we can rise and sing it one more time
+
 # Autumn
 <!-- Choir only. -->
 
@@ -103,30 +127,6 @@ And in my heart a song.
 
 Even when shadows lengthen,  
 I’m here where I belong.
-
-# Old Devil Time
-<!-- Sing along throughout. -->
-
-Old devil time I'm gonna fool you now  
-Old devil time You'd like to bring me down  
-When I'm feeling low My lovers gather round  
-And help me rise to fight you one more time.
-
-Old devil fear, you with your icy hand.  
-Old devil fear, you'd like to freeze me cold.  
-But when I'm afraid, my lovers gather round  
-And help me rise to fight you one more time.
-
-Old devil hate, I knew you long ago  
-Then I found out the poison in your breath.  
-Now when we hear your lies, my lovers gather round  
-And help me rise to fight you one more time.
-
-No storm or fire can ever beat us down  
-No wind that blows but carries us further on  
-And you who fear, all lovers gather round  
-And we can rise and sing it one more time  
-And we can rise and sing it one more time
 
 # Hymn to Breaking Strain
 <!-- Sing along on bold lines. -->

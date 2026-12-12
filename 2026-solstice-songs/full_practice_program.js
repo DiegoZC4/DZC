@@ -10,7 +10,7 @@ const markHarmonies=Object.freeze({
 // Final v5 order; spoken word counts from the most recent scripts (v3).
 const breaks={
  'the-circle':[['Spoken','The Roman Oration',{words:1752}]],
- 'old-devil-time':[['Spoken','Recessional',{words:303}]],
+ 'autumn':[['Spoken','Recessional',{words:303}]],
  'hymn-to-breaking-strain':[['Spoken','My Decline Story']],
  'who-by-fire':[['Spoken','How the Enlightenment Ends',{words:342}]],
  'no-one-survives':[['Spoken','Mother’s Death Story'],['Silence','Moment of Silence',{seconds:60}]],

@@ -399,14 +399,18 @@ async function followBand(c,active){
  return !!plan&&active()&&c.song===plan.song&&c.ref===plan.ref&&c.edited===plan.edited&&c.signature===plan.signature&&
   applyBandBar(plan,plan.bars.findIndex(b=>b.n===c.n),false);
 }
+async function singerRow(id){
+ if(readerIndex)return readerIndex.choirSlides[id]||(await pageFor(id))?.slides;
+ singerRequest??=Book.read('full-practice-slide-lyrics.json',{cache:'no-store'}).then(r=>{
+  if(!r.ok)throw Error('Lyrics download unavailable');return r.json();
+ }).catch(e=>{singerRequest=null;throw e;});
+ return (await singerRequest).songs.find(s=>s.id===id);
+}
 async function showSinger(selected,token){
  const run=++singerRun;
  singerBody.dataset.for=sheetKey(selected);singerBody.setAttribute('aria-busy','true');singerBody.textContent='Loading lyrics…';
- const all=()=>singerRequest??=Book.read('full-practice-slide-lyrics.json',{cache:'no-store'}).then(r=>{
-  if(!r.ok)throw Error();return r.json();
- }).catch(e=>{singerRequest=null;throw e;});
  try{
-  const row=readerIndex?readerIndex.choirSlides[selected.id]||(await pageFor(selected.id))?.slides:(await all()).songs.find(s=>s.id===selected.id);
+  const row=await singerRow(selected.id);
   if(run!==singerRun||token!==revision)return;
   const edition=Singer.editionFor(row,selected.referenceId||'playlist');
   if(!edition)throw Error();
@@ -441,6 +445,16 @@ $('copySongLyrics').onclick=async()=>{
 $('downloadAllLyrics').onclick=async()=>{
  try{const text=readerIndex?await Book.read('2026-solstice-lyrics.md').then(r=>{if(!r.ok)throw Error('Lyrics download unavailable');return r.text();}):Singer.setMarkdown(await singerRequest);
  download(new Blob([text],{type:'text/markdown;charset=utf-8'}),'2026-solstice-lyrics.md');}catch(e){setError(e);}
+};
+$('downloadSlides').onclick=async function(){
+ const feedback=$('singerFeedback');
+ this.disabled=true;this.setAttribute('aria-busy','true');feedback.textContent='Preparing PowerPoint…';
+ try{
+  await Book.feature('projector');
+  download(await MeleteFullPracticeProjector.exportDeck(singerRow,Singer),'2026-solstice-slides.pptx');
+  feedback.textContent='PowerPoint ready.';
+ }catch(e){feedback.textContent='';setError(e);}
+ finally{this.disabled=false;this.removeAttribute('aria-busy');}
 };
 // A screen offset alone cannot survive folding. Anchor to the performed bar,
 // using the current pass when several performances share the same printed bar.

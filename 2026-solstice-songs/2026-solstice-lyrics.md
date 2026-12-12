@@ -400,41 +400,41 @@ we'll bring the future in.
 # Songs Stay Sung
 <!-- Sing along on bold lines. -->
 
-There is an end... to everything,  
+There is an end to everything,  
 The breath we take and the songs we sing,  
-And the last note rings... and dies away,  
+And the last note rings and dies away,  
 But the song stays sung 'til the end of days.
 
 **And all we do may be undone,**  
 **But love stays loved and songs stay sung;**  
-**Love... stays loved and songs stay sung.**
+**Love (love) stays loved and songs stay sung.**
 
 And astronomers have yet to chart  
 The constellations of the heart,  
-For lovers part... and lovers pine,  
+For lovers part (lovers part) and lovers pine,  
 But the love stays loved 'til the end of time.
 
 **And all we do may be undone,**  
 **But love stays loved and songs stay sung;**  
-**Love... stays loved and songs stay sung.**
+**Love stays loved and songs stay sung.**
 
-And every life... is a brief, bright spark  
-That dies and seems to leave no mark,  
+And every life... (and every life) is a brief, bright spark  
+That dies (that dies) and seems to leave no mark,  
 So we curse the dark... and we mourn the flame,  
 But the things it showed us still remain.
 
 **And all we do may be undone,**  
 **But love stays loved and songs stay sung;**  
-**Love... stays loved and songs stay sung.**
+**Love... (love) (love) stays loved and songs stay sung.**
 
-And even worlds... one day may die  
+And even worlds one day may die  
 And stars burn out in an empty sky;  
 Though time take all that life could give,  
 When the last light fades, our lives stay lived.
 
 **And all we do may be undone,**  
 **But love stays loved and songs stay sung;**  
-**Love... stays loved and songs stay sung.**
+**Love... (love) stays loved and songs stay sung.**
 
 # The Seed
 <!-- Choir only. -->
@@ -447,7 +447,6 @@ From the earth I dug and the seed I sowed.
 Let the heavens fall and the fire rain down.  
 I swear that I will hold my ground.  
 Let the oceans try and wash me out.  
-I swear that I will hold my ground.  
 I swear that I will hold my ground.
 
 Before I saw the light of day  
@@ -458,14 +457,9 @@ To feel the sunlight on my face.
 Let the heavens fall and the fire rain down.  
 I swear that I will hold my ground.  
 Let the oceans try and wash me out.  
-I swear that I will hold my ground.  
 I swear that I will hold my ground.
 
-I will hold my, I will hold my ground.  
-I swear that I will hold my ground.
-
-Risin’ up into the blue,  
-I thought my heart would break in two.  
+Risin’ up into the blue, I thought my heart would break in two.  
 When the thunder rolled and the storm came through,  
 Yeah, I was swayed, but my roots stayed true  
 To the earth I dug and the seed I grew.
@@ -473,8 +467,7 @@ To the earth I dug and the seed I grew.
 Let the heavens fall and the fire rain down.  
 I swear that I will hold my ground.  
 Let the oceans try and wash me out.  
-I swear that I will hold my ground.  
-I’ll hold my ground.
+I swear that I will hold my ground.
 
 # Ballad of Smallpox Gone
 <!-- Sing along on bold lines. -->

@@ -12,20 +12,28 @@ function visualLines(slide){
  }
  return lines;
 }
+// Written breaks and audience emphasis, independent of screen wrapping and rehearsal overlays.
+function slideLines(slide){
+ return visualLines(slide).flatMap(group=>{
+  const lines=[[]];
+  for(const [text,,join] of group){
+   text.split('\n').forEach((piece,i)=>{
+    if(i)lines.push([]);
+    const runs=lines.at(-1);
+    if(runs.length&&runs.at(-1)[1]===!!join)runs.at(-1)[0]+=' '+piece;
+    else runs.push([piece,!!join]);
+   });
+  }
+  return lines;
+ });
+}
 function slideText(slide,format){
  const br=format==='html'?'<br>':format==='md'?'  \n':'\n';
- return visualLines(slide).map(group=>{
-  const runs=[];
-  for(const [text,,join] of group){
-   if(runs.length&&runs.at(-1)[1]===!!join)runs.at(-1)[0]+=' '+text;
-   else runs.push([text,!!join]);
-  }
-  return runs.map(([text,join])=>text.split('\n').map(line=>{
-   if(format==='html')return join?'<strong>'+escape(line)+'</strong>':escape(line);
-   if(format==='md')return join?'**'+md(line)+'**':md(line);
-   return line;
-  }).join(br)).join(' ');
- }).join(br);
+ return slideLines(slide).map(runs=>runs.map(([text,join])=>{
+  if(format==='html')return join?'<strong>'+escape(text)+'</strong>':escape(text);
+  if(format==='md')return join?'**'+md(text)+'**':md(text);
+  return text;
+ }).join(' ')).join(br);
 }
 function songText(edition,format){
  if(edition.externalLyrics)return format==='md'?'[Official lyrics]('+edition.externalLyrics+')':edition.externalLyrics;
@@ -125,7 +133,7 @@ function render(body,edition,seek,clockMatches,guideAt){
   return track;
  }
  for(const slide of edition.slides){
-  const p=doc.createElement('p');p.className='singer-slide';
+  const p=doc.createElement('p');p.className='singer-slide';p.dataset.slideBreak='before';
   function segment([text,at,join,ranges=[],entry],instrumental=false){
    if(text===edition.endingLine&&Number.isFinite(guideAt))at=guideAt;
    const line=doc.createElement('span');line.className='singer-line';
@@ -235,6 +243,6 @@ async function copyLyrics(edition,doc){
  doc.addEventListener('copy',handler);
  try{return doc.execCommand('copy')&&wrote;}finally{doc.removeEventListener('copy',handler);}
 }
-const api={audience,songText,editionFor,hasRoles,displayHarmony,setMarkdown,render,copyLyrics};
+const api={audience,songText,slideLines,editionFor,hasRoles,displayHarmony,setMarkdown,render,copyLyrics};
 root.MeleteFullPracticeSinger=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

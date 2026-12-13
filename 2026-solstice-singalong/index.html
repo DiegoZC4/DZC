@@ -228,7 +228,7 @@ input{min-width:0;flex:1;background:none;border:1px solid var(--line);border-rad
  #options{position:absolute;right:0;top:calc(100% + 4px);display:grid;grid-template-columns:1fr auto;gap:4px;
   padding:6px;background:var(--paper);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 16px #0003}
  #options span{display:inline;font-size:14px}
- #options :is(#save,#pdf){grid-column:1/-1;justify-content:flex-start;gap:12px;padding:0 12px;color:var(--ink);white-space:nowrap}
+ #options #save{grid-column:1/-1;justify-content:flex-start;gap:12px;padding:0 12px;color:var(--ink);white-space:nowrap}
  .zoom{justify-content:space-between}
  #theme{color:var(--accent);background:var(--wash)}
 }
@@ -257,7 +257,7 @@ input{min-width:0;flex:1;background:none;border:1px solid var(--line);border-rad
    <a id="next" rel="next"><span></span><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></a>
   </nav>
   <div class="tools">
-   <button id="display" aria-expanded="false" aria-controls="options" aria-label="Score size, theme and downloads" title="Score size, theme and downloads"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 16 2.536-7.328a1.02 1.02 1 0 1 1.928 0L22 16"/><path d="M15.697 14h5.606"/><path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16"/><path d="M3.304 13h6.392"/></svg></button>
+   <button id="display" aria-expanded="false" aria-controls="options" aria-label="Score size, theme and offline download" title="Score size, theme and offline download"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 16 2.536-7.328a1.02 1.02 1 0 1 1.928 0L22 16"/><path d="M15.697 14h5.606"/><path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16"/><path d="M3.304 13h6.392"/></svg></button>
    <div id="options">
     <div class="zoom" role="group" aria-label="Sheet music size">
      <button id="smaller" title="Smaller sheet music" aria-label="Smaller sheet music"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
@@ -270,7 +270,6 @@ input{min-width:0;flex:1;background:none;border:1px solid var(--line);border-rad
      </svg>
     </button>
     <button id="save" aria-label="Download offline hymnal (HTML)" title="Download offline hymnal (HTML)"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span>Offline HTML</span></button>
-    <a id="pdf" href="Solstice-Hymnal.pdf" download aria-label="Download printable hymnal (PDF)" title="Download printable hymnal (PDF)"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg><span>Printable PDF</span></a>
    </div>
    <button id="share" title="Share this song by QR code" aria-label="Share this song by QR code" aria-haspopup="dialog"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg></button>
   </div>
@@ -291,7 +290,6 @@ input{min-width:0;flex:1;background:none;border:1px solid var(--line);border-rad
    <span id="count"></span>
   </div>
   <article id="music"></article>
-  <noscript><a href="Solstice-Hymnal.pdf">Open the PDF hymnal</a></noscript>
  </div>
 </main>
 <dialog id="qr" aria-labelledby="sharing">
@@ -309,7 +307,7 @@ const $=s=>document.querySelector(s), main=$('main'),music=$('#music'),picker=$(
 const seed=JSON.parse($('#initial').textContent);
 // Capture the unpopulated page so repeated saves never embed rendered staves or extra scripts.
 const standalone=document.documentElement.cloneNode(true);
-standalone.querySelectorAll('script:not(#initial,#reader),iframe,#pdf,noscript').forEach(el=>el.remove());
+standalone.querySelectorAll('script:not(#initial,#reader),iframe,noscript').forEach(el=>el.remove());
 const display=$('#display'),verses=$('#verses'),stanzas=$('#stanzas');
 const sizes={min:60,max:160,step:10};
 const selections=new Map();
@@ -598,7 +596,6 @@ $('#save').onclick=async()=>{
  document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(link.href),60000);
 };
-if(location.protocol==='file:')$('#pdf')?.remove();
 show();
 if(new URLSearchParams(location.search).has('qr'))shareSong();
 new ResizeObserver(()=>requestAnimationFrame(()=>layout())).observe(main);

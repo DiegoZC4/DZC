@@ -189,15 +189,28 @@ h2::after,#stanzas::after{content:"";height:1px;background:var(--line);flex:1}
 .pitch .fifth{opacity:.23}
 .pitch .third{opacity:.2;stroke-dasharray:3 3}
 .bar:not(:first-child) :is(.melody-left,.incoming),.bar:not(:last-child) .outgoing,.bar:last-child .continuous{display:none}
-dialog{width:min(360px,94vw);max-height:94dvh;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 18px 18px}
+dialog{width:min(520px,94vw);max-width:94vw;max-height:96dvh;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 16px 16px}
 dialog::backdrop{background:#000b}
 dialog header{justify-content:space-between;min-height:44px;font-size:17px;font-weight:600;gap:8px}
 dialog header button{margin-right:-10px}
-dialog img{display:block;width:min(100%,58vh);height:auto;aspect-ratio:1;margin:10px auto 18px;border-radius:4px}
-.link{gap:5px;border:1px solid var(--line);border-radius:5px;padding-left:10px}
-input{min-width:0;width:100%;background:none;border:none}
-#copy{background:var(--wash);color:var(--accent);min-width:unset;gap:6px;padding:0 11px;font-size:14px;font-weight:600;white-space:nowrap}
+dialog img{display:block;width:min(100%,max(148px,calc(96dvh - 230px)));height:auto;aspect-ratio:1;margin:6px auto 14px;border-radius:4px;image-rendering:pixelated}
+#shortLink{font-size:30px;font-weight:700;color:var(--accent)}
+#editionLink{font-size:16px;color:var(--ink);overflow-wrap:anywhere}
+.link{justify-content:center;gap:6px;margin-top:10px}
+input{min-width:0;flex:1;background:none;border:1px solid var(--line);border-radius:5px;padding:9px}
+#copy{background:var(--wash);color:var(--accent);border-radius:5px;gap:6px;padding:0 12px;font-size:14px;font-weight:600;white-space:nowrap}
 #copy svg{width:17px;height:17px}
+@media(min-width:600px) and (min-height:600px){#shortLink{font-size:38px}#editionLink{font-size:20px}}
+@media(max-width:390px){#shortLink{font-size:27px}#editionLink{font-size:14px}}
+@media(max-width:340px){#editionLink{font-size:13px}}
+@media(min-width:540px) and (max-height:540px){
+ dialog[open]{display:grid;width:min(94vw,800px);grid-template-columns:min(80dvh,38vw) minmax(0,1fr);align-items:center;gap:0 16px;padding:12px}
+ dialog img{grid-column:1;grid-row:1/5;width:100%;margin:0}
+ dialog header{align-self:start}
+ #editionLink{font-size:14px}
+ #shortLink{font-size:26px}
+ .link{margin:0}
+}
 @media(hover:hover){button:enabled:hover,a:hover,.jump:hover{color:var(--accent)}#share:hover,#copy:hover{color:var(--ink)}}
 @media(max-width:1000px){
  nav{grid-template-columns:44px minmax(0,1fr) 44px}
@@ -230,7 +243,7 @@ input{min-width:0;width:100%;background:none;border:none}
  nav{grid-template-columns:40px minmax(0,1fr) 40px}
  nav a{min-width:40px}
 }
-@media(max-height:500px){.toolbar{height:44px}dialog img{width:min(100%,49dvh);margin:4px auto 8px}dialog{padding:3px 14px 10px}}
+@media(max-height:500px){.toolbar{height:44px}}
 @media print{body,main{display:block;overflow:visible;height:auto;background:white;color:black}.tools,.brand,nav a,dialog,.jump svg,.steps button,#notation{display:none}nav{display:block}#stanzas{position:static;background:white;color:black}.staff,h2,#key,#count{color:black;break-after:avoid}}
 </style>
 </head>
@@ -284,7 +297,9 @@ input{min-width:0;width:100%;background:none;border:none}
 <dialog id="qr" aria-labelledby="sharing">
  <header><span id="sharing"></span><button id="close" title="Close" aria-label="Close QR code"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></header>
  <img alt="Scan to open this song in the Solstice Hymnal">
- <div class="link"><input readonly aria-label="Song link"><button id="copy"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span aria-live="polite">Copy link</span></button></div>
+ <a id="shortLink"></a>
+ <a id="editionLink"></a>
+ <div class="link"><input hidden readonly aria-label="Song link"><button id="copy"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span aria-live="polite">Copy song link</span></button></div>
 </dialog>
 <script id="initial" type="application/json">{"v":1}</script>
 <script id="reader">
@@ -534,13 +549,21 @@ $('#theme').onclick=()=>{
  light(on);
  remember('light',on?'1':'0');
 };
-$('#share').onclick=()=>{
+// Keep both typeable addresses independent of the open song and offline file path.
+const edition=new URL('.',book[0].link);
+for(const [id,url] of [['#shortLink',new URL('/sing',edition)],['#editionLink',edition]]){
+ $(id).href=url.href;
+ $(id).textContent=url.host+url.pathname;
+}
+function shareSong(){
  $('#sharing').textContent=current.title;
  $('#qr img').src=current.qr;
+ $('#qr input').hidden=true;
  $('#qr input').value=current.link;
- $('#copy span').textContent='Copy link';
+ $('#copy span').textContent='Copy song link';
  qr.showModal();
-};
+}
+$('#share').onclick=shareSong;
 $('#close').onclick=()=>qr.close();
 qr.onclick=e=>{
  if(e.target!==qr)return;
@@ -550,7 +573,7 @@ qr.onclick=e=>{
 $('#qr input').onfocus=e=>e.target.select();
 $('#copy').onclick=async()=>{
  try{await navigator.clipboard.writeText(current.link);$('#copy span').textContent='Copied';}
- catch{$('#qr input').focus();$('#qr input').select();}
+ catch{$('#qr input').hidden=false;$('#qr input').focus();$('#qr input').select();}
 };
 $('#save').onclick=async()=>{
  const name='Solstice-Hymnal.html',state={v:1,song:current.slug,pass,zoom,pitch,light:document.documentElement.classList.contains('light')};
@@ -577,6 +600,7 @@ $('#save').onclick=async()=>{
 };
 if(location.protocol==='file:')$('#pdf')?.remove();
 show();
+if(new URLSearchParams(location.search).has('qr'))shareSong();
 new ResizeObserver(()=>requestAnimationFrame(()=>layout())).observe(main);
 </script>
 </body>

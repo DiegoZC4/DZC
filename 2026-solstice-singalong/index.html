@@ -167,17 +167,18 @@ h2::after,#stanzas::after{content:"";height:1px;background:var(--line);flex:1}
 .steps .jump svg{width:13px}
 #key,#count{order:1;font-weight:500;color:var(--muted);font-size:13px;white-space:nowrap}
 #count{font-variant-numeric:tabular-nums;font-size:12px;border-left:1px solid var(--line);padding-left:10px}
-#notation{order:1;position:relative;isolation:isolate;display:grid;grid-template-columns:1fr 1fr;min-height:36px;width:192px;flex:none;
- border:1px solid var(--line);border-radius:20px;padding:2px;color:var(--muted);font-size:12px;font-weight:600}
+#notation{order:1;position:relative;isolation:isolate;display:grid;grid-template-columns:1fr 1fr;min-height:36px;width:88px;flex:none;
+ border:1px solid var(--line);border-radius:20px;padding:2px;color:var(--muted)}
 #notation::before{content:"";position:absolute;z-index:-1;inset:2px auto 2px 2px;width:calc(50% - 2px);border-radius:18px;background:var(--wash);transition:transform .16s ease}
 #notation[aria-checked=true]::before{transform:translateX(100%)}
-#notation span{display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
-#notation svg{width:16px;height:16px}
+#notation span{display:grid;place-items:center}
+#notation .clef{width:28px;height:28px;fill:currentColor;font:14px Signs}
+#notation span:last-child svg{width:24px;height:20px;stroke-width:3.5;stroke-linecap:butt}
 #notation[aria-checked=false] span:first-child,#notation[aria-checked=true] span:last-child{color:var(--accent)}
 @media(prefers-reduced-motion:reduce){#notation::before{transition:none}}
-@media(max-width:540px){#count,#notation svg{display:none}#stanzas{gap:6px}#notation{width:134px}}
-@media(max-width:380px){#notation{width:128px}#stanzas{gap:4px}.steps .jump{width:98px}}
-@media(max-width:359px){#notation{width:80px;font-size:0}#notation svg{display:block}#notation span{gap:0}}
+@media(max-width:540px){#count{display:none}#stanzas{gap:6px}}
+@media(max-width:380px){#stanzas{gap:4px}.steps .jump{width:98px}}
+@media(max-width:359px){#notation{width:80px}}
 .system{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;break-inside:avoid}
 .system+.system{margin-top:calc(10px * var(--scale,1))}
 .staff{display:block;color:white;fill:currentColor}
@@ -284,7 +285,8 @@ input{min-width:0;flex:1;background:none;border:1px solid var(--line);border-rad
     <button id="down" title="Next verse" aria-label="Next verse" aria-controls="music"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button>
    </div>
    <button id="notation" role="switch" aria-checked="false" aria-label="Pitch bars" aria-controls="music" title="Switch to pitch bars">
-    <span><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="18" r="4"/><path d="M12 18V2l7 4"/></svg>Staff</span><span><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5h12"/><path d="M4 12h10"/><path d="M12 19h8"/></svg>Pitch bars</span>
+    <span><svg class="clef" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><text x="14" y="17" text-anchor="middle">&#xE050;</text></svg></span>
+    <span><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5h12"/><path d="M4 12h10"/><path d="M12 19h8"/></svg></span>
    </button>
    <span id="key"></span>
    <span id="count"></span>

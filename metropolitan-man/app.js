@@ -8,7 +8,7 @@ let saved = {};
 try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}'); } catch {}
 saved.weeks ||= {};
 let catalog, week, packet, loading = 0, activeWord = null, times = [], wordNodes = new Map();
-let attached = true, programmaticUntil = 0, showRemaining = false, lastSave = 0;
+let attached = true, programmaticUntil = 0, showRemaining = false;
 let readingBlock = null, scrollTimer, toastTimer, userScrollIntent = 0, mediaToken = 0;
 let codec = saved.codec || (audio.canPlayType('audio/ogg; codecs="opus"') ? 'opus' : 'mp3');
 let rate = Number(saved.rate) || 1, fontSize = Number(saved.fontSize) || 19, follow = saved.follow !== false;
@@ -379,7 +379,7 @@ function seek(value) {
   } else if (audio.readyState >= 1 && !audioDurationMatches()) {
     recoverAudio('seek against an incomplete recording');
   } else if (audio.readyState >= 1) audio.currentTime = desired;
-  updatePlayback();savePosition();
+  updatePlayback();savePosition('seek',desired);
 }
 
 async function togglePlay() {
@@ -414,7 +414,7 @@ audio.addEventListener('durationchange', () => {
 audio.addEventListener('ended', () => {
   if (lastGoodAudioTime < expectedAudioDuration()-2 || !audioDurationMatches()) { recoverAudio('premature end of recording');return; }
   const continuePlaying = playbackIntent && continuousPlayback && audioControls && nextReleasedReading();
-  resumeRequested = false;playbackIntent = false;syncPlay();savePosition();
+  resumeRequested = false;playbackIntent = false;syncPlay();savePosition('end');
   if (continuePlaying) { advanceReleasedReading();return; }
   toast(continuousPlayback ? 'End of the published chapters.' : 'Reading finished. Audio stopped here.');
 });
@@ -520,7 +520,41 @@ function discussionDateLabel(value, number) { if(!value)return number?'Reading '
 function syncPill(id, value, attr) { const parent = $(id), buttons = [...parent.querySelectorAll('button')]; for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset[attr] === value)); const selected=buttons.find(b=>b.dataset[attr]===value); if(!selected) return; const thumb=parent.querySelector('.thumb'); thumb.style.width=selected.offsetWidth+'px'; thumb.style.height=selected.offsetHeight+'px'; thumb.style.transform='translateX('+(selected.offsetLeft-3)+'px)'; }
 function safeFetch(path,options) { return fetch(path,options).then(r=>{if(!r.ok) throw Error('Could not load '+path.split('?')[0]+' ('+r.status+').'); return r.json();}); }
 function progress() { return saved.weeks[week.id] ||= {}; }
-function savePosition() { if (!week) return; const p=progress(); if (audio.dataset.week===week.id && audio.src && Number.isFinite(audio.currentTime)) p.time=playbackPosition(); if(readingBlock) p.block=readingBlock; saved.lastWeek=week.id; persist(); }
+// One interval in narration time, independent of UI frames and playback speed.
+function createResumeClock() {
+  const interval = 60;
+  let checkpoint = 0;
+  return {
+    reset(seconds) {
+      const next = Number(seconds);
+      checkpoint = Number.isFinite(next) && next >= 0 ? next : 0;
+    },
+    due(seconds) {
+      return Number.isFinite(seconds) && seconds >= checkpoint + interval;
+    }
+  };
+}
+const resumeClock = createResumeClock();
+function savePosition(reason, target) {
+  if (!week) return;
+  const p=progress();
+  if (reason==='text') {
+    if (!readingBlock || p.block===readingBlock) return;
+    p.block=readingBlock;
+  } else {
+    const explicit=reason==='seek';
+    if (!explicit && (audio.error || audio.seeking || audio.readyState<1 || audio.dataset.week!==week.id)) return;
+    const t=explicit ? target : playbackPosition();
+    if (!Number.isFinite(t) || t<0 || (!explicit && reason!=='end' && !resumeClock.due(t))) return;
+    resumeClock.reset(t);
+    p.time=t;
+    // Do not restore the paragraph from before a seek or a background chapter change.
+    if (attached || explicit) delete p.block;
+    else if (readingBlock) p.block=readingBlock;
+  }
+  saved.lastWeek=week.id;
+  persist();
+}
 function displayError(error) { $('status').textContent = error.message || String(error); }
 // Pausing, scrubbing or switching files may cancel a queued play request normally.
 function displayPlaybackError(error) { if(error?.name !== 'AbortError') displayError(error); }
@@ -674,7 +708,10 @@ async function loadWeek(id, explicitTime=null, options={}) {
   const nextWeek=catalog.weeks[week.number];$('next-week').hidden=!nextWeek;$('next-week').disabled=!nextWeek?.available;$('next-week').textContent=nextWeek?.available?'Next assignment':nextWeek?(nextWeek.releaseAt?'Next unlocks '+dateLabel(nextWeek.releaseAt):'Next reading not released'):'';
   updateDone();$('alignment-detail').textContent='Word timing coverage: '+(100*week.alignmentCoverage).toFixed(1)+'%. '+(week.addedAlignedWords?week.addedAlignedWords.toLocaleString()+' verified gap fills included. ':'')+'Untimed words are readable but not highlighted or seekable. No interpolated timings.';
   const restoreBlock=explicitTime===null?progress().block:null;
-  setAudio(explicitTime??progress().time??0,null,!!options.autoplay&&continuation===continuationSerial&&continuousPlayback&&audioControls);updateStats();renderSchedule();$('status').textContent=!audioControls||week.audio[codec]?'':'Audio is being prepared; all text is ready.';
+  const start=explicitTime??progress().time??0;
+  resumeClock.reset(start);
+  if(explicitTime!==null)savePosition('seek',start);
+  setAudio(start,null,!!options.autoplay&&continuation===continuationSerial&&continuousPlayback&&audioControls);updateStats();renderSchedule();$('status').textContent=!audioControls||week.audio[codec]?'':'Audio is being prepared; all text is ready.';
   history.replaceState(null,'',location.pathname+location.search+'#'+week.id+(explicitTime!==null?'@'+explicitTime.toFixed(2):''));
   requestAnimationFrame(()=>{if(restoreBlock&&$(restoreBlock))scrollToNode($(restoreBlock),'instant');else window.scrollTo({top:0,behavior:'instant'});});
 }
@@ -692,7 +729,7 @@ function updatePlayback() {
   $('seek-progress').style.width=(d>0?100*Math.min(t,d)/d:0)+'%';
   const chapter=currentChapter(t);$('playing-chapter').textContent=chapter?.label||week.label;
   const current=audioControls?findWord(t):null;if(current!==activeWord){activeWord?.classList.remove('active');activeWord=current;activeWord?.classList.add('active');if(activeWord&&!audio.paused&&follow&&attached&&!document.hidden){const rect=activeWord.getBoundingClientRect();if(rect.top<70||rect.bottom>readingBottom())scrollToNode(activeWord);}}
-  returnControl();if(!audio.paused&&Math.abs(t-lastSave)>5){lastSave=t;savePosition();}
+  returnControl();
   if('mediaSession'in navigator&&navigator.mediaSession.setPositionState&&d>0){try{navigator.mediaSession.setPositionState({duration:d,position:Math.min(t,d),playbackRate:rate});}catch{}}
 }
 function updateDone(){if(!week)return;const done=!!progress().done;$('mark-done').textContent=done?'Finished':'Mark finished';$('mark-done').setAttribute('aria-pressed',String(done));}
@@ -949,7 +986,7 @@ async function openSearchResult(entry) {
   await new Promise(requestAnimationFrame);attached=false;
   const block=$(entry.blockId)||$(entry.sectionId);if(!block)return;
   const hiddenNotes=block.closest('details');if(hiddenNotes)hiddenNotes.open=true;const target=entry.kind==='text'?highlightSearchPassage(block,needle):block;
-  scrollToNode(target,'instant');readingBlock=block.id;savePosition();
+  scrollToNode(target,'instant');readingBlock=block.id;savePosition('text');
   if(entry.kind==='reference')showReference(entry.referenceId,packet.referenceOccurrences[entry.occurrence]);
   else{$('reader').focus({preventScroll:true});clearReferenceFocus();}
 }
@@ -1002,10 +1039,10 @@ let textDown=null;
 $('reader').addEventListener('pointerdown',e=>{textDown={x:e.clientX,y:e.clientY};});
 $('reader').addEventListener('click',e=>{const word=e.target.closest('.timed');if(!audioControls||!word||!textDown||Math.hypot(e.clientX-textDown.x,e.clientY-textDown.y)>8||window.getSelection()?.toString())return;const timing=times.find(row=>row[0]===Number(word.dataset.w));if(timing){attached=true;seek(timing[1]/1000);}});
 for(const event of ['wheel','touchmove'])window.addEventListener(event,()=>{userScrollIntent=performance.now()+600;if(follow)attached=false;},{passive:true});
-window.addEventListener('scroll',()=>{if(performance.now()>programmaticUntil&&performance.now()<userScrollIntent)attached=false;returnControl();clearTimeout(scrollTimer);scrollTimer=setTimeout(()=>{const el=document.elementFromPoint(Math.min(innerWidth-20,Math.max(20,innerWidth/2)),Math.min(innerHeight/2,200));const block=el?.closest('#reader [id]');if(block){readingBlock=block.id;savePosition();}},300);},{passive:true});
+window.addEventListener('scroll',()=>{if(performance.now()>programmaticUntil&&performance.now()<userScrollIntent)attached=false;returnControl();clearTimeout(scrollTimer);scrollTimer=setTimeout(()=>{const el=document.elementFromPoint(Math.min(innerWidth-20,Math.max(20,innerWidth/2)),Math.min(innerHeight/2,200));const block=el?.closest('#reader [id]');if(block){readingBlock=block.id;if(!attached||performance.now()<userScrollIntent)savePosition('text');}},300);},{passive:true});
 window.addEventListener('keydown',e=>{const editing=e.target.closest('button.drag-number,textarea,[contenteditable=true],input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button])');if(!audioControls||editing||document.querySelector('dialog[open]'))return;if(e.code==='Space'){e.preventDefault();e.stopPropagation();if(!e.repeat)togglePlay();}else if(e.target===document.body&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();seek(audio.currentTime+(e.key==='ArrowLeft'?-15:15));}},{capture:true});
 document.addEventListener('pointerup',e=>{const b=e.target.closest('button');if(b)queueMicrotask(()=>b.blur());});
-audio.addEventListener('timeupdate',()=>{if(!document.hidden)updatePlayback();});
+audio.addEventListener('timeupdate',()=>{if(!audio.paused)savePosition();if(!document.hidden)updatePlayback();});
 audio.addEventListener('play',syncPlay);audio.addEventListener('pause',()=>{syncPlay();savePosition();});
 document.addEventListener('visibilitychange',()=>{savePosition();if(!document.hidden)updatePlayback();});window.addEventListener('pagehide',savePosition);
 window.addEventListener('hashchange',()=>{const m=location.hash.match(/^#(week-\d\d)(?:@([\d.]+))?$/);if(m&&catalog)loadWeek(m[1],m[2]===undefined?null:Number(m[2])).catch(displayError);});

@@ -1473,8 +1473,21 @@ html[data-book-text-only="true"] .narration-row-highlight { opacity:0!important;
     let currentNarrationWord = null;
     let currentRowKey = null;
     let rowHighlight = null;
-    let lastSavedSecond = -1;
-    let lastPositionSaveAt = -Infinity;
+// One interval in narration time, independent of UI frames and playback speed.
+function createResumeClock() {
+  const interval = 60;
+  let checkpoint = 0;
+  return {
+    reset(seconds) {
+      const next = Number(seconds);
+      checkpoint = Number.isFinite(next) && next >= 0 ? next : 0;
+    },
+    due(seconds) {
+      return Number.isFinite(seconds) && seconds >= checkpoint + interval;
+    }
+  };
+}
+const resumeClock = createResumeClock();
     let syncTimer = 0;
     let playbackWaiting = false;
     let scrollFrame = 0;
@@ -2272,16 +2285,12 @@ html[data-book-text-only="true"] .narration-row-highlight { opacity:0!important;
     }
 
     function savePosition(force = false) {
-      const position = globalCurrentTime();
-      const second = Math.floor(position);
-      const now = Date.now();
-      // Use wall time so faster playback does not multiply synchronous writes.
-      // Pause, seek, backgrounding and page exit still save immediately.
-      if (!force && (second === lastSavedSecond || now - lastPositionSaveAt < 5000)) return;
-      lastSavedSecond = second;
-      lastPositionSaveAt = now;
+      if (!restoredPositionApplied || pendingGlobalTime !== null || audio.readyState<1 || audio.seeking || audio.error) return;
+      const position=globalCurrentTime();
+      if (!force && !resumeClock.due(position)) return;
       try {
-        localStorage.setItem(positionKey, String(position));
+        localStorage.setItem(positionKey,String(position));
+        resumeClock.reset(position);
       } catch {}
     }
 
@@ -2289,6 +2298,11 @@ html[data-book-text-only="true"] .narration-row-highlight { opacity:0!important;
       const maximum = Number(metadata.durationSeconds)
         || Number(player.dataset.duration);
       const nextTime = Math.max(0, Math.min(maximum, Number(target) || 0));
+      if (forceSave) {
+        try { localStorage.setItem(positionKey,String(nextTime)); } catch {}
+        savedPosition=nextTime;
+        resumeClock.reset(nextTime);
+      }
       const nextTrackIndex = trackIndexForTime(nextTime);
       const wantsPlayback = shouldPlay === null
         ? playAfterTrackLoad || (!audio.paused && !audio.ended)
@@ -2313,7 +2327,7 @@ html[data-book-text-only="true"] .narration-row-highlight { opacity:0!important;
       }
       updatePlayer(nextTime);
       syncNarration(false, nextTime);
-      if (forceSave) savePosition(true);
+
     }
 
     function seekTo(seconds, targetId, play = true) {
@@ -2874,6 +2888,7 @@ html[data-book-text-only="true"] .narration-row-highlight { opacity:0!important;
       savedPosition = localStorage.getItem(positionKey)
         ?? localStorage.getItem(legacyPositionKey);
     } catch {}
+    resumeClock.reset(Number(savedPosition)<Number(metadata.durationSeconds)?savedPosition:0);
     setPlaybackRate(savedRate, false);
     if (savedVolume !== null) setVolumePercent(savedVolume, false);
     else updatePlayer();
@@ -2935,7 +2950,7 @@ html[data-book-text-only="true"] .narration-row-highlight { opacity:0!important;
       logPosition();
       updatePlayer();
       syncNarration(false);
-      savePosition(true);
+      savePosition();
     });
     audio.addEventListener("ended", () => {
       stopSyncTimer();
@@ -2953,7 +2968,7 @@ html[data-book-text-only="true"] .narration-row-highlight { opacity:0!important;
     audio.addEventListener("seeked", () => {
       updatePlayer();
       syncNarration(false);
-      savePosition(true);
+      savePosition();
     });
     audio.addEventListener("timeupdate", () => {
       // The visible playback timer already does this work. Native timeupdate
@@ -3126,7 +3141,7 @@ html[data-book-text-only="true"] .narration-row-highlight { opacity:0!important;
       if (document.hidden) {
         stopSyncTimer();
         stopSkipFrames();
-        savePosition(true);
+        savePosition();
       } else {
         updatePlayer();
         syncNarration(!audio.paused);
@@ -3160,7 +3175,7 @@ html[data-book-text-only="true"] .narration-row-highlight { opacity:0!important;
         });
       }
     }, { passive: true });
-    window.addEventListener("pagehide", () => savePosition(true));
+    window.addEventListener("pagehide", () => savePosition());
 
     ensureRowHighlight();
     updatePlaybackTools();

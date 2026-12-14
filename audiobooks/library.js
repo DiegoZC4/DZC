@@ -2,6 +2,7 @@
 const books = new Map([
   ['antimemetics','There Is No Antimemetics Division'], ['ficciones','Ficciones'],
   ['galapagos','Galápagos'], ['metropolitan-man','The Metropolitan Man'], ['lawful','Project Lawful'],
+  ['luminosity','Luminosity'], ['radiance','Radiance'],
   ['slaughterhouse-five','Slaughterhouse-Five'], ['three-worlds-collide','Three Worlds Collide'], ['unsong','Unsong']
 ]);
 const host=document.querySelector('#reader-host'), shelf=document.querySelector('#library'), titles=document.querySelector('#titles');

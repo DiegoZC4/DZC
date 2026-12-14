@@ -6,7 +6,9 @@
 .ab-books{display:inline-flex;gap:.35em;align-items:center;justify-content:center;min-height:44px;min-width:44px;
   border:1px solid var(--line,currentColor);border-radius:6px;background:var(--paper,Canvas);color:var(--ink,CanvasText);
   padding:.22em .55em;font:600 .87rem/1.1 system-ui,sans-serif;cursor:pointer;pointer-events:auto}
-.ab-books svg{width:20px;height:20px}
+.ab-top .ab-books .ab-cover{width:24px;height:34px;flex:none;object-fit:contain}
+.ab-top .ab-books .ab-cover[hidden]{display:none}
+.ab-top .ab-books svg{width:15px;height:15px;flex:none}
 .ab-switch-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:12rem}
 .float-left .ab-switch-label{display:none}
 .ab-keys{display:flex!important;align-items:center;justify-content:center;gap:clamp(3px,1.1vw,9px);max-width:100%;min-width:0;margin-inline:auto}
@@ -20,7 +22,7 @@
 .ab-top{position:sticky;inset-block-start:0;z-index:9;display:flex;align-items:center;justify-content:space-between;gap:.3rem;
   padding:env(safe-area-inset-top,0px) max(.4rem,env(safe-area-inset-right,0px)) 0 max(.4rem,env(safe-area-inset-left,0px));
   min-height:44px;background:var(--paper,var(--bg,Canvas));color:var(--ink,var(--text,CanvasText));border-bottom:1px solid var(--line,#8886)}
-.ab-top nav{display:flex;align-items:center;flex:none}.ab-top .ab-books{border:0;min-width:0;background:none;color:inherit}
+.ab-top nav{display:flex;align-items:center;flex:none}.ab-top .ab-books{border:0;min-width:0;background:none;color:inherit;padding:.2rem .25rem}
 .ab-top .ab-switch-label{display:inline;max-width:min(36vw,17rem)}
 .ab-top .ab-tool,.ab-more summary{box-sizing:border-box;display:inline-grid;place-items:center;position:static;width:44px;height:44px;min-width:44px;min-height:44px;
   padding:9px;border:0;background:none;color:inherit;border-radius:5px;cursor:pointer}

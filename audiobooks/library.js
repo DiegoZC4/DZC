@@ -1,23 +1,50 @@
 'use strict';
 const books = new Map([
-  ['antimemetics','There Is No Antimemetics Division'], ['ficciones','Ficciones'],
-  ['galapagos','Galápagos'], ['metropolitan-man','The Metropolitan Man'], ['lawful','Project Lawful'],
-  ['luminosity','Luminosity'], ['radiance','Radiance'],
-  ['slaughterhouse-five','Slaughterhouse-Five'], ['three-worlds-collide','Three Worlds Collide'], ['unsong','Unsong']
-]);
+  ['antimemetics','There Is No Antimemetics Division','qntm'],
+  ['ficciones','Ficciones','Jorge Luis Borges'],
+  ['galapagos','Galápagos','Kurt Vonnegut'],
+  ['metropolitan-man','The Metropolitan Man','Alexander Wales'],
+  ['lawful','Project Lawful','Iarwain & lintamande'],
+  ['luminosity','Luminosity','Alicorn'],
+  ['radiance','Radiance','Alicorn'],
+  ['slaughterhouse-five','Slaughterhouse-Five','Kurt Vonnegut'],
+  ['three-worlds-collide','Three Worlds Collide','Eliezer Yudkowsky'],
+  ['unsong','Unsong','Scott Alexander']
+].map(([slug,title,author])=>[slug,{title,author}]));
 const host=document.querySelector('#reader-host'), shelf=document.querySelector('#library'), titles=document.querySelector('#titles');
 const fallback=document.querySelector('#fallback'), notice=document.querySelector('#notice');
 const key='audiobooks:active-book:v1';
 let active=null, pending=null, activeSlug='', epoch=0, opener=null;
+// Fetch in the parent, never from another edition's offline shell. Missing
+// artwork must not stop loading or switching the actual books.
+const artwork=fetch('./covers.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
+function jacket(doc,id){
+  const img=doc.createElement('img');
+  img.className='ab-cover';img.alt='';img.hidden=true;
+  artwork.then(pack=>{
+    const url=pack[id];
+    if(!url?.startsWith('data:image/webp;base64,'))return;
+    img.onload=()=>{img.hidden=false};
+    img.src=url;
+  });
+  return img;
+}
 function menu(from){
   opener=from;
   for(const b of titles.children)b.setAttribute('aria-current',String(b.dataset.book===activeSlug));
   if(!shelf.open)shelf.showModal();
   (titles.querySelector('[aria-current=true]')||titles.firstChild).focus();
 }
-for(const [id,title] of books){
-  const b=document.createElement('button');b.type='button';b.dataset.book=id;b.textContent=title;
-  if(id==='ficciones'){const lang=document.createElement('small');lang.textContent='Español';b.append(lang)}
+for(const [id,{title,author}] of books){
+  const b=document.createElement('button');b.type='button';b.dataset.book=id;
+  const art=document.createElement('span');art.className='jacket';art.append(jacket(document,id));
+  const name=document.createElement('span');name.className='book-title';name.textContent=title;
+  const by=document.createElement('small');by.textContent=author;
+  b.append(art,name,by);
+  if(id==='ficciones'){
+    const lang=document.createElement('span');lang.lang='es';lang.textContent='Español';lang.className='language';
+    by.append(lang);
+  }
   b.onclick=()=>{shelf.close();if(id!==activeSlug||pending)switchBook(id)};
   titles.append(b);
 }
@@ -33,9 +60,10 @@ function decorate(d,slug){
   const row=d.createElement('div');row.className='ab-primary';keys.classList.add('ab-keys');keys.prepend(row);
   for(const c of controls)row.append(c);
   const button=d.createElement('button');button.type='button';button.className='ab-books';button.title='Switch audiobook';
-  button.setAttribute('aria-label','Switch audiobook: '+books.get(slug));button.setAttribute('aria-haspopup','dialog');
-  button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 4h4v15H3zM9 4h4v15H9zM15 6l3-1 4 13-3 1z"/></svg>';
-  const label=d.createElement('span');label.className='ab-switch-label';label.textContent=books.get(slug);button.append(label);
+  button.setAttribute('aria-label','Switch audiobook: '+books.get(slug).title);button.setAttribute('aria-haspopup','dialog');
+  const label=d.createElement('span');label.className='ab-switch-label';label.textContent=books.get(slug).title;
+  button.append(jacket(d,slug),label);
+  button.insertAdjacentHTML('beforeend','<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 6 4.5 4.5L12.5 6"/></svg>');
   const bar=d.createElement('header');bar.className='ab-top';bar.setAttribute('aria-label','Audiobook tools');
   const contents=d.querySelector('#schedule-open,#menu-open'),search=d.querySelector('#search-open'),settings=d.querySelector('#settings-open');
   const toolsRow=d.createElement('nav');toolsRow.setAttribute('aria-label','Reading tools');
@@ -66,9 +94,10 @@ async function switchBook(slug){
   if(!books.has(slug))return;
   const seq=++epoch;if(pending){pending.remove();pending=null}
   if(activeSlug===slug){fallback.hidden=true;return}
-  const f=document.createElement('iframe');pending=f;f.className='pending';f.title=books.get(slug);f.allow='autoplay; fullscreen';
+  const title=books.get(slug).title;
+  const f=document.createElement('iframe');pending=f;f.className='pending';f.title=title;f.allow='autoplay; fullscreen';
   const fail=()=>{if(seq!==epoch)return;clearTimeout(timer);f.remove();pending=null;
-    fallback.hidden=false;notice.textContent='Could not open '+books.get(slug)+'. Choose a saved book or retry online.'};
+    fallback.hidden=false;notice.textContent='Could not open '+title+'. Choose a saved book or retry online.'};
   const timer=setTimeout(fail,25000);
   function mountWhenReady(){
     if(seq!==epoch||pending!==f)return;
@@ -82,13 +111,13 @@ async function switchBook(slug){
       decorate(d,slug);
       if(active){const old=active.contentDocument;old.querySelector('audio')?.pause();active.remove()}
       clearTimeout(timer);active=f;activeSlug=slug;pending=null;f.className='';
-      fallback.hidden=true;notice.textContent='';document.title=books.get(slug)+' | Audiobooks';
+      fallback.hidden=true;notice.textContent='';document.title=title+' | Audiobooks';
       try{localStorage.setItem(key,slug)}catch{}
     }catch{fail()}
   }
   f.onload=mountWhenReady;
   f.onerror=fail;
-  if(!active){fallback.hidden=false;notice.textContent='Opening '+books.get(slug)+'…'}
+  if(!active){fallback.hidden=false;notice.textContent='Opening '+title+'…'}
   f.src='/'+slug+'/';host.append(f);
 }
 async function boot(){

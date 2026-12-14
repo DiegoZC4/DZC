@@ -1,5 +1,5 @@
-:root {color-scheme:light dark; --paper:#fbfaf6; --ink:#202821; --muted:#536657; --edge:#b8c1b7; --tint:#e3ece1}
-@media(prefers-color-scheme:dark){:root{--paper:#1a1e1b;--ink:#e7ebe5;--muted:#a9bfad;--edge:#48574c;--tint:#2b382f}}
+:root {color-scheme:light dark; --paper:#fbfaf6; --ink:#202821; --muted:#536657; --edge:#d6dad1; --tint:#e0ecdf; --accent:#246241}
+@media(prefers-color-scheme:dark){:root{--paper:#1a1e1b;--ink:#e7ebe5;--muted:#a9bfad;--edge:#39473d;--tint:#2b4034;--accent:#98d6b3}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,serif}
 #reader-host,iframe{position:absolute;inset:0;border:0;width:100%;height:100%}
@@ -9,14 +9,66 @@ iframe.pending{visibility:hidden;pointer-events:none}
 button{font:inherit;color:inherit;cursor:pointer}
 #shelf,#close{border:1px solid var(--edge);border-radius:.45rem;background:var(--paper);min-height:44px;min-width:44px}
 #notice{max-width:30rem;background:var(--paper)}
-dialog{border:1px solid var(--edge);background:var(--paper);color:var(--ink);border-radius:12px;padding:0;
- width:min(27rem,calc(100% - 1.5rem));max-height:85dvh;box-shadow:0 .7rem 3rem #0003}
-dialog::backdrop{background:#10181077}
-dialog header{display:flex;align-items:center;justify-content:space-between;padding:.65rem .85rem;border-bottom:1px solid var(--edge)}
-h1{font-size:1.35rem;font-weight:normal;margin:0}
-#close{font:1.4rem sans-serif;background:transparent;border:0}
-#titles{display:grid;padding:.25rem}
-#titles button{background:transparent;border:0;border-radius:.3rem;text-align:left;min-height:45px;padding:.5rem .75rem;display:flex;align-items:center;justify-content:space-between;gap:.75rem}
-#titles button[aria-current=true]{background:var(--tint);font-weight:bold}
-#titles small{color:var(--muted);font: .78rem sans-serif}
-button:focus-visible{outline:2px solid var(--muted);outline-offset:-2px}
+dialog{
+  border:1px solid var(--edge);background:var(--paper);color:var(--ink);
+  border-radius:14px;padding:0;width:min(57rem,96vw);max-width:none;
+  max-height:92dvh;box-shadow:0 1rem 5rem #0005;overscroll-behavior:contain;
+  scroll-padding-block:4.5rem 1rem;
+}
+dialog::backdrop{background:#09140fc2}
+dialog header{
+  position:sticky;top:0;z-index:2;background:var(--paper);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:.4rem 1rem .4rem 1.6rem;border-bottom:1px solid var(--edge);
+}
+h1{font-size:1.55rem;letter-spacing:-.035em;font-weight:normal;margin:0}
+#close{font:1.65rem/1 sans-serif;background:transparent;border:0}
+#titles{
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.75rem .4rem;
+  padding:1rem;--cover-height:min(21vw,12.5rem);
+}
+#titles button{
+  position:relative;display:flex;flex-direction:column;align-items:center;gap:.28rem;
+  padding:.8rem .4rem;min-width:0;background:transparent;border:0;border-radius:8px;
+  overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent;
+}
+.jacket{display:flex;justify-content:center;align-items:end;width:100%;height:var(--cover-height);margin-bottom:.4rem}
+#titles:not(:has(img:not([hidden]))) .jacket{display:none}
+#titles:not(:has(img:not([hidden]))) button{padding-top:2rem}
+.jacket img{
+  max-height:100%;max-width:100%;width:auto;height:auto;
+  border-radius:2px 4px 4px 2px;box-shadow:0 1px 2px #0004,0 4px 9px #0002;
+}
+.book-title{font-size:1.05rem;line-height:1.12;text-wrap:balance}
+#titles small{font:.8rem/1.3 "Avenir Next",sans-serif;color:var(--muted);text-wrap:balance}
+.language{display:block}
+#titles button[aria-current=true]{background:var(--tint)}
+#titles button[aria-current=true]::after{
+  content:"";position:absolute;left:.25rem;top:.25rem;width:1.3rem;height:1.3rem;
+  border-radius:50%;border:2px solid var(--tint);background:var(--accent);
+}
+#titles button[aria-current=true]::before{
+  content:"";position:absolute;left:.7rem;top:.73rem;width:.52rem;height:.28rem;
+  border:solid var(--paper);border-width:0 0 2px 2px;transform:rotate(-45deg);z-index:1;
+}
+@media(hover:hover){
+  #titles button:not([aria-current=true]):hover,#close:hover{background:color-mix(in srgb,var(--tint) 64%,transparent)}
+}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(max-width:48rem){
+  #titles{grid-template-columns:repeat(3,minmax(0,1fr));--cover-height:min(37vw,12rem)}
+}
+@media(max-width:34rem){
+  dialog{
+    width:100%;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;
+    scroll-padding-top:calc(4rem + env(safe-area-inset-top));
+  }
+  dialog header{padding:calc(.25rem + env(safe-area-inset-top)) .45rem .25rem 1rem}
+  #titles{padding:.55rem .4rem max(1rem,env(safe-area-inset-bottom));gap:.45rem .12rem}
+  #titles button{padding:.7rem .22rem}
+  .book-title{font-size:.95rem}
+  #titles small{font-size:.75rem}
+}
+@media(max-width:22rem){
+  #titles{grid-template-columns:repeat(2,minmax(0,1fr));--cover-height:49vw}
+}

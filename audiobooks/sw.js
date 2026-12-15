@@ -1,7 +1,7 @@
 /* Only the small bookshelf shell. Each edition owns its own audio and consent. */
 'use strict';
 const base=new URL('./',self.location.href), name='audiobooks:library-shell:v1';
-const urls=['','index.html','library.css','library.js','dock.css'].map(p=>new URL(p,base).href);
+const urls=['','index.html','library.css?v=d68d8f7248e0','library.js?v=5cd5f83bca56','dock.css?v=946d52011302'].map(p=>new URL(p,base).href);
 const covers=new URL('covers.json',base).href;
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const c=await caches.open(name);

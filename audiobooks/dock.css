@@ -3,14 +3,21 @@
   :root{--ab-gesture-gutter:max(32px,calc(env(safe-area-inset-bottom,0px) + 12px))}
   body .transport,body .player-dock{padding-bottom:var(--ab-gesture-gutter)}
 }
-.ab-books{display:inline-flex;gap:.35em;align-items:center;justify-content:center;min-height:44px;min-width:44px;
-  border:1px solid var(--line,currentColor);border-radius:6px;background:var(--paper,Canvas);color:var(--ink,CanvasText);
-  padding:.22em .55em;font:600 .87rem/1.1 system-ui,sans-serif;cursor:pointer;pointer-events:auto}
-.ab-top .ab-books .ab-cover{width:24px;height:34px;flex:none;object-fit:contain}
-.ab-top .ab-books .ab-cover[hidden]{display:none}
-.ab-top .ab-books svg{width:15px;height:15px;flex:none}
-.ab-switch-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:12rem}
-.float-left .ab-switch-label{display:none}
+.ab-books{--ab-cover-height:40px}
+.ab-books,.ab-library{
+  display:flex;gap:10px;align-items:center;width:100%;min-height:44px;text-align:left;
+  border:0;border-bottom:1px solid var(--line,#8886);border-radius:0;
+  background:transparent;color:inherit;padding:6px 0;margin:0 0 .35rem;
+  font:600 15px/1.25 system-ui,sans-serif;cursor:pointer;
+}
+.ab-books .ab-cover{width:28px;height:var(--ab-cover-height);max-width:28px;max-height:var(--ab-cover-height);flex:none;object-fit:contain}
+.ab-books .ab-cover[hidden]{display:none}
+.ab-switch-label{min-width:0;overflow-wrap:anywhere}
+:is(.ab-books,.ab-library)>span:last-child{margin-left:auto;white-space:nowrap;color:var(--accent,currentColor);font-size:13px}
+.ab-extras{display:flex;gap:.5rem;flex-wrap:wrap;margin-block:.6rem}
+.ab-extras button{min-height:44px}
+#settings-panel .ab-books{border-bottom:none}
+#settings-panel #edition-controls{width:max-content;margin:.6rem 0}
 .ab-keys{display:flex!important;align-items:center;justify-content:center;gap:clamp(3px,1.1vw,9px);max-width:100%;min-width:0;margin-inline:auto}
 .ab-keys .playback-options:empty,.ab-keys .transport-buttons:empty{display:none}
 .ab-primary{display:flex;align-items:center;justify-content:center;gap:clamp(3px,1.1vw,9px)}
@@ -18,18 +25,54 @@
 .ab-primary>button[role=spinbutton]{touch-action:none;cursor:ns-resize;user-select:none;-webkit-user-select:none}
 .ab-keys .ab-primary>#rate-drag,.ab-keys .ab-primary>#speed{position:relative;inset:auto;transform:none}
 .ab-primary>button:nth-child(3){border-radius:50%}
-.ab-books:focus-visible,.ab-primary>button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-.ab-top{position:sticky;inset-block-start:0;z-index:9;display:flex;align-items:center;justify-content:space-between;gap:.3rem;
-  padding:env(safe-area-inset-top,0px) max(.4rem,env(safe-area-inset-right,0px)) 0 max(.4rem,env(safe-area-inset-left,0px));
-  min-height:44px;background:var(--paper,var(--bg,Canvas));color:var(--ink,var(--text,CanvasText));border-bottom:1px solid var(--line,#8886)}
-.ab-top nav{display:flex;align-items:center;flex:none}.ab-top .ab-books{border:0;min-width:0;background:none;color:inherit;padding:.2rem .25rem}
-.ab-top .ab-switch-label{display:inline;max-width:min(36vw,17rem)}
-.ab-top .ab-tool,.ab-more summary{box-sizing:border-box;display:inline-grid;place-items:center;position:static;width:44px;height:44px;min-width:44px;min-height:44px;
-  padding:9px;border:0;background:none;color:inherit;border-radius:5px;cursor:pointer}
-.ab-top .ab-tool svg{width:21px;height:21px;fill:none;stroke:currentColor}.ab-more{position:relative}
-.ab-more summary{list-style:none;font:bold 1.35rem/1 system-ui}.ab-more summary::-webkit-details-marker{display:none}
-.ab-more>div{position:absolute;right:0;display:grid;min-width:5rem;gap:3px;padding:4px;color:inherit;background:var(--paper,var(--bg,Canvas));border:1px solid var(--line,#8886);border-radius:5px}
-body .topbar[hidden]{display:none}.ab-legacy .float-chrome{top:calc(46px + env(safe-area-inset-top,0px))}
+.ab-books:focus-visible,.ab-library:focus-visible,.ab-tool:focus-visible,.ab-primary>button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+body .topbar[hidden],body.ab-legacy .float-chrome::before{display:none}
+body>.ab-top,.ab-legacy .float-chrome{
+  position:fixed;top:calc(env(safe-area-inset-top,0px) + 5px);
+  right:calc(env(safe-area-inset-right,0px) + 7px)
+}
+body>.ab-top{z-index:9}
+.ab-top{display:flex;align-items:center;pointer-events:auto;color:var(--ink,var(--text,CanvasText))}
+.ab-top nav{display:flex;gap:0;align-items:center;flex:none}
+.ab-top nav .ab-tool{
+  box-sizing:border-box;display:inline-grid;place-items:center;position:static;pointer-events:auto;
+  width:44px;height:44px;min-width:44px;min-height:44px;margin:0;
+  padding:0;border:0;background:none;color:inherit;border-radius:50%;cursor:pointer;
+}
+.ab-top .ab-tool svg{width:20px;height:20px;fill:none;stroke:currentColor}
+@media(hover:hover){
+  .ab-top nav .ab-tool:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
+  :is(.ab-books,.ab-library):hover span:last-child{text-decoration:underline}
+}
+.ab-legacy main#reader{padding-top:calc(env(safe-area-inset-top,0px) + .5rem)}
+.ab-legacy #reader .bookplate{padding:.3rem 0 1rem}
+.ab-legacy #reader>.story-chapter:first-child>.reader-heading{margin-top:.45rem}
+.ab-legacy .case-file:first-of-type header{padding-top:1rem}
+.ab-legacy .case-file:first-of-type .source-link{top:1rem}
+/* Keep controls outside the flow. At the start of the book only, let the
+   opening heading wrap beside the buttons on narrow displays. */
+@media(max-width:1120px){
+  .ab-top nav{
+    background:color-mix(in srgb,var(--paper,var(--bg,Canvas)) 93%,transparent);
+    border-radius:24px;box-shadow:0 0 0 1px var(--line,#8885),0 2px 7px #0001;
+  }
+  .ab-top.ab-quiet{opacity:0;pointer-events:none}
+  .ab-top.ab-quiet nav .ab-tool{pointer-events:none}
+  .ab-legacy #reader>.bookplate::before,
+  .ab-legacy #reader>.story-chapter:first-child::before,
+  .reading-layout #reader>:first-child::before{
+    content:"";float:right;width:136px;height:calc(50px + env(safe-area-inset-top,0px))
+  }
+  .ab-legacy #reader>.bookplate::before{height:35px}
+  .ab-legacy #reader .bookplate h1{
+    max-width:none;font-size:clamp(1.35rem,7.5vw,2.5rem);
+    text-wrap:wrap;overflow-wrap:normal
+  }
+  .ab-legacy #reader>.story-chapter:first-child>.reader-heading{text-align:left}
+  .reading-layout #reader>section:first-child h2:first-child .chapter-source{display:inline}
+}
+@media(max-width:355px){.ab-legacy #reader .bookplate{padding-top:.65rem}}
+@media(prefers-reduced-motion:no-preference){.ab-top{transition:opacity .12s}}
 .ab-keys .ab-primary>button{width:48px;height:48px;border:1px solid var(--line,#8887);border-radius:7px;background:var(--paper,var(--bg,Canvas));color:var(--ink,var(--text,CanvasText))}
 .ab-keys .ab-primary>button:nth-child(3){border-radius:50%}
 @media print{.ab-top{display:none}}

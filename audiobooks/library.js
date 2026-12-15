@@ -17,9 +17,9 @@ const fallback=document.querySelector('#fallback'), notice=document.querySelecto
 const filter=document.querySelector('#filter'), matches=document.querySelector('#matches'), count=document.querySelector('#match-count');
 const privateLogin=document.querySelector('#private-login');
 const personalId=/^lib-[0-9a-f]{12}$/;
-const privateBase=null;
+const privateBase='/audiobooks/personal/';
 const publicIds=[...books.keys()];
-const chapterList=fetch('./chapters.json?v=2b1695115821').then(r=>r.json()).then(data=>{
+const chapterList=fetch('./chapters.json?v=9523320d3edc').then(r=>r.json()).then(data=>{
   if(!publicIds.every(id=>Array.isArray(data[id])&&data[id].length))throw Error('Incomplete catalogue');
   return data;
 }).catch(()=>null);

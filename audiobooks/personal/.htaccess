@@ -1,0 +1,3 @@
+Options -Indexes
+RewriteEngine On
+RewriteRule ^(?:shelf\.json|lib-[a-f0-9]{12}/[^/]*)$ reader.php [END]

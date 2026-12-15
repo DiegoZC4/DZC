@@ -4,6 +4,7 @@
   body .transport,body .player-dock{padding-bottom:var(--ab-gesture-gutter)}
 }
 .ab-books{--ab-cover-height:40px}
+#reader ::highlight(shared-quote){background:#f5d787;color:#242018}
 .ab-books,.ab-library{
   display:flex;gap:10px;align-items:center;width:100%;min-height:44px;text-align:left;
   border:0;border-bottom:1px solid var(--line,#8886);border-radius:0;
@@ -18,6 +19,64 @@
 .ab-extras button{min-height:44px}
 #settings-panel .ab-books{border-bottom:none}
 #settings-panel #edition-controls{width:max-content;margin:.6rem 0}
+.ab-spelling{
+  margin-block:.5rem;border-top:1px solid var(--line,#8885);
+  font:500 15px/1.4 system-ui,sans-serif;color:inherit;
+}
+.ab-spelling>summary{
+  display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;
+  list-style:none;color:inherit;font:inherit;
+}
+.ab-spelling>summary::-webkit-details-marker{display:none}
+.ab-spelling>summary span{margin-inline-start:auto;font-size:13px;color:var(--muted,currentColor)}
+.ab-spelling>summary:after{
+  content:"";width:7px;height:7px;margin:0 5px 4px 0;
+  border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);
+}
+.ab-spelling[open]>summary:after{transform:rotate(225deg);margin-block:4px 0}
+.ab-choices{
+  position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:3px;
+  border-radius:24px;background:color-mix(in srgb,currentColor 8%,transparent);
+}
+.ab-choices:before{
+  content:"";position:absolute;top:3px;left:3px;bottom:3px;width:calc((100% - 6px)/3);
+  transform:translateX(calc(var(--choice,0)*100%));background:color-mix(in srgb,var(--accent,currentColor) 20%,transparent);
+  border-radius:22px;
+}
+@media(prefers-reduced-motion:no-preference){.ab-choices:before{transition:transform .15s ease-out}}
+.ab-spelling .ab-choices button{
+  min-height:44px;min-width:0;padding:0;margin:0;border:none;border-radius:22px;
+  background:none;color:inherit;font:500 13px/1.2 system-ui,sans-serif;
+  position:relative;cursor:pointer;
+}
+.ab-spelling .ab-choices button[aria-pressed=true]{font-weight:700}
+.ab-spelling :is(button,summary):focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:-2px}
+.ab-example{display:grid;align-content:center;min-height:3em;font:20px/1.3 Georgia,serif;text-align:center}
+.ab-example small{font:13px/1.4 system-ui,sans-serif;color:var(--muted,currentColor)}
+/* Only the visual layer changes. The original remains selectable, searchable
+   and the sole source of the reading's character offsets. */
+#reader[data-ab-spelling] [data-ab-sound]{
+  display:inline-grid;position:relative;vertical-align:baseline;max-width:100%;
+  text-align:center;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;
+}
+#reader[data-ab-spelling] [data-ab-sound]::before{
+  content:attr(data-ab-sound);text-transform:none;pointer-events:none;
+}
+#reader .ab-join{white-space:nowrap}
+#reader .ab-join [data-ab-sound]{white-space:normal}
+#reader[data-ab-spelling=phonetic] .ab-original{
+  position:absolute;inset:0;overflow:hidden;white-space:nowrap;
+  -webkit-text-fill-color:transparent;color:transparent;
+}
+/* Keep the source inline: blockified grid children add a newline after
+   every word in native selections and clipboard text. */
+#reader[data-ab-spelling=interlinear] [data-ab-sound]{
+  display:inline-block;vertical-align:top;line-height:0;margin-block:.15em;
+}
+#reader[data-ab-spelling=interlinear] [data-ab-sound]::before{display:block;line-height:1.35}
+#reader[data-ab-spelling=interlinear] .ab-original{
+  font:normal .66em/1.4 system-ui,sans-serif;color:var(--muted,currentColor);
+}
 .ab-keys{display:flex!important;align-items:center;justify-content:center;gap:clamp(3px,1.1vw,9px);max-width:100%;min-width:0;margin-inline:auto}
 .ab-keys .playback-options:empty,.ab-keys .transport-buttons:empty{display:none}
 .ab-primary{display:flex;align-items:center;justify-content:center;gap:clamp(3px,1.1vw,9px)}
@@ -76,3 +135,111 @@ body>.ab-top{z-index:9}
 .ab-keys .ab-primary>button{width:48px;height:48px;border:1px solid var(--line,#8887);border-radius:7px;background:var(--paper,var(--bg,Canvas));color:var(--ink,var(--text,CanvasText))}
 .ab-keys .ab-primary>button:nth-child(3){border-radius:50%}
 @media print{.ab-top{display:none}}
+/* Glosses are annotations on the source, not new text nodes: copying,
+   offsets, selection links and the media player's word IDs stay canonical. */
+.ab-gloss-setting{border-top:0;margin-block:1em}
+.ab-gloss-label{margin-bottom:.5em}
+.ab-gloss-status{font-size:12px;line-height:1.6;color:var(--muted,currentColor)}
+.ab-gloss-status:not(:empty){margin-top:.45rem}
+.ab-gloss-status a{color:inherit;text-underline-offset:.18em}
+#reader[data-gloss-mode=interlinear] [data-gloss]{
+  display:inline-block;vertical-align:top;max-width:100%;overflow-wrap:anywhere;
+  text-align:center;line-height:1.4;margin:.1em .1em .3em;
+}
+#reader[data-gloss-mode=interlinear] [data-gloss]::after{
+  content:attr(data-gloss);display:block;font:normal max(12px,.59em)/1.35 system-ui,sans-serif;
+  letter-spacing:normal;text-transform:none;color:var(--muted,currentColor);
+}
+#reader:not([data-gloss-mode=hidden]) [data-gloss]:not(.timed){cursor:help}
+#reader [data-gloss]:focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:2px}
+#reader [data-gloss].gloss-related{background-color:color-mix(in srgb,var(--accent,currentColor) 13%,transparent);border-radius:4px}
+#reader [data-gloss].gloss-current{box-shadow:inset 0 -2px var(--accent,currentColor)}
+.ab-gloss-tip{
+  position:fixed;z-index:100;pointer-events:none;box-sizing:border-box;
+  width:max-content;max-width:min(22rem,calc(100% - 20px));padding:.65rem .85rem;
+  border:1px solid var(--line,#8886);border-radius:10px;box-shadow:0 4px 18px #0002;
+  background:var(--paper,var(--bg,Canvas));color:var(--ink,var(--text,CanvasText));
+  overflow-wrap:anywhere;font:14px/1.48 system-ui,sans-serif;
+}
+.ab-gloss-tip b{font-weight:650;color:var(--accent,currentColor)}
+.ab-gloss-tip div{margin-top:.22rem}
+/* Non-audio editions share the library toolbar, settings and location model. */
+:root:has(body.ab-text){color-scheme:light dark}
+:root[data-theme=light]:has(body.ab-text){color-scheme:light}
+:root[data-theme=dark]:has(body.ab-text){color-scheme:dark}
+body.ab-text{
+  --paper:light-dark(#fcfaf5,#171b1e);--ink:light-dark(#212e39,#f3eee3);
+  --accent:light-dark(#99431c,#f1b374);--muted:light-dark(#59656a,#adbabd);
+  --line:color-mix(in srgb,var(--ink) 16%,transparent);
+  color:var(--ink);background:var(--paper);margin:0;
+  font:16px/1.5 system-ui,sans-serif;accent-color:var(--accent);
+}
+.ab-text main{
+  max-width:48rem;margin:auto;box-sizing:content-box;
+  padding:calc(env(safe-area-inset-top,0px) + clamp(14px,4vw,50px)) clamp(16px,4vw,38px) 25vh;
+}
+.ab-text .ab-front{border-bottom:1px solid var(--line);padding-bottom:1rem}
+.ab-text .ab-front div{
+  font:600 12px/1.55 system-ui,sans-serif;letter-spacing:.07em;
+  color:var(--accent);text-transform:uppercase;text-wrap:balance;
+}
+.ab-text h1{
+  font:normal clamp(1.94rem,6vw,3.45rem)/1.08 Georgia,serif;
+  margin:.45rem 0 0;letter-spacing:-.035em;text-wrap:balance;
+}
+.ab-text #reader{font-family:Palatino,"Palatino Linotype",Georgia,serif;line-height:1.8;overflow-wrap:anywhere}
+.ab-text #reader p{margin:1.1em 0}
+.ab-text #reader :is(.ab-loc,[data-w]){scroll-margin-top:68px}
+.ab-text .ab-loc::before{
+  content:attr(data-ref);font:600 12px/1.4 ui-monospace,monospace;
+  color:var(--accent);margin-right:.5em;white-space:nowrap;
+}
+.ab-text #reader[data-gloss-mode=interlinear] .ab-loc{display:inline-block;vertical-align:top;line-height:1.55}
+.ab-text :is(mark,.ab-found){color:inherit;background:color-mix(in srgb,#f6b344 40%,transparent)}
+.ab-text footer{border-top:1px solid var(--line);font-size:.875rem;color:var(--muted);margin-top:2rem}
+.ab-text footer a{display:inline-flex;align-items:center;min-height:44px;margin-right:1rem;color:var(--accent)}
+.ab-text dialog{
+  box-sizing:border-box;width:min(27rem,calc(100% - 24px));max-height:86dvh;overscroll-behavior:contain;
+  padding:0 1rem .9rem;background:var(--paper);color:inherit;border-radius:15px;
+  border:1px solid var(--line);box-shadow:0 14px 48px #0002;
+}
+.ab-text dialog::backdrop{background:#090e1759}
+.ab-text dialog .dialog-heading{
+  display:flex;position:sticky;top:0;z-index:1;align-items:center;
+  justify-content:space-between;gap:.6rem;background:var(--paper);
+  padding-block:.5rem;border-bottom:1px solid var(--line);
+}
+.ab-text h2{font:600 1.12rem/1.3 system-ui,sans-serif;margin:0}
+.ab-text dialog button{
+  font:inherit;text-align:left;cursor:pointer;min-height:44px;
+  padding:.45rem 0;color:inherit;background:none;border:none;
+}
+.ab-text dialog :is(.ab-books,.ab-library){font-size:14px;border-bottom:1px solid var(--line)}
+.ab-text dialog :is(.ab-choices button){font-size:13px;text-align:center}
+.ab-text dialog [data-close]{color:var(--accent);font-size:14px;min-width:44px;text-align:right}
+.ab-text #settings-dialog label{
+  display:flex;align-items:center;gap:1rem;font-size:15px;min-height:52px;
+  justify-content:space-between;border-top:1px solid var(--line);
+}
+.ab-text #font-size{width:55%;height:44px}
+.ab-text :is(select,#search-query){background:var(--paper);border:1px solid var(--line);border-radius:9px;color:inherit;font:inherit;min-height:44px;padding:.4rem .65rem}
+.ab-text #search-query{min-width:0;width:100%}
+.ab-text #chapter-list button,.ab-text #search-results button{display:block;width:100%;font-size:15px}
+.ab-text #chapter-list small{display:inline-block;min-width:3.5rem;font:600 13px ui-monospace,monospace;color:var(--accent)}
+.ab-text #search-results small,.ab-text #search-status{display:block;color:var(--muted);margin-block:.4rem}
+.ab-text #search-results span{font:19px/1.45 Palatino,Georgia,serif}
+.ab-text #search-results button+button{border-top:1px solid var(--line)}
+@media(hover:hover){
+  .ab-text :is(#chapter-list,#search-results) button:hover{color:var(--accent)}
+}
+@media(max-width:1120px){
+  .ab-text .ab-front div{padding-right:135px;min-height:36px;font-size:11px}
+}
+@media(min-width:1121px){
+  .ab-text.ab-find{padding-left:320px}
+  .ab-text.ab-find #search-dialog{
+    position:fixed;inset:0 auto 0 0;width:320px;height:100%;max-height:100%;
+    margin:0;border-width:0 1px 0 0;border-radius:0;box-shadow:none;
+  }
+  .ab-text.ab-find main{padding-right:clamp(38px,calc(72rem - 85vw),145px)}
+}

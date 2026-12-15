@@ -1,0 +1,183 @@
+'use strict';
+// Both formats resolve a word to [short gloss, optional detail]. Occurrence
+// glosses are addressed by their source position, never by normalized spelling.
+const bookGloss=(()=>{
+  const dictionaries={ficciones:'./ficciones-gloss.json?v=f339f460b3f2'};
+  const modes=['Hidden','On demand','Interlinear'];
+  async function resource(url){
+    const key=new URL(url,location.href).href;
+    const cache=await window.caches?.open('audiobooks:reading-data:v1').catch(()=>null);
+    const saved=await cache?.match(key);
+    if(saved)return saved.json();
+    const response=await fetch(key);
+    if(!response.ok||response.redirected)throw Error('Cannot load reading data');
+    const data=await response.clone().json();
+    if(cache)await cache.put(key,response).catch(()=>{});
+    return data;
+  }
+  function mount(d,slug,panel,edition){
+    const file=dictionaries[slug];
+    if(!edition&&!file)return;
+    const reader=d.getElementById('reader'),win=d.defaultView;
+    const key='audiobooks:gloss:v1:'+slug;
+    const setting=d.createElement('div');
+    setting.className='ab-spelling ab-gloss-setting';
+    setting.innerHTML='<div class="ab-gloss-label">English glosses</div>'+
+      '<div class="ab-choices" role="group" aria-label="English glosses"></div>'+
+      '<div class="ab-gloss-status" role="status"></div>';
+    const status=setting.lastElementChild,choices=setting.querySelector('.ab-choices');
+    const buttons=modes.map((name,i)=>{
+      const b=d.createElement('button');b.type='button';b.textContent=name;
+      b.onclick=()=>setMode(i);choices.append(b);return b;
+    });
+    const insert=panel.querySelector('#gloss-slot,:scope > .offline-settings,:scope > details');
+    panel.insertBefore(setting,insert);
+    const tip=d.createElement('aside');tip.className='ab-gloss-tip';tip.id='ab-gloss-tip';
+    tip.setAttribute('role','tooltip');tip.lang='en';tip.hidden=true;d.body.append(tip);
+    let mode=0,serial=0,active,lit=[],lexicon,focusable;
+    const nodes=()=>reader.querySelectorAll('[data-w]');
+    const canonical=t=>t.normalize('NFC').toLowerCase().replace(/^([^\p{L}]+)|([^\p{L}]+)$/gu,'');
+    function lookup(word){
+      if(!edition)return lexicon?.entries[canonical(word.textContent)];
+      const i=word.dataset.syntax;
+      return [word.dataset.gloss,i==null?'':edition.notes[i][1]];
+    }
+    function dismiss(){
+      if(!active)return;
+      for(const node of lit)node.classList.remove('gloss-related');
+      active.classList.remove('gloss-current');active.removeAttribute('aria-describedby');
+      tip.hidden=true;active=null;lit=[];
+    }
+    function show(word){
+      if(!mode||word===active)return;
+      dismiss();
+      if(!word?.dataset.gloss||!win.getSelection()?.isCollapsed)return;
+      const [brief,detail]=lookup(word);
+      active=word;word.classList.add('gloss-current');
+      if(word.hasAttribute('data-syntax')){
+        lit=reader.querySelectorAll('[data-syntax="'+word.dataset.syntax+'"]');
+        for(const node of lit)node.classList.add('gloss-related');
+      }
+      if(mode===2&&!detail)return;
+      const head=d.createElement('b');head.textContent=brief;
+      tip.replaceChildren(head);
+      if(detail){const note=d.createElement('div');note.textContent=detail;tip.append(note)}
+      word.setAttribute('aria-describedby',tip.id);
+      tip.hidden=false;
+      const r=word.getBoundingClientRect(),box=tip.getBoundingClientRect();
+      const floor=Math.min(win.innerHeight,d.querySelector('.transport')?.getBoundingClientRect().top||Infinity);
+      const above=r.top-box.height-9;
+      tip.style.left=Math.max(8,Math.min(win.innerWidth-box.width-8,r.left+(r.width-box.width)/2))+'px';
+      tip.style.top=Math.max(6,above>=8?above:Math.min(floor-box.height-6,r.bottom+9))+'px';
+    }
+    function rove(word){
+      if(!word)return;
+      if(focusable&&focusable!==word)focusable.removeAttribute('tabindex');
+      focusable=word;word.tabIndex=0;
+    }
+    const target=e=>e.target.closest?.('[data-gloss]');
+    reader.addEventListener('pointerover',e=>{if(e.pointerType==='mouse')show(target(e))});
+    reader.addEventListener('pointerout',e=>{
+      if(e.pointerType==='mouse'&&active&&!active.contains(e.relatedTarget))dismiss();
+    });
+    reader.addEventListener('focusin',e=>{if(target(e))show(target(e))});
+    reader.addEventListener('focusout',dismiss);
+    reader.addEventListener('keydown',e=>{
+      if(!mode||!target(e))return;
+      if(['Enter',' '].includes(e.key)){e.preventDefault();show(target(e));return}
+      if(!['ArrowRight','ArrowLeft'].includes(e.key))return;
+      e.preventDefault();
+      const list=Array.from(reader.querySelectorAll('[data-gloss]'));
+      const word=list[list.indexOf(target(e))+(e.key==='ArrowLeft'?-1:1)];
+      if(word){rove(word);word.focus({preventScroll:true});
+        const r=word.getBoundingClientRect();if(r.top<50||r.bottom>win.innerHeight-90)word.scrollIntoView({block:'center'})}
+    });
+    let pressed,prior;
+    reader.addEventListener('pointerdown',e=>{
+      pressed=e.pointerType;prior=active;
+    },{capture:true});
+    d.addEventListener('click',e=>{
+      const word=target(e);
+      if(!mode||!word||e.target.closest('a,button')||!win.getSelection()?.isCollapsed){dismiss();return}
+      if(pressed==='mouse'&&word.classList.contains('timed'))return;
+      if(!edition&&word.classList.contains('timed')&&prior===word){dismiss();return}
+      if(!edition&&mode===2&&word.classList.contains('timed'))return;
+      // A touch in lookup mode is a lookup, not an accidental seek.
+      e.stopPropagation();rove(word);
+      if(prior===word&&pressed!=='mouse')dismiss();else show(word);
+    },true);
+    d.addEventListener('keydown',e=>{if(e.key==='Escape')dismiss()});
+    win.addEventListener('resize',dismiss);
+    win.addEventListener('scroll',dismiss,{passive:true});
+    function annotate(root){
+      const list=root.matches('[data-w]')?[root]:root.querySelectorAll('[data-w]');
+      for(const w of list){
+        if(w.closest('a,button,code,pre')||w.dataset.gloss)continue;
+        const entry=lookup(w);
+        if(Array.isArray(entry)&&entry[0])w.dataset.gloss=entry[0];
+      }
+      if(!focusable?.isConnected)rove(reader.querySelector('[data-gloss]'));
+    }
+    const observer=new win.MutationObserver(records=>{
+      for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1)annotate(n);
+    });
+    // Keep a visible word still even when the settings dialog covers it.
+    function anchor(){
+      if(win.scrollY<4)return null;
+      const list=nodes(),line=win.innerHeight*.26;
+      let lo=0,hi=list.length;
+      while(lo<hi){const m=(lo+hi)>>1;if(list[m].getBoundingClientRect().bottom<line)lo=m+1;else hi=m}
+      const el=list[lo],y=el?.getBoundingClientRect().top;
+      return y>=0&&y<win.innerHeight?{el,y}:null;
+    }
+    function reflow(fn){
+      const at=anchor();fn();
+      if(at)win.scrollBy({top:at.el.getBoundingClientRect().top-at.y,behavior:'instant'});
+    }
+    function paint(){
+      choices.style.setProperty('--choice',mode);
+      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
+      status.replaceChildren();
+      if(!edition&&mode){
+        const link=d.createElement('a');link.href=lexicon.source;link.target='_blank';link.rel='noopener';
+        link.textContent='Wiktionary';
+        const license=link.cloneNode();license.href=lexicon.license;license.textContent='CC BY-SA';
+        status.append('Dictionary hints · ',link,' · ',license);
+        if(mode===1&&win.matchMedia('(pointer:coarse)').matches&&reader.querySelector('.timed[data-gloss]'))
+          status.append(d.createElement('br'),'Tap once to look up, twice to play.');
+      }
+    }
+    async function setMode(next,remember=true){
+      const id=++serial;
+      if(next&&!edition&&!lexicon){
+        status.textContent='Loading dictionary…';
+        try{
+          const data=await resource(file);
+          if(data.format!=='reading-lexicon/1'||data.slug!==slug||data.language!==reader.lang)throw Error();
+          lexicon=data;
+        }catch{
+          if(id===serial)status.textContent='Dictionary unavailable. Reconnect to try again.';
+          return;
+        }
+      }
+      if(id!==serial||!d.defaultView)return;
+      dismiss();
+      reflow(()=>{
+        mode=next;reader.dataset.glossMode=['hidden','lookup','interlinear'][mode];
+        observer.disconnect();
+        if(mode){
+          if(!edition){annotate(reader);observer.observe(reader,{childList:true,subtree:true})}
+          rove(reader.querySelector('[data-gloss]'));
+        }else{focusable?.removeAttribute('tabindex');focusable=null}
+      });
+      paint();
+      if(remember)try{localStorage.setItem(key,modes[mode])}catch{}
+    }
+    let saved=-1;
+    try{saved=modes.indexOf(localStorage.getItem(key))}catch{}
+    paint();setMode(saved>=0?saved:edition?2:0,false);
+    win.addEventListener('pagehide',e=>{if(!e.persisted){serial++;observer.disconnect()}});
+    return {anchor,reflow};
+  }
+  return {resource,mount};
+})();

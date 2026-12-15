@@ -4,14 +4,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>Audiobooks</title>
-  <link rel="stylesheet" href="./library.css?v=d68d8f7248e0">
-  <script src="./library.js?v=5cd5f83bca56" defer></script>
+  <link rel="icon" id="book-icon" href="data:,">
+  <link rel="stylesheet" href="./library.css?v=24f468e1ac52">
+  <script src="./locations.js?v=80d3e672c903" defer></script>
+  <script src="./book-icons.js?v=3becf56f8e27" defer></script>
+  <script src="./phonetic.js?v=52637f44a56a" defer></script>
+  <script src="./gloss.js?v=41c9dcd536df" defer></script>
+  <script src="./text-reader.js?v=d553cba1acb3" defer></script>
+  <script src="./library.js?v=1029ed5b1e14" defer></script>
 </head><body>
   <main id="reader-host" aria-label="Audiobook reader"></main>
   <div id="fallback"><button id="shelf" type="button" aria-haspopup="dialog">Books</button><span id="notice" role="status"></span></div>
   <dialog id="library" aria-labelledby="heading">
-    <header><h1 id="heading">Audiobooks</h1><button id="close" aria-label="Close library" type="button">&#215;</button></header>
+    <header>
+      <h1 id="heading">Audiobooks</h1>
+      <label class="filter">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input id="filter" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Books, authors, chapters" aria-label="Search books, authors and chapters" aria-controls="matches">
+      </label>
+      <button id="close" aria-label="Close library" type="button">&#215;</button>
+    </header>
     <nav id="titles" aria-label="Choose a book"></nav>
+    <nav id="matches" aria-label="Library search results" hidden></nav>
+    <div id="match-count" role="status"></div>
+    <a id="private-login" href="/account/login.php?return=%2Faudiobooks%2F" hidden>Sign in for private books</a>
   </dialog>
   <noscript>This reader needs JavaScript. <a href="/antimemetics/">Open Antimemetics directly</a>.</noscript>
 </body></html>

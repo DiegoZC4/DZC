@@ -235,6 +235,340 @@ function floatTools(d,bar){
     quiet(!bar.classList.contains('ab-quiet'));
   });
 }
+// BEGIN standalone transport
+// The shelf can open older offline editions as well as newly built ones.
+// Intercept terminal media events before the edition saves or advances.
+function mountBookTransport(d){
+  const w=d.defaultView, audio=d.querySelector('audio'), api=w.readerApi;
+  const metro=typeof w.expectedAudioDuration==='function';
+  const continuous=!api&&!metro;
+  const slider=d.querySelector('#seek');
+  const duration=()=>metro?w.expectedAudioDuration():api?api.tracks[0].duration:Number(slider?.max);
+  const position=()=>continuous&&audio.src?w.bookTime():audio.currentTime;
+  let good=position()||0, wanted=!audio.paused, failures=0, lastRetry=0;
+  let retry,stall,source=audio.src,awaiting=false,allowEnd=false,discardEnd=false;
+  const stopTimers=()=>{w.clearTimeout(retry);w.clearTimeout(stall);retry=stall=null};
+  const current=()=>audio.src===source&&audio.isConnected;
+  function reload(){
+    stopTimers();
+    if(!current())return;
+    // The reader accepts scrubs even while the decoder has no metadata.
+    if(continuous&&awaiting&&!audio.readyState)good=w.bookTime();
+    const t=good, resume=wanted;
+    lastRetry=Date.now();failures++;
+    awaiting=true;discardEnd=false;
+    if(metro){
+      w.setAudio(t,{resume});
+    }else{
+      const url=new w.URL(audio.src);
+      // Re-open the existing source adapter, including its pending-seek
+      // callback. Never replace a user's offline window with a network URL.
+      if(continuous)w.setAudio(t);
+      if(url.protocol==='https:'||url.protocol==='http:'){
+        url.searchParams.set('audio-retry',String(lastRetry));
+        audio.src=url.href;audio.load();
+        audio.currentTime=continuous?w.mediaTime(t):t;
+      }else if(!continuous)audio.currentTime=t;
+      if(resume)audio.play().catch(()=>{}); // error event owns retries
+    }
+    source=audio.src;
+  }
+  function reconnect(){
+    if(retry||!current())return;
+    const wait=Math.min(30000,750*2**Math.min(failures,6))-(Date.now()-lastRetry);
+    if(!failures||wait<=0)return reload();
+    // Back and the play bar must also work while a retry is pending.
+    if(audio.ended||audio.currentTime>=duration()-.1){
+      audio.currentTime=continuous?w.mediaTime(good):good;
+    }
+    retry=w.setTimeout(reload,wait);
+  }
+  function watchStall(){
+    if(!continuous||audio.src.startsWith('blob:')||!wanted||stall||retry)return;
+    const from=audio.currentTime;
+    stall=w.setTimeout(()=>{
+      stall=null;
+      if(current()&&wanted&&audio.currentTime===from&&audio.readyState<3)reconnect();
+    },9000);
+  }
+  function check(e){
+    if(!audio.src)return;
+    if(audio.src!==source){
+      stopTimers();source=audio.src;failures=0;awaiting=false;
+      wanted=!audio.paused;good=position()||0;allowEnd=false;discardEnd=false;
+    }
+    const type=e.type, end=duration(), t=audio.currentTime;
+    if(type==='play'||type==='playing'){wanted=true;discardEnd=false}
+    if(discardEnd&&(type==='pause'||type==='ended')){
+      if(type==='ended')discardEnd=false;
+      e.stopImmediatePropagation();return;
+    }
+    // Firefox may jump to the duration in the WebM header, fire pause
+    // and ended, and expose no MediaError at all on a truncated response.
+    const atEnd=Number.isFinite(end)&&end>0&&t>=end-.1;
+    if(end>0&&audio.readyState>=1&&!allowEnd&&
+      ((atEnd&&good<end-2)||(audio.ended&&t<end-1))){
+      // A seek out of EOF clears .ended immediately, but the browser may
+      // already have queued its automatic pause and ended notifications.
+      discardEnd=audio.ended;
+      e.stopImmediatePropagation();reconnect();return;
+    }
+    if(type==='ended'&&!audio.ended){e.stopImmediatePropagation();return}
+    if(type==='error'&&continuous&&wanted){
+      e.stopImmediatePropagation();reconnect();return;
+    }
+    if(type==='pause'&&!audio.ended&&!audio.error){
+      if(!audio.paused){e.stopImmediatePropagation();return}
+      wanted=false;stopTimers();
+    }
+    if(type==='ended'){wanted=false;stopTimers();return}
+    if(type==='seeking'&&!atEnd)allowEnd=false;
+    if(type==='waiting'||type==='stalled'||type==='play')watchStall();
+    if(type==='loadedmetadata')awaiting=false;
+    if(!awaiting&&!audio.error&&audio.readyState>=1&&
+       ['seeking','seeked','playing','timeupdate'].includes(type)){
+      const next=position();
+      if(Number.isFinite(next)&&next>=0){
+        if(type==='seeking'&&retry&&wanted&&Math.abs(next-good)>.25){
+          good=next;reload();return;
+        }
+        if(next!==good){w.clearTimeout(stall);stall=null}
+        good=next;
+        if(type==='timeupdate'&&!audio.paused&&Date.now()-lastRetry>10000)failures=0;
+      }
+    }
+  }
+  d.addEventListener('input',e=>{
+    if(e.target.matches('input[type=range]')&&Number(e.target.max)>=duration()-1)
+      allowEnd=Number(e.target.value)>=Number(e.target.max)-.1;
+  },true);
+  // A click changes intent synchronously. Its media pause event may arrive
+  // after an already queued timeupdate or a seek reporting the bogus EOF.
+  d.querySelector('#play,#play-toggle').addEventListener('click',e=>{
+    if(!audio.paused){
+      wanted=false;stopTimers();
+    }else if(wanted&&retry&&e.currentTarget.getAttribute('aria-label')==='Pause'){
+      wanted=false;stopTimers();e.stopImmediatePropagation();
+      if(api)api.pausePlayback();else w.syncPlay();
+    }else if(continuous&&audio.error){
+      wanted=true;e.stopImmediatePropagation();reload();
+    }
+  },true);
+  if(continuous)for(const [id,delta] of [['back',-15],['forward',15]]){
+    d.getElementById(id).addEventListener('click',e=>{
+      if(!awaiting||audio.readyState)return;
+      // A failed request can reset native currentTime to 0. Use the actual
+      // pending bookmark, not that empty clock, until the adapter is ready.
+      e.stopImmediatePropagation();
+      w.seek(w.bookTime()+delta);good=w.bookTime();
+      if(retry&&wanted)reload();
+    },true);
+  }
+  for(const type of ['loadstart','loadedmetadata','play','playing','timeupdate','seeking','seeked','pause','ended','error','waiting','stalled'])
+    audio.addEventListener(type,check,true);
+  w.addEventListener('online',()=>{if(wanted&&(stall||retry))reload()});
+  w.addEventListener('pagehide',stopTimers);
+  mountRateControl(d,audio,api);
+}
+
+function mountRateControl(d,audio,api){
+  const w=d.defaultView, control=d.querySelector('#speed,#rate-drag');
+  const quantize=v=>Math.max(.5,Math.min(3,Math.round(v*10)/10));
+  let value=quantize(audio.playbackRate), drag, wheel=0, lastWheel=0;
+  // Frozen single-file editions round their internal saved value to a
+  // quarter. Keep their original storage key, but restore the exact tenth.
+  const key=api&&(w.location.pathname.startsWith('/antimemetics/')?'antimemetics.w01.v1':'threeWorlds.audio.v1')+'-playback-rate';
+  if(api)try{value=quantize(Number(w.localStorage.getItem(key))||value)}catch{}
+  function restore(){
+    audio.defaultPlaybackRate=value;
+    if(audio.playbackRate!==value)audio.playbackRate=value;
+  }
+  function set(rate){
+    const next=quantize(rate);
+    if(next===value)return;
+    value=next;
+    if(api){
+      try{w.localStorage.setItem(key,String(value))}catch{}
+    }else w.setRate(value);
+    restore();
+    control.dispatchEvent(new w.Event('input',{bubbles:true}));
+  }
+  if(!api&&value!==audio.playbackRate)w.setRate(value);
+  restore();
+  if(api)for(const ev of ['play','loadedmetadata'])audio.addEventListener(ev,restore);
+  control.setAttribute('aria-valuemin','.5');
+  const intercept=e=>{e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()};
+  function cancel(){
+    if(!drag)return;
+    const {id,start}=drag;drag=null;
+    if(control.hasPointerCapture(id))control.releasePointerCapture(id);
+    set(start);
+  }
+  control.addEventListener('pointerdown',e=>{
+    e.stopImmediatePropagation();
+    if(drag||e.button!==0||!e.isPrimary)return;
+    e.preventDefault();
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:value,moved:false};
+    control.setPointerCapture(e.pointerId);
+  },true);
+  control.addEventListener('pointermove',e=>{
+    e.stopImmediatePropagation();
+    if(drag?.id!==e.pointerId)return;
+    const dy=drag.y-e.clientY;
+    if(Math.hypot(dy,e.clientX-drag.x)>4)drag.moved=true;
+    set(drag.start+Math.round(dy/12)/10);
+  },true);
+  control.addEventListener('pointerup',e=>{
+    e.stopImmediatePropagation();
+    if(drag?.id!==e.pointerId)return;
+    const tap=!drag.moved&&Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<=4;
+    drag=null;
+    if(tap)set(value+.1);
+  },true);
+  for(const event of ['pointercancel','lostpointercapture'])control.addEventListener(event,e=>{
+    e.stopImmediatePropagation();if(e.pointerId===drag?.id)cancel();
+  },true);
+  w.addEventListener('blur',cancel);
+  d.addEventListener('visibilitychange',()=>{if(d.hidden)cancel()});
+  control.addEventListener('click',e=>{intercept(e);if(e.detail===0)set(value+.1)},true);
+  control.addEventListener('wheel',e=>{
+    e.stopImmediatePropagation();
+    if(control.disabled||drag||e.ctrlKey||e.metaKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+    e.preventDefault();
+    if(e.timeStamp-lastWheel>300||wheel*e.deltaY<0)wheel=0;
+    lastWheel=e.timeStamp;
+    wheel+=e.deltaY*(e.deltaMode===1?40:e.deltaMode===2?100:1);
+    if(Math.abs(wheel)>=60){set(value-Math.sign(wheel)/10);wheel=0}
+  },{capture:true,passive:false});
+  w.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select,[contenteditable=true]')||d.querySelector('dialog[open]'))return;
+    const step=({'<':-1,'>':1})[e.key]??(e.target===control?
+      ({ArrowDown:-1,ArrowLeft:-1,ArrowRight:1,ArrowUp:1,Home:-30,End:30})[e.key]:null);
+    if(step!=null){intercept(e);set(value+step/10)}
+  },true);
+}
+// END standalone transport
+// The legacy readers draw a line but not a word. Packet readers expose
+// findWord() in book time, with the codec correction already applied.
+function mountNarration(d){
+  const win=d.defaultView, api=win.readerApi, audio=d.querySelector('audio');
+  const reader=d.getElementById('reader');
+  if(!api&&!win.findWord)return;
+  const clock=api?.globalCurrentTime||win.bookTime||win.playbackPosition;
+  const line=api?null:d.createElement('span');
+  if(line){
+    line.className='ab-line';line.hidden=true;line.setAttribute('aria-hidden','true');
+    d.body.append(line);
+  }
+  reader.classList.add('ab-narrated');
+  let spoken=null, rowY=null, timer=0, frame=0, sleepingAt=null;
+  function drawRow(word,force){
+    const r=Array.from(word.getClientRects()).find(r=>r.width&&r.height);
+    if(!r){line.hidden=true;return}
+    const y=win.scrollY+r.top+r.height/2;
+    if(!force&&!line.hidden&&Math.abs(y-rowY)<1)return;
+    rowY=y;
+    // Use individual line fragments rather than a paragraph's bounding
+    // box. No wrappers or new text nodes in the searchable/bookmarked text.
+    const range=d.createRange();
+    range.selectNodeContents(word.closest('p,li,h2,h3,blockquote,pre,td')||word.parentNode);
+    let left=r.left,right=r.right;
+    for(const box of range.getClientRects()){
+      if(!box.width||Math.abs(box.top+box.height/2-r.top-r.height/2)>=r.height/2)continue;
+      left=Math.min(left,box.left);right=Math.max(right,box.right);
+    }
+    const pitch=parseFloat(win.getComputedStyle(word).lineHeight);
+    const height=Math.min(r.height+4,pitch||r.height+4);
+    Object.assign(line.style,{top:(y-height/2)+'px',left:(left+win.scrollX-2)+'px',
+      width:(right-left+4)+'px',height:height+'px'});
+    line.hidden=false;
+  }
+  function paint(force=false){
+    if(d.hidden||!win.frameElement?.isConnected)return;
+    const word=(api?api.currentNarrationWord():win.findWord(clock()))||null;
+    if(word!==spoken){
+      spoken?.classList.remove('ab-spoken');
+      spoken=word?.isConnected?word:null;
+      spoken?.classList.add('ab-spoken');
+    }else if(!force)return;
+    if(!line)return;
+    if(spoken)drawRow(spoken,force);
+    else line.hidden=true;
+  }
+  function stop(){
+    win.clearTimeout(timer);timer=0;
+    win.cancelAnimationFrame(frame);frame=0;
+  }
+  function tick(){
+    timer=0;
+    if(d.hidden||!win.frameElement?.isConnected)return;
+    paint();
+    // Native timeupdate can be a quarter-second apart, skipping short words.
+    if(!audio.paused&&!audio.ended&&!audio.seeking&&audio.readyState>=2)
+      timer=win.setTimeout(tick,40);
+  }
+  function refresh(){
+    if(d.hidden||frame)return;
+    frame=win.requestAnimationFrame(()=>{
+      frame=0;
+      if(d.hidden)return;
+      if(api){
+        // Legacy geometry can predate the shell, font or spelling change.
+        reader.querySelector('.narration-row-highlight')?.classList.remove('visible');
+        api.syncNarration(false);
+      }
+      paint(true);
+    });
+  }
+  function sync(){
+    if(!timer)tick();
+    else if(audio.paused||audio.seeking){stop();paint()}
+  }
+  function wakePacket(){
+    if(d.hidden||!win.frameElement?.isConnected)return;
+    win.updatePlayback();
+    refresh();
+    // The packet player normally only follows on a *new* word while playing.
+    // A lock-screen pause or seek can already have selected that word.
+    const word=win.findWord(clock());
+    if(!word||!d.getElementById('return-audio')?.hidden||
+       d.getElementById('follow')?.getAttribute('aria-pressed')!=='true'||
+       d.querySelector('dialog[open],.text-only,[data-book-text-only=true],[data-audio-controls=off]'))return;
+    const r=word.getBoundingClientRect();
+    if(r.top<0||r.bottom>win.readingBottom())win.scrollToNode(word,'instant');
+  }
+  function visibility(){
+    stop();
+    if(d.hidden){sleepingAt=clock();return}
+    const advanced=sleepingAt!==null&&Math.abs(clock()-sleepingAt)>.1;
+    sleepingAt=null;
+    if(api){
+      api.syncNarration(!audio.paused);
+      // The pager suppresses a second automatic turn for 400ms. A paused
+      // seek during that window won't get a subsequent playback tick.
+      const word=api.currentNarrationWord();
+      if(advanced&&word&&!api.isUserDetached()&&api.narrationDirection(word))
+        api.scrollToNarration(word,'instant');
+    }else if(advanced){
+      // A paused lock-screen seek can end in a packet that was never mounted.
+      const part=win.sliceAt?.(clock());
+      if(part&&!part.rows)win.mount(part).then(wakePacket).catch(win.displayError);
+      else wakePacket();
+    }
+    else win.updatePlayback();
+    tick();refresh();
+  }
+  for(const type of ['playing','timeupdate','pause','seeked','ended'])audio.addEventListener(type,sync);
+  for(const type of ['seeking','waiting','emptied'])audio.addEventListener(type,stop);
+  d.addEventListener('visibilitychange',visibility);
+  win.addEventListener('pagehide',stop);
+  win.addEventListener('pageshow',visibility);
+  win.addEventListener('reader:layout',refresh);
+  win.addEventListener('resize',refresh);
+  d.fonts?.addEventListener('loadingdone',refresh);
+  new win.ResizeObserver(refresh).observe(reader);
+  refresh();
+}
 function decorate(d,slug){
   const keys=d.querySelector('.playback-controls'), tools=d.querySelector('.topbar,.float-left');
   const controls=['#speed,#rate-drag','#back,.skip-button[data-direction="-1"]','#play,#play-toggle','#forward,.skip-button[data-direction="1"]'].map(s=>keys?.querySelector(s));
@@ -285,6 +619,8 @@ function decorate(d,slug){
   if(!books.get(slug).text){
     bookSpelling.mount(d,slug,panel);
     bookGloss.mount(d,slug,panel);
+    mountBookTransport(d);
+    mountNarration(d);
   }
 }
 let dockRules='';
@@ -364,7 +700,7 @@ async function navigate(){
 }
 async function boot(){
   try{
-    const response=await fetch('./dock.css?v=48b0b6aaae4b');
+    const response=await fetch('./dock.css?v=49ab502bac16');
     if(!response.ok)throw Error();dockRules=await response.text();
     chapters=await chapterList;indexChapters();
     navigate();window.addEventListener('hashchange',navigate);

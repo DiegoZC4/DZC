@@ -157,5 +157,221 @@
   </dialog>
   <div id="toast" role="status" hidden></div>
   <script src="app.js?v=28c0d1291090" defer></script>
+<script data-book-transport>
+if(window===window.top)document.addEventListener("DOMContentLoaded",()=>{
+// The shelf can open older offline editions as well as newly built ones.
+// Intercept terminal media events before the edition saves or advances.
+function mountBookTransport(d){
+  const w=d.defaultView, audio=d.querySelector('audio'), api=w.readerApi;
+  const metro=typeof w.expectedAudioDuration==='function';
+  const continuous=!api&&!metro;
+  const slider=d.querySelector('#seek');
+  const duration=()=>metro?w.expectedAudioDuration():api?api.tracks[0].duration:Number(slider?.max);
+  const position=()=>continuous&&audio.src?w.bookTime():audio.currentTime;
+  let good=position()||0, wanted=!audio.paused, failures=0, lastRetry=0;
+  let retry,stall,source=audio.src,awaiting=false,allowEnd=false,discardEnd=false;
+  const stopTimers=()=>{w.clearTimeout(retry);w.clearTimeout(stall);retry=stall=null};
+  const current=()=>audio.src===source&&audio.isConnected;
+  function reload(){
+    stopTimers();
+    if(!current())return;
+    // The reader accepts scrubs even while the decoder has no metadata.
+    if(continuous&&awaiting&&!audio.readyState)good=w.bookTime();
+    const t=good, resume=wanted;
+    lastRetry=Date.now();failures++;
+    awaiting=true;discardEnd=false;
+    if(metro){
+      w.setAudio(t,{resume});
+    }else{
+      const url=new w.URL(audio.src);
+      // Re-open the existing source adapter, including its pending-seek
+      // callback. Never replace a user's offline window with a network URL.
+      if(continuous)w.setAudio(t);
+      if(url.protocol==='https:'||url.protocol==='http:'){
+        url.searchParams.set('audio-retry',String(lastRetry));
+        audio.src=url.href;audio.load();
+        audio.currentTime=continuous?w.mediaTime(t):t;
+      }else if(!continuous)audio.currentTime=t;
+      if(resume)audio.play().catch(()=>{}); // error event owns retries
+    }
+    source=audio.src;
+  }
+  function reconnect(){
+    if(retry||!current())return;
+    const wait=Math.min(30000,750*2**Math.min(failures,6))-(Date.now()-lastRetry);
+    if(!failures||wait<=0)return reload();
+    // Back and the play bar must also work while a retry is pending.
+    if(audio.ended||audio.currentTime>=duration()-.1){
+      audio.currentTime=continuous?w.mediaTime(good):good;
+    }
+    retry=w.setTimeout(reload,wait);
+  }
+  function watchStall(){
+    if(!continuous||audio.src.startsWith('blob:')||!wanted||stall||retry)return;
+    const from=audio.currentTime;
+    stall=w.setTimeout(()=>{
+      stall=null;
+      if(current()&&wanted&&audio.currentTime===from&&audio.readyState<3)reconnect();
+    },9000);
+  }
+  function check(e){
+    if(!audio.src)return;
+    if(audio.src!==source){
+      stopTimers();source=audio.src;failures=0;awaiting=false;
+      wanted=!audio.paused;good=position()||0;allowEnd=false;discardEnd=false;
+    }
+    const type=e.type, end=duration(), t=audio.currentTime;
+    if(type==='play'||type==='playing'){wanted=true;discardEnd=false}
+    if(discardEnd&&(type==='pause'||type==='ended')){
+      if(type==='ended')discardEnd=false;
+      e.stopImmediatePropagation();return;
+    }
+    // Firefox may jump to the duration in the WebM header, fire pause
+    // and ended, and expose no MediaError at all on a truncated response.
+    const atEnd=Number.isFinite(end)&&end>0&&t>=end-.1;
+    if(end>0&&audio.readyState>=1&&!allowEnd&&
+      ((atEnd&&good<end-2)||(audio.ended&&t<end-1))){
+      // A seek out of EOF clears .ended immediately, but the browser may
+      // already have queued its automatic pause and ended notifications.
+      discardEnd=audio.ended;
+      e.stopImmediatePropagation();reconnect();return;
+    }
+    if(type==='ended'&&!audio.ended){e.stopImmediatePropagation();return}
+    if(type==='error'&&continuous&&wanted){
+      e.stopImmediatePropagation();reconnect();return;
+    }
+    if(type==='pause'&&!audio.ended&&!audio.error){
+      if(!audio.paused){e.stopImmediatePropagation();return}
+      wanted=false;stopTimers();
+    }
+    if(type==='ended'){wanted=false;stopTimers();return}
+    if(type==='seeking'&&!atEnd)allowEnd=false;
+    if(type==='waiting'||type==='stalled'||type==='play')watchStall();
+    if(type==='loadedmetadata')awaiting=false;
+    if(!awaiting&&!audio.error&&audio.readyState>=1&&
+       ['seeking','seeked','playing','timeupdate'].includes(type)){
+      const next=position();
+      if(Number.isFinite(next)&&next>=0){
+        if(type==='seeking'&&retry&&wanted&&Math.abs(next-good)>.25){
+          good=next;reload();return;
+        }
+        if(next!==good){w.clearTimeout(stall);stall=null}
+        good=next;
+        if(type==='timeupdate'&&!audio.paused&&Date.now()-lastRetry>10000)failures=0;
+      }
+    }
+  }
+  d.addEventListener('input',e=>{
+    if(e.target.matches('input[type=range]')&&Number(e.target.max)>=duration()-1)
+      allowEnd=Number(e.target.value)>=Number(e.target.max)-.1;
+  },true);
+  // A click changes intent synchronously. Its media pause event may arrive
+  // after an already queued timeupdate or a seek reporting the bogus EOF.
+  d.querySelector('#play,#play-toggle').addEventListener('click',e=>{
+    if(!audio.paused){
+      wanted=false;stopTimers();
+    }else if(wanted&&retry&&e.currentTarget.getAttribute('aria-label')==='Pause'){
+      wanted=false;stopTimers();e.stopImmediatePropagation();
+      if(api)api.pausePlayback();else w.syncPlay();
+    }else if(continuous&&audio.error){
+      wanted=true;e.stopImmediatePropagation();reload();
+    }
+  },true);
+  if(continuous)for(const [id,delta] of [['back',-15],['forward',15]]){
+    d.getElementById(id).addEventListener('click',e=>{
+      if(!awaiting||audio.readyState)return;
+      // A failed request can reset native currentTime to 0. Use the actual
+      // pending bookmark, not that empty clock, until the adapter is ready.
+      e.stopImmediatePropagation();
+      w.seek(w.bookTime()+delta);good=w.bookTime();
+      if(retry&&wanted)reload();
+    },true);
+  }
+  for(const type of ['loadstart','loadedmetadata','play','playing','timeupdate','seeking','seeked','pause','ended','error','waiting','stalled'])
+    audio.addEventListener(type,check,true);
+  w.addEventListener('online',()=>{if(wanted&&(stall||retry))reload()});
+  w.addEventListener('pagehide',stopTimers);
+  mountRateControl(d,audio,api);
+}
+
+function mountRateControl(d,audio,api){
+  const w=d.defaultView, control=d.querySelector('#speed,#rate-drag');
+  const quantize=v=>Math.max(.5,Math.min(3,Math.round(v*10)/10));
+  let value=quantize(audio.playbackRate), drag, wheel=0, lastWheel=0;
+  // Frozen single-file editions round their internal saved value to a
+  // quarter. Keep their original storage key, but restore the exact tenth.
+  const key=api&&(w.location.pathname.startsWith('/antimemetics/')?'antimemetics.w01.v1':'threeWorlds.audio.v1')+'-playback-rate';
+  if(api)try{value=quantize(Number(w.localStorage.getItem(key))||value)}catch{}
+  function restore(){
+    audio.defaultPlaybackRate=value;
+    if(audio.playbackRate!==value)audio.playbackRate=value;
+  }
+  function set(rate){
+    const next=quantize(rate);
+    if(next===value)return;
+    value=next;
+    if(api){
+      try{w.localStorage.setItem(key,String(value))}catch{}
+    }else w.setRate(value);
+    restore();
+    control.dispatchEvent(new w.Event('input',{bubbles:true}));
+  }
+  if(!api&&value!==audio.playbackRate)w.setRate(value);
+  restore();
+  if(api)for(const ev of ['play','loadedmetadata'])audio.addEventListener(ev,restore);
+  control.setAttribute('aria-valuemin','.5');
+  const intercept=e=>{e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()};
+  function cancel(){
+    if(!drag)return;
+    const {id,start}=drag;drag=null;
+    if(control.hasPointerCapture(id))control.releasePointerCapture(id);
+    set(start);
+  }
+  control.addEventListener('pointerdown',e=>{
+    e.stopImmediatePropagation();
+    if(drag||e.button!==0||!e.isPrimary)return;
+    e.preventDefault();
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:value,moved:false};
+    control.setPointerCapture(e.pointerId);
+  },true);
+  control.addEventListener('pointermove',e=>{
+    e.stopImmediatePropagation();
+    if(drag?.id!==e.pointerId)return;
+    const dy=drag.y-e.clientY;
+    if(Math.hypot(dy,e.clientX-drag.x)>4)drag.moved=true;
+    set(drag.start+Math.round(dy/12)/10);
+  },true);
+  control.addEventListener('pointerup',e=>{
+    e.stopImmediatePropagation();
+    if(drag?.id!==e.pointerId)return;
+    const tap=!drag.moved&&Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<=4;
+    drag=null;
+    if(tap)set(value+.1);
+  },true);
+  for(const event of ['pointercancel','lostpointercapture'])control.addEventListener(event,e=>{
+    e.stopImmediatePropagation();if(e.pointerId===drag?.id)cancel();
+  },true);
+  w.addEventListener('blur',cancel);
+  d.addEventListener('visibilitychange',()=>{if(d.hidden)cancel()});
+  control.addEventListener('click',e=>{intercept(e);if(e.detail===0)set(value+.1)},true);
+  control.addEventListener('wheel',e=>{
+    e.stopImmediatePropagation();
+    if(control.disabled||drag||e.ctrlKey||e.metaKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+    e.preventDefault();
+    if(e.timeStamp-lastWheel>300||wheel*e.deltaY<0)wheel=0;
+    lastWheel=e.timeStamp;
+    wheel+=e.deltaY*(e.deltaMode===1?40:e.deltaMode===2?100:1);
+    if(Math.abs(wheel)>=60){set(value-Math.sign(wheel)/10);wheel=0}
+  },{capture:true,passive:false});
+  w.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select,[contenteditable=true]')||d.querySelector('dialog[open]'))return;
+    const step=({'<':-1,'>':1})[e.key]??(e.target===control?
+      ({ArrowDown:-1,ArrowLeft:-1,ArrowRight:1,ArrowUp:1,Home:-30,End:30})[e.key]:null);
+    if(step!=null){intercept(e);set(value+step/10)}
+  },true);
+}
+mountBookTransport(document);
+});
+</script>
 </body>
 </html>

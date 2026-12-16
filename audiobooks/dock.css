@@ -5,6 +5,25 @@
 }
 .ab-books{--ab-cover-height:40px}
 #reader ::highlight(shared-quote){background:#f5d787;color:#242018}
+@media screen{
+  /* All editions expose timed spans, but not all use .reader-word. */
+  #reader.ab-narrated .reader-word.active:not(.ab-spoken){
+    background:transparent;box-shadow:none;outline:none;
+  }
+  .ab-line{
+    position:absolute;pointer-events:none;user-select:none;border-radius:4px;
+    background:color-mix(in srgb,var(--accent) 16%,transparent);
+  }
+  #reader.ab-narrated .ab-spoken{
+    background:color-mix(in srgb,var(--highlight-color,var(--accent)) 30%,transparent);
+    outline:1px solid color-mix(in srgb,var(--highlight-color,var(--accent)) 80%,transparent);
+    outline-offset:0;border-radius:3px;box-shadow:none;
+  }
+  :is(.text-only,[data-book-text-only=true],[data-audio-controls=off]) .ab-line{display:none}
+  :is(.text-only,[data-book-text-only=true],[data-audio-controls=off]) #reader.ab-narrated .ab-spoken{
+    background:transparent;outline:none;
+  }
+}
 .ab-books,.ab-library{
   display:flex;gap:10px;align-items:center;width:100%;min-height:44px;text-align:left;
   border:0;border-bottom:1px solid var(--line,#8886);border-radius:0;

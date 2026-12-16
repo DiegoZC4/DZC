@@ -1,4 +1,5 @@
 'use strict';
+const shelfWorker=document.currentScript.dataset.worker;
 const books = new Map([
   ['antimemetics','There Is No Antimemetics Division','qntm'],
   ['cave','The Allegory of the Cave','Plato','./cave.json?v=0834d41235f3'],
@@ -902,6 +903,6 @@ async function boot(){
     chapters=await chapterList;indexChapters();
     navigate();window.addEventListener('hashchange',navigate);
   }catch{notice.textContent='The player could not load. Reopen online to save it.'}
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  if('serviceWorker' in navigator)navigator.serviceWorker.register(shelfWorker,{updateViaCache:'none'}).catch(()=>{});
 }
 boot();

@@ -3500,6 +3500,191 @@ const resumeClock = createResumeClock();
 <script src="/three-worlds-collide/reserve-a6e2ea6ccd367f0b.js" defer></script>
 <script data-book-transport>
 if(window===window.top)document.addEventListener("DOMContentLoaded",()=>{
+function makeBookPager(window){
+  const document=window.document,getComputedStyle=window.getComputedStyle.bind(window);
+  const matchMedia=window.matchMedia.bind(window);
+// BEGIN shared narration pager
+// Both read-alongs inline this policy; each supplies its own unobscured viewport.
+const narrationPaging = (() => {
+  let tail = null;
+  const bounds = (word, highlight) =>
+    (highlight?.classList.contains('visible') ? highlight : word).getBoundingClientRect();
+
+  function needsTurn(word, viewport, highlight) {
+    if (!word) return false;
+    const row = bounds(word, highlight);
+    if (!row.height) return false;
+    const room = viewport.bottom - viewport.top;
+    if (row.height >= room - 1) return Math.abs(row.top - viewport.top) > 1;
+    return row.bottom >= viewport.bottom - 0.5 || row.top < viewport.top - 0.5;
+  }
+
+  function naturalMax() {
+    const root = document.scrollingElement;
+    return Math.max(0, root.scrollHeight - root.clientHeight - (tail?.offsetHeight || 0));
+  }
+
+  function releaseTail() {
+    if (tail && window.scrollY <= naturalMax()) {
+      tail.remove();
+      tail = null;
+    }
+  }
+  document.addEventListener('scrollend', releaseTail);
+
+  function land(word, viewport, behavior = 'instant', highlight) {
+    const row = bounds(word, highlight);
+    if (!row.height) return;
+    const block = word.closest('p,li,blockquote,pre,h1,h2,h3,h4,h5,h6') || word;
+    const pitch = parseFloat(getComputedStyle(block).lineHeight) || row.height;
+    const gap = Math.min(pitch, Math.max(0, viewport.bottom - viewport.top - row.height - 1));
+    const top = Math.max(0, window.scrollY + row.top - viewport.top - gap);
+    if (Math.abs(top - window.scrollY) <= .5) return;
+
+    // At the very end the browser would clamp the last lines halfway down.
+    // Reserve only the missing space, never a blank screen between chapters.
+    const extra = Math.ceil(top - naturalMax());
+    if (extra > 0) {
+      if (!tail) {
+        tail = document.createElement('div');
+        tail.setAttribute('aria-hidden', 'true');
+        tail.style.overflowAnchor = 'none';
+        document.body.append(tail);
+      }
+      tail.style.height = extra + 'px';
+    } else {
+      releaseTail();
+    }
+    const smooth = behavior === 'smooth' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({top, behavior:smooth ? 'smooth' : 'instant'});
+  }
+  return {needsTurn, land};
+})();
+// END shared narration pager
+  return narrationPaging;
+}
+
+function mountBookPaging(d,audio,api){
+  const w=d.defaultView,pager=makeBookPager(w);
+  const tools=d.querySelector('.ab-top')||d.querySelector('.topbar,.float-chrome');
+  const dock=d.querySelector('.transport,.player-dock');
+  function viewport(){
+    const visual=w.visualViewport;
+    let top=visual?.offsetTop||0;
+    if(tools){
+      const box=tools.getBoundingClientRect();
+      const floating=tools.classList.contains('ab-top');
+      if(!floating||(!tools.classList.contains('ab-quiet')&&w.innerWidth<=1120))
+        top=Math.max(top,box.bottom);
+      else top=Math.max(top,box.top);
+    }
+    const find=d.getElementById('prose-locator');
+    if(find&&!find.hidden)top=Math.max(top,find.getBoundingClientRect().bottom);
+    const bottom=Math.min(visual?visual.offsetTop+visual.height:w.innerHeight,
+      api?dock.getBoundingClientRect().top-4:w.readingBottom());
+    return {top:top+4,bottom};
+  }
+  if(api){
+    // Older single-file readers expose the scrolling functions directly.
+    if(api.setNarrationPager){
+      api.setNarrationPager({
+        needsTurn:(word,_,row)=>pager.needsTurn(word,viewport(),row),
+        land:(word,_,behavior,row)=>pager.land(word,viewport(),'instant',row)
+      });
+    }else{
+      w.scrollToNarration=api.scrollToNarration=word=>{
+        if(!word)return;
+        api.holdAutomaticScroll(400);
+        api.setUserDetached(false);
+        pager.land(word,viewport());
+      };
+      w.outsideReadingViewport=word=>pager.needsTurn(word,viewport());
+      w.pageToNarration=w.scrollToNarration;
+    }
+    return;
+  }
+  const previous=w.scrollToNode,arrow=d.getElementById('return-audio');
+  const clock=w.bookTime||w.playbackPosition;
+  const following=()=>d.getElementById('follow')?.getAttribute('aria-pressed')==='true';
+  const land=(word,force)=>{
+    if(!word||d.hidden||!following())return;
+    const view=viewport();
+    if(force||pager.needsTurn(word,view))pager.land(word,view);
+  };
+  // Packet players also call scrollToNode for search results and text bookmarks.
+  // Only the ordinary active-word calls are narration page turns or returns.
+  w.scrollToNode=(node,behavior)=>{
+    if(behavior!==undefined||!node?.classList.contains('timed'))return previous(node,behavior);
+    land(node,!arrow.hidden);
+  };
+  let resume=false;
+  function onResume(){
+    if(!resume||d.hidden||audio.paused||!following())return;
+    const word=w.findWord(clock());
+    if(!word)return;
+    resume=false;
+    if(arrow.hidden)land(word,true);
+  }
+  audio.addEventListener('play',()=>{resume=true;onResume()});
+  audio.addEventListener('timeupdate',onResume);
+  for(const event of ['wheel','touchmove'])w.addEventListener(event,()=>{resume=false},{passive:true});
+}
+
+const backButton='#back,.skip-button[data-direction="-1"]';
+const forwardButton='#forward,.skip-button[data-direction="1"]';
+
+function mountSeekRepeat(d,atBoundary){
+  const w=d.defaultView;
+  let press, suppress;
+  function stop(cancelled=true){
+    if(!press)return;
+    const {button,id,timer,repeated}=press;
+    press=null;
+    w.clearTimeout(timer);
+    if(cancelled||repeated)suppress=button;
+    if(button.hasPointerCapture(id))button.releasePointerCapture(id);
+  }
+  function repeat(){
+    const active=press;
+    if(d.hidden||!active.button.isConnected||active.button.disabled||atBoundary(active.button))return stop();
+    active.repeated=true;
+    // Use each edition's own skip size, pending seek and bookmark handling.
+    active.button.click();
+    if(press!==active)return;
+    if(atBoundary(active.button))return stop();
+    active.timer=w.setTimeout(repeat,200);
+  }
+  d.addEventListener('pointerdown',()=>{if(press)stop()},true);
+  for(const button of d.querySelectorAll(backButton+','+forwardButton)){
+    button.style.touchAction='none';
+    button.style.userSelect='none';
+    button.style.webkitTouchCallout='none';
+    button.addEventListener('pointerdown',e=>{
+      if(!e.isPrimary||e.button!==0||button.disabled)return;
+      suppress=null;
+      button.setPointerCapture(e.pointerId);
+      press={button,id:e.pointerId,timer:w.setTimeout(repeat,400)};
+    });
+    const finish=e=>{
+      if(press?.id!==e.pointerId)return;
+      const r=button.getBoundingClientRect();
+      if(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom)stop();
+      else if(e.type==='pointerup')stop(false);
+    };
+    button.addEventListener('pointermove',finish);
+    button.addEventListener('pointerup',finish);
+    for(const type of ['lostpointercapture','pointercancel'])
+      button.addEventListener(type,e=>{if(press?.id===e.pointerId)stop()});
+    button.addEventListener('contextmenu',e=>{if(press?.button===button)e.preventDefault()});
+    button.addEventListener('click',e=>{
+      // Only swallow the physical release, not keyboard or repeat clicks.
+      if(suppress===button&&e.detail){suppress=null;e.preventDefault();e.stopImmediatePropagation()}
+    },true);
+  }
+  for(const type of ['blur','pagehide'])w.addEventListener(type,()=>stop());
+  d.addEventListener('visibilitychange',()=>{if(d.hidden)stop()});
+}
+
 // The shelf can open older offline editions as well as newly built ones.
 // Intercept terminal media events before the edition saves or advances.
 function mountBookTransport(d){
@@ -3632,7 +3817,16 @@ function mountBookTransport(d){
     audio.addEventListener(type,check,true);
   w.addEventListener('online',()=>{if(wanted&&(stall||retry))reload()});
   w.addEventListener('pagehide',stopTimers);
+  const forward=d.querySelector(forwardButton);
+  const atBoundary=button=>button===forward?position()>=duration()-.1:position()<=.01;
+  // The edition clamps a deliberate skip in the last few seconds to EOF.
+  // Recognize that synchronous seek, not an unexpected later decoder jump.
+  forward.addEventListener('click',()=>{
+    if(audio.seeking&&atBoundary(forward))allowEnd=true;
+  });
+  mountSeekRepeat(d,atBoundary);
   mountRateControl(d,audio,api);
+  mountBookPaging(d,audio,api);
 }
 
 function mountRateControl(d,audio,api){

@@ -1000,7 +1000,7 @@ dialog::backdrop {background:white}
 #address {flex:none;color:#405045;text-decoration:none;overflow-wrap:anywhere}
 .bookmark-tip {flex:none;max-width:36ch;margin:0;color:#505d55;font-size:14px;line-height:1.35;text-wrap:balance}
 #rules-dialog {
-  --awake-paper:#e4eddf;--awake-ink:#335c3a;--active-paper:#f3e5ce;--active-ink:#714619;
+  --look-paper:#e4eddf;--look-ink:#335c3a;--move-paper:#f3e5ce;--move-ink:#714619;
   --sleep-paper:#e4e8e3;--sleep-ink:#495d55;--frozen-paper:#e0eaed;--frozen-ink:#345764;--frozen-line:#94b0b8;
   --team-line:#596a61;--count-ink:#285663;
   --kit-a:#793db2;--kit-b:#f2c62f;--team-a-ink:#683694;--team-b-ink:#755700;
@@ -1010,17 +1010,37 @@ dialog::backdrop {background:white}
   background:var(--back);color:var(--ink);color-scheme:inherit;overflow:auto;overscroll-behavior:contain;
 }
 #rules-dialog[open] {display:block}
-.rules-sheet {max-width:680px;margin:auto;padding:0 max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));font-size:14px;font-weight:400;line-height:1.34}
+.rules-sheet {container:rules / inline-size;width:100%;max-width:680px;margin:auto;padding:0 max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));font-size:14px;font-weight:400;line-height:1.34}
 .rules-sheet :is(h2,h3,h4,h5,p,figure,ul,dl,dd) {margin:0}
 .rule-symbols {position:absolute;overflow:hidden;pointer-events:none}
 .rules-bar {position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:max(6px,env(safe-area-inset-top)) 0 6px;background:var(--back);border-bottom:1px solid var(--edge)}
 .rules-bar h2 {font-size:clamp(24px,4vw,32px);line-height:1.05;letter-spacing:-.04em}
 #rules-title:focus {outline:none}
 #rules-dialog .dialog-close {position:static;flex:none;margin-left:auto;width:44px;height:44px}
-.cycle-graphic {margin:0}
+.rules-summary {
+  display:grid;gap:10px;padding-block:13px;
+  font-size:14px;line-height:1.36;font-variant-numeric:tabular-nums;
+}
+.rules-summary dl {display:grid;grid-template-columns:5.15rem minmax(0,1fr);row-gap:3px;align-items:baseline}
+.rules-summary dl + dl {margin-top:10px}
+.rules-summary dt {font:600 13px/1.3 ui-monospace,Menlo,Consolas,monospace;color:var(--stage-ink,var(--ink));padding-left:9px}
+.rules-summary dt.keyword {padding-left:0;font-weight:750;letter-spacing:.035em;text-transform:uppercase}
+.rules-summary dd {grid-column:2;text-wrap:pretty}
+.rules-summary .freeze-count dt {color:var(--frozen-ink)}
+.rules-reference {border-top:1px solid var(--edge)}
+@media (max-width:360px) {
+  .rules-summary {font-size:13px}
+  .rules-summary dl {grid-template-columns:4.55rem minmax(0,1fr)}
+  .rules-summary dt {font-size:12px;padding-left:6px}
+}
+@container rules (min-width:744px) {
+  .rules-summary {grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding-block:16px;font-size:15px}
+  .rules-summary > div + div {border-left:1px solid var(--edge);padding-left:24px}
+  .rules-reference {display:grid;grid-template-columns:minmax(0,3fr) minmax(320px,2fr);gap:20px;align-items:center}
+}
 .turn-grid svg,.rule-label svg,.abilities svg {width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.awake {--stage-paper:var(--awake-paper);--stage-ink:var(--awake-ink)}
-.active {--stage-paper:var(--active-paper);--stage-ink:var(--active-ink)}
+.look {--stage-paper:var(--look-paper);--stage-ink:var(--look-ink)}
+.move {--stage-paper:var(--move-paper);--stage-ink:var(--move-ink)}
 .sleep {--stage-paper:var(--sleep-paper);--stage-ink:var(--sleep-ink)}
 .turn-grid {
   display:grid;width:min(100%,28rem);margin-inline:auto;isolation:isolate;
@@ -1038,7 +1058,7 @@ dialog::backdrop {background:white}
 .time-period {position:relative;display:grid;place-items:center;background:var(--stage-paper);color:var(--stage-ink)}
 .stage-name {font-size:14px;font-weight:700;line-height:1.2;white-space:nowrap}
 .time-period.sleep {grid-row:span 2}
-.awake-boundary {position:absolute;z-index:1;inset:-1px 0 auto;height:0;border-top:2px dotted var(--count-ink);pointer-events:none}
+.look-boundary {position:absolute;z-index:1;inset:-1px 0 auto;height:0;border-top:2px dotted var(--count-ink);pointer-events:none}
 .boundary-count {
   position:absolute;z-index:1;right:0;top:0;transform:translateY(-50%);
   display:grid;justify-items:center;gap:1px;color:var(--count-ink);pointer-events:none;
@@ -1054,10 +1074,16 @@ dialog::backdrop {background:white}
 .axis-label {writing-mode:vertical-rl;font-weight:650;font-size:12px;line-height:1}
 .axis-line {position:relative;flex:1;border-left:1.5px solid currentColor}
 .axis-line::after {content:"";position:absolute;bottom:0;left:-1px;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateX(-50%) rotate(45deg)}
-.ability-guide {padding:10px 0 12px;border-top:1px solid var(--edge)}
+.ability-guide {container:actions / inline-size;padding:10px 0 12px}
 .ability-guide h3 {margin-bottom:7px;font-size:16px;line-height:1.25}
 .abilities {width:100%;table-layout:fixed;border:1px solid var(--edge);border-spacing:0;border-radius:6px;overflow:hidden;background:var(--button);font-variant-numeric:tabular-nums}
 .abilities .action-col {width:39%}
+@container actions (min-width:540px) {
+  .abilities .action-col {width:210px}
+}
+@container actions (max-width:320px) {
+  .abilities .action-col {width:116px}
+}
 .abilities .frozen-cols {background:color-mix(in srgb,var(--frozen-paper) 45%,var(--button))}
 .abilities th,.abilities td {padding:4px 2px;line-height:1.2}
 .abilities thead th {font-size:12px;font-weight:650;text-align:center}
@@ -1065,26 +1091,22 @@ dialog::backdrop {background:white}
 .abilities thead #ability-frozen {background:var(--frozen-paper);color:var(--frozen-ink)}
 .abilities .state-label {display:inline-flex;align-items:center;justify-content:center;gap:4px}
 .state-label svg {width:14px;height:14px}
-.abilities thead tr:nth-child(2) th {padding-inline:0;background:var(--stage-paper);color:var(--stage-ink);font-size:clamp(10px,2.8vw,12px);font-weight:600}
+.abilities thead tr:nth-child(2) th {padding-inline:0;background:var(--stage-paper);color:var(--stage-ink);font-size:clamp(10px,2.8cqi,12px);font-weight:600}
 .abilities .action-stub,.abilities tbody th {padding-inline:8px 4px;text-align:left}
 .abilities .action-stub {color:var(--sleep-ink)}
 .abilities tbody > tr > * {border-top:1px solid color-mix(in srgb,var(--edge) 66%,transparent)}
 .abilities thead #ability-frozen,.abilities thead tr:nth-child(2) th:nth-child(4),.abilities tbody td:nth-child(5) {border-inline-start:2px solid var(--frozen-line)}
 .action-label {display:flex;align-items:center;gap:5px;font-size:13px;font-weight:550}
-.action-label + .action-label {margin-top:2px}
 .action-icons {display:flex;flex:1 1 0;flex-wrap:wrap;max-width:max-content;align-items:center;gap:1px}
 .action-label svg {color:var(--sleep-ink)}
 .abilities td {text-align:center}
 .ability-mark {display:inline-block;font:650 17px/1 system-ui,sans-serif}
 .ability-mark.allowed {color:var(--flag-yes)}
 .ability-mark.prohibited {color:var(--flag-no)}
-@media (min-width:640px) {
-  .abilities .action-col {width:210px}
-}
 .shared-key {display:grid;gap:10px 14px;border-top:1px solid var(--edge);padding:9px 0 12px}
 .rule-label {display:flex;align-items:center;gap:5px;font-size:14px;line-height:1.2}
 .touch-rules {container:touch-rules / inline-size;overflow:hidden;border:1px solid var(--edge);border-radius:6px;background:var(--button)}
-.touch-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:6px 9px;background:var(--active-paper);color:var(--active-ink)}
+.touch-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:6px 9px;background:var(--move-paper);color:var(--move-ink)}
 .touch-heading span {font-size:12px}
 .shared-key .rule-scene {margin-inline:auto}
 .touch-calls figure {display:grid;grid-template-columns:minmax(0,64%) minmax(0,1fr);align-items:center;gap:7px;padding:5px 6px}
@@ -1121,7 +1143,7 @@ dialog::backdrop {background:white}
 .bandana-arm {fill:none;stroke:currentColor;stroke-width:3.8;stroke-linejoin:round;stroke-linecap:round}
 .head-outline {fill:var(--figure-paper);stroke:var(--figure-ink);stroke-width:2}
 .rule-scene .motion {fill:none;stroke:var(--mat-edge);stroke-width:1.7;stroke-dasharray:3 4}
-.rule-scene .speech-word {fill:var(--active-ink);text-anchor:middle;font-size:15px;font-weight:750}
+.rule-scene .speech-word {fill:var(--move-ink);text-anchor:middle;font-size:15px;font-weight:750}
 .kit-a {color:var(--kit-a)}
 .kit-b {color:var(--kit-b)}
 .rule-scene .blue {color:var(--noodle-blue)}
@@ -1161,14 +1183,13 @@ dialog::backdrop {background:white}
 @media (max-width:360px) {
   .rules-sheet {padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}
   .abilities {width:calc(100% + 8px);margin-inline:-4px}
-  .abilities .action-col {width:116px}
-  .abilities thead tr:nth-child(2) th {letter-spacing:-.025em}
+  .abilities thead tr:nth-child(2) th {letter-spacing:-.04em}
 }
 @media (orientation:landscape) and (max-height:480px) {
   .rules-bar {padding-block:env(safe-area-inset-top) 0}
   .shared-key {padding-top:5px;font-size:13px;line-height:1.27}
 }
-@media(prefers-color-scheme:dark){#rules-dialog {--awake-paper:#293d30;--awake-ink:#c3e2b6;--active-paper:#403523;--active-ink:#f5d29b;--sleep-paper:#2c3632;--sleep-ink:#c0cfc6;--frozen-paper:#283b41;--frozen-ink:#c2e2e9;--frozen-line:#506f78;--team-line:#a8b5ac;--count-ink:#a7d4df}}
+@media(prefers-color-scheme:dark){#rules-dialog {--look-paper:#293d30;--look-ink:#c3e2b6;--move-paper:#403523;--move-ink:#f5d29b;--sleep-paper:#2c3632;--sleep-ink:#c0cfc6;--frozen-paper:#283b41;--frozen-ink:#c2e2e9;--frozen-line:#506f78;--team-line:#a8b5ac;--count-ink:#a7d4df}}
 @media(prefers-reduced-motion:reduce){#map-pointer {transition:none}}
 .sr-only {position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 </style>
@@ -1310,7 +1331,7 @@ dialog::backdrop {background:white}
       <use href="#planted-foot"/><path class="stick" d="m69 44 6.2 13.3 2.4 12.2h5.1"/>
     </g>
     <g id="planted-leg">
-      <ellipse cx="58.4" cy="70.7" rx="8.2" ry="2.7" fill="var(--awake-paper)" stroke="var(--flag-yes)" stroke-width="1.45"/>
+      <ellipse cx="58.4" cy="70.7" rx="8.2" ry="2.7" fill="var(--look-paper)" stroke="var(--flag-yes)" stroke-width="1.45"/>
       <use href="#planted-foot"/><path class="stick" d="m69 44 13 6.2 5.9 11.7 4.3-2"/>
     </g>
     <!-- Upright arm poses share an origin at the bottom center of the head. -->
@@ -1485,10 +1506,11 @@ dialog::backdrop {background:white}
         <symbol id="rule-touch" viewBox="0 0 24 24">
           <use href="#open-hand" transform="translate(1.5 0)"/>
         </symbol>
-        <symbol id="rule-signal" viewBox="0 0 24 24">
-          <use href="#hand-point" transform="translate(2.5 12.3)"/>
+        <symbol id="rule-flags" viewBox="0 0 24 24">
+          <use href="#flag-noodle" color="var(--noodle-blue)" transform="translate(2 14) rotate(-55) scale(.3 .45)"/>
+          <use href="#flag-noodle" color="var(--noodle-pink)" transform="translate(10 21) rotate(-55) scale(.3 .45)"/>
         </symbol>
-        <path id="touch-bubble" d="M5 -24H43Q52 -24 52 -15V-3Q52 6 43 6H32L30.5 17.5 21 6H5Q-4 6 -4 -3V-15Q-4 -24 5 -24Z" fill="var(--active-paper)" stroke="var(--active-ink)" stroke-width="1.35"/>
+        <path id="touch-bubble" d="M5 -24H43Q52 -24 52 -15V-3Q52 6 43 6H32L30.5 17.5 21 6H5Q-4 6 -4 -3V-15Q-4 -24 5 -24Z" fill="var(--move-paper)" stroke="var(--move-ink)" stroke-width="1.35"/>
         <g id="touch-transition" fill="none" stroke="var(--mat-edge)" stroke-width="2.2">
           <path d="M134 44h26" stroke-dasharray=".1 4.5"/>
           <path d="m156 40 5 4-5 4"/>
@@ -1506,23 +1528,85 @@ dialog::backdrop {background:white}
       </defs>
     </svg>
 
-    <figure class="cycle-graphic" aria-label="One turn cycle">
-      <div class="turn-grid" id="turn-cycle">
-        <div class="time-axis"><span class="axis-label">Time</span><span class="axis-line" aria-hidden="true"></span></div>
-        <div class="team-divider" aria-hidden="true"></div>
-        <section class="team-lane team-a" aria-labelledby="team-A">
+    <section class="rules-summary" aria-label="Quick rules">
+      <div>
+        <dl>
+          <dt class="keyword">Start</dt><dd>Touch home base · 1 flag per team</dd>
+          <dt class="keyword">Win</dt><dd>Both flags touch the enemy marker at once</dd>
+        </dl>
+        <dl>
+          <dt class="keyword">Turns</dt><dd>Teams alternate</dd>
+          <dt class="look">Look</dt><dd>Eyes open, one foot planted</dd>
+          <dt class="move">Move</dt><dd>Move freely</dd>
+          <dt class="sleep">Sleep</dt><dd>Eyes closed, stay still</dd>
+        </dl>
+        <dl>
+          <dt class="keyword">Touch</dt><dd>1 per Move phase</dd>
+          <dt>“Tag”</dt><dd>Freeze an unfrozen opponent</dd>
+          <dt>“Free”</dt><dd>Thaw a teammate · both spend a touch</dd>
+        </dl>
+      </div>
+      <div>
+        <dl class="freeze-count">
+          <dt class="keyword">Frozen</dt><dd>No sound, tagging or freeing</dd>
+          <dd>Move → keep one foot planted</dd>
+          <dd>Show count on your bandana hand</dd>
+          <dt>Tagged</dt><dd>→ 3 fingers</dd>
+          <dt>Look</dt><dd>→ lower 1 finger</dd>
+          <dt>0</dt><dd>→ thaw</dd>
+        </dl>
+        <dl>
+          <dt class="keyword">Flags</dt><dd>Always held · ≤1 per player</dd>
+          <dd>No hiding or pinning</dd>
+          <dd>Pass or steal only during Move</dd>
+          <dd>Flag taken → let go, even asleep</dd>
+        </dl>
+      </div>
+    </section>
+
+    <div class="rules-reference">
+      <section class="ability-guide" aria-labelledby="abilities-title">
+        <h3 id="abilities-title">Actions by stage</h3>
+        <table class="abilities" aria-labelledby="abilities-title">
+  <colgroup><col class="action-col"></colgroup><colgroup span="3"></colgroup><colgroup span="3" class="frozen-cols"></colgroup>
+  <thead>
+    <tr><th scope="col" rowspan="2" class="action-stub">Action</th><th scope="colgroup" id="ability-unfrozen" colspan="3"><span class="state-label">Unfrozen</span></th><th scope="colgroup" id="ability-frozen" colspan="3"><span class="state-label"><svg aria-hidden="true" focusable="false"><use href="#rule-snowflake" width="100%" height="100%"/></svg>Frozen</span></th></tr>
+    <tr><th scope="col" id="ability-unfrozen-look" headers="ability-unfrozen" class="look">Look</th><th scope="col" id="ability-unfrozen-move" headers="ability-unfrozen" class="move">Move</th><th scope="col" id="ability-unfrozen-sleep" headers="ability-unfrozen" class="sleep">Sleep</th><th scope="col" id="ability-frozen-look" headers="ability-frozen" class="look">Look</th><th scope="col" id="ability-frozen-move" headers="ability-frozen" class="move">Move</th><th scope="col" id="ability-frozen-sleep" headers="ability-frozen" class="sleep">Sleep</th></tr>
+  </thead>
+  <tbody><tr><th scope="row" id="action-rule-eye-open">
+    <span class="action-label"><span class="action-icons"><svg aria-hidden="true" focusable="false"><use href="#rule-eye-open" width="100%" height="100%"/></svg><svg aria-hidden="true" focusable="false"><use href="#rule-pivot" width="100%" height="100%"/></svg></span><span>Look, Pivot</span></span>
+  </th><td headers="action-rule-eye-open ability-unfrozen ability-unfrozen-look"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-eye-open ability-unfrozen ability-unfrozen-move"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-eye-open ability-unfrozen ability-unfrozen-sleep"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-eye-open ability-frozen ability-frozen-look"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-eye-open ability-frozen ability-frozen-move"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-eye-open ability-frozen ability-frozen-sleep"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td></tr>
+    <tr><th scope="row" id="action-rule-mouth">
+    <span class="action-label"><span class="action-icons"><svg aria-hidden="true" focusable="false"><use href="#rule-mouth" width="100%" height="100%"/></svg></span><span>Talk or make sound</span></span>
+  </th><td headers="action-rule-mouth ability-unfrozen ability-unfrozen-look"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-mouth ability-unfrozen ability-unfrozen-move"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-mouth ability-unfrozen ability-unfrozen-sleep"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-mouth ability-frozen ability-frozen-look"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-mouth ability-frozen ability-frozen-move"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-mouth ability-frozen ability-frozen-sleep"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td></tr>
+    <tr><th scope="row" id="action-rule-footprints">
+    <span class="action-label"><span class="action-icons"><svg aria-hidden="true" focusable="false"><use href="#rule-footprints" width="100%" height="100%"/></svg><svg aria-hidden="true" focusable="false"><use href="#rule-touch" width="100%" height="100%"/></svg></span><span>Run, Tag, Free</span></span>
+  </th><td headers="action-rule-footprints ability-unfrozen ability-unfrozen-look"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-footprints ability-unfrozen ability-unfrozen-move"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-footprints ability-unfrozen ability-unfrozen-sleep"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-footprints ability-frozen ability-frozen-look"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-footprints ability-frozen ability-frozen-move"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-footprints ability-frozen ability-frozen-sleep"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td></tr>
+    <tr><th scope="row" id="action-rule-flags">
+    <span class="action-label"><span class="action-icons"><svg aria-hidden="true" focusable="false"><use href="#rule-flags" width="100%" height="100%"/></svg></span><span>Pass or steal</span></span>
+  </th><td headers="action-rule-flags ability-unfrozen ability-unfrozen-look"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-flags ability-unfrozen ability-unfrozen-move"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-flags ability-unfrozen ability-unfrozen-sleep"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-flags ability-frozen ability-frozen-look"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-flags ability-frozen ability-frozen-move"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-flags ability-frozen ability-frozen-sleep"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td></tr>
+    <tr><th scope="row" id="action-hand-two">
+    <span class="action-label"><span class="action-icons"><svg aria-hidden="true" focusable="false"><use href="#hand-two" width="100%" height="100%"/></svg></span><span>Show rounds left</span></span>
+  </th><td headers="action-hand-two ability-unfrozen ability-unfrozen-look"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-hand-two ability-unfrozen ability-unfrozen-move"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-hand-two ability-unfrozen ability-unfrozen-sleep"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-hand-two ability-frozen ability-frozen-look"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Required</span></td><td headers="action-hand-two ability-frozen ability-frozen-move"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Required</span></td><td headers="action-hand-two ability-frozen ability-frozen-sleep"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Required</span></td></tr></tbody>
+</table>
+      </section>
+      <figure class="cycle-graphic" aria-label="One turn cycle">
+        <div class="turn-grid" id="turn-cycle">
+          <div class="time-axis"><span class="axis-label">Time</span><span class="axis-line" aria-hidden="true"></span></div>
+          <div class="team-divider" aria-hidden="true"></div>
+          <section class="team-lane team-a" aria-labelledby="team-A">
     <h3 class="lane-heading" id="team-A">Purple</h3>
-    <div class="time-period awake" data-stage="Awake">
-    <span class="stage-name">Awake</span>
-    <span class="awake-boundary" aria-hidden="true"></span>
-      <span class="boundary-count" role="img" aria-label="Frozen. Lower one finger as your team’s Awake begins. Three become two at the first Awake after a tag, then one and zero on later Awakes.">
+    <div class="time-period look" data-stage="Look">
+    <span class="stage-name">Look</span>
+    <span class="look-boundary" aria-hidden="true"></span>
+      <span class="boundary-count" role="img" aria-label="Frozen. Lower one finger on each Look call for your team. After a tag, count down from three to two, then one, then zero.">
         <svg class="count-before" aria-hidden="true" focusable="false"><use href="#hand-three" width="100%" height="100%"/></svg>
         <span class="count-change"><svg class="count-snow" aria-hidden="true" focusable="false"><use href="#rule-snowflake"/></svg><b class="count-delta">−1</b></span>
         <svg class="count-after" aria-hidden="true" focusable="false"><use href="#hand-two" width="100%" height="100%"/></svg>
       </span>
   </div>
-    <div class="time-period active" data-stage="Active">
-    <span class="stage-name">Active</span>
+    <div class="time-period move" data-stage="Move">
+    <span class="stage-name">Move</span>
   </div>
     <div class="time-period sleep" data-stage="Sleep">
     <span class="stage-name">Sleep</span>
@@ -1533,42 +1617,28 @@ dialog::backdrop {background:white}
     <div class="time-period sleep" data-stage="Sleep">
     <span class="stage-name">Sleep</span>
   </div>
-    <div class="time-period awake" data-stage="Awake">
-    <span class="stage-name">Awake</span>
-    <span class="awake-boundary" aria-hidden="true"></span>
-      <span class="boundary-count" role="img" aria-label="Frozen. Lower one finger as your team’s Awake begins. Three become two at the first Awake after a tag, then one and zero on later Awakes.">
+    <div class="time-period look" data-stage="Look">
+    <span class="stage-name">Look</span>
+    <span class="look-boundary" aria-hidden="true"></span>
+      <span class="boundary-count" role="img" aria-label="Frozen. Lower one finger on each Look call for your team. After a tag, count down from three to two, then one, then zero.">
         <svg class="count-before" aria-hidden="true" focusable="false"><use href="#hand-three" width="100%" height="100%"/></svg>
         <span class="count-change"><svg class="count-snow" aria-hidden="true" focusable="false"><use href="#rule-snowflake"/></svg><b class="count-delta">−1</b></span>
         <svg class="count-after" aria-hidden="true" focusable="false"><use href="#hand-two" width="100%" height="100%"/></svg>
       </span>
   </div>
-    <div class="time-period active" data-stage="Active">
-    <span class="stage-name">Active</span>
+    <div class="time-period move" data-stage="Move">
+    <span class="stage-name">Move</span>
   </div>
   </section>
-      </div>
-    </figure>
-
-    <section class="ability-guide" aria-labelledby="abilities-title">
-      <h3 id="abilities-title">Actions by stage</h3>
-      <table class="abilities" aria-labelledby="abilities-title">
-  <colgroup><col class="action-col"></colgroup><colgroup span="3"></colgroup><colgroup span="3" class="frozen-cols"></colgroup>
-  <thead>
-    <tr><th scope="col" rowspan="2" class="action-stub">Action</th><th scope="colgroup" id="ability-unfrozen" colspan="3"><span class="state-label">Unfrozen</span></th><th scope="colgroup" id="ability-frozen" colspan="3"><span class="state-label"><svg aria-hidden="true" focusable="false"><use href="#rule-snowflake" width="100%" height="100%"/></svg>Frozen</span></th></tr>
-    <tr><th scope="col" id="ability-unfrozen-awake" headers="ability-unfrozen" class="awake">Awake</th><th scope="col" id="ability-unfrozen-active" headers="ability-unfrozen" class="active">Active</th><th scope="col" id="ability-unfrozen-sleep" headers="ability-unfrozen" class="sleep">Sleep</th><th scope="col" id="ability-frozen-awake" headers="ability-frozen" class="awake">Awake</th><th scope="col" id="ability-frozen-active" headers="ability-frozen" class="active">Active</th><th scope="col" id="ability-frozen-sleep" headers="ability-frozen" class="sleep">Sleep</th></tr>
-  </thead>
-  <tbody><tr><th scope="row" id="action-rule-eye-open"><span class="action-label"><span class="action-icons"><svg aria-hidden="true" focusable="false"><use href="#rule-eye-open" width="100%" height="100%"/></svg><svg aria-hidden="true" focusable="false"><use href="#rule-pivot" width="100%" height="100%"/></svg></span><span>Look, Pivot</span></span></th><td headers="action-rule-eye-open ability-unfrozen ability-unfrozen-awake"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-eye-open ability-unfrozen ability-unfrozen-active"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-eye-open ability-unfrozen ability-unfrozen-sleep"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-eye-open ability-frozen ability-frozen-awake"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-eye-open ability-frozen ability-frozen-active"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-eye-open ability-frozen ability-frozen-sleep"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td></tr>
-    <tr><th scope="row" id="action-rule-mouth"><span class="action-label"><span class="action-icons"><svg aria-hidden="true" focusable="false"><use href="#rule-mouth" width="100%" height="100%"/></svg></span><span>Talk or make sound</span></span></th><td headers="action-rule-mouth ability-unfrozen ability-unfrozen-awake"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-mouth ability-unfrozen ability-unfrozen-active"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-mouth ability-unfrozen ability-unfrozen-sleep"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-mouth ability-frozen ability-frozen-awake"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-mouth ability-frozen ability-frozen-active"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-mouth ability-frozen ability-frozen-sleep"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td></tr>
-    <tr><th scope="row" id="action-rule-footprints"><span class="action-label"><span class="action-icons"><svg aria-hidden="true" focusable="false"><use href="#rule-footprints" width="100%" height="100%"/></svg><svg aria-hidden="true" focusable="false"><use href="#rule-touch" width="100%" height="100%"/></svg></span><span>Run, Tag, Free</span></span></th><td headers="action-rule-footprints ability-unfrozen ability-unfrozen-awake"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-footprints ability-unfrozen ability-unfrozen-active"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Allowed</span></td><td headers="action-rule-footprints ability-unfrozen ability-unfrozen-sleep"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-footprints ability-frozen ability-frozen-awake"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-footprints ability-frozen ability-frozen-active"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-rule-footprints ability-frozen ability-frozen-sleep"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td></tr>
-    <tr><th scope="row" id="action-hand-two"><span class="action-label"><span class="action-icons"><svg aria-hidden="true" focusable="false"><use href="#hand-two" width="100%" height="100%"/></svg></span><span>Show rounds left</span></span> <span class="action-label"><span class="action-icons"><svg aria-hidden="true" focusable="false"><use href="#rule-signal" width="100%" height="100%"/></svg></span><span>Sign language</span></span></th><td headers="action-hand-two ability-unfrozen ability-unfrozen-awake"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-hand-two ability-unfrozen ability-unfrozen-active"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-hand-two ability-unfrozen ability-unfrozen-sleep"><span class="ability-mark prohibited" aria-hidden="true">×</span><span class="sr-only">Prohibited</span></td><td headers="action-hand-two ability-frozen ability-frozen-awake"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Showing rounds left is required. Sign language is optional.</span></td><td headers="action-hand-two ability-frozen ability-frozen-active"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Showing rounds left is required. Sign language is optional.</span></td><td headers="action-hand-two ability-frozen ability-frozen-sleep"><span class="ability-mark allowed" aria-hidden="true">✓</span><span class="sr-only">Showing rounds left is required. Sign language is optional.</span></td></tr></tbody>
-</table>
-    </section>
+        </div>
+      </figure>
+    </div>
 
     <div class="shared-key">
       <section class="touch-rules" aria-labelledby="touch-rule-title">
         <header class="touch-heading">
           <h3 class="rule-label" id="touch-rule-title"><svg aria-hidden="true"><use href="#rule-touch"/></svg>Tag and free</h3>
-          <span>1 touch per Active</span>
+          <span>1 touch per Move phase</span>
         </header>
         <div class="touch-calls">
           <figure>
@@ -1623,8 +1693,8 @@ dialog::backdrop {background:white}
           </svg>
           <div>
             <p>Keep your count visible on your bandana hand, even during <strong>Sleep</strong>.</p>
-            <p>On your team’s <strong>Awake</strong>, lower one finger.</p>
-            <p>You thaw at <strong>0</strong> or when a teammate frees you. You can then run during <strong>Active</strong>.</p>
+            <p>On your team’s <strong>Look</strong> call, lower one finger.</p>
+            <p>You thaw at <strong>0</strong> or when a teammate frees you. You can then run during <strong>Move</strong>.</p>
           </div>
         </div>
         <div class="signal-key" role="group" aria-labelledby="signal-title">
@@ -1745,7 +1815,7 @@ dialog::backdrop {background:white}
     <section class="game-objective" aria-label="How to win">
       <figure>
         <svg class="rule-scene" viewBox="-2 -65 384 271" role="img" aria-label="Overhead view of the court. Both Purple teammates start with a foot on the yellow boulder. One holds a blue flag. An arrow leads to the green block. A pole rises from its upper-right corner. One teammate touches the blue flag to the purple circle atop the pole and the other touches the pink flag to that same circle.">
-          <rect class="court-floor" width="360" height="203.6" fill="var(--awake-paper)" stroke="var(--mat-edge)" stroke-width="1"/>
+          <rect class="court-floor" width="360" height="203.6" fill="var(--look-paper)" stroke="var(--mat-edge)" stroke-width="1"/>
           <polygon id="goal-boulder" points="-0.0,178.1 -0.0,183.4 0.1,187.6 0.3,190.8 0.6,192.8 1.0,193.8 1.5,194.8 2.3,195.8 3.3,196.8 4.6,197.8 5.9,198.7 7.3,199.6 8.9,200.4 10.5,201.1 12.2,201.7 13.8,202.3 15.3,202.7 16.8,203.1 18.1,203.3 19.2,203.5 20.1,203.6 20.7,203.6 21.4,203.5 22.2,203.1 23.1,202.7 24.1,202.0 24.8,201.5 25.4,201.0 25.8,200.5 26.0,200.2 26.3,199.5 26.6,198.4 26.9,197.1 27.2,195.4 27.5,193.6 27.6,191.7 27.7,189.8 27.7,187.8 27.7,186.0 27.6,184.4 27.5,183.0 27.3,181.7 27.0,180.5 26.6,179.3 26.2,178.1 25.6,176.9 24.9,175.8 24.0,174.8 23.1,173.8 22.1,173.0 21.0,172.2 19.7,171.5 18.4,170.9 17.1,170.4 15.6,169.9 14.1,169.4 12.6,169.0 11.0,168.6 9.5,168.3 8.3,168.1 7.1,167.9 6.2,167.8 5.4,167.7 4.8,167.6 4.5,167.6 4.3,167.6 3.9,167.7 3.3,168.0 2.5,168.5 1.5,169.1 0.8,170.9 0.3,173.9" fill="#edc437"/>
           <polygon id="goal-green-base" points="360.0,33.3 360.0,0.0 335.0,0.0 335.0,33.3" fill="#226c60"/>
           <g class="goal-arrow">

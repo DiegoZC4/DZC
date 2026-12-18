@@ -627,6 +627,9 @@ html:has(body.direct-dub){scroll-padding-bottom:calc(var(--dub-height,160px) + 1
 #dub[data-audio] #dub-account{margin-left:8px}
 #dub[data-audio] #dub-info{padding-bottom:max(5px,env(safe-area-inset-bottom))}
 #dub[data-external] #dub-top{gap:6px}
+#dub-next{display:none}
+#dub[data-external] #dub-next{display:inline-block;margin:0 .5em;padding:4px 6px;color:var(--plum);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+#dub[data-external] #dub-next:hover{background:var(--wash)}
 #dub[data-external] #dub-top #dub-link{display:block;white-space:nowrap;font-variant-numeric:tabular-nums}
 #dub[data-external] #dub-top #dub-episode{width:10.5em}
 @media(max-width:375px){#dub[data-external] #dub-top{padding-inline:5px;font-size:12px;gap:3px}}
@@ -13572,11 +13575,11 @@ performance.mark('ddlc-reader');
      button.querySelector('span').textContent='Listen';
      adapter.toggle(request);
    };
-   script.src='/ddlc/listen-fc79da7e98e38405.js';
+   script.src='/ddlc/listen-ddd005bac140a314.js';
    document.head.append(script);
  }
  button.addEventListener('click',openDub);
- if(/^(?:[1-9]|1[0-3])$/.test(new URL(location.href).searchParams.get('listen'))){
+ if(/^(?:book|[1-9]|1[0-3])$/.test(new URL(location.href).searchParams.get('listen'))){
    const begin=()=>document.documentElement.dataset.ready?openDub():requestAnimationFrame(begin);
    begin();
  }

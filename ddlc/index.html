@@ -554,12 +554,13 @@ body.listening:not(.closed){--dub-left:var(--toc)}
 #dub-info{border-top:1px solid var(--line);padding:14px 16px;color:var(--muted);line-height:1.55}
 #dub-status{color:var(--ink);font-weight:550}
 #dub-note,#dub-gap{margin-top:9px}
-#dub[data-external] #dub-frame,#dub[data-external] #dub-controls{display:none}
+#dub[data-external] #dub-frame,#dub[data-external] #dub-account{display:none}
 #dub[data-external] #dub-link{font-weight:650}
 #dub[data-external] #dub-gap{display:block}
 .listening .dubword{cursor:pointer;text-decoration:underline dotted color-mix(in srgb,var(--muted) 58%,transparent);text-decoration-thickness:1px;text-underline-offset:.21em}
 .listening .dubword:hover{background-color:var(--wash);text-decoration-color:var(--plum)}
 .listening .dubword.spoken{outline:1px solid var(--plum);outline-offset:1px;border-radius:2px;text-decoration:none;background:var(--wash);color:var(--ink)}
+.listening .dubword.spoken[data-episode="8"]{outline:none;box-shadow:0 0 0 .13em var(--wash);text-decoration:underline;text-decoration-color:var(--plum)}
 @media(max-width:949px) and (min-height:601px),(max-width:595px){
  body.listening{--dub-right:0px;--dub-bottom:var(--dub-height,380px)}
  html:has(.listening){scroll-padding-bottom:calc(var(--dub-height,380px) + 14px)}
@@ -625,6 +626,14 @@ html:has(body.direct-dub){scroll-padding-bottom:calc(var(--dub-height,160px) + 1
 #dub[data-audio] #dub-status{display:inline}
 #dub[data-audio] #dub-account{margin-left:8px}
 #dub[data-audio] #dub-info{padding-bottom:max(5px,env(safe-area-inset-bottom))}
+#dub[data-external] #dub-top{gap:6px}
+#dub[data-external] #dub-top #dub-link{display:block;white-space:nowrap;font-variant-numeric:tabular-nums}
+#dub[data-external] #dub-top #dub-episode{width:10.5em}
+@media(max-width:375px){#dub[data-external] #dub-top{padding-inline:5px;font-size:12px;gap:3px}}
+@media(max-height:600px) and (min-width:596px){
+ #dub[data-external] #dub-top{height:auto;flex-wrap:wrap}
+ #dub[data-external] #dub-episode{max-width:100%}
+}
 
 </style>
 </head>
@@ -13563,7 +13572,7 @@ performance.mark('ddlc-reader');
      button.querySelector('span').textContent='Listen';
      adapter.toggle(request);
    };
-   script.src='/ddlc/listen-9db4c09304c69a74.js';
+   script.src='/ddlc/listen-fc79da7e98e38405.js';
    document.head.append(script);
  }
  button.addEventListener('click',openDub);

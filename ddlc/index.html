@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex, noarchive">
 <meta name="referrer" content="no-referrer">
 <meta name="source" content="Team Salvato · Doki Doki Literature Club! · Mac 1.1.1 · https://teamsalvato.itch.io/ddlc">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; script-src 'unsafe-inline' 'self' https://www.youtube.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; script-src 'unsafe-inline' 'self' https://www.youtube.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <script>
 if(!navigator.connection?.saveData && (!location.hash || /^#(?:begin|first-day|ch0-L(?:1[2-8]|2[1-4]))(?:\.\.|$)/.test(location.hash))){
  for(const url of ["/ddlc/15b30abbd508e6fc1dcebff4.webp", "/ddlc/e707b73f3ef11928cf8e3f84.webp", "/ddlc/319fd87cc6481ed4bb7e3d6f.webp"]){
@@ -588,6 +588,44 @@ body.listening:not(.closed){--dub-left:var(--toc)}
 }
 @media print{#listen,#dub{display:none!important}body.listening main{margin-right:0;padding-bottom:0}}
 
+/* The native transport leaves the whole reading width available. */
+#dub-add{white-space:nowrap;font-weight:550;border:1px solid var(--line);color:var(--plum);font-size:12px;min-height:34px;min-width:0;padding:3px 8px;background:var(--paper)}
+#dub-add:hover{background:var(--wash)}
+#dub-local{color:var(--muted);padding:4px 8px;text-align:center;font-size:12px}
+#dub[data-audio] #dub-frame,#dub[data-audio] #dub-info :is(#dub-note,#dub-gap){display:none}
+body.direct-dub{--dub-right:0px;--dub-bottom:var(--dub-height,160px)}
+html:has(body.direct-dub){scroll-padding-bottom:calc(var(--dub-height,160px) + 15px)}
+#dub[data-audio]{inset:auto 0 0 var(--dub-left,0px);border-left:0;border-top:1px solid var(--line);width:auto;max-height:calc(100dvh - var(--head) - 50px);box-shadow:0 -3px 12px #0001}
+#dub[data-audio] #dub-top{max-width:920px;margin:auto;padding:4px 12px 0;justify-content:center;gap:14px}
+#dub[data-audio] #dub-credit{flex:0 1 auto}
+#dub[data-audio] #dub-info{padding:3px 6px 5px;line-height:1.4;font-size:12px;border:none;text-align:center}
+#dub[data-audio] #dub-status{font-weight:400;color:var(--muted)}
+#dub[data-audio] #dub-info:has(#dub-status:empty){display:none}
+@media(max-width:385px),(min-width:950px) and (max-width:1320px){
+ #dub:not([data-audio]) #dub-credit{display:none}
+ #dub:not([data-audio]) #dub-top{justify-content:space-between;gap:5px}
+}
+@media(max-width:460px){#dub[data-audio] #dub-credit{display:none}#dub[data-audio] #dub-top{gap:6px;justify-content:space-between}}
+@media(max-width:375px){#dub-top{padding-inline:6px}#dub-episode{max-width:38%}#dub-add{padding-inline:5px}}
+@media(max-height:600px) and (min-width:596px){
+ #dub:not([data-audio]) #dub-credit{display:none}
+ #dub-top{justify-content:space-between}
+ .listening.direct-dub .bar{right:0}
+ #dub[data-audio]{display:grid;grid-template-columns: minmax(145px,25%) 1fr;grid-template-areas:"meta controls" "status controls" "local controls";align-items:center}
+ #dub[data-audio] #dub-top{grid-area:meta;height:auto;flex-wrap:wrap;gap:4px;padding:0}
+ #dub[data-audio] #dub-episode{max-width:46%}
+ #dub[data-audio] #dub-top a{display:none}
+ #dub[data-audio] #dub-local{grid-area:local}
+ #dub[data-audio] #dub-info{grid-area:status}
+ #dub[data-audio] #dub-controls{grid-area:controls}
+}
+
+#dub-account{display:inline-block;font-size:12px;line-height:1.6}
+#dub-account[hidden]{display:none}
+#dub[data-audio] #dub-status{display:inline}
+#dub[data-audio] #dub-account{margin-left:8px}
+#dub[data-audio] #dub-info{padding-bottom:max(5px,env(safe-area-inset-bottom))}
+
 </style>
 </head>
 <body class="closed">
@@ -605,7 +643,7 @@ body.listening:not(.closed){--dub-left:var(--toc)}
 <button aria-label="Copy link to passage" aria-live="polite" hidden="" id="copyref" title="Copy link to passage"><svg aria-hidden="true" fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-width="2" viewbox="0 0 24 24" width="18"><path d="M9.5 14.5 14.5 9.5M10 6l2-2a5.65 5.65 0 0 1 8 8l-2 2M14 18l-2 2a5.65 5.65 0 0 1-8-8l2-2"></path></svg><span></span></button>
 <div hidden="" id="copymsg" role="status"></div>
 <button aria-label="Find in transcript" id="find" title="Find in transcript · ⌘ F"><svg aria-hidden="true" fill="none" focusable="false" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="19"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><span>Find</span></button>
-<button type="button" id="listen" title="Listen to the community dub on YouTube" aria-pressed="false" aria-label="Listen to the community dub on YouTube"><svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M3 16v-4a9 9 0 0 1 18 0v4"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/></svg><span>Listen</span></button>
+<button type="button" id="listen" title="Listen to the cast recording" aria-pressed="false" aria-label="Listen to the cast recording"><svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M3 16v-4a9 9 0 0 1 18 0v4"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/></svg><span>Listen</span></button>
     <button id="notes" type="button" aria-label="Editorial notes" aria-pressed="false" aria-controls="story" title="Show editorial notes and headings"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M7.5 9h9m-9 4h6"/><path class="strike" d="M2 2l20 20"/></svg><span>Editorial notes</span></button>
     <button aria-label="Hide illustrations" aria-pressed="true" id="images" title="Hide illustrations"><svg aria-hidden="true" fill="none" focusable="false" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="19"><rect height="18" rx="2" ry="2" width="18" x="3" y="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path></svg><span>Images</span></button>
 <div class="meter"><i id="progress"></i></div>
@@ -12767,7 +12805,7 @@ function dismiss(){
 function clearMark(){
  if(selected){
     selected.block.classList.remove('found');
-    for(const mark of all('mark',selected.node)){const parent=mark.parentNode;mark.replaceWith(document.createTextNode(mark.textContent));parent.normalize()}
+    for(const mark of all('mark',selected.node)){const parent=mark.parentNode;mark.replaceWith(...mark.childNodes);parent.normalize()}
     selected=null;
  }
 }
@@ -13199,7 +13237,8 @@ function setupPortraits(){
    if(!target)return;
    const rect=target.getBoundingClientRect(),margin=10,gap=14;
    const box=document.querySelector('#dub:not([hidden])')?.getBoundingClientRect();
-   const t=head()+margin,b=(box&&box.left<1?box.top:innerHeight)-margin,r=(box?.left||document.documentElement.clientWidth)-margin;
+   const bottomDock=box&&(box.left<1||document.body.classList.contains('direct-dub'));
+   const t=head()+margin,b=(bottomDock?box.top:innerHeight)-margin,r=(!bottomDock&&box?.left||document.documentElement.clientWidth)-margin;
    if(rect.bottom<=t-margin||rect.top>=b+margin||!rect.width)return hide();
    const ratio=scene?720/1280:1;
    const nominal=ratio<1?Math.min(innerWidth-34,340):innerWidth<540?193:242;
@@ -13524,7 +13563,7 @@ performance.mark('ddlc-reader');
      button.querySelector('span').textContent='Listen';
      adapter.toggle(request);
    };
-   script.src='/ddlc/listen-2f6e3fb48f8331cc.js';
+   script.src='/ddlc/listen-9db4c09304c69a74.js';
    document.head.append(script);
  }
  button.addEventListener('click',openDub);

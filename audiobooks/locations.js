@@ -151,6 +151,7 @@ const bookSpots=(()=>{
     audio?.addEventListener('timeupdate',()=>{if(!audio.paused&&!quote&&ch!==atAudio())follow()});
     audio?.addEventListener('play',()=>{if(quote)show(atAudio()||ch);else follow()});
     audio?.addEventListener('seeked',()=>{if(!quote&&ch!==atAudio())follow()});
+    d.querySelector('.ab-timeline')?.addEventListener('change',()=>show(atAudio()||ch));
     reader.addEventListener('reading-jump',e=>{const n=atNode(e.detail);if(n)show(n)});
     for(const type of ['pointerdown','wheel','touchmove','keydown'])
       win.addEventListener(type,()=>{lastIntent=win.performance.now()},{passive:true});
@@ -178,7 +179,7 @@ const bookSpots=(()=>{
     // Focusing the address bar to copy the link must not clear the selection.
     d.addEventListener('click',e=>{
       if(!quote)return;
-      if(e.target.closest('.ab-primary,#seek,#chapter-list,#schedule-dialog,#return-audio,#narration-return'))show(atAudio()||ch);
+      if(e.target.closest('.ab-primary,#seek,.ab-timeline,#chapter-list,#schedule-dialog,#return-audio,#narration-return'))show(atAudio()||ch);
       else if(win.getSelection()?.isCollapsed&&e.target.closest('#reader'))show(visible()||ch);
     });
     if(!spot){show(ch);return}

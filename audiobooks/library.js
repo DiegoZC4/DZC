@@ -764,7 +764,144 @@ function mountNarration(d){
   new win.ResizeObserver(refresh).observe(reader);
   refresh();
 }
-function decorate(d,slug){
+// A replacement recording can move every subsequent chapter without changing
+// the searchable table of contents. Read the mounted edition, even offline.
+function editionRows(w,rows){
+  if(w.readerApi)return w.readerApi.chapters.map(c=>[c.label,c.start]);
+  if(!w.bookTime||!w.currentChapter)return rows;
+  const loaded=[];
+  let c=w.currentChapter(Infinity);
+  while(c&&Number.isFinite(c.start)){
+    loaded.push([c.label,c.start]);
+    const previous=w.currentChapter(c.start-.0001);
+    if(!previous||previous.start>=c.start)break;
+    c=previous;
+  }
+  return loaded.length?loaded.reverse():rows;
+}
+function toolButton(node,label,path){
+  node.type='button';node.classList.add('ab-tool');
+  node.setAttribute('aria-label',label);node.title=label;
+  node.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="'+path+'"/></svg>';
+  return node;
+}
+function mountChapterBar(d,rows,keys){
+  const w=d.defaultView,api=w.readerApi,audio=d.querySelector('audio');
+  const absolute=d.getElementById('seek'),nativeTime=d.getElementById('time');
+  const clock=api?.globalCurrentTime||w.bookTime||w.playbackPosition;
+  if(!rows.length||!clock||!absolute)return;
+  const bar=d.createElement('div');bar.className='ab-timeline';
+  const before=toolButton(d.createElement('button'),'Previous chapter','M5 5v14M19 5 9 12l10 7z');
+  const after=toolButton(d.createElement('button'),'Next chapter','M19 5v14M5 5l10 7-10 7z');
+  const center=d.createElement('div');center.className='ab-track';
+  const range=d.createElement('input');
+  range.type='range';range.min=0;range.step='any';range.id='ab-chapter-seek';
+  range.setAttribute('aria-label','Position in chapter');
+  const elapsed=d.createElement('span'),title=d.createElement('span');
+  const total=d.createElement(nativeTime?'button':'span');
+  title.className='ab-chapter-title';
+  center.append(range,elapsed,title,total);bar.append(before,center,after);
+  keys.before(bar);
+  // Leave the edition's own absolute clock in place for media keys, saved
+  // places, switching codecs, and interrupted-stream recovery.
+  for(const node of keys.parentElement.querySelectorAll('.scrubber,.chapter-seek,.player-times,.player-time'))
+    node.classList.add('ab-book-clock');
+  const format=t=>{
+    const s=Math.max(0,Math.floor(t)),m=Math.floor(s/60);
+    return (m>=60?Math.floor(m/60)+':'+String(m%60).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0');
+  };
+  let index=-1,preview=false,start=0,length=0,loading=false;
+  function paint(offset){
+    const value=Math.min(length,Math.max(0,offset));
+    range.value=value;
+    range.style.setProperty('--played',100*value/length+'%');
+    const remaining=nativeTime?.textContent.startsWith('−');
+    elapsed.textContent=format(value);
+    total.textContent=remaining?'−'+format((length-value)/audio.playbackRate):format(length);
+    if(nativeTime){
+      total.title=remaining?'Show chapter duration':'Show remaining chapter time at playback speed';
+      total.setAttribute('aria-label',total.textContent+' · '+total.title);
+    }
+    range.setAttribute('aria-valuetext',rows[index][0]+', '+format(value)+' of '+format(length));
+  }
+  function sync(){
+    if(preview||d.hidden)return;
+    const t=clock(),packet=audio.dataset.week;
+    // Metropolitan Man has one clock per session, not per book.
+    // Media decoders can return just below a requested chapter boundary.
+    const here=rows.findLastIndex(([,at,id])=>(!id||id===packet)&&at<=t+.01);
+    index=here>=0?here:rows.findIndex(([,at,id])=>!id||id===packet);
+    if(index<0)return;
+    const row=rows[index],next=rows[index+1];
+    start=row[1];
+    const end=next&&next[2]===row[2]?next[1]:Number(absolute.max);
+    if(!(end>start))return;
+    length=end-start;
+    if(Number(range.max)!==length)range.max=length;
+    if(title.textContent!==row[0])title.textContent=title.title=row[0];
+    before.disabled=loading||index===0;after.disabled=loading||!next;
+    paint(t-start);
+  }
+  async function jump(delta){
+    const target=index+delta,row=rows[target];
+    if(!row||loading)return;
+    const [,time,packet]=row;
+    if(api){
+      api.setUserDetached(false);api.seekAudioTo(time,true);
+      d.getElementById(api.chapters[target].target)?.scrollIntoView({block:'start',behavior:'instant'});
+    }else if(packet&&packet!==audio.dataset.week){
+      loading=true;sync();
+      try{
+        await w.loadWeek(packet,time,{autoplay:!audio.paused});
+        w.requestAnimationFrame(()=>d.getElementById('section-'+(target+1))?.scrollIntoView({block:'start',behavior:'instant'}));
+      }catch(e){w.displayError(e)}finally{loading=false}
+    }else{
+      // Reuse the edition's Contents action, including lazy text loading and
+      // scroll stabilization while the adjacent packet is mounted.
+      const local=target-rows.findIndex(r=>r[2]===packet);
+      d.querySelectorAll('#chapter-list button')[local]?.click();
+    }
+    sync();
+  }
+  before.onclick=()=>jump(-1);after.onclick=()=>jump(1);
+  // Legacy readers already own the chapter shortcuts. The other players
+  // otherwise treat modified arrows as ordinary short skips.
+  if(!api)w.addEventListener('keydown',e=>{
+    const mac=/Mac|iPhone|iPad/.test(w.navigator.platform);
+    if(!['ArrowLeft','ArrowRight'].includes(e.key)||e.metaKey||e.shiftKey||
+       (mac?(!e.altKey||e.ctrlKey):(!e.ctrlKey||e.altKey))||
+       d.querySelector('dialog:modal')||keys.getClientRects().length===0||
+       e.target.closest?.('textarea,select,input:not([type=range]),[contenteditable=true]'))return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(!e.repeat)(e.key==='ArrowLeft'?before:after).click();
+  },true);
+  if(nativeTime)total.onclick=()=>{nativeTime.click();sync()};
+  // Preview locally while dragging, then make just one network seek. Keep the
+  // original bounds even if playback crosses a chapter during the gesture.
+  range.oninput=()=>{preview=true;paint(Number(range.value))};
+  range.onchange=()=>{
+    const t=start+Math.min(Number(range.value),Math.max(0,length-.1));
+    preview=false;
+    if(api){api.setUserDetached(false);api.seekAudioTo(t,true)}
+    else w.seek(t);
+    sync();
+  };
+  range.onpointercancel=range.onblur=()=>{preview=false;sync()};
+  // Returning the thumb to the same value may not fire change.
+  range.onpointerup=()=>w.requestAnimationFrame(()=>{if(preview){preview=false;sync()}});
+  range.onkeydown=e=>{
+    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+    e.preventDefault();e.stopPropagation();
+    range.value=e.key==='Home'?0:e.key==='End'?length:Number(range.value)+(['ArrowRight','ArrowUp'].includes(e.key)?5:-5);
+    range.dispatchEvent(new w.Event('change',{bubbles:true}));
+  };
+  for(const event of ['timeupdate','seeked','seeking','loadedmetadata','ratechange'])audio.addEventListener(event,sync);
+  d.addEventListener('visibilitychange',sync);
+  // An offline seek can change the pending book clock before audio has metadata.
+  new w.MutationObserver(sync).observe(absolute,{attributes:true,attributeFilter:['max','aria-valuetext']});
+  sync();
+}
+function decorate(d,slug,rows){
   const keys=d.querySelector('.playback-controls'), tools=d.querySelector('.topbar,.float-left');
   const controls=['#speed,#rate-drag',backButton,'#play,#play-toggle',forwardButton].map(s=>keys?.querySelector(s));
   if(!tools)throw Error('Reader tools not available');
@@ -780,17 +917,37 @@ function decorate(d,slug){
   const bookSwitch=addBookSwitch(d,slug,panel,settings,true);
   addBookSwitch(d,slug,d.querySelector('#schedule-dialog,#chapter-panel'),contents,false);
   const toolsRow=d.createElement('nav');toolsRow.setAttribute('aria-label','Reading tools');
-  const icons={Contents:'M4 6h16M4 12h16M4 18h16',Search:'M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+  const library=toolButton(d.createElement('button'),'Library','M12 7v14M3 3v18M7 3v18M16 3l4 18');
+  library.setAttribute('aria-haspopup','dialog');library.onclick=()=>menu(library);
+  toolsRow.append(library);
+  const icons={Contents:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',Search:'M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
     Settings:'M4 4v5m0 5v6m8-16v10m0 4v2m8-16v2m0 5v9M1 10h6m2 5h6m2-7h6'};
   for(const [text,node] of [['Contents',contents],['Search',search],['Settings',settings]]){
     if(!node)continue;
     const oldSetting=node.closest('.setting');
-    node.classList.add('ab-tool');node.setAttribute('aria-label',text);node.title=text;
-    node.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="'+icons[text]+'"/></svg>';
-    toolsRow.append(node);
+    toolsRow.append(toolButton(node,text,icons[text]));
     if(node===search&&oldSetting&&!oldSetting.querySelector('button,input,select'))oldSetting.remove();
   }
   bar.append(toolsRow);
+  if(keys){
+    const placeTools=()=>{
+      const hidden=d.documentElement.matches('.text-only,[data-audio-controls=off],[data-book-text-only=true]');
+      if(contents.parentElement===(hidden?toolsRow:keys))return;
+      if(hidden){
+        settings.before(contents,search);
+      }else{
+        keys.prepend(contents);keys.append(search);
+      }
+    };
+    placeTools();
+    new d.defaultView.MutationObserver(placeTools).observe(d.documentElement,
+      {attributes:true,attributeFilter:['class','data-audio-controls','data-book-text-only']});
+  }
+  // Drawer gestures aren't scrolling the book. Don't detach narration or
+  // hide the toolbar just because the user browsed a long chapter list.
+  for(const pane of d.querySelectorAll('dialog,#drawer')){
+    for(const kind of ['wheel','touchmove'])pane.addEventListener(kind,e=>e.stopPropagation(),{passive:true});
+  }
   const oldBar=d.querySelector('.topbar');
   if(oldBar){
     // The theme selector is already in Settings. Retain each edition's own
@@ -815,6 +972,7 @@ function decorate(d,slug){
     bookSpelling.mount(d,slug,panel);
     bookGloss.mount(d,slug,panel);
     mountBookTransport(d);
+    mountChapterBar(d,rows,keys);
     mountNarration(d);
   }
 }
@@ -851,9 +1009,10 @@ async function switchBook(slug,spot=null){
         if(d.querySelector('#status')?.classList.contains('error'))throw Error('Chapter unavailable');
         setTimeout(mountWhenReady,70);return;
       }
-      decorate(d,slug);
+      const mountedRows=editionRows(f.contentWindow,rows);
+      decorate(d,slug,mountedRows);
       if(text)bookText.prepare(d,slug,edition,spot);
-      bookSpots.mount(d,slug,rows,spot,()=>{
+      bookSpots.mount(d,slug,mountedRows,spot,()=>{
         fallback.hidden=false;notice.textContent='The selected text changed. Opened the chapter instead.';
         setTimeout(()=>{if(epoch===seq)fallback.hidden=true},5000);
       });
@@ -895,7 +1054,7 @@ async function navigate(){
 async function boot(){
   try{
     loadPersonal();
-    const response=await fetch('./dock.css?v=49ab502bac16');
+    const response=await fetch('./dock.css?v=ceea7db43d1e');
     if(!response.ok)throw Error();dockRules=await response.text();
     chapters??=(await chapterList)||{};indexChapters();
     navigate();window.addEventListener('hashchange',navigate);

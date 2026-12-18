@@ -62,6 +62,11 @@ try {
     if (!in_array($_SERVER['REQUEST_METHOD'], ['GET','HEAD'],true)) reject(405);
     $root=rtrim($_SERVER['DOCUMENT_ROOT'],'/');
     $vault=dirname($root).'/.audiobooks';
+    $uri=explode('?',$_SERVER['REQUEST_URI'],2)[0];
+    require_once __DIR__.'/published.php';
+    publishedEdition($root,$vault,$uri);
+
+    // The original staging catalogue and any unpublished imports stay owner-only.
     $account=dirname($root).'/.site-account';
     require_once $account.'/app/runtime.php';
     $owner=\DiegoZC\readSession(\DiegoZC\settings($account))['owner'] ?? null;
@@ -74,7 +79,6 @@ try {
     $allowed=audioDashboardOwner($db);
     $db=null; // Never hold the metrics DB or login session open while streaming.
     if (!$allowed || !hash_equals($allowed,$owner)) reject(403);
-    $uri=explode('?',$_SERVER['REQUEST_URI'],2)[0];
     $json='application/json; charset=utf-8';
     if ($uri==='/audiobooks/personal/shelf.json') deliver($vault.'/shelf.json',$json);
     if (!preg_match('~^/audiobooks/personal/(lib-[a-f0-9]{12})/([a-z0-9.-]*)$~D',$uri,$m)) reject(404);

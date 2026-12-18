@@ -16,9 +16,9 @@ const books = new Map([
 const host=document.querySelector('#reader-host'), shelf=document.querySelector('#library'), titles=document.querySelector('#titles');
 const fallback=document.querySelector('#fallback'), notice=document.querySelector('#notice');
 const filter=document.querySelector('#filter'), matches=document.querySelector('#matches'), count=document.querySelector('#match-count');
-const privateLogin=document.querySelector('#private-login');
 const personalId=/^lib-[0-9a-f]{12}$/;
 const privateBase='/audiobooks/personal/';
+const publishedIndex='published.json?v=ef947ec7ba32';
 const publicIds=[...books.keys()];
 const chapterList=fetch('./chapters.json?v=9523320d3edc').then(r=>r.json()).then(data=>{
   if(!publicIds.every(id=>Array.isArray(data[id])&&data[id].length))throw Error('Incomplete catalogue');
@@ -33,6 +33,12 @@ const artwork=fetch('./covers.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
 function jacket(doc,id){
   const img=doc.createElement('img');
   img.className='ab-cover';img.alt='';img.hidden=true;
+  if(privateBase&&personalId.test(id)&&!books.get(id)?.cover){
+    img.hidden=false;img.loading='lazy';img.decoding='async';
+    img.onerror=()=>{img.hidden=true};
+    img.src=privateBase+id+'/cover.webp?v='+publishedIndex.split('=')[1];
+    return img;
+  }
   artwork.then(pack=>{
     const url=books.get(id)?.cover||pack[id];
     if(!url?.startsWith('data:image/webp;base64,'))return;
@@ -125,9 +131,8 @@ function addTile(id,{title,author,transcript,coverage}){
   titles.append(b);
 }
 for(const [id,metadata] of books)addTile(id,metadata);
-const accessKey='audiobooks:personal-offline:v1';
 async function savedEditions(){
-  if(!('caches'in window)||localStorage.getItem(accessKey)!=='yes')return [];
+  if(!('caches'in window))return [];
   const rows=[];
   for(const name of await caches.keys()){
     const prefix='book-window-shell-v1:'+privateBase;
@@ -143,37 +148,29 @@ async function savedEditions(){
   }
   return rows;
 }
-async function personalCatalogue(){
+async function publishedCatalogue(){
   try{
-    const res=await fetch(privateBase+'shelf.json',{cache:'no-store',signal:AbortSignal.timeout(4000)});
-    if(res.status===401||res.status===403){
-      try{localStorage.removeItem(accessKey)}catch{}
-      privateLogin.hidden=res.status!==401;
-      return [];
-    }
-    if(res.status>=500)throw Error('Temporarily offline');
-    if(!res.ok||!res.headers.get('content-type')?.includes('application/json'))return [];
+    const res=await fetch(privateBase+publishedIndex,{credentials:'omit',signal:AbortSignal.timeout(4500)});
+    if(!res.ok)throw Error('Catalogue unavailable');
     const rows=await res.json();
-    if(!Array.isArray(rows))return [];
-    try{localStorage.setItem(accessKey,'yes')}catch{}
-    privateLogin.hidden=true;
+    if(!Array.isArray(rows))throw Error('Invalid catalogue');
     return rows;
-  }catch{return savedEditions().catch(()=>[])}
+  }catch{
+    // A book explicitly saved before the shelf update can still open offline.
+    return savedEditions().catch(()=>[]);
+  }
 }
-let personalLoad=null;
+let catalogueLoad=null;
 function loadPersonal(){
   if(!privateBase)return;
-  if(personalLoad)return personalLoad;
-  personalLoad=personalCatalogue().then(rows=>{
-    if(!rows.length&&books.size===publicIds.length)return;
-    for(const id of books.keys())if(personalId.test(id)){
-      books.delete(id);delete chapters[id];
-      titles.querySelector('[data-book="'+id+'"]')?.remove();
-    }
+  if(catalogueLoad)return catalogueLoad;
+  catalogueLoad=Promise.all([chapterList,publishedCatalogue()]).then(([index,rows])=>{
+    if(!rows.length){catalogueLoad=null;return}
+    chapters??=index||{};
     for(const row of rows){
       if(!personalId.test(row.id)||books.has(row.id)||!Array.isArray(row.chapters)||!row.chapters.length)continue;
       books.set(row.id,row);
-      chapters??={};chapters[row.id]=row.chapters;addTile(row.id,row);
+      chapters[row.id]=row.chapters;addTile(row.id,row);
     }
     indexChapters();
     if(shelf.open){
@@ -182,8 +179,8 @@ function loadPersonal(){
       for(const b of titles.children)b.setAttribute('aria-current',String(b.dataset.book===activeSlug));
       shelf.scrollTop=scroll;
     }
-  }).finally(()=>{personalLoad=null});
-  return personalLoad;
+  });
+  return catalogueLoad;
 }
 document.querySelector('#shelf').onclick=e=>menu(e.currentTarget);
 document.querySelector('#close').onclick=()=>shelf.close();
@@ -888,8 +885,7 @@ async function navigate(){
     await loadPersonal();
     if(epoch!==before)return;
     if(!books.has(slug)){
-      fallback.hidden=false;notice.textContent='Open Books to sign in or choose a saved audiobook.';
-      privateLogin.href='/account/login.php?return='+encodeURIComponent(location.pathname+location.search+location.hash);
+      fallback.hidden=false;notice.textContent='This book is unavailable. Retry online or choose a saved book.';
       return;
     }
   }
@@ -898,9 +894,10 @@ async function navigate(){
 }
 async function boot(){
   try{
+    loadPersonal();
     const response=await fetch('./dock.css?v=49ab502bac16');
     if(!response.ok)throw Error();dockRules=await response.text();
-    chapters=await chapterList;indexChapters();
+    chapters??=(await chapterList)||{};indexChapters();
     navigate();window.addEventListener('hashchange',navigate);
   }catch{notice.textContent='The player could not load. Reopen online to save it.'}
   if('serviceWorker' in navigator)navigator.serviceWorker.register(shelfWorker,{updateViaCache:'none'}).catch(()=>{});

@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f4ed">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141b1c">
+<title>Doomsday Practice</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --paper: #f6f4ed; --surface: #fffefa; --text: #192f31; --quiet: #606d6b; --rule: #dedfd6;
+  --teal: #006b64; --tint: #dbece5; --hover: #edece4; --correct: #19704a; --wrong: #b7442b;
+  --shadow: 0 10px 28px -15px #3d341f24, 0 2px 4px #392d1305;
+  --serif: "Iowan Old Style", Charter, Georgia, "Times New Roman", serif;
+}
+@media (prefers-color-scheme:dark) {
+  :root { --paper: #141b1c; --surface: #1b2526; --text: #f0f1e9; --quiet: #aebdbb; --rule: #354445;
+    --teal: #86d9c6; --tint: #20443f; --hover: #293434; --correct: #88e1af; --wrong: #ff9984; --shadow: none; }
+}
+* {box-sizing:border-box}
+[hidden], .hidden {display:none!important}
+body {margin:0; font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-variant-numeric:tabular-nums; color:var(--text); background:var(--paper)}
+button,input,select {font:inherit; color:inherit}
+button,select {cursor:pointer; touch-action:manipulation}
+button {border:0; background:none; padding:0; min-height:44px; border-radius:10px}
+:focus-visible {outline:3px solid var(--teal);outline-offset:3px}
+svg {width:24px;height:24px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+h1,h2,p,dl,dd,dt,ol {margin:0}
+.shell {max-width:1150px; margin:0 auto; padding:0 clamp(20px,4vw,48px) 32px}
+header,.row,.bar,.foot,.top,.statline {display:flex; align-items:center; justify-content:space-between; gap:12px}
+header {min-height:84px; border-bottom:1px solid var(--rule); margin-bottom:26px}
+h1 {display:flex;align-items:center;gap:12px; font:600 32px var(--serif);letter-spacing:-1px}
+h1 svg {width:28px;height:28px;color:var(--teal)}
+.icon {min-width:44px; border:1px solid var(--rule);background:var(--surface);display:inline-flex;align-items:center;justify-content:center}
+.icon svg {width:29px;height:29px}
+.layout {display:grid;grid-template-columns:214px minmax(0,1fr);gap:clamp(24px,4vw,58px)}
+nav section+section {margin-top:17px}
+nav h2, .small, .step, dt {font:600 11px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--quiet)}
+nav h2 {padding:5px 12px}
+nav a {display:flex;align-items:center;justify-content:space-between;gap:6px; min-height:44px; padding:7px 12px; font-size:15px; border-radius:9px; color:inherit; text-decoration:none}
+nav a[aria-current] {color:var(--teal);background:var(--tint);font-weight:600}
+nav small {font-size:12px; font-weight:500; color:var(--quiet)}
+#mode {display:none}
+main {min-width:0}
+.card {background:var(--surface);border:1px solid var(--rule); border-radius:22px;box-shadow:var(--shadow);overflow:hidden}
+.pad {padding:0 clamp(18px,3.4vw,42px)}
+.top {min-height:65px; border-bottom:1px solid var(--rule); gap:5px}
+.step {color:var(--teal)}
+#timer {white-space:nowrap;font-size:15px;letter-spacing:.01em; color:var(--quiet)}
+#timer.unscored {font-size:13px; font-weight:550}
+#rail {height:3px;display:flex;gap:3px}
+#rail span {flex:1; background:var(--rule)}
+#rail .done {background:var(--teal)}
+#rail .active {background:var(--teal);opacity:.42}
+.question {display:flex; min-height:clamp(212px,32vh,310px); flex-direction:column; align-items:center; justify-content:center; padding:24px 0; text-align:center;gap:17px}
+#ask {font-size:18px; font-weight:450; color:var(--quiet)}
+#date {font:500 clamp(42px,6.6vw,80px)/1.05 var(--serif);letter-spacing:-.045em; font-variant-numeric:lining-nums; text-wrap:balance; max-width:100%}
+#context {font-size:17px; color:var(--teal)}
+#context:empty {display:none}
+#weekdays {display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); gap:clamp(5px,.8vw,10px)}
+.answer {min-width:0; min-height:76px; display:flex; flex-direction:column; align-items:center; justify-content:center;gap:2px; font-size:clamp(22px,2.35vw,31px); font-weight:500; border:1px solid var(--rule); border-bottom-width:3px; border-radius:13px; transition:background .12s, border-color .12s}
+.answer small {font-size:14px;font-weight:500;color:var(--quiet)}
+#weekdays.many .answer {min-height:56px; font-size:22px}
+#weekdays.words .answer {font-size:20px}
+button:disabled {cursor:default; opacity:1; -webkit-text-fill-color:currentColor}
+.answer.correct,.answer.wrong {color:var(--mark);background:color-mix(in srgb,var(--mark) 11%,var(--surface));border-color:var(--mark)}
+.answer.correct {--mark:var(--correct)}
+.answer.wrong {--mark:var(--wrong)}
+.answer:is(.correct,.wrong) small {color:inherit}
+.foot {min-height:72px; font-size:14px; gap:4px}
+.foot button {color:var(--teal); font-weight:550; padding-inline:8px; margin-inline:-8px}
+#response {text-align:center; font-weight:550; color:var(--correct);padding:4px}
+#response.missed {color:var(--wrong)}
+#next {color:var(--surface);background:var(--teal);padding:8px 16px; margin:0}
+.work {border-top:1px solid var(--rule); padding:15px 0; color:var(--quiet); font-size:15px}
+#breakdown {padding:9px 0 18px; text-align:left}
+#breakdown .row {align-items:baseline; justify-content:flex-start; padding:7px 0}
+#breakdown .row span {flex:0 0 126px}
+#breakdown strong {font-weight:500; color:var(--text)}
+.stats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)); padding:28px 0 16px;text-align:center}
+.stats div+div {border-left:1px solid var(--rule)}
+dd {font-size:clamp(19px,2.2vw,27px);font-weight:550;line-height:1.2; margin-top:6px}
+.statline {justify-content:center; font-size:13px;color:var(--quiet); text-align:center; gap:5px;flex-wrap:wrap}
+#storageWarning {text-align:center; font-size:14px;color:var(--wrong)}
+dialog {width:min(390px,94vw);max-height:90dvh; border:1px solid var(--rule);border-radius:18px;background:var(--surface);color:var(--text);padding:20px;box-shadow:var(--shadow);overflow:auto;overscroll-behavior:contain}
+dialog::backdrop {background:rgb(10 25 26 / .35)}
+dialog h2 {font:600 25px var(--serif)}
+dialog .bar {margin-bottom:6px}
+dialog label {display:flex;flex:1; min-width:0; flex-direction:column; gap:5px}
+input {background:var(--paper);border:1px solid var(--rule); border-radius:9px; width:100%; padding:8px 12px; min-height:44px}
+.group {display:grid;gap:9px;border-top:1px solid var(--rule);padding:16px 0}
+.group:last-child {padding-bottom:0}
+.toggle {font-size:15px; border:1px solid var(--rule); text-align:left; padding:9px 14px}
+.toggle::after {content:"Off";float:right; font-weight:550; font-size:14px}
+.toggle[aria-pressed=true] {background:var(--tint);color:var(--teal);border-color:transparent}
+.toggle[aria-pressed=true]::after {content:"On"}
+#done {padding-inline:13px;font-weight:600;color:var(--teal)}
+.pill {position:relative;display:flex;background:var(--paper);border:1px solid var(--rule); border-radius:28px;padding:3px;cursor:pointer}
+.pill button {z-index:1; flex:1; font-size:15px; border-radius:24px}
+.pill button[aria-checked=true] {color:var(--teal);font-weight:600}
+.thumb {position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:24px;background:var(--surface);box-shadow:0 1px 4px #0002;transition:transform .2s ease}
+.pill.forward .thumb {transform:translateX(100%)}
+@media (hover:hover) {
+  nav a:not([aria-current]):hover, .icon:hover, .foot button:not(#next):hover {background:var(--hover)}
+  .answer:enabled:not(.correct):hover {border-color:var(--teal); color:var(--teal); background:var(--tint)}
+}
+@media (max-width:870px), (pointer:coarse) and (max-height:600px) {
+  .layout {display:block}
+  nav {display:none}
+  #mode {display:block; min-height:46px; background:var(--surface); border:1px solid var(--rule); padding:8px 14px; width:100%; border-radius:12px; margin-bottom:16px; font-weight:550; color:var(--teal)}
+  .shell {max-width:730px}
+  header {min-height:70px; border:0; margin:0 3px 4px}
+  .question {min-height:clamp(188px,29dvh,270px)}
+}
+@media (max-width:550px) {
+  .shell {padding:0 10px 22px}
+  .pad {padding:0 14px}
+  h1 {font-size:27px;gap:9px}
+  h1 svg {width:23px; height:23px}
+  #mode {margin-bottom:12px}
+  .top {min-height:52px}
+  #date {font-size:clamp(34px,9.5vw,52px)}
+  #ask,#context {font-size:16px}
+  #weekdays {gap:5px}
+  .answer {border-radius:10px;font-size:22px;min-height:66px}
+  .answer small {font-size:12px}
+  #weekdays.many .answer {min-height:49px;font-size:18px}
+  .foot {font-size:13px; min-height:64px}
+  #next {padding-inline:11px}
+  .stats {padding:24px 0 14px}
+  dt {letter-spacing:.055em; font-size:10px}
+  .statline {font-size:12px}
+  .work {font-size:14px}
+  #breakdown .row {display:grid;gap:3px}
+  #breakdown .small {font-size:10px}
+}
+@media (max-width:385px) {
+  .pad {padding:0 9px}
+  #weekdays {gap:3px}
+  .step {letter-spacing:.04em;font-size:10px}
+  .answer small {font-size:11px}
+  .answer {font-size:19px}
+  #response {font-size:12px}
+  dt {font-size:9px}
+}
+@media (max-height:530px) {
+  .question {min-height:0;padding:14px 0;gap:6px}
+  #date {font-size:34px}
+  header,.top,.foot {min-height:49px}
+  #mode {margin-bottom:5px}
+  .answer {min-height:54px}
+}
+@media (prefers-reduced-motion:reduce) { * {transition:none!important} }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <h1>
+      <!-- CalendarDays, from the site's Lucide set (ISC) -->
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/>
+        <path d="M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>
+      </svg>
+      Doomsday
+    </h1>
+    <button id="settings" class="icon" aria-label="Practice settings" title="Practice settings" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M7 6v7m0 3v2m5-12v2m0 3v7m5-12v5m0 3v4"/>
+        <circle cx="7" cy="14.5" r="1.5"/><circle cx="12" cy="9.5" r="1.5"/><circle cx="17" cy="12.5" r="1.5"/>
+      </svg>
+    </button>
+  </header>
+  <div class="layout">
+    <nav id="drills" aria-label="Practice"></nav>
+    <main>
+      <select id="mode" aria-label="Practice"></select>
+      <section class="card" aria-label="Question">
+        <div id="rail" hidden aria-hidden="true"></div>
+        <div class="pad">
+          <div class="top"><span class="step" id="step"></span><span id="timer" aria-label="Answer time">0.0 s</span></div>
+          <div class="question" aria-live="polite" aria-atomic="true">
+            <h2 id="ask"></h2>
+            <p id="date"></p><p id="context"></p>
+          </div>
+          <div id="weekdays" role="group" aria-labelledby="ask date context"></div>
+          <div class="foot">
+            <button id="help" title="Using the method before answering leaves this attempt unscored" aria-expanded="false" aria-controls="method">Method</button>
+            <span id="response" role="status"></span>
+            <button id="new">Skip</button>
+            <button id="next" hidden>Next</button>
+          </div>
+          <p id="method" class="work" hidden></p>
+          <div id="breakdown" class="work hidden"></div>
+        </div>
+      </section>
+      <dl class="stats">
+        <div><dt>Accuracy</dt><dd id="accuracy">—</dd></div>
+        <div><dt>Median</dt><dd id="median">—</dd></div>
+        <div><dt>Streak</dt><dd id="streak">0</dd></div>
+        <div><dt>Best</dt><dd id="best">0</dd></div>
+      </dl>
+      <div class="statline" id="sample"></div>
+      <p id="storageWarning" hidden>Progress can only be kept in this tab.</p>
+    </main>
+  </div>
+</div>
+<dialog id="options" aria-labelledby="settingsTitle">
+  <form method="dialog" id="prefs">
+    <div class="bar"><h2 id="settingsTitle">Practice settings</h2><button id="done">Done</button></div>
+    <div class="group">
+      <div class="row">
+        <label><span class="small">From year</span><input id="from" type="number" inputmode="numeric" min="1" max="9999" required></label>
+        <label><span class="small">To year</span><input id="to" type="number" inputmode="numeric" min="1" max="9999" required></label>
+      </div>
+      <button type="button" class="toggle" id="includeRecent">Favor 1900–2099</button>
+    </div>
+    <div class="group">
+      <span class="small" id="distanceLabel">Distance from the month anchor</span>
+      <div id="notation" class="pill" role="radiogroup" aria-labelledby="distanceLabel">
+        <span class="thumb" aria-hidden="true"></span>
+        <button type="button" role="radio">−3 to +3</button><button type="button" role="radio">0 to 6</button>
+      </div>
+      <button type="button" class="toggle" id="showAnchor">Show anchor in distance drills</button>
+    </div>
+    <div class="group">
+      <span class="small">Feedback</span>
+      <button type="button" class="toggle" id="auto">Auto-advance drills</button>
+    </div>
+  </form>
+</dialog>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONTHS = ['','January','February','March','April','May','June','July','August','September','October','November','December'];
+const GROUPS = [
+  ['Year', [['century','Century code'], ['dozens','Dozens'], ['remainder','Remainder'], ['fours','Fours'], ['offset','Year offset'], ['year','Year’s doomsday']]],
+  ['Month & day', [['leap','Leap year'], ['month','Month anchor'], ['distance','Distance'], ['shift','Weekday shift']]],
+  ['Put it together', [['guided','Step by step'], ['full','Full date']]]
+];
+const LABELS = new Map(GROUPS.flatMap(group => group[1]));
+const METHOD = {
+  century:'Start at a multiple of 400. The four century codes repeat in order — 2 (Tue), 0 (Sun), 5 (Fri), 3 (Wed). For example, the 2000s start a new cycle.',
+  dozens:'Take the last two digits of the year. Count complete groups of 12. For 69, there are 5 dozens with 9 left over.',
+  remainder:'Subtract the largest multiple of 12 that fits. For 69, subtract 60 to get 9.',
+  fours:'Count complete groups of four in the remainder. Remainders 0–3 give 0, 4–7 give 1, and 8–11 give 2.',
+  offset:'Split the last two digits into dozens and a remainder. Add the dozens, the remainder and the number of fours in the remainder. Remove full weeks. For 69, 5 + 9 + 2 = 16, leaving 2.',
+  year:'Add the year offset to the century code, then remove full weeks. With Sunday as 0, 1969 is 3 + 2 = 5 (Friday).',
+  leap:'Years divisible by 4 are leap years, except century years must also be divisible by 400. So 1900 was common and 2000 was a leap year.',
+  month:'Use Jan 3 and Feb 28 (Jan 4 and Feb 29 in leap years), then Mar 14. Even months from April match their numbers. Pair May 9 with Sep 5 and Jul 11 with Nov 7.',
+  shift:'Move forward for positive numbers and back for negative ones. Sunday is 0, so Saturday + 2 wraps to Monday (1).',
+  full:'Find the century code and year offset. Together they give the weekday shared by all the month anchors. Shift from the month anchor to the date. Try Step by step to practice each calculation.'
+};
+const MODES_KEY = 'appsToMake.doomsday.v2', KEY = 'appsToMake.doomsday.v1';
+function read(key) {
+  try { return JSON.parse(localStorage.getItem(key)) || {}; }
+  catch { return {}; }
+}
+const saved = read(MODES_KEY);
+const settings = {from:1600, to:2399, includeRecent:true, showAnchor:true, forward:false, auto:true, ...saved.settings};
+const records = saved.records || {};
+const emptyRecord = () => ({correct:0, streak:0, best:0, recent:[]});
+// The original score had no attempt count or times. Preserve it without inventing an accuracy.
+if (!records.full) records.full = {...emptyRecord(), ...read(KEY), recent:[]};
+let mode, stats, target, sequence, stepIndex, problem, phase, advanceId;
+let started, elapsed, accumulated, paused=false, perfect, assisted, prefix='';
+function save() {
+  try {
+    localStorage.setItem(MODES_KEY, JSON.stringify({mode,settings,records}));
+    const {correct,streak,best} = records.full;
+    localStorage.setItem(KEY, JSON.stringify({correct,streak,best}));
+  } catch { $('storageWarning').hidden=false; }
+}
+
+function mod(n, base=7) { return ((n % base) + base) % base; }
+function leap(y) { return y%4===0 && (y%100!==0 || y%400===0); }
+function daysInMonth(y,m) { return [0,31,leap(y)?29:28,31,30,31,30,31,31,30,31,30,31][m]; }
+function anchorDate(y,m) { return [0,leap(y)?4:3,leap(y)?29:28,14,4,9,6,11,8,5,10,7,12][m]; }
+function yearDoomsday(y) {
+  const century=Math.floor(y/100), yy=y%100, anchor=[2,0,5,3][century%4];
+  const dozens=Math.floor(yy/12), remainder=yy%12, fours=Math.floor(remainder/4);
+  const sum=dozens+remainder+fours, yearOffset=mod(sum);
+  return {century,anchor,yy,dozens,remainder,fours,sum,yearOffset,day:mod(anchor+yearOffset)};
+}
+function answer(y,m,d) {
+  const year=yearDoomsday(y), monthAnchor=anchorDate(y,m), offset=d-monthAnchor;
+  return {...year, monthAnchor, offset, nearest:mod(offset+3)-3, forward:mod(offset), weekday:mod(year.day+offset)};
+}
+const signed = n => n>0 ? '+'+n : String(n).replace('-','−');
+const numbers = count => Array.from({length:count},(_,i)=>i);
+const random = (lo,hi) => lo+Math.floor(Math.random()*(hi-lo+1));
+const dateText = t => MONTHS[t.m]+' '+t.d+', '+t.y;
+const yyText = a => String(a.yy).padStart(2,'0');
+const shiftBy = a => settings.forward ? a.forward : a.nearest;
+
+function randomDate(centuryOnly=false) {
+  let lo=settings.from, hi=settings.to;
+  const nearLo=Math.max(lo,1900), nearHi=Math.min(hi,2099);
+  if (settings.includeRecent && !centuryOnly && nearLo<=nearHi && Math.random()<.5) { lo=nearLo; hi=nearHi; }
+  const first=Math.ceil(lo/100), last=Math.floor(hi/100);
+  const y=centuryOnly && first<=last ? 100*random(first,last) : random(lo,hi);
+  const m=random(1,12);
+  return {y,m,d:random(1,daysInMonth(y,m))};
+}
+function selectTarget() {
+  // Show both Jan/Feb rules often enough to learn them. Avoid repeating the
+  // same visible question when different underlying dates give the same prompt.
+  const alternate = mode==='leap' || mode==='month' || mode==='distance';
+  const wantLeap=Math.random()<.5;
+  const winter=mode==='month' && Math.random()<.3;
+  const centuries=mode==='leap' && Math.random()<.2;
+  let chosen, best=-1;
+  for(let i=0;i<24;i++) {
+    const t=randomDate(centuries && i<10);
+    if (winter) { t.m=random(1,2); t.d=random(1,daysInMonth(t.y,t.m)); }
+    const candidate=makeProblem(mode==='guided'?'century':mode,t);
+    const changed = !problem || candidate.title!==problem.title || candidate.context!==problem.context;
+    const score=(changed?2:0)+(!alternate || (mode!=='leap' && t.m>2) || leap(t.y)===wantLeap ? 1 : 0);
+    if(score>best) { best=score; chosen=t; }
+    if(best===3) break;
+  }
+  return chosen;
+}
+function guidedSteps(t) {
+  return ['century','dozens','remainder','fours','offset','year',...(t.m<=2?['leap']:[]),'month','distance','shift'];
+}
+function centuryLabel(a) { return a.century===0?'1–99':a.century*100+'s'; }
+function calculation(t) {
+  const a=answer(t.y,t.m,t.d), s=shiftBy(a), weekday=DAYS[a.weekday], month=MONTHS[t.m];
+  const yearSum=a.dozens+' + '+a.remainder+' + '+a.fours+' = '+a.sum+(a.sum>=7?' → '+a.yearOffset:'');
+  const parts={
+    century:centuryLabel(a)+' → '+a.anchor+' · '+DAYS[a.anchor],
+    dozens:yyText(a)+' = '+a.dozens+' × 12 + '+a.remainder,
+    remainder:yyText(a)+' − '+(12*a.dozens)+' = '+a.remainder,
+    fours:a.remainder+' ÷ 4 → '+a.fours+' whole '+(a.fours===1?'group':'groups'),
+    offset:yearSum,
+    year:DAYS[a.anchor]+' ('+a.anchor+') + '+a.yearOffset+' → '+DAYS[a.day]+' ('+a.day+')',
+    leap:t.y+(leap(t.y)?' is a leap year':' is a common year')+' · '+(t.y%400===0?'divisible by 400':t.y%100===0?'century year, indivisible by 400':t.y%4===0?'divisible by 4':'indivisible by 4'),
+    month:month+' '+a.monthAnchor+(t.m<=2?(leap(t.y)?' · leap year':' · common year'):''),
+    distance:t.d+' − '+a.monthAnchor+' = '+signed(a.offset)+(a.offset===s?'':' → '+signed(s)+' after removing full weeks'),
+    shift:DAYS[a.day]+' '+(s<0?'−':'+')+' '+Math.abs(s)+' → '+weekday
+  };
+  return parts;
+}
+function makeProblem(kind,t,guided=false) {
+  const a=answer(t.y,t.m,t.d), yy=yyText(a), month=MONTHS[t.m], shift=shiftBy(a);
+  const rule=t.m<=2 ? (leap(t.y)?'Leap year':'Common year') : '';
+  const step = (ask,title,correct,options=numbers(7),style='number',context='') =>
+      ({kind,ask,title:String(title),correct,options,style,context});
+  const weekday = (ask,title,correct,context='') => step(ask,title,correct,numbers(7),'weekday',context);
+  switch (kind) {
+    case 'century': return weekday('What’s the century code?',centuryLabel(a),a.anchor);
+    case 'dozens': return step('How many whole dozens?',yy,a.dozens,numbers(9));
+    case 'remainder': return step('What’s the remainder?',guided?yy+' − '+(a.dozens*12):yy+' ÷ 12',a.remainder,numbers(12));
+    case 'fours': return step('How many whole fours?',a.remainder,a.fours,numbers(3));
+    case 'offset': return step('What’s the year offset?',guided?a.dozens+' + '+a.remainder+' + '+a.fours:yy,a.yearOffset,numbers(7),'number',guided?'Remove full weeks':'Last two digits');
+    case 'year': return weekday('What’s the year’s doomsday?',guided?DAYS[a.anchor]+' + '+a.yearOffset:t.y,a.day);
+    case 'leap': return step('What kind of year?',t.y,Number(leap(t.y)),[0,1],'words');
+    case 'month': return step('Which date is the month anchor?',month,a.monthAnchor,[3,4,5,6,7,8,9,10,11,12,14,28,29],'number',rule);
+    case 'distance': {
+      const show=guided||settings.showAnchor;
+      return step(settings.forward?'How many days forward?':'What’s the shortest shift?',month+' '+t.d,
+        shift,settings.forward?numbers(7):[-3,-2,-1,0,1,2,3],'signed',show?'From '+month+' '+a.monthAnchor:rule);
+    }
+    case 'shift': return weekday('Which weekday do you land on?',DAYS[a.day]+' '+(shift<0?'−':'+')+' '+Math.abs(shift),a.weekday);
+    case 'full': return weekday('What day of the week?',dateText(t),a.weekday);
+  }
+}
+function recordKeyFor(mode) {
+  if (mode==='distance') return mode+'-'+(settings.showAnchor?'shown':'recall')+'-'+(settings.forward?'forward':'short');
+  if (mode==='shift' || mode==='guided') return mode+(settings.forward?'-forward':'-short');
+  return mode;
+}
+function seconds(ms) { return (ms/1000).toFixed(ms<10000?2:1)+' s'; }
+function median(record) {
+  const hits=record?.recent?.filter(x=>x!==null).sort((a,b)=>a-b) || [];
+  return hits.length ? seconds((hits[Math.floor((hits.length-1)/2)]+hits[Math.floor(hits.length/2)])/2) : '—';
+}
+function renderStats() {
+  const attempts=stats.recent, hits=attempts.filter(x=>x!==null).length;
+  $('accuracy').textContent=attempts.length?Math.round(100*hits/attempts.length)+'%':'—';
+  $('median').textContent=median(stats);
+  for (const key of ['streak','best']) $(key).textContent=stats[key];
+  $('sample').textContent=attempts.length ?
+    hits+' / '+attempts.length+' on the first try · '+stats.correct+' correct overall' :
+    'Last 30 first tries · Median of correct answers'+(stats.correct?' · '+stats.correct+' correct overall':'');
+  $('sample').title='Accuracy and median use the last 30 attempts. Streak and best cover all attempts in this drill.';
+  for (const link of $('drills').querySelectorAll('a')) {
+    const id=link.hash.slice(1);
+    const medianText=median(records[recordKeyFor(id)]);
+    link.querySelector('small').textContent=medianText==='—'?'':medianText;
+  }
+}
+function score(ok,time) {
+  if (ok) stats.correct++;
+  stats.streak=ok?stats.streak+1:0;
+  stats.best=Math.max(stats.best,stats.streak);
+  stats.recent.push(ok?Math.round(time):null);
+  stats.recent=stats.recent.slice(-30);
+  records[recordKeyFor(mode)]=stats;
+  renderStats();save();
+}
+
+function initModes() {
+  for (const [group,modes] of GROUPS) {
+    const section=document.createElement('section'), heading=document.createElement('h2');
+    heading.textContent=group; section.append(heading);
+    const optgroup=document.createElement('optgroup'); optgroup.label=group;
+    for (const [id,label] of modes) {
+      const link=document.createElement('a'); link.href='#'+id; link.textContent=label;
+      const mark=document.createElement('small');mark.title='Median correct time';
+      link.append(mark);section.append(link);
+      optgroup.append(new Option(label,id));
+    }
+    $('drills').append(section);$('mode').append(optgroup);
+  }
+}
+function setMode(id) {
+  mode=LABELS.has(id)?id:'full'; $('mode').value=mode;
+  for(const link of $('drills').querySelectorAll('a')) {
+    if (link.hash==='#'+mode) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  const key=recordKeyFor(mode);
+  stats=records[key] ??= emptyRecord();
+  renderStats(); newQuestion();
+}
+function newQuestion(t) {
+  target=t||selectTarget(); sequence=mode==='guided'?guidedSteps(target):[mode];
+  stepIndex=0; accumulated=0; perfect=true; assisted=false;
+  renderQuestion();
+}
+function renderQuestion() {
+  clearTimeout(advanceId);
+  const guided=mode==='guided', kind=sequence[stepIndex];
+  problem=makeProblem(kind,target,guided);
+  const p=problem, count=p.options.length;
+  phase='answer'; prefix='';
+  $('rail').hidden=!guided;
+  $('rail').replaceChildren(...sequence.map((key,i)=>{
+    const tick=document.createElement('span');
+    tick.className=i<stepIndex?'done':i===stepIndex?'active':''; return tick;
+  }));
+  $('step').textContent=guided ? dateText(target)+' · '+(stepIndex+1)+' / '+sequence.length : LABELS.get(kind);
+  $('ask').textContent=p.ask; $('date').textContent=p.title; $('context').textContent=p.context;
+  $('response').textContent=''; $('response').className='';
+  $('breakdown').classList.add('hidden'); $('breakdown').replaceChildren();
+  $('method').hidden=true; $('help').setAttribute('aria-expanded','false');
+  $('method').textContent=kind==='distance'?
+    'Subtract the month anchor from the day. '+(settings.forward?'Add or remove weeks until the result is 0 to 6.':'Add or remove weeks until the result is −3 to +3. For example, 20 − 9 = 11, which is −3.') : METHOD[kind];
+  $('new').hidden=false; $('next').hidden=true;
+  $('new').textContent=guided?'Skip date':'Skip';
+  const grid=$('weekdays');
+  grid.className=p.style+(count>7?' many':'');
+  grid.style.setProperty('--cols',count>7?Math.ceil(count/2):count);
+  grid.replaceChildren(...p.options.map(n=>{
+    const b=document.createElement('button');
+    b.type='button';b.className='answer';b.dataset.value=n;
+    b.textContent=p.style==='signed'?signed(n):p.style==='words'?['Common','Leap'][n]:n;
+    if (p.style==='weekday' || p.style==='words') {
+      const small=document.createElement('small');
+      small.textContent=p.style==='words'?n:DAYS[n].slice(0,3);
+      b.setAttribute('aria-label',n+' · '+(p.style==='words'?b.textContent:DAYS[n]));
+      b.append(small);
+    }
+    b.onclick=()=>choose(n,b);
+    return b;
+  }));
+  elapsed=0; started=performance.now(); paintTime();
+}
+function work(all=false) {
+  const area=$('breakdown'), parts=calculation(target);
+  area.replaceChildren();
+  let kinds=all?['century','offset','year','month','distance','shift']:[problem.kind];
+  if(!all && problem.kind==='year') kinds=['century','offset','year'];
+  if(!all && problem.kind==='offset') kinds=['dozens','fours','offset'];
+  if(!all && problem.kind==='distance') kinds=['month','distance'];
+  for(const kind of kinds) {
+    const line=document.createElement('div');line.className='row';
+    const title=document.createElement('span'), value=document.createElement('strong');
+    title.className='small';title.textContent=LABELS.get(kind);
+    value.textContent=parts[kind]; value.id='work-'+kind;
+    line.append(title,value);area.append(line);
+  }
+  area.classList.remove('hidden');
+}
+function timerValue() { return elapsed+(phase==='answer'&&!paused?performance.now()-started:0); }
+function paintTime() {
+  $('timer').classList.toggle('unscored',assisted);
+  if (assisted) { $('timer').textContent='Unscored'; return; }
+  const time=timerValue()+(mode==='guided'?accumulated:0);
+  $('timer').textContent=phase==='answer'?(time/1000).toFixed(1)+' s':seconds(time);
+}
+function advance() {
+  if (phase!=='review' && phase!=='wait') return;
+  if (stepIndex+1<sequence.length) {
+    accumulated+=elapsed;stepIndex++;renderQuestion();
+  } else newQuestion();
+}
+function queueAdvance() {
+  clearTimeout(advanceId);
+  if (phase==='wait' && !paused) advanceId=setTimeout(advance,320);
+}
+function pauseClock() {
+  const next=document.hidden||$('options').open;
+  if (paused===next) return;
+  if (next) elapsed=timerValue();
+  else started=performance.now();
+  paused=next;queueAdvance();
+}
+function choose(value,button) {
+  if (paused || !['answer','fix'].includes(phase) || button.disabled) return;
+  const first=phase==='answer', right=value===problem.correct, final=stepIndex===sequence.length-1;
+  const whole=final && (mode==='guided'||mode==='full');
+  prefix='';
+  if (first) {
+    elapsed=timerValue(); phase=right?'review':'fix';
+    if (!assisted && perfect && (!right || final)) score(right,accumulated+elapsed);
+    if (!right) perfect=false;
+    paintTime();
+  }
+  const buttons=[...$('weekdays').children];
+  for (const b of buttons) {
+    const correct=Number(b.dataset.value)===problem.correct;
+    b.disabled=right || !correct;
+    if (correct) b.classList.add('correct');
+  }
+  $('new').hidden=true;
+  if (!right) {
+    button.classList.add('wrong');
+    const expected=buttons.find(b=>!b.disabled);
+    const label=expected.getAttribute('aria-label')||expected.textContent;
+    $('response').className='missed'; $('response').textContent='Try '+label;
+    work(whole); return;
+  }
+  $('response').className='';
+  $('response').textContent=!first?'Corrected':whole?DAYS[answer(target.y,target.m,target.d).weekday]:'Correct';
+  if (whole || !settings.auto || !$('method').hidden) {
+    phase='review'; work(whole);
+    if (whole) $('rail').querySelector('.active')?.classList.replace('active','done');
+    $('next').textContent=whole?'Next date':final?'Next':'Next step'; $('next').hidden=false;
+  } else {
+    phase='wait';queueAdvance();
+  }
+}
+function answerKey(e) {
+  if (paused || e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.target.closest('input, select, dialog')) return;
+  if (prefix && ['Backspace','Escape'].includes(e.key)) {
+    e.preventDefault();prefix='';
+    if (phase==='answer') $('response').textContent='';
+    return;
+  }
+  if (e.key==='Enter'||e.key===' ') {
+    if (!prefix && e.target.closest('button, a')) return;
+    if (phase==='review') {e.preventDefault(); advance();return;}
+    if (prefix!=='1') return;
+  } else if (!/^[0-9+\-]$/.test(e.key)) return;
+  if (phase!=='answer' && phase!=='fix') return;
+  e.preventDefault();
+  const opts=problem.options;
+  if (e.key==='-'||e.key==='+') {
+    if (problem.style==='signed') prefix=e.key;
+  } else {
+    const key=(e.key==='Enter'||e.key===' ')?'':e.key;
+    const trial=prefix+key; prefix='';
+    if (key && opts.some(v=>String(v).startsWith(trial) && String(v)!==trial)) prefix=trial;
+    else {
+      const b=[...$('weekdays').children].find(b=>Number(b.dataset.value)===Number(trial));
+      if(b && !b.disabled) {choose(Number(trial),b);return;}
+    }
+  }
+  if (phase==='answer') $('response').textContent=prefix?(prefix==='1' && opts.includes(1)?'1 · Enter or next digit':prefix+'…'):'';
+}
+
+const toggles=['includeRecent','showAnchor','auto'];
+function setToggle(id,on) {
+  $(id).setAttribute('aria-pressed',String(on));
+  $(id).title=(on?'Disable ':'Enable ')+$(id).textContent;
+}
+function setNotation(forward) {
+  $('notation').classList.toggle('forward',forward);
+  $('notation').querySelectorAll('button').forEach((b,i)=>{
+    const active=i===Number(forward);
+    b.setAttribute('aria-checked',String(active)); b.tabIndex=active?0:-1;
+  });
+}
+function syncSettings() {
+  $('from').value=settings.from;$('to').value=settings.to;
+  toggles.forEach(id=>setToggle(id,settings[id])); setNotation(settings.forward);
+}
+for (const id of toggles) $(id).onclick=()=>setToggle(id,$(id).getAttribute('aria-pressed')!=='true');
+const isForward=()=>$('notation').classList.contains('forward');
+$('notation').onclick=()=>setNotation(!isForward());
+$('notation').onkeydown=e=>{
+  if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
+  e.preventDefault(); setNotation(e.key==='ArrowRight');
+  $('notation').querySelector('[aria-checked="true"]').focus();
+};
+$('settings').onclick=()=>{ syncSettings(); $('options').showModal();pauseClock(); };
+$('prefs').onsubmit=e=>{
+  e.preventDefault();
+  const from=Number($('from').value),to=Number($('to').value);
+  const before=JSON.stringify(settings);
+  settings.from=Math.min(from,to);settings.to=Math.max(from,to);
+  for (const id of toggles) settings[id]=$(id).getAttribute('aria-pressed')==='true';
+  settings.forward=isForward();
+  $('options').close();
+  if (before!==JSON.stringify(settings)) {syncSettings();setMode(mode);save();}
+};
+$('options').addEventListener('close',()=>{syncSettings();pauseClock();});
+$('help').onclick=()=>{
+  if (phase==='answer' && perfect) {
+    assisted=true; paintTime();
+  }
+  $('method').hidden=!$('method').hidden;
+  $('help').setAttribute('aria-expanded',String(!$('method').hidden));
+};
+$('new').onclick=()=>newQuestion();
+$('next').onclick=advance;
+$('mode').onchange=()=>{location.hash=$('mode').value;};
+window.addEventListener('hashchange',()=>{setMode(location.hash.slice(1)||'full');save();});
+document.addEventListener('keydown',answerKey);
+document.addEventListener('visibilitychange',pauseClock);
+initModes();syncSettings();
+setMode(location.hash.slice(1)||saved.mode||'full');
+pauseClock();
+setInterval(()=>{if (!paused && phase==='answer') paintTime();},100);
+</script>
+</body>
+</html>

@@ -30,13 +30,38 @@ h1{font-size:1.55rem;letter-spacing:-.035em;font-weight:normal;margin:0}
 .filter input::placeholder{color:var(--muted)}
 .filter:focus-within{outline:2px solid var(--accent);outline-offset:-1px}
 #titles[hidden]{display:none}
-#library:has(#matches:not([hidden])){height:min(46rem,92dvh)}
-#matches{padding:.5rem 1rem}
-#matches button{display:block;text-align:left;background:none;border:none;border-radius:6px;width:100%;
-  min-height:50px;line-height:1.3;padding:.55rem .8rem;overflow-wrap:anywhere}
-#matches small{display:block;color:var(--muted);font: .8rem/1.4 "Avenir Next",sans-serif;margin-top:.14rem}
-#matches button:focus-visible{background:var(--tint)}
-@media(hover:hover){#matches button:hover{background:var(--tint)}}
+#library[open]:has(#matches:not([hidden])){
+  display:flex;flex-direction:column;overflow:hidden;height:min(46rem,92dvh);
+}
+#library header{flex:none}
+#matches{overflow:auto;overscroll-behavior:contain;scroll-padding-block:3rem 1rem}
+#matches table{width:100%;table-layout:fixed;border-spacing:0;text-align:left}
+#matches table:has(tbody:empty){display:none}
+#matches :is(th,td){padding:.55rem .625rem;overflow-wrap:anywhere}
+#matches :is(th,td):first-child{padding-left:1.6rem}
+#matches :is(th,td):last-child{padding-right:1.6rem}
+#matches th{
+  position:sticky;top:0;z-index:1;background:var(--paper);border-bottom:1px solid var(--edge);
+  font:600 .8rem/1.35 "Avenir Next",sans-serif;color:var(--muted);
+}
+#matches th:first-child{width:38%}
+#matches th.result-author{width:34%}
+#matches tbody tr{cursor:pointer;-webkit-tap-highlight-color:transparent}
+#matches td{height:48px;line-height:1.35;border-bottom:1px solid color-mix(in srgb,var(--edge) 60%,transparent)}
+#matches button{display:block;text-align:left;background:none;border:0;padding:0;width:100%;overflow-wrap:anywhere}
+#matches :where(td.result-author,.whole-book,small){font:.875rem/1.4 "Avenir Next",sans-serif;color:var(--muted)}
+#matches small{display:none}
+#matches tr:has(button:focus-visible){background:var(--tint);outline:2px solid var(--accent);outline-offset:-2px}
+#matches button:focus-visible{outline:none}
+@media(hover:hover){#matches tbody tr:hover{background:var(--tint)}}
+@media(max-width:40rem){
+  #matches .result-author{display:none}
+  #matches th:first-child{width:50%}
+  #matches small{display:block;font-size:.8rem;margin-top:.12rem}
+  #matches :is(th,td){padding-inline:.45rem}
+  #matches :is(th,td):first-child{padding-left:1rem}
+  #matches :is(th,td):last-child{padding-right:1rem}
+}
 #match-count{color:var(--muted);font:.9rem/1.4 "Avenir Next",sans-serif;text-align:center}
 #match-count:not(:empty){padding:1rem}
 #private-login:not([hidden]){display:block;padding:1rem;text-align:center;color:var(--accent);font: .9rem/1.4 "Avenir Next",sans-serif}
@@ -82,10 +107,9 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
     scroll-padding-top:calc(4rem + env(safe-area-inset-top));
   }
   dialog header{padding:calc(.25rem + env(safe-area-inset-top)) .45rem .25rem 1rem}
-  #library:has(#matches:not([hidden])){height:100dvh}
+  #library[open]:has(#matches:not([hidden])){height:100dvh}
   .filter{max-width:none}
   #heading{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-  #matches{padding:.3rem}
   #titles{padding:.55rem .4rem max(1rem,env(safe-area-inset-bottom));gap:.45rem .12rem}
   #titles button{padding:.7rem .22rem}
   .book-title{font-size:.95rem}

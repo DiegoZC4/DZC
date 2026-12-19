@@ -16,6 +16,7 @@ const books = new Map([
 const host=document.querySelector('#reader-host'), shelf=document.querySelector('#library'), titles=document.querySelector('#titles');
 const fallback=document.querySelector('#fallback'), notice=document.querySelector('#notice');
 const filter=document.querySelector('#filter'), matches=document.querySelector('#matches'), count=document.querySelector('#match-count');
+const resultRows=matches.querySelector('tbody');
 const personalId=/^lib-[0-9a-f]{12}$/;
 const privateBase='/audiobooks/personal/';
 const publishedIndex='published.json?v=2f55e3c4ebae';
@@ -71,16 +72,16 @@ function indexChapters(){
     const slug=tile.dataset.book;
     const {title,author,aliases=''}=books.get(slug);
     const book=fold(title+' '+author+' '+aliases);
-    libraryIndex.push({slug,title,by:author,book});
+    libraryIndex.push({slug,book});
     chapters?.[slug]?.forEach(([label],i)=>{
-      libraryIndex.push({slug,title:label,by:title,book,chapter:fold(label),ch:i+1});
+      libraryIndex.push({slug,book,label,chapter:fold(label),ch:i+1});
     });
   }
 }
 function search(){
   const q=fold(filter.value),tokens=q.split(' ');
   titles.hidden=!!q;matches.hidden=!q;
-  matches.replaceChildren();count.textContent='';shelf.scrollTop=0;
+  resultRows.replaceChildren();count.textContent='';shelf.scrollTop=matches.scrollTop=0;
   if(!q)return;
   const has=(text,token)=>/^\d+$/.test(token)?(' '+text+' ').includes(' '+token+' '):text.includes(token);
   const result=libraryIndex.filter(row=>{
@@ -91,17 +92,25 @@ function search(){
   result.sort((a,b)=>score(a)-score(b));
   const list=document.createDocumentFragment();
   for(const r of result){
-    const button=document.createElement('button'),by=document.createElement('small');
+    const {title,author}=books.get(r.slug);
+    const row=document.createElement('tr'),book=row.insertCell(),by=row.insertCell(),chapter=row.insertCell();
+    const button=document.createElement('button'),byline=document.createElement('small');
     button.type='button';button.dataset.book=r.slug;
+    button.textContent=title;
+    button.setAttribute('aria-label',r.ch?'Open '+r.label+' in '+title+' by '+author:'Open '+title+' by '+author);
     if(r.ch)button.dataset.chapter=r.ch;
-    by.textContent=r.by;button.append(r.title,by);
-    button.onclick=()=>{
+    byline.textContent='by '+author;
+    book.append(button,byline);
+    by.className='result-author';by.textContent=author;
+    chapter.textContent=r.ch?r.label:'Whole book';
+    if(!r.ch)chapter.className='whole-book';
+    row.onclick=()=>{
       shelf.close();
       if(r.ch||r.slug!==activeSlug||pending)switchBook(r.slug,r.ch?{ch:r.ch}:null);
     };
-    list.append(button);
+    list.append(row);
   }
-  matches.append(list);
+  resultRows.append(list);
   if(!result.length)count.textContent=chapters?'No matches':'Chapter index unavailable';
 }
 filter.addEventListener('input',search);
@@ -110,11 +119,12 @@ shelf.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&filter.value){
     e.preventDefault();filter.value='';search();filter.focus();return;
   }
-  const button=matches.contains(e.target)?e.target:null;
-  if(e.key==='Enter'&&e.target===filter&&matches.firstChild){e.preventDefault();matches.firstChild.click()}
-  if(e.key==='ArrowDown'&&(button||e.target===filter)){
-    e.preventDefault();(button?button.nextElementSibling:matches.firstChild)?.focus();
-  }else if(e.key==='ArrowUp'&&button){e.preventDefault();(button.previousElementSibling||filter).focus()}
+  const row=e.target.closest('#matches tbody tr');
+  const first=resultRows.querySelector('button');
+  if(e.key==='Enter'&&e.target===filter&&first){e.preventDefault();first.click()}
+  if(e.key==='ArrowDown'&&(row||e.target===filter)){
+    e.preventDefault();(row?row.nextElementSibling?.querySelector('button'):first)?.focus();
+  }else if(e.key==='ArrowUp'&&row){e.preventDefault();(row.previousElementSibling?.querySelector('button')||filter).focus()}
 });
 function addTile(id,{title,author,transcript,coverage},first=false){
   const b=document.createElement('button');b.type='button';b.dataset.book=id;
@@ -184,10 +194,11 @@ function loadPersonal(){
     }
     indexChapters();
     if(shelf.open){
-      const scroll=shelf.scrollTop;
+      const scroller=matches.hidden?shelf:matches;
+      const scroll=scroller.scrollTop;
       search();
       for(const b of titles.children)b.setAttribute('aria-current',String(b.dataset.book===activeSlug));
-      shelf.scrollTop=scroll;
+      scroller.scrollTop=scroll;
     }
   });
   return catalogueLoad;

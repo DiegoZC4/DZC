@@ -1,10 +1,11 @@
 /* Only the small bookshelf shell. Each edition owns its own audio and consent. */
 'use strict';
 const base=new URL('./',self.location.href), name='audiobooks:library-shell:v1';
-const urls=['','index.html','library.css?v=76012e151a17','locations.js?v=265f14fbfb32','book-icons.js?v=3becf56f8e27','phonetic.js?v=52637f44a56a','gloss.js?v=41c9dcd536df','text-reader.js?v=d553cba1acb3','library.js?v=0465c52081bf','dock.css?v=359d6352def2','chapters.json?v=ae7cf100a546'].map(p=>new URL(p,base).href);
+const urls=['','index.html','library.css?v=76012e151a17','locations.js?v=265f14fbfb32','book-icons.js?v=3becf56f8e27','phonetic.js?v=52637f44a56a','gloss.js?v=41c9dcd536df','text-reader.js?v=d553cba1acb3','library.js?v=74b3f83b373f','dock.css?v=359d6352def2','chapters.json?v=ae7cf100a546'].map(p=>new URL(p,base).href);
 const english=new URL('phonetic-english.js?v=bd9e1e198b99',base).href;
 const covers=new URL('covers.json',base).href;
-const catalogue=new URL('personal/published.json?v=2f55e3c4ebae',base).href;
+const catalogue=new URL('personal/published.json?v=a76c7f182900',base).href;
+const jacketVersion=new URL(catalogue).search;
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const c=await caches.open(name);
   await c.addAll(urls.map(u=>new Request(u,{cache:'reload'})));
@@ -26,15 +27,20 @@ self.addEventListener('fetch',e=>{
   if(e.request.mode==='navigate'&&(u.pathname===base.pathname||u.pathname===base.pathname+'index.html')){
     u.search='';u.hash='';
   }
-  if(!urls.includes(u.href)&&u.href!==covers&&u.href!==english&&u.href!==catalogue)return;
+  // Keep only requested shelf thumbnails available offline. Never use an
+  // older jacket embedded in book.json, or intercept edition audio here.
+  const jacket=u.search===jacketVersion&&u.pathname.startsWith(base.pathname)&&
+    /^personal\/lib-[0-9a-f]{12}\/cover\.webp$/.test(u.pathname.slice(base.pathname.length));
+  if(!jacket&&!urls.includes(u.href)&&u.href!==covers&&u.href!==english&&u.href!==catalogue)return;
   e.respondWith((async()=>{
     const c=await caches.open(name);
-    if(u.href===catalogue){
-      // A versioned, public title/chapters index only. No audio or account state.
+    if(jacket||u.href===catalogue){
+      const type=jacket?'image/webp':'application/json';
       const hit=await c.match(u.href);
       if(hit)return hit;
       const r=await fetch(e.request);
-      if(r.ok&&!r.redirected&&r.headers.get('content-type')?.includes('application/json'))await c.put(u.href,r.clone());
+      if(r.status===200&&!r.redirected&&r.headers.get('content-type')?.includes(type))
+        await c.put(u.href,r.clone()).catch(()=>{});
       return r;
     }
     if(u.href===english){

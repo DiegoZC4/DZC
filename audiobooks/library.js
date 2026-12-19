@@ -19,7 +19,7 @@ const filter=document.querySelector('#filter'), matches=document.querySelector('
 const resultRows=matches.querySelector('tbody');
 const personalId=/^lib-[0-9a-f]{12}$/;
 const privateBase='/audiobooks/personal/';
-const publishedIndex='published.json?v=2f55e3c4ebae';
+const publishedIndex='published.json?v=a76c7f182900';
 // Apply shelf labels to the catalogue and offline fallback alike. Keep the
 // edition ID, chapters and device-local reading position on the original book.
 const featured=new Map([
@@ -161,7 +161,7 @@ async function savedEditions(){
     if(!response)continue;
     const b=await response.json();
     if(b.edition!==id+'-complete-v1')continue;
-    rows.push({id,title:b.title,author:b.authors,cover:b.cover,transcript:b.transcript,coverage:b.coverage,
+    rows.push({id,title:b.title,author:b.authors,transcript:b.transcript,coverage:b.coverage,
       chapters:b.weeks.flatMap(w=>w.chapters.map(c=>[c.label,c.start]))});
   }
   return rows;

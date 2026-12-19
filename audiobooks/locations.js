@@ -2,6 +2,14 @@
 // Share chapter-relative text positions, never the selected prose, playback
 // checkpoint, annotation, or a device's offline preferences.
 const bookSpots=(()=>{
+  const modeKey=slug=>'audiobooks:text-only:v1:'+slug;
+  const placeKey=slug=>'audiobooks:reading-place:v1:'+slug;
+  function textMode(slug){
+    try{return localStorage.getItem(modeKey(slug))==='1'}catch{return false}
+  }
+  function setTextMode(slug,on){
+    try{localStorage.setItem(modeKey(slug),on?'1':'0')}catch{}
+  }
   function read(rows){
     const hash=new URLSearchParams(location.hash.slice(1));
     const ch=Number(hash.get('ch')),quote=hash.get('q');
@@ -23,7 +31,7 @@ const bookSpots=(()=>{
     if(!spot)return '';
     const [,start,packet]=rows[spot.ch-1];
     if(packet)return '#'+packet+(spot.quote?'':'@'+start);
-    return spot.quote||['antimemetics','three-worlds-collide'].includes(slug)?'':'#section-'+spot.ch;
+    return spot.quote||textMode(slug)||['antimemetics','three-worlds-collide'].includes(slug)?'':'#section-'+spot.ch;
   }
   function digest(s){
     let h=2166136261;
@@ -58,7 +66,7 @@ const bookSpots=(()=>{
   // Continuous readers reserve estimated heights for unloaded chapters.
   // Correct the initial jump as neighboring sections replace their estimates,
   // but never pull someone back after they start reading or listening.
-  function land(win,reader,target,range){
+  function land(win,reader,target,range,top=60){
     const abort=new win.AbortController();
     let pending,loading,deadline,arrived=false;
     function align(){
@@ -74,7 +82,7 @@ const bookSpots=(()=>{
         if(previous)watch.observe(previous);
       }
       const y=point.getBoundingClientRect().top;
-      const dy=y-(range?win.innerHeight*.3:60);
+      const dy=y-(range?win.innerHeight*.3:top);
       if(Math.abs(dy)>1)win.scrollBy({top:dy,behavior:'instant'});
     }
     function schedule(){
@@ -101,6 +109,7 @@ const bookSpots=(()=>{
   function mount(d,slug,rows,spot,failQuote){
     const win=d.defaultView,api=win.readerApi,reader=d.getElementById('reader'),audio=d.querySelector('audio');
     const here=()=>win.frameElement?.isConnected;
+    const reading=()=>d.documentElement.hasAttribute('data-ab-reading');
     const heading=i=>d.getElementById((api?'c':'section-')+i);
     // The continuous reader also swaps estimated heights after a Contents
     // jump. Its native handler owns the actual seek and chapter load.
@@ -108,8 +117,15 @@ const bookSpots=(()=>{
       const list=d.getElementById('chapter-list');
       list?.addEventListener('click',e=>{
         const index=Array.from(list.querySelectorAll('button')).indexOf(e.target.closest('button'));
-        if(index>=0&&rows[index])win.requestAnimationFrame(()=>land(win,reader,()=>heading(index+1)));
-      });
+        if(index<0||!rows[index])return;
+        if(reading()){
+          e.stopImmediatePropagation();
+          d.getElementById('schedule-dialog').close();
+          win.mount(win.partForBlock('section-'+(index+1))).catch(win.displayError);
+          show(index+1);
+        }
+        win.requestAnimationFrame(()=>land(win,reader,()=>heading(index+1)));
+      },true);
     }
     const time=()=>api?api.globalCurrentTime():win.bookTime?.()??win.playbackPosition?.()??audio?.currentTime;
     function atAudio(){
@@ -144,6 +160,7 @@ const bookSpots=(()=>{
       write(slug,ch,quote,resume);
     };
     function follow(){
+      if(reading())return;
       const n=atAudio();
       if(n&&!quote)show(n);
     }
@@ -153,6 +170,66 @@ const bookSpots=(()=>{
     audio?.addEventListener('seeked',()=>{if(!quote&&ch!==atAudio())follow()});
     d.querySelector('.ab-timeline')?.addEventListener('change',()=>show(atAudio()||ch));
     reader.addEventListener('reading-jump',e=>{const n=atNode(e.detail);if(n)show(n)});
+    // A reading checkpoint is a visible word and its offset in the viewport,
+    // not an audio seek. Its parent block locates an unloaded book part.
+    let placeTimer,restoring=false;
+    function storePlace(){
+      win.clearTimeout(placeTimer);
+      if(!here()||!reading()||restoring||d.querySelector('dialog:modal,#drawer.open'))return;
+      const x=Math.round(win.innerWidth/2);
+      let block,word;
+      for(let y=80;y<win.innerHeight*.6;y+=12){
+        const node=d.elementFromPoint(x,y);
+        if(!node||!reader.contains(node))continue;
+        block=node.closest('[id^="block-"],[id^="section-"],.reader-paragraph[id],.source-block[id],.reader-heading[id]');
+        if(!block?.id)continue;
+        word=node.closest('[data-w],[data-word],.reader-word')||
+          Array.from(block.querySelectorAll('[data-w],[data-word],.reader-word')).find(el=>el.getBoundingClientRect().bottom>=y);
+        break;
+      }
+      if(!block?.id&&win.scrollY>1)return;
+      const pos=win.scrollY<2?{start:true}:{
+        block:block.id,word:word?.dataset.w??word?.dataset.word,wordId:word?.id||undefined,
+        top:Math.round((word||block).getBoundingClientRect().top),ch:visible()
+      };
+      try{localStorage.setItem(placeKey(slug),JSON.stringify(pos))}catch{}
+    }
+    async function restorePlace(){
+      let pos;
+      try{pos=JSON.parse(localStorage.getItem(placeKey(slug)))}catch{}
+      if(!pos)return;
+      restoring=true;
+      const stop=()=>{restoring=false};
+      const scope=new win.AbortController();
+      for(const kind of ['wheel','touchstart','pointerdown','keydown','play'])
+        win.addEventListener(kind,stop,{capture:true,passive:true,signal:scope.signal});
+      try{
+        const part=pos.block&&win.partForBlock?.(pos.block);
+        if(part)await win.mount(part);
+        await new Promise(resolve=>win.requestAnimationFrame(()=>win.requestAnimationFrame(resolve)));
+        if(!restoring||!here()||!reading())return;
+        if(pos.start){win.scrollTo({top:0,behavior:'instant'});show(visible()||1);return}
+        const block=d.getElementById(pos.block);
+        if(!block||!reader.contains(block))return;
+        const word=pos.wordId?d.getElementById(pos.wordId):pos.word!==undefined?
+          block.querySelector('[data-w="'+CSS.escape(pos.word)+'"],[data-word="'+CSS.escape(pos.word)+'"]'):null;
+        const node=word&&block.contains(word)?word:block;
+        const top=Math.min(win.innerHeight*.45,Math.max(-node.offsetHeight+1,pos.top||0));
+        land(win,reader,()=>node,null,top);
+        show(atNode(node)||visible()||ch);
+      }catch{/* Keep the last good checkpoint if its packet is offline. */}
+      finally{scope.abort();restoring=false}
+    }
+    if(audio){
+      win.addEventListener('scroll',()=>{
+        if(!reading()||restoring)return;
+        win.clearTimeout(placeTimer);
+        placeTimer=win.setTimeout(storePlace,280);
+      },{passive:true});
+      for(const ev of ['ab:before-mode','ab:unmount'])d.addEventListener(ev,storePlace);
+      d.addEventListener('visibilitychange',()=>{if(d.hidden)storePlace()});
+      win.addEventListener('pagehide',storePlace);
+    }
     for(const type of ['pointerdown','wheel','touchmove','keydown'])
       win.addEventListener(type,()=>{lastIntent=win.performance.now()},{passive:true});
     win.addEventListener('scroll',()=>{
@@ -182,9 +259,9 @@ const bookSpots=(()=>{
       if(e.target.closest('.ab-primary,#seek,.ab-timeline,#chapter-list,#schedule-dialog,#return-audio,#narration-return'))show(atAudio()||ch);
       else if(win.getSelection()?.isCollapsed&&e.target.closest('#reader'))show(visible()||ch);
     });
-    if(!spot){show(ch);return}
+    if(!spot){show(ch);if(reading())restorePlace();return}
     const target=heading(ch);
-    if(api&&!quote)api.seekAudioTo(rows[ch-1][1],false,false);
+    if(api&&!quote&&!reading())api.seekAudioTo(rows[ch-1][1],false,false);
     show(ch,quote,false);
     // Defer to the next paint after the native reader restores its scroll.
     win.requestAnimationFrame(()=>win.requestAnimationFrame(()=>{
@@ -201,5 +278,5 @@ const bookSpots=(()=>{
       land(win,reader,()=>target,range);
     }));
   }
-  return {read,frameHash,mount};
+  return {read,frameHash,mount,textMode,setTextMode};
 })();

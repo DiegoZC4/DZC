@@ -23,17 +23,16 @@ const bookSpelling=(()=>{
     if(!english)english=converter().catch(error=>{english=null;throw error});
     return english;
   }
-  function mount(d,slug,panel){
+  function mount(d,slug,panel,example){
     const reader=d.getElementById('reader'),win=d.defaultView;
     if(!reader||!/^en(?:-|$)/i.test(reader.closest('[lang]')?.lang||'en'))return;
     const key='audiobooks:spelling:v1:'+slug;
-    const settings=d.createElement('details');
+    const settings=d.createElement('div');
     settings.className='ab-spelling';
-    settings.innerHTML='<summary>Spelling<span>Original</span></summary>'+
-      '<div role="group" aria-label="English spelling" class="ab-choices"></div>'+
-      '<div class="ab-example" aria-live="polite">So it goes.</div>';
-    const choices=settings.querySelector('.ab-choices'),label=settings.querySelector('summary span');
-    const example=settings.querySelector('.ab-example');
+    settings.innerHTML='<span>Spelling</span><div role="group" aria-label="English spelling" class="ab-choices"></div>'+
+      '<small class="ab-spelling-status" role="status"></small>';
+    const choices=settings.querySelector('.ab-choices'),status=settings.lastElementChild;
+    const originalTitle=example.textContent;
     const buttons=modes.map((mode,i)=>{
       const b=d.createElement('button');
       b.type='button';b.textContent=mode;b.setAttribute('aria-pressed',String(!i));
@@ -157,22 +156,22 @@ const bookSpelling=(()=>{
     async function select(next){
       const id=++request;
       if(next&&!spell){
-        example.textContent='Loading pronunciations…';
+        status.textContent='Loading pronunciations…';
         try{spell=await load()}
         catch{
-          if(id===request)example.textContent='English spelling unavailable. Reconnect and try again.';
+          if(id===request)status.textContent='English spelling unavailable. Reconnect and try again.';
           return;
         }
       }
       if(id!==request||!d.defaultView)return;
       if(next!==current)render(next);
-      label.textContent=modes[next];
+      status.textContent='';
       choices.style.setProperty('--choice',next);
       buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===next)));
-      example.textContent=next?spell('So it goes.'):'So it goes.';
+      example.textContent=next?spell(originalTitle):originalTitle;
       if(next===2){
         const source=d.createElement('small');
-        source.textContent='So it goes.';example.append(source);
+        source.textContent=originalTitle;example.append(source);
       }
       try{if(next)localStorage.setItem(key,modes[next]);else localStorage.removeItem(key)}catch{}
     }

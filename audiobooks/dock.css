@@ -3,7 +3,86 @@
   :root{--ab-gesture-gutter:max(32px,calc(env(safe-area-inset-bottom,0px) + 12px))}
   body .transport,body .player-dock{padding-bottom:var(--ab-gesture-gutter)}
 }
-.ab-books{--ab-cover-height:40px}
+/* One library dialog, regardless of which generation of player owns the book. */
+.ab-settings{--ab-cover-height:40px;--ab-edge:var(--line,#8885)}
+dialog#settings-dialog.ab-settings{
+  box-sizing:border-box;width:min(410px,100% - 16px);max-width:none;
+  max-height:calc(100dvh - 16px);padding:0 14px 6px;overflow-y:auto;
+}
+#settings-panel.ab-settings{padding:0 12px 8px}
+.ab-settings .dialog-heading{
+  display:flex;align-items:center;gap:4px;padding:0;margin:0;
+  border-bottom:1px solid var(--ab-edge);
+}
+.ab-settings .dialog-heading [data-close]{
+  background:none;border:0;color:inherit;padding:0;width:44px;height:44px;
+  flex:none;margin:0 -8px 0 0;font:400 24px/1 sans-serif;
+}
+.ab-settings .ab-books{
+  display:flex;align-items:center;gap:10px;min-width:0;padding-block:9px;
+  text-align:left;font:600 17px/1.22 Georgia,serif;color:inherit;
+}
+.ab-example{min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
+.ab-example small{display:block;font:13px/1.3 system-ui,sans-serif;color:var(--muted,currentColor)}
+.ab-settings :is(.ab-display,.ab-reading-setting,.ab-playbar-setting,.ab-download,.ab-spelling),
+#settings-dialog.ab-settings .setting{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:3px 8px;min-height:44px;margin:0;padding:3px 0;
+  color:inherit;font:500 14px/1.25 system-ui,sans-serif;border:0;border-bottom:1px solid var(--ab-edge);
+}
+.ab-settings .ab-size{display:flex;align-items:center;gap:7px}
+.ab-settings #font-size{min-width:44px;min-height:44px;font-size:15px;margin:0;padding:0}
+.ab-settings button#font-size{
+  touch-action:none;cursor:ns-resize;user-select:none;
+  border:1px solid var(--ab-edge);background:none;border-radius:7px;color:inherit;
+}
+.ab-settings input#font-size{width:90px}
+.ab-settings .ab-choices.ab-theme{min-width:156px;flex:1;max-width:205px}
+.ab-settings .ab-spelling .ab-choices{flex:1;min-width:min(100%,235px)}
+.ab-settings .ab-spelling-status,.ab-settings .ab-gloss-status{flex-basis:100%}
+.ab-settings .ab-gloss-label{margin:0}
+.ab-settings :is(.ab-spelling-status,.ab-gloss-status):empty{display:none}
+.ab-settings .ab-reserve{margin:0;padding:0 0 5px;border:0;border-bottom:1px solid var(--ab-edge)}
+#settings-dialog.ab-settings .ab-reserve .setting{border:0;padding:2px 0}
+.ab-settings :is(.ab-reserve p,#codec-detail,#offline-detail){margin:0;font-size:12px;line-height:1.4}
+.ab-settings #window-enable{
+  min-height:44px;min-width:64px;margin:0;text-decoration:none;
+  border-radius:22px;color:inherit;font-size:14px;
+}
+.ab-settings #window-enable[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 20%,transparent)}
+.ab-settings .ab-download #download{margin:0;padding:0;display:inline-flex;align-items:center;min-height:44px}
+.ab-settings>details{margin:0;padding:0;font-size:14px}
+.ab-settings>details>summary{padding:12px 0;cursor:pointer;line-height:20px}
+.ab-settings [hidden]{display:none!important}
+.ab-settings :is(button,summary,a):focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:-2px}
+#settings-panel.ab-settings :is(.book-title,.book-byline,.packet-group>h3){display:none}
+#settings-panel.ab-settings .packet-group{padding-block:1px}
+#settings-panel.ab-settings .packet-group:has(#marker-options){border-top:0}
+.ab-legacy #drawer:has(#settings-panel:not([hidden])){width:min(410px,100% - 10px)}
+#settings-panel.ab-settings:has(#edition-controls) :is(.setting,.setting-row,.ab-reserve){
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:4px;min-height:44px;margin:0;padding:0;border:0;
+  font:500 14px/1.3 system-ui,sans-serif;
+}
+#settings-panel.ab-settings:has(#edition-controls) :is(.setting,.ab-reserve){
+  border-bottom:1px solid var(--ab-edge);padding-block:2px;
+}
+#settings-panel.ab-settings :is(.setting-label,.book-actions .setting-btn){margin:0;font-size:13px}
+#settings-panel.ab-settings .ab-history:not(:has(#history-list button,#history-add:not([hidden]))){display:none}
+#settings-panel.ab-settings #history-list{flex-basis:100%}
+#settings-panel.ab-settings .book-actions .setting-btn{min-height:42px;padding-inline:6px}
+#settings-panel.ab-settings #window-status:not([hidden]){flex-basis:100%}
+html[data-ab-reading]{--player-height:0px!important}
+html[data-ab-reading] :is(.transport,.player-dock,#narration-return,#return-audio,.ab-line,.narration-row-highlight,.ab-playbar-setting,.ab-download){display:none!important}
+html[data-ab-reading] .ab-reserve:has([aria-pressed=false]){display:none!important}
+html[data-ab-reading] #reader.ab-narrated :is(.timed,.reader-word,.ab-spoken):not(.search-hit){
+  cursor:text;background:transparent;outline:none;box-shadow:none;
+}
+@media(max-width:365px){
+  dialog#settings-dialog.ab-settings{padding-inline:10px}
+  .ab-settings .ab-display{gap:4px}
+  .ab-settings .ab-size{gap:4px;font-size:13px}
+}
 #reader ::highlight(shared-quote){background:#f5d787;color:#242018}
 @media screen{
   /* All editions expose timed spans, but not all use .reader-word. */
@@ -24,7 +103,7 @@
     background:transparent;outline:none;
   }
 }
-.ab-books,.ab-library{
+.ab-library{
   display:flex;gap:10px;align-items:center;width:100%;min-height:44px;text-align:left;
   border:0;border-bottom:1px solid var(--line,#8886);border-radius:0;
   background:transparent;color:inherit;padding:6px 0;margin:0 0 .35rem;
@@ -33,45 +112,26 @@
 .ab-books .ab-cover{width:28px;height:var(--ab-cover-height);max-width:28px;max-height:var(--ab-cover-height);flex:none;object-fit:contain}
 .ab-books .ab-cover[hidden]{display:none}
 .ab-switch-label{min-width:0;overflow-wrap:anywhere}
-:is(.ab-books,.ab-library)>span:last-child{margin-left:auto;white-space:nowrap;color:var(--accent,currentColor);font-size:13px}
+.ab-library>span:last-child{margin-left:auto;white-space:nowrap;color:var(--accent,currentColor);font-size:13px}
 .ab-extras{display:flex;gap:.5rem;flex-wrap:wrap;margin-block:.6rem}
 .ab-extras button{min-height:44px}
-#settings-panel .ab-books{border-bottom:none}
+#settings-panel .ab-books{border-bottom:1px solid var(--ab-edge)}
 #settings-panel #edition-controls{width:max-content;margin:.6rem 0}
-.ab-playbar-setting{
-  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;
-  padding-block:6px;color:inherit;font-size:14px;border-bottom:1px solid var(--line,#8885);
-}
-.ab-playbar-setting .ab-playbar-mode{
+.ab-settings :is(.ab-reading-mode,.ab-playbar-mode){
   position:relative;display:grid;grid-template-columns:1fr 1fr;align-items:center;
   width:160px;max-width:100%;min-height:44px;margin:0;padding:3px;border:0;border-radius:24px;
   background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;
   font:500 13px/1.2 system-ui,sans-serif;text-align:center;cursor:pointer;touch-action:manipulation;
 }
-.ab-playbar-mode:before{
+:is(.ab-playbar-mode,.ab-reading-mode):before{
   content:"";position:absolute;inset:3px auto 3px 3px;width:calc(50% - 3px);border-radius:22px;
   background:color-mix(in srgb,var(--accent,currentColor) 24%,transparent);
 }
-.ab-playbar-mode[aria-checked=true]:before{transform:translateX(100%)}
-.ab-playbar-mode span{position:relative}
-.ab-playbar-mode[aria-checked=false] span:first-child,.ab-playbar-mode[aria-checked=true] span:last-child{font-weight:700}
-.ab-playbar-mode:focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:1px}
-@media(prefers-reduced-motion:no-preference){.ab-playbar-mode:before{transition:transform .15s ease-out}}
-.ab-spelling{
-  margin-block:.5rem;border-top:1px solid var(--line,#8885);
-  font:500 15px/1.4 system-ui,sans-serif;color:inherit;
-}
-.ab-spelling>summary{
-  display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;
-  list-style:none;color:inherit;font:inherit;
-}
-.ab-spelling>summary::-webkit-details-marker{display:none}
-.ab-spelling>summary span{margin-inline-start:auto;font-size:13px;color:var(--muted,currentColor)}
-.ab-spelling>summary:after{
-  content:"";width:7px;height:7px;margin:0 5px 4px 0;
-  border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);
-}
-.ab-spelling[open]>summary:after{transform:rotate(225deg);margin-block:4px 0}
+:is(.ab-playbar-mode,.ab-reading-mode)[aria-checked=true]:before{transform:translateX(100%)}
+:is(.ab-playbar-mode,.ab-reading-mode) span{position:relative}
+:is(.ab-playbar-mode,.ab-reading-mode)[aria-checked=false] span:first-child,
+:is(.ab-playbar-mode,.ab-reading-mode)[aria-checked=true] span:last-child{font-weight:700}
+@media(prefers-reduced-motion:no-preference){:is(.ab-playbar-mode,.ab-reading-mode):before{transition:transform .15s ease-out}}
 .ab-choices{
   position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:3px;
   border-radius:24px;background:color-mix(in srgb,currentColor 8%,transparent);
@@ -82,15 +142,12 @@
   border-radius:22px;
 }
 @media(prefers-reduced-motion:no-preference){.ab-choices:before{transition:transform .15s ease-out}}
-.ab-spelling .ab-choices button{
-  min-height:44px;min-width:0;padding:0;margin:0;border:none;border-radius:22px;
+.ab-settings .ab-choices button{
+  min-height:40px;min-width:0;padding:0;margin:0;border:none;border-radius:22px;
   background:none;color:inherit;font:500 13px/1.2 system-ui,sans-serif;
   position:relative;cursor:pointer;
 }
-.ab-spelling .ab-choices button[aria-pressed=true]{font-weight:700}
-.ab-spelling :is(button,summary):focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:-2px}
-.ab-example{display:grid;align-content:center;min-height:3em;font:20px/1.3 Georgia,serif;text-align:center}
-.ab-example small{font:13px/1.4 system-ui,sans-serif;color:var(--muted,currentColor)}
+.ab-settings .ab-choices button[aria-pressed=true]{font-weight:700}
 /* Only the visual layer changes. The original remains selectable, searchable
    and the sole source of the reading's character offsets. */
 #reader[data-ab-spelling] [data-ab-sound]{
@@ -166,7 +223,7 @@ dialog,#drawer,.drawer-panel,#chapter-list,#search-results{overscroll-behavior-y
 .ab-primary>button[role=spinbutton]{touch-action:none;cursor:ns-resize;user-select:none;-webkit-user-select:none}
 .ab-keys .ab-primary>#rate-drag,.ab-keys .ab-primary>#speed{position:relative;inset:auto;transform:none}
 .ab-primary>button:nth-child(3){border-radius:50%}
-.ab-books:focus-visible,.ab-library:focus-visible,.ab-tool:focus-visible,.ab-primary>button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.ab-library:focus-visible,.ab-tool:focus-visible,.ab-primary>button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 body .topbar[hidden],body.ab-legacy .float-chrome::before{display:none}
 body>.ab-top,.ab-legacy .float-chrome{
   position:fixed;top:calc(env(safe-area-inset-top,0px) + 5px);
@@ -187,7 +244,7 @@ body>.ab-top{z-index:9}
 .ab-top nav{gap:3px}
 @media(hover:hover){
   :is(.ab-top nav,.ab-keys,.ab-timeline) .ab-tool:enabled:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
-  :is(.ab-books,.ab-library):hover span:last-child{text-decoration:underline}
+  .ab-library:hover span:last-child{text-decoration:underline}
 }
 .ab-legacy main#reader{padding-top:calc(env(safe-area-inset-top,0px) + .5rem)}
 .ab-legacy #reader .bookplate{padding:.3rem 0 1rem}
@@ -229,7 +286,7 @@ body>.ab-top{z-index:9}
   .ab-keys .ab-primary>button,.ab-keys .ab-primary>#speed{width:44px;min-width:44px;height:44px}
   .ab-keys .ab-primary>.skip-button{padding:0}
 }
-:root:is(.text-only,[data-audio-controls=off],[data-book-text-only=true]) #reader>:first-child::before{width:186px}
+:root:is(.text-only,[data-audio-controls=off],[data-book-text-only=true],[data-ab-reading]) #reader>:first-child::before{width:186px}
 @media print{.ab-top{display:none}}
 /* Glosses are annotations on the source, not new text nodes: copying,
    offsets, selection links and the media player's word IDs stay canonical. */
@@ -310,7 +367,7 @@ body.ab-text{
   font:inherit;text-align:left;cursor:pointer;min-height:44px;
   padding:.45rem 0;color:inherit;background:none;border:none;
 }
-.ab-text dialog :is(.ab-books,.ab-library){font-size:14px;border-bottom:1px solid var(--line)}
+.ab-text dialog .ab-library{font-size:14px;border-bottom:1px solid var(--line)}
 .ab-text dialog :is(.ab-choices button){font-size:13px;text-align:center}
 .ab-text dialog [data-close]{color:var(--accent);font-size:14px;min-width:44px;text-align:right}
 .ab-text #settings-dialog label{

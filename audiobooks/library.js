@@ -207,19 +207,13 @@ document.querySelector('#shelf').onclick=e=>menu(e.currentTarget);
 document.querySelector('#close').onclick=()=>shelf.close();
 shelf.addEventListener('close',()=>{if(opener?.isConnected)opener.focus({preventScroll:true})});
 shelf.addEventListener('click',e=>{if(e.target===shelf){const r=shelf.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)shelf.close()}});
-function addBookSwitch(d,slug,panel,opener,settings){
+function addBookSwitch(d,slug,panel,opener){
   const button=d.createElement('button'), label=d.createElement('span'), action=d.createElement('span');
   const title=books.get(slug).title;
-  button.type='button';button.className=settings?'ab-books':'ab-library';
+  button.type='button';button.className='ab-library';
   button.setAttribute('aria-label','Switch audiobook: '+title);button.setAttribute('aria-haspopup','dialog');
   label.className='ab-switch-label';label.textContent=title;
   action.textContent='Switch book';
-  if(settings){
-    const art=jacket(d,slug);
-    // Even a stale or missing stylesheet must never expose the full-size cover.
-    art.width=28;art.height=40;art.style.objectFit='contain';
-    button.append(art);
-  }
   button.append(label,action);
   const heading=panel.querySelector('.dialog-heading');
   if(heading)heading.after(button);else panel.prepend(button);
@@ -229,7 +223,6 @@ function addBookSwitch(d,slug,panel,opener,settings){
     // before giving the parent dialog keyboard focus.
     queueMicrotask(()=>menu(opener));
   };
-  return button;
 }
 function floatTools(d,bar){
   const win=d.defaultView, audio=d.querySelector('audio');
@@ -814,7 +807,7 @@ function mountPlaybarSetting(d,panel,change){
   pill.setAttribute('role','switch');pill.setAttribute('aria-label','Whole-book playbar');
   pill.innerHTML='<span>Chapter</span><span>Book</span>';
   setting.append('Playbar',pill);
-  (panel.querySelector('#follow')?.closest('.setting')||panel.querySelector('.ab-books')).after(setting);
+  panel.querySelector('.ab-reading-setting').after(setting);
   function select(book,save=false){
     if(pill.getAttribute('aria-checked')===String(book))return;
     pill.setAttribute('aria-checked',String(book));
@@ -1020,6 +1013,205 @@ function mountChapterBar(d,rows,keys,panel){
     sync();
   });
 }
+function displayControls(d,slug,panel){
+  const w=d.defaultView, row=d.createElement('div'), select=d.getElementById('theme-mode');
+  const themes=Array.from(panel.querySelectorAll('[data-theme-choice]'));
+  const oldTheme=select||themes[0];
+  oldTheme?.closest('.setting,.packet-row,label')?.setAttribute('hidden','');
+  row.className='ab-display';
+  row.innerHTML='<div class="ab-theme ab-choices" role="group" aria-label="Theme"></div>'+
+    '<div class="ab-size"><span>Text size</span></div>';
+  const group=row.firstChild;
+  const values=['system','light','dark'];
+  const sync=()=>{
+    const value=select?.value||themes.find(b=>b.classList.contains('active'))?.dataset.themeChoice;
+    const index=Math.max(0,values.indexOf(value));
+    group.style.setProperty('--choice',index);
+    Array.from(group.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+  };
+  for(const [i,name] of ['System','Light','Dark'].entries()){
+    const option=d.createElement('button');
+    option.type='button';option.textContent=name;
+    option.onclick=()=>{
+      if(select){
+        select.value=values[i];
+        select.dispatchEvent(new w.Event('input',{bubbles:true}));
+        select.dispatchEvent(new w.Event('change',{bubbles:true}));
+      }else themes.find(b=>b.dataset.themeChoice===(i?values[i]:'auto'))?.click();
+      sync();
+    };
+    group.append(option);
+  }
+  // Three Worlds Collide's original standalone page clears the theme
+  // attribute after its controls have read the preference.
+  if(!select&&themes.length&&!d.documentElement.hasAttribute('data-theme'))
+    themes.find(b=>b.classList.contains('active')&&b.dataset.themeChoice!=='auto')?.click();
+  sync();w.requestAnimationFrame(sync);
+  let size=d.getElementById('font-size');
+  if(size){
+    size.closest('.setting,label').hidden=true;
+    size.setAttribute('aria-label','Text size');
+  }else{
+    // The two original single-page readers have no native size control.
+    const key='audiobooks:size:v1:'+slug,reader=d.getElementById('reader');
+    size=d.createElement('button');size.type='button';size.id='font-size';
+    size.setAttribute('role','spinbutton');size.setAttribute('aria-label','Text size');
+    size.setAttribute('aria-valuemin','14');size.setAttribute('aria-valuemax','28');
+    let value=parseInt(w.getComputedStyle(reader).fontSize)||18,drag;
+    try{value=Number(w.localStorage.getItem(key))||value}catch{}
+    function change(n,save=true){
+      value=Math.min(28,Math.max(14,n));
+      size.textContent=value;size.setAttribute('aria-valuenow',value);
+      reader.style.fontSize=value+'px';
+      if(!save)return;
+      try{w.localStorage.setItem(key,value)}catch{}
+      w.dispatchEvent(new w.Event('reader:layout'));
+    }
+    change(value,false);
+    size.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0)return;
+      drag={id:e.pointerId,y:e.clientY,value};size.setPointerCapture(e.pointerId);
+    };
+    size.onpointermove=e=>{
+      if(drag?.id===e.pointerId)change(drag.value+Math.round((drag.y-e.clientY)/8));
+    };
+    size.onlostpointercapture=()=>{drag=null};
+    size.onkeydown=e=>{
+      const n={ArrowUp:value+1,ArrowDown:value-1,ArrowLeft:value-1,ArrowRight:value+1,Home:14,End:28}[e.key];
+      if(n){e.preventDefault();change(n)}
+    };
+  }
+  row.lastChild.append(size);
+  return row;
+}
+
+function mountReadingMode(d,slug,panel,display){
+  const w=d.defaultView,root=d.documentElement,audio=d.querySelector('audio');
+  const native=panel.querySelector('#audio-controls-pill,#text-only,#book-text-only');
+  const follow=panel.querySelector('#follow');
+  if(follow){
+    follow.closest('.setting').hidden=true;
+    if(follow.getAttribute('aria-pressed')==='false')follow.click();
+  }
+  native?.closest('.setting,.packet-row')?.setAttribute('hidden','');
+  const row=d.createElement('div');
+  row.className='ab-reading-setting';
+  row.innerHTML='Reading<button type="button" class="ab-reading-mode" role="switch" aria-label="Text only">'+
+    '<span>Audio</span><span>Text only</span></button>';
+  display.after(row);
+  const pill=row.lastChild;
+  const nativeText=()=>root.matches('.text-only,[data-audio-controls=off],[data-book-text-only=true]');
+  const text=()=>root.hasAttribute('data-ab-reading');
+  function sync(on){
+    root.toggleAttribute('data-ab-reading',on);
+    pill.setAttribute('aria-checked',String(on));
+    if(on&&!audio.paused)audio.pause();
+  }
+  function choose(on){
+    if(on===text())return;
+    d.dispatchEvent(new w.Event('ab:before-mode'));
+    if(native&&nativeText()!==on)native.click();
+    sync(on);
+    bookSpots.setTextMode(slug,on);
+    w.dispatchEvent(new w.Event('reader:layout'));
+  }
+  sync(native?nativeText():bookSpots.textMode(slug));
+  if(native){
+    new w.MutationObserver(()=>{
+      if(nativeText()!==text()){sync(nativeText());bookSpots.setTextMode(slug,text())}
+    }).observe(root,{attributes:true,attributeFilter:['class','data-audio-controls','data-book-text-only']});
+  }
+  pill.onclick=()=>choose(!text());
+  pill.onkeydown=e=>{
+    if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+    e.preventDefault();e.stopPropagation();choose(e.key==='ArrowRight');
+  };
+  // Text navigation is independent of the listening clock. A word tap
+  // should still select text or open a hyperlink, never start hidden audio.
+  d.getElementById('reader').addEventListener('click',e=>{
+    if(text()&&e.target.closest('.timed')&&!e.target.closest('a,button'))e.stopImmediatePropagation();
+  },true);
+  audio.addEventListener('play',()=>{
+    if(text()){audio.pause();return}
+    if(w.readerApi)w.readerApi.setUserDetached(false);
+    else d.getElementById('return-audio')?.click();
+  },true);
+  if(!native){
+    const toggle=w.togglePlay;
+    w.togglePlay=()=>{if(!text())return toggle()};
+    // In text mode Space and arrows belong to document scrolling.
+    d.addEventListener('keydown',e=>{
+      if(text()&&!e.target.closest('button,input,select,textarea,dialog,[contenteditable=true]')&&
+        ['Space','ArrowLeft','ArrowRight'].includes(e.code))e.stopPropagation();
+    },true);
+  }
+}
+
+function mountSettings(d,slug,panel){
+  const {title,author,text}=books.get(slug);
+  panel.classList.add('ab-settings');
+  const heading=panel.querySelector('.dialog-heading');
+  const info=d.createElement('div'),example=d.createElement('span'),art=jacket(d,slug);
+  info.className='ab-books';info.setAttribute('role','heading');info.setAttribute('aria-level','2');
+  example.className='ab-example';example.setAttribute('aria-live','polite');
+  example.textContent=title+' by '+author;
+  art.width=28;art.height=40;art.style.objectFit='contain';
+  info.append(art,example);
+  if(heading){
+    heading.querySelector('h2').replaceWith(info);
+    panel.setAttribute('aria-label','Reader settings');
+    const close=heading.querySelector('[data-close]');
+    close.setAttribute('aria-label','Close settings');close.textContent='\u00d7';
+  }else panel.prepend(info);
+  const display=displayControls(d,slug,panel);
+  (heading||info).after(display);
+  if(!text)mountReadingMode(d,slug,panel,display);
+  const reserve=panel.querySelector('#window-enable');
+  if(reserve){
+    const section=reserve.closest('.offline-settings')||reserve.parentElement;
+    section.classList.add('ab-reserve');
+    const label=reserve.previousElementSibling;
+    if(label)label.textContent='Offline audio';
+    reserve.setAttribute('aria-label','Offline audio');
+    reserve.setAttribute('aria-describedby','window-status');
+    const status=panel.querySelector('#window-status');
+    const state=()=>{
+      const on=reserve.getAttribute('aria-pressed')==='true';
+      reserve.textContent=on?'On':'Off';
+      status.hidden=!on&&status.textContent==='Streaming only';
+    };
+    state();
+    const observer=new d.defaultView.MutationObserver(state);
+    observer.observe(reserve,{attributes:true,attributeFilter:['aria-pressed']});
+    observer.observe(status,{childList:true});
+    const description=section.querySelector('p:not(#window-status)');
+    if(description)description.textContent='45 min ahead, 15 min behind at your speed';
+  }
+  const detail=panel.querySelector('#codec-detail'),download=panel.querySelector('#download');
+  if(download&&detail){
+    const line=d.createElement('div');line.className='ab-download';
+    download.before(line);line.append(download,detail);
+    download.textContent='Download file';
+    if(reserve)panel.querySelector('.ab-reserve').after(line);
+  }
+  for(const p of panel.querySelectorAll('p.muted.small')){
+    if(p.textContent.startsWith('Drag numbers'))p.remove();
+  }
+  const imports=panel.querySelector('#places-file')?.closest('details');
+  if(imports)imports.querySelector('summary').textContent='Import bookmarks';
+  const appearance=panel.querySelector('#appearance summary');
+  if(appearance)appearance.textContent='Highlight and credits';
+  if(panel.querySelector('#edition-controls')){
+    const actions=panel.querySelector('.book-actions');
+    actions.querySelector('[download]').lastChild.textContent=' Download';
+    actions.querySelector('#book-share').lastChild.textContent=' Copy position';
+    const history=panel.querySelector('#history-list').closest('.setting');
+    history.classList.add('ab-history');
+    history.firstElementChild.textContent='History';
+    panel.querySelector('#history-back').textContent='Back';
+  }
+  return example;
+}
 function decorate(d,slug,rows){
   const keys=d.querySelector('.playback-controls'), tools=d.querySelector('.topbar,.float-left');
   const controls=['#speed,#rate-drag',backButton,'#play,#play-toggle',forwardButton].map(s=>keys?.querySelector(s));
@@ -1033,8 +1225,7 @@ function decorate(d,slug,rows){
   const bar=d.createElement('div');bar.className='ab-top';
   const contents=d.querySelector('#schedule-open,#menu-open'),search=d.querySelector('#search-open'),settings=d.querySelector('#settings-open');
   const panel=d.querySelector('#settings-dialog,#settings-panel');
-  const bookSwitch=addBookSwitch(d,slug,panel,settings,true);
-  addBookSwitch(d,slug,d.querySelector('#schedule-dialog,#chapter-panel'),contents,false);
+  addBookSwitch(d,slug,d.querySelector('#schedule-dialog,#chapter-panel'),contents);
   const toolsRow=d.createElement('nav');toolsRow.setAttribute('aria-label','Reading tools');
   const library=toolButton(d.createElement('button'),'Library','M12 7v14M3 3v18M7 3v18M16 3l4 18');
   library.setAttribute('aria-haspopup','dialog');library.onclick=()=>menu(library);
@@ -1050,7 +1241,7 @@ function decorate(d,slug,rows){
   bar.append(toolsRow);
   if(keys){
     const placeTools=()=>{
-      const hidden=d.documentElement.matches('.text-only,[data-audio-controls=off],[data-book-text-only=true]');
+      const hidden=d.documentElement.matches('.text-only,[data-audio-controls=off],[data-book-text-only=true],[data-ab-reading]');
       if(contents.parentElement===(hidden?toolsRow:keys))return;
       if(hidden){
         settings.before(contents,search);
@@ -1060,7 +1251,7 @@ function decorate(d,slug,rows){
     };
     placeTools();
     new d.defaultView.MutationObserver(placeTools).observe(d.documentElement,
-      {attributes:true,attributeFilter:['class','data-audio-controls','data-book-text-only']});
+      {attributes:true,attributeFilter:['class','data-audio-controls','data-book-text-only','data-ab-reading']});
   }
   // Drawer gestures aren't scrolling the book. Don't detach narration or
   // hide the toolbar just because the user browsed a long chapter list.
@@ -1076,20 +1267,23 @@ function decorate(d,slug,rows){
       el.addEventListener('click',()=>panel.close(),{capture:true});
       extras.append(el);
     }
-    if(extras.childElementCount)bookSwitch.after(extras);
+    if(extras.childElementCount)panel.append(extras);
     oldBar.before(bar);oldBar.hidden=true;
   }else{
     d.body.classList.add('ab-legacy');
     d.querySelector('.float-right').append(bar);
     const edition=d.querySelector('#edition-controls');
-    if(edition)bookSwitch.after(edition);
+    if(edition)panel.prepend(edition);
   }
   floatTools(d,bar);
   // Inline the already loaded shared stylesheet so each edition's offline shell and dependency list stay unchanged.
   const style=d.createElement('style');style.textContent=dockRules;d.head.append(style);
+  const example=mountSettings(d,slug,panel);
   if(!books.get(slug).text){
-    bookSpelling.mount(d,slug,panel);
+    bookSpelling.mount(d,slug,panel,example);
     bookGloss.mount(d,slug,panel);
+    const language=panel.querySelector('.ab-spelling');
+    if(language)panel.querySelector('.ab-display').after(language);
     mountBookTransport(d);
     mountChapterBar(d,rows,keys,panel);
     mountNarration(d);
@@ -1113,11 +1307,14 @@ async function switchBook(slug,spot=null){
     try{
       const d=f.contentDocument;
       if(!text&&(d.location.pathname!==route||!d.querySelector('audio')))throw Error('Wrong edition');
-      if(!text&&!f.contentWindow.readerApi&&!d.querySelector('#play:not(:disabled)')){
+      // The packet reader intentionally has no audio source in text-only
+      // mode. Wait for its current packet instead of an enabled Play button.
+      const textPacket=d.documentElement.dataset.audioControls==='off'&&d.querySelector('#reader [id^="section-"]');
+      if(!text&&!textPacket&&!f.contentWindow.readerApi&&!d.querySelector('#play:not(:disabled)')){
         if(d.querySelector('#status')?.classList.contains('error'))throw Error('Book unavailable');
         setTimeout(mountWhenReady,70);return;
       }
-      if(!text&&spot?.quote&&!f.contentWindow.readerApi&&!rows[spot.ch-1][2]){
+      if(!text&&spot&&(spot.quote||bookSpots.textMode(slug))&&!f.contentWindow.readerApi&&!rows[spot.ch-1][2]){
         // A native #section link is an explicit seek and writes the resume
         // clock. A shared quote needs just its packet, not a media seek.
         const win=f.contentWindow;
@@ -1135,7 +1332,11 @@ async function switchBook(slug,spot=null){
         fallback.hidden=false;notice.textContent='The selected text changed. Opened the chapter instead.';
         setTimeout(()=>{if(epoch===seq)fallback.hidden=true},5000);
       });
-      if(active){const old=active.contentDocument;old.querySelector('audio')?.pause();active.remove()}
+      if(active){
+        const old=active.contentDocument;
+        old.dispatchEvent(new active.contentWindow.Event('ab:unmount'));
+        old.querySelector('audio')?.pause();active.remove();
+      }
       clearTimeout(timer);active=f;activeSlug=slug;pending=null;f.className='';
       fallback.hidden=true;notice.textContent='';document.title=title+' | Audiobooks';
       bookIcon(slug,books.get(slug));
@@ -1173,7 +1374,7 @@ async function navigate(){
 async function boot(){
   try{
     loadPersonal();
-    const response=await fetch('./dock.css?v=359d6352def2');
+    const response=await fetch('./dock.css?v=5f99098c50f3');
     if(!response.ok)throw Error();dockRules=await response.text();
     chapters??=(await chapterList)||{};indexChapters();
     navigate();window.addEventListener('hashchange',navigate);

@@ -18,7 +18,12 @@ const fallback=document.querySelector('#fallback'), notice=document.querySelecto
 const filter=document.querySelector('#filter'), matches=document.querySelector('#matches'), count=document.querySelector('#match-count');
 const personalId=/^lib-[0-9a-f]{12}$/;
 const privateBase='/audiobooks/personal/';
-const publishedIndex='published.json?v=ef947ec7ba32';
+const publishedIndex='published.json?v=2f55e3c4ebae';
+// Apply shelf labels to the catalogue and offline fallback alike. Keep the
+// edition ID, chapters and device-local reading position on the original book.
+const featured=new Map([
+  ['The Hugging Face Incident',{title:'METR Report: The Hugging Face Incident',aliases:'HuggingFace'}]
+]);
 const publicIds=[...books.keys()];
 const chapterList=fetch('./chapters.json?v=9523320d3edc').then(r=>r.json()).then(data=>{
   if(!publicIds.every(id=>Array.isArray(data[id])&&data[id].length))throw Error('Incomplete catalogue');
@@ -61,8 +66,11 @@ const fold=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[
 const libraryIndex=[];
 function indexChapters(){
   libraryIndex.length=0;
-  for(const [slug,{title,author}] of books){
-    const book=fold(title+' '+author);
+  // Keep equally ranked matches in the same order as the visible shelf.
+  for(const tile of titles.children){
+    const slug=tile.dataset.book;
+    const {title,author,aliases=''}=books.get(slug);
+    const book=fold(title+' '+author+' '+aliases);
     libraryIndex.push({slug,title,by:author,book});
     chapters?.[slug]?.forEach(([label],i)=>{
       libraryIndex.push({slug,title:label,by:title,book,chapter:fold(label),ch:i+1});
@@ -108,7 +116,7 @@ shelf.addEventListener('keydown',e=>{
     e.preventDefault();(button?button.nextElementSibling:matches.firstChild)?.focus();
   }else if(e.key==='ArrowUp'&&button){e.preventDefault();(button.previousElementSibling||filter).focus()}
 });
-function addTile(id,{title,author,transcript,coverage}){
+function addTile(id,{title,author,transcript,coverage},first=false){
   const b=document.createElement('button');b.type='button';b.dataset.book=id;
   const art=document.createElement('span');art.className='jacket';art.append(jacket(document,id));
   const name=document.createElement('span');name.className='book-title';name.textContent=title;
@@ -128,7 +136,7 @@ function addTile(id,{title,author,transcript,coverage}){
     note.textContent=id==='cave'?'Greek · Text only':'Text only';by.append(note);
   }
   b.onclick=()=>{shelf.close();if(id!==activeSlug||pending)switchBook(id)};
-  titles.append(b);
+  if(first)titles.prepend(b);else titles.append(b);
 }
 for(const [id,metadata] of books)addTile(id,metadata);
 async function savedEditions(){
@@ -169,8 +177,10 @@ function loadPersonal(){
     chapters??=index||{};
     for(const row of rows){
       if(!personalId.test(row.id)||books.has(row.id)||!Array.isArray(row.chapters)||!row.chapters.length)continue;
-      books.set(row.id,row);
-      chapters[row.id]=row.chapters;addTile(row.id,row);
+      const feature=featured.get(row.title);
+      const entry=feature?{...row,...feature}:row;
+      books.set(row.id,entry);
+      chapters[row.id]=row.chapters;addTile(row.id,entry,!!feature);
     }
     indexChapters();
     if(shelf.open){

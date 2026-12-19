@@ -639,11 +639,50 @@ html:has(body.direct-dub){scroll-padding-bottom:calc(var(--dub-height,160px) + 1
 }
 
 </style>
+<style>
+/* Map takes the place of Contents in the rail. On compact screens include
+   the map in the sticky header's measured height, including during playback. */
+#map-toggle[aria-expanded=true]{color:var(--plum);background:var(--wash)}
+#story-map{display:flex;flex-flow:column;min-height:0;height:100%;font:14px/1.42 var(--sans);color:var(--ink)}
+#story-map>[role=status]{margin:auto;color:var(--muted)}
+body.map-open{--toc:clamp(332px,27vw,416px)}
+@media(max-width:1100px){
+ .bar button span,#brand b{display:none}
+ #current{margin-inline:5px}
+}
+@media screen and (max-width:949px){
+ body.map-open{--row-height:58px;--map-height:clamp(176px,31dvh,272px);--head:calc(var(--row-height) + var(--map-height))}
+ body.map-open .bar{padding-bottom:var(--map-height)}
+ body.map-open .meter{bottom:var(--map-height)}
+ body.map-open #left{display:block;inset:var(--row-height) 0 auto;height:var(--map-height);width:100%;border:0;border-bottom:1px solid var(--line);z-index:9}
+}
+@media screen and (max-width:700px){body.map-open{--row-height:54px}}
+@media screen and (max-width:949px) and (max-height:550px){
+ body.map-open{--map-height:clamp(102px,33dvh,165px)}
+}
+@media(max-width:505px){
+ .bar:has(#steps:not([hidden])) #images{display:none}
+ .bar:has(#copyref:not([hidden])) #brand{display:none}
+ .bar button{min-width:37px;padding:0 7px}
+}
+@media(max-width:424px){
+ .bar:has(#steps:not([hidden])) #notes{display:none}
+ .bar button{min-width:34px;padding:0 6px}
+}
+@media(max-width:369px){
+ .bar button{min-width:30px;padding:0 4px}
+ .bar:has(#steps:not([hidden])) button,.bar:has(#steps:not([hidden])) #steps button{min-width:26px;padding-inline:3px}
+ .bar:has(#steps:not([hidden])) #steps{gap:0;padding:0}
+}
+
+
+</style>
 </head>
 <body class="closed">
 <div class="bar">
 <a href="#begin" id="brand" title="Go to the beginning"><svg aria-hidden="true" fill="none" focusable="false" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="19"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-5a4 4 0 0 0-4 3 4 4 0 0 0-4-3z"></path></svg><b>DDLC</b></a>
 <button aria-label="Contents" id="contents" title="Contents"><svg aria-hidden="true" fill="none" focusable="false" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="19"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg><span>Contents</span></button>
+<button id="map-toggle" type="button" title="Story map" aria-label="Story map" aria-expanded="false" aria-controls="story-map"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 6v2c0 4-7 2-7 6v3m7-9c0 4 7 2 7 6v3"/><circle cx="12" cy="4" r="2.4"/><circle cx="5" cy="19" r="2.4"/><circle cx="19" cy="19" r="2.4"/></svg><span>Map</span></button>
 <button aria-label="Back to previous passage" hidden="" id="back" title="Back to previous passage"><svg aria-hidden="true" fill="none" focusable="false" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="19"><path d="m12 19-7-7 7-7M19 12H5"></path></svg><span>Back</span></button>
 <a href="#first-day" id="current">Joining the club</a>
 <div hidden="" id="steps">
@@ -660,7 +699,7 @@ html:has(body.direct-dub){scroll-padding-bottom:calc(var(--dub-height,160px) + 1
     <button aria-label="Hide illustrations" aria-pressed="true" id="images" title="Hide illustrations"><svg aria-hidden="true" fill="none" focusable="false" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="19"><rect height="18" rx="2" ry="2" width="18" x="3" y="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path></svg><span>Images</span></button>
 <div class="meter"><i id="progress"></i></div>
 </div>
-<aside aria-label="Reading tools" id="left"></aside>
+<aside aria-label="Reading tools" id="left"><nav id="story-map" aria-label="Story map · Editorial navigation" hidden><span role="status">Loading map…</span></nav></aside>
 <dialog aria-label="Contents and search" id="small"></dialog>
 <div id="tools">
 <div id="tooltop">
@@ -12708,11 +12747,11 @@ function putPoint(p){
  const n=el(p.id); if(!n)return;
  if(p.id==='begin'){scrollTo(0,0);return}
  if(!withNotes&&p.id==='intro'){scrollTo(0,0);return}
- const dy=currentNode(n).getBoundingClientRect().top-p.y;
+ const dy=currentNode(n).getBoundingClientRect().top-p.y-(p.header?head()-p.header:0);
  if(Math.abs(dy)>1)scrollTo(0,scrollY+dy);
 }
 function remember(){
- const p=measurePoint();p.fragment=activeFragment;
+ const p=measurePoint();p.header=head();p.fragment=activeFragment;
  if(!track.length||p.id!==track[track.length-1].id||track[track.length-1].fragment!==p.fragment){track.push(p);if(track.length>80)track.shift()}
  back.hidden=!track.length;
 }
@@ -12774,7 +12813,13 @@ function draw(){
  const end=document.documentElement.scrollHeight-innerHeight;
  progress.style.transform='scaleX('+Math.min(1,scrollY/Math.max(1,end))+')';
  if(!beginning&&!building){
-  if(!small.open&&!reflowPos)preserved=measurePoint();
+  if(!small.open&&!reflowPos){
+    preserved=measurePoint();
+    if(!mapPanel.hidden){
+      preserved.header=head();
+      mapView?.sync(active,el(preserved.id),picked);
+    }
+  }
   clearTimeout(saveTimer);
   saveTimer=setTimeout(()=>{
     if(preserved)save('place',preserved);
@@ -12785,9 +12830,68 @@ function draw(){
  }
 }
 function update(){if(!task)task=requestAnimationFrame(draw)}
+// The diagram is optional. Opening the reader or following a normal citation
+// never fetches the map data. A map link waits for the opening layout to settle.
+const mapToggle=el('map-toggle'),mapPanel=el('story-map');
+let mapView,mapLoading=false,autoMap=new URL(location.href).searchParams.get('map')==='1';
+function loadMap(){
+ if(mapLoading||mapView)return;
+ mapLoading=true;
+ mapPanel.setAttribute('aria-busy','true');
+ const script=document.createElement('script');
+ function retry(){
+   mapLoading=false;
+   script.remove();
+   mapPanel.removeAttribute('aria-busy');
+   const b=document.createElement('button');
+   b.textContent='Map unavailable · Retry';
+   b.onclick=()=>{b.textContent='Loading map…';loadMap()};
+   mapPanel.replaceChildren(b);
+ }
+ script.onerror=retry;
+ script.onload=()=>{
+   if(typeof window.ddlcMap!=='function')return retry();
+   mapView=window.ddlcMap({mapPanel,head,el,update,currentNode,closeMap});
+   delete window.ddlcMap;
+   mapPanel.removeAttribute('aria-busy');
+   mapLoading=false;
+   update();
+ };
+ script.src='/ddlc/map-a7b04c812bd32eed.js';
+ document.head.append(script);
+}
+function closeMap(){
+ layout('off');
+ mapToggle.focus({preventScroll:true});
+}
+function mapLayout(next,wide){
+ const wasOpen=!mapPanel.hidden;
+ // On a phone search and contents are temporary dialogs above the map.
+ const show=next==='map'||(!wide&&wasOpen&&(next==='find'||next==='toc'));
+ mapPanel.hidden=!show;
+ tools.hidden=next==='map';
+ document.body.classList.toggle('map-open',show);
+ mapToggle.setAttribute('aria-expanded',String(show));
+ if(wasOpen!==show)mapView?.reset();
+ if(show)loadMap();
+ else if(wasOpen){
+   const url=new URL(location.href);
+   if(url.searchParams.get('map')==='1'){
+     url.searchParams.delete('map');
+     history.replaceState(history.state,'',url);
+   }
+ }
+}
+mapToggle.addEventListener('click',()=>{
+ autoMap=false;
+ if(mapPanel.hidden)layout('map');else closeMap();
+});
+
+
 let beforeFind='off';
 function layout(nextMode,open=false,keep=true){
  const point=keep?measurePoint():null;
+ if(point)point.header=head();
  if(nextMode==='find'&&mode!=='find')beforeFind=mode;
  mode=nextMode;
  const showSearch=mode==='find';
@@ -12797,10 +12901,11 @@ function layout(nextMode,open=false,keep=true){
  if(wide&&small.open)small.close();
  const host=wide?left:small;
  if(tools.parentNode!==host)host.append(tools);
- left.hidden=mode==='off'||!wide;
+ mapLayout(mode,wide);
+ left.hidden=mapPanel.hidden&&(mode==='off'||!wide);
  document.body.classList.toggle('closed',mode==='off'||!wide);
  document.body.classList.toggle('wideSearch',wide&&showSearch);
- if(!wide&&open&&!small.open)small.showModal();
+ if(!wide&&open&&!small.open&&mode!=='map')small.showModal();
  const on=wide||small.open;
  find.classList.toggle('active',on&&showSearch);
  find.setAttribute('aria-expanded',String(on&&showSearch));
@@ -12812,7 +12917,8 @@ function layout(nextMode,open=false,keep=true){
 }
 function dismiss(){
  if(small.open){small.close();return}
- if(desktop.matches)layout(mode==='find'?beforeFind:'off');
+ if(mode==='map')closeMap();
+ else if(desktop.matches)layout(mode==='find'?beforeFind:'off');
 }
 function clearMark(){
  if(selected){
@@ -12942,6 +13048,7 @@ back.addEventListener('click',()=>{
 });
 small.addEventListener('click',ev=>{if(ev.target===small)small.close()});
 small.addEventListener('close',()=>{
+ if(!desktop.matches&&!mapPanel.hidden&&!small.open)layout('map',false,false);
  if(!desktop.matches){find.setAttribute('aria-expanded','false');contents.setAttribute('aria-expanded','false');find.classList.remove('active')}
 });
 // The URL carries stable passage IDs. Numbered rows follow document order, including
@@ -13032,6 +13139,7 @@ function pinPassage(node,extend=false){
  const range=rangeFor(anchor,node);
  markPassage(range,anchor);
  setAddress(range.hash);
+ if(!mapPanel.hidden)update();
 }
 function rangeTarget(ev){
  const node=ev.target.closest(pickable);
@@ -13074,7 +13182,7 @@ document.addEventListener('keydown',ev=>{
  if(ev.isComposing||ev.altKey)return;
  const mod=ev.metaKey||ev.ctrlKey,k=ev.key.toLowerCase(),field=ev.target===q;
  if((mod&&k==='f'||!mod&&k==='/'&&!field)&&!field){ev.preventDefault();layout('find',true);return}
- if(k==='escape'&&(small.open||mode==='find'&&desktop.matches)){
+ if(k==='escape'&&(small.open||mode==='map'||mode==='find'&&desktop.matches)){
     ev.preventDefault();dismiss();return;
  }
  if((k==='enter'&&field||mod&&k==='g'||k==='f3')&&hits.length){ev.preventDefault();move(ev.shiftKey?-1:1)}
@@ -13469,6 +13577,7 @@ function fillTranscript(){
    active='';draw();
    root.dataset.ready=String(document.querySelectorAll('#story .words').length);
    performance.mark('ddlc-complete');
+   if(autoMap&&mode==='off'){autoMap=false;layout('map')}
  };
  if(!building){finish();return}
  const {rows,anchor}=opening,flat=Array.from(el('story').children);

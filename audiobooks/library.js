@@ -25,7 +25,7 @@ const featured=new Map([
   ['The Hugging Face Incident',{title:'METR Report: The Hugging Face Incident',aliases:'HuggingFace'}]
 ]);
 const publicIds=[...books.keys()];
-const chapterList=fetch('./chapters.json?v=9523320d3edc').then(r=>r.json()).then(data=>{
+const chapterList=fetch('./chapters.json?v=ae7cf100a546').then(r=>r.json()).then(data=>{
   if(!publicIds.every(id=>Array.isArray(data[id])&&data[id].length))throw Error('Incomplete catalogue');
   return data;
 }).catch(()=>null);
@@ -795,7 +795,34 @@ function toolButton(node,label,path){
   node.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="'+path+'"/></svg>';
   return node;
 }
-function mountChapterBar(d,rows,keys){
+const playbarKey='audiobooks:playbar:v1';
+function mountPlaybarSetting(d,panel,change){
+  const w=d.defaultView,setting=d.createElement('div'),pill=d.createElement('button');
+  setting.className='ab-playbar-setting';
+  pill.type='button';pill.className='ab-playbar-mode';
+  pill.setAttribute('role','switch');pill.setAttribute('aria-label','Whole-book playbar');
+  pill.innerHTML='<span>Chapter</span><span>Book</span>';
+  setting.append('Playbar',pill);
+  (panel.querySelector('#follow')?.closest('.setting')||panel.querySelector('.ab-books')).after(setting);
+  function select(book,save=false){
+    if(pill.getAttribute('aria-checked')===String(book))return;
+    pill.setAttribute('aria-checked',String(book));
+    if(save)try{w.localStorage.setItem(playbarKey,book?'book':'chapter')}catch{}
+    change(book);
+  }
+  pill.onclick=()=>select(pill.getAttribute('aria-checked')!=='true',true);
+  pill.onkeydown=e=>{
+    if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+    e.preventDefault();e.stopPropagation();select(e.key==='ArrowRight',true);
+  };
+  w.addEventListener('storage',e=>{
+    if(e.key===playbarKey||e.key===null)select(e.newValue==='book');
+  });
+  let mode;
+  try{mode=w.localStorage.getItem(playbarKey)}catch{}
+  select(mode==='book');
+}
+function mountChapterBar(d,rows,keys,panel){
   const w=d.defaultView,api=w.readerApi,audio=d.querySelector('audio');
   const absolute=d.getElementById('seek'),nativeTime=d.getElementById('time');
   const clock=api?.globalCurrentTime||w.bookTime||w.playbackPosition;
@@ -806,7 +833,6 @@ function mountChapterBar(d,rows,keys){
   const center=d.createElement('div');center.className='ab-track';
   const range=d.createElement('input');
   range.type='range';range.min=0;range.step='any';range.id='ab-chapter-seek';
-  range.setAttribute('aria-label','Position in chapter');
   const elapsed=d.createElement('span'),title=d.createElement('span');
   const total=d.createElement(nativeTime?'button':'span');
   title.className='ab-chapter-title';
@@ -820,19 +846,47 @@ function mountChapterBar(d,rows,keys){
     const s=Math.max(0,Math.floor(t)),m=Math.floor(s/60);
     return (m>=60?Math.floor(m/60)+':'+String(m%60).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0');
   };
-  let index=-1,preview=false,start=0,length=0,loading=false;
+  // Only packet-based editions reset the media clock between files. Keep
+  // their native seek times and bookmarks separate from the displayed clock.
+  const offsets=new Map();
+  let packetTotal=0;
+  const chapterStarts=rows.map(([,at,id,seconds])=>{
+    if(id&&!offsets.has(id)){
+      offsets.set(id,packetTotal);
+      packetTotal+=seconds;
+    }
+    return at+(offsets.get(id)||0);
+  });
+  const chapterAt=t=>Math.max(0,chapterStarts.findLastIndex(at=>at<=t));
+  let index=-1,preview=false,start=0,length=0,loading=false,whole=false;
+  function marks(){
+    const width=range.clientWidth-13;
+    const stops=[];
+    let last=0;
+    if(whole&&length>0)for(const at of chapterStarts){
+      const px=width*at/length;
+      if(px-last<5||width-px<5)continue;
+      const x=(6.5+px).toFixed(1)+'px';
+      stops.push('transparent '+x+',var(--ab-break) '+x+' calc('+x+' + 1.5px),transparent 0');
+      last=px;
+    }
+    range.style.setProperty('--ab-marks',stops.length?'linear-gradient(to right,'+stops.join(',')+')':'none');
+  }
   function paint(offset){
     const value=Math.min(length,Math.max(0,offset));
+    const label=rows[whole&&preview?chapterAt(value):index][0];
+    if(title.textContent!==label)title.textContent=title.title=label;
     range.value=value;
     range.style.setProperty('--played',100*value/length+'%');
     const remaining=nativeTime?.textContent.startsWith('−');
     elapsed.textContent=format(value);
     total.textContent=remaining?'−'+format((length-value)/audio.playbackRate):format(length);
     if(nativeTime){
-      total.title=remaining?'Show chapter duration':'Show remaining chapter time at playback speed';
+      const scope=whole?'book':'chapter';
+      total.title=remaining?'Show '+scope+' duration':'Show remaining '+scope+' time at playback speed';
       total.setAttribute('aria-label',total.textContent+' · '+total.title);
     }
-    range.setAttribute('aria-valuetext',rows[index][0]+', '+format(value)+' of '+format(length));
+    range.setAttribute('aria-valuetext',label+', '+format(value)+' of '+format(length));
   }
   function sync(){
     if(preview||d.hidden)return;
@@ -843,28 +897,53 @@ function mountChapterBar(d,rows,keys){
     index=here>=0?here:rows.findIndex(([,at,id])=>!id||id===packet);
     if(index<0)return;
     const row=rows[index],next=rows[index+1];
-    start=row[1];
     const end=next&&next[2]===row[2]?next[1]:Number(absolute.max);
-    if(!(end>start))return;
-    length=end-start;
-    if(Number(range.max)!==length)range.max=length;
-    if(title.textContent!==row[0])title.textContent=title.title=row[0];
+    start=whole?0:row[1];
+    const span=whole?(packetTotal||Number(absolute.max)):end-start;
+    if(!(span>0))return;
+    if(span!==length){length=span;range.max=length;marks()}
+    range.disabled=loading;
     before.disabled=loading||index===0;after.disabled=loading||!next;
-    paint(t-start);
+    paint(whole?t+(offsets.get(packet)||0):t-start);
   }
-  async function jump(delta){
+  function followSeek(target){
+    // Text may arrive after a paused seek. Don't let a late packet move a
+    // reader who has since scrubbed to a different chapter.
+    w.requestAnimationFrame(()=>{
+      if(d.hidden||preview||target!==index)return;
+      if(api){
+        const word=api.currentNarrationWord();
+        if(word)api.scrollToNarration(word,'instant');
+        return;
+      }
+      if(d.getElementById('follow')?.getAttribute('aria-pressed')!=='true')return;
+      const word=w.findWord(clock());
+      if(word)w.scrollToNode(word);
+      else d.getElementById('section-'+(target+1))?.scrollIntoView({block:'start',behavior:'instant'});
+    });
+  }
+  async function switchPacket(target,time,heading){
+    const packet=rows[target][2];
+    loading=true;sync();
+    try{
+      await w.loadWeek(packet,time,{autoplay:!audio.paused});
+      if(heading)w.requestAnimationFrame(()=>d.getElementById('section-'+(target+1))?.scrollIntoView({block:'start',behavior:'instant'}));
+      else followSeek(target);
+    }catch(e){w.displayError(e)}finally{loading=false;sync()}
+  }
+  function jump(delta){
     const target=index+delta,row=rows[target];
     if(!row||loading)return;
     const [,time,packet]=row;
     if(api){
       api.setUserDetached(false);api.seekAudioTo(time,true);
       d.getElementById(api.chapters[target].target)?.scrollIntoView({block:'start',behavior:'instant'});
-    }else if(packet&&packet!==audio.dataset.week){
-      loading=true;sync();
-      try{
-        await w.loadWeek(packet,time,{autoplay:!audio.paused});
-        w.requestAnimationFrame(()=>d.getElementById('section-'+(target+1))?.scrollIntoView({block:'start',behavior:'instant'}));
-      }catch(e){w.displayError(e)}finally{loading=false}
+    }else if(packet){
+      if(packet!==audio.dataset.week)return switchPacket(target,time,true);
+      // Centering a packet heading leaves the *previous* chapter at the
+      // reading anchor used for share links. Land like a cross-file jump.
+      w.seek(time);
+      d.getElementById('section-'+(target+1))?.scrollIntoView({block:'start',behavior:'instant'});
     }else{
       // Reuse the edition's Contents action, including lazy text loading and
       // scroll stabilization while the adjacent packet is mounted.
@@ -890,11 +969,25 @@ function mountChapterBar(d,rows,keys){
   // original bounds even if playback crosses a chapter during the gesture.
   range.oninput=()=>{preview=true;paint(Number(range.value))};
   range.onchange=()=>{
-    const t=start+Math.min(Number(range.value),Math.max(0,length-.1));
     preview=false;
+    if(loading)return;
+    let t=start+Math.min(Number(range.value),Math.max(0,length-.1));
+    const target=whole?chapterAt(t):index,crossing=target!==index;
+    if(whole&&offsets.size){
+      const packet=rows[target][2];
+      t-=offsets.get(packet);
+      if(packet!==audio.dataset.week)return switchPacket(target,t,false);
+    }
     if(api){api.setUserDetached(false);api.seekAudioTo(t,true)}
     else w.seek(t);
     sync();
+    if(crossing){
+      const part=w.sliceAt?.(t);
+      // mount() returns the in-flight promise started by seek(), which
+      // already handles and displays any packet error.
+      if(part&&!part.rows)w.mount(part).then(()=>followSeek(target),()=>{});
+      else followSeek(target);
+    }
   };
   range.onpointercancel=range.onblur=()=>{preview=false;sync()};
   // Returning the thumb to the same value may not fire change.
@@ -909,7 +1002,12 @@ function mountChapterBar(d,rows,keys){
   d.addEventListener('visibilitychange',sync);
   // An offline seek can change the pending book clock before audio has metadata.
   new w.MutationObserver(sync).observe(absolute,{attributes:true,attributeFilter:['max','aria-valuetext']});
-  sync();
+  new w.ResizeObserver(marks).observe(range);
+  mountPlaybarSetting(d,panel,book=>{
+    whole=book;preview=false;length=0;
+    range.setAttribute('aria-label',book?'Position in book':'Position in chapter');
+    sync();
+  });
 }
 function decorate(d,slug,rows){
   const keys=d.querySelector('.playback-controls'), tools=d.querySelector('.topbar,.float-left');
@@ -982,7 +1080,7 @@ function decorate(d,slug,rows){
     bookSpelling.mount(d,slug,panel);
     bookGloss.mount(d,slug,panel);
     mountBookTransport(d);
-    mountChapterBar(d,rows,keys);
+    mountChapterBar(d,rows,keys,panel);
     mountNarration(d);
   }
 }
@@ -1064,7 +1162,7 @@ async function navigate(){
 async function boot(){
   try{
     loadPersonal();
-    const response=await fetch('./dock.css?v=ceea7db43d1e');
+    const response=await fetch('./dock.css?v=359d6352def2');
     if(!response.ok)throw Error();dockRules=await response.text();
     chapters??=(await chapterList)||{};indexChapters();
     navigate();window.addEventListener('hashchange',navigate);

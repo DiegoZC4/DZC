@@ -38,6 +38,25 @@
 .ab-extras button{min-height:44px}
 #settings-panel .ab-books{border-bottom:none}
 #settings-panel #edition-controls{width:max-content;margin:.6rem 0}
+.ab-playbar-setting{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;
+  padding-block:6px;color:inherit;font-size:14px;border-bottom:1px solid var(--line,#8885);
+}
+.ab-playbar-setting .ab-playbar-mode{
+  position:relative;display:grid;grid-template-columns:1fr 1fr;align-items:center;
+  width:160px;max-width:100%;min-height:44px;margin:0;padding:3px;border:0;border-radius:24px;
+  background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;
+  font:500 13px/1.2 system-ui,sans-serif;text-align:center;cursor:pointer;touch-action:manipulation;
+}
+.ab-playbar-mode:before{
+  content:"";position:absolute;inset:3px auto 3px 3px;width:calc(50% - 3px);border-radius:22px;
+  background:color-mix(in srgb,var(--accent,currentColor) 24%,transparent);
+}
+.ab-playbar-mode[aria-checked=true]:before{transform:translateX(100%)}
+.ab-playbar-mode span{position:relative}
+.ab-playbar-mode[aria-checked=false] span:first-child,.ab-playbar-mode[aria-checked=true] span:last-child{font-weight:700}
+.ab-playbar-mode:focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:1px}
+@media(prefers-reduced-motion:no-preference){.ab-playbar-mode:before{transition:transform .15s ease-out}}
 .ab-spelling{
   margin-block:.5rem;border-top:1px solid var(--line,#8885);
   font:500 15px/1.4 system-ui,sans-serif;color:inherit;
@@ -102,6 +121,11 @@
 :root:has(dialog:modal,#drawer.open){overflow:hidden;overscroll-behavior:none}
 dialog,#drawer,.drawer-panel,#chapter-list,#search-results{overscroll-behavior-y:contain}
 .ab-book-clock{display:none!important}
+/* Use the dock, not the prose column, as the limit for seek precision. */
+@media(min-width:760px){
+  .transport .transport-inner,.player-dock .custom-player{width:100%;max-width:none}
+  body .transport,body .player-dock{padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right))}
+}
 .ab-timeline{
   display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;
   gap:4px;color:var(--ink,var(--text,CanvasText));min-width:0;
@@ -119,7 +143,8 @@ dialog,#drawer,.drawer-panel,#chapter-list,#search-results{overscroll-behavior-y
 #ab-chapter-seek{
   --ab-fill:var(--accent,currentColor);
   --ab-rail:color-mix(in srgb,currentColor 26%,transparent);
-  --ab-track:linear-gradient(to right,var(--ab-fill) var(--played),var(--ab-rail) var(--played));
+  --ab-break:var(--surface,var(--paper,Canvas));
+  --ab-track:var(--ab-marks,none),linear-gradient(to right,var(--ab-fill) var(--played),var(--ab-rail) var(--played));
   appearance:none;cursor:pointer;grid-column:1/-1;background:transparent;
   width:100%;min-width:0;min-height:0;height:28px;touch-action:none;
   border:0;padding:0;margin:0;color:var(--ink,var(--text,CanvasText));

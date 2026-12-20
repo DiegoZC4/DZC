@@ -328,7 +328,7 @@ books.set('sherlock-holmes',{
   ]
 });
 const publicIds=[...books.keys()];
-const chapterList=fetch('./chapters.json?v=fa181e0a88ef').then(r=>r.json()).then(data=>{
+const chapterList=fetch('./chapters.json?v=fa181e0a88ef',{priority:'high'}).then(r=>r.json()).then(data=>{
   for(const [id,entry] of books)if(entry.stories)data[id]=entry.stories.map(title=>[title,0]);
   if(!publicIds.every(id=>Array.isArray(data[id])&&data[id].length))throw Error('Incomplete catalogue');
   return data;
@@ -338,10 +338,13 @@ const key='audiobooks:active-book:v1';
 let active=null, pending=null, activeSlug='', epoch=0, opener=null;
 // Fetch in the parent, never from another edition's offline shell. Missing
 // artwork must not stop loading or switching the actual books.
-const artwork=fetch('./covers.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
+let requestArtwork;
+const artwork=new Promise(start=>{requestArtwork=start})
+  .then(()=>fetch('./covers.json',{priority:'low'})).then(r=>r.ok?r.json():{}).catch(()=>({}));
 function jacket(doc,id){
   const img=doc.createElement('img');
   img.className='ab-cover';img.alt='';img.hidden=true;
+  img.fetchPriority='low';img.decoding='async';
   if(books.get(id)?.art){
     img.referrerPolicy='no-referrer';img.loading='lazy';img.hidden=false;
     img.onerror=()=>{img.hidden=true};img.src=books.get(id).art;
@@ -363,6 +366,7 @@ function jacket(doc,id){
 }
 function menu(from){
   opener=from;
+  requestArtwork();
   loadPersonal();
   filter.value='';search();
   for(const b of titles.children)b.setAttribute('aria-current',String(b.dataset.book===activeSlug));
@@ -528,6 +532,7 @@ function loadPersonal(){
   return catalogueLoad;
 }
 document.querySelector('#shelf').onclick=e=>menu(e.currentTarget);
+document.querySelector('#shelf').disabled=false;
 document.querySelector('#close').onclick=()=>shelf.close();
 shelf.addEventListener('close',()=>{if(opener?.isConnected)opener.focus({preventScroll:true})});
 shelf.addEventListener('click',e=>{if(e.target===shelf){const r=shelf.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)shelf.close()}});
@@ -1618,6 +1623,20 @@ function decorate(d,slug,rows){
   }
 }
 let dockRules='';
+const dockReady=fetch('./dock.css?v=5f99098c50f3',{priority:'high'})
+  .then(r=>r.ok?r.text():'').catch(()=>'');
+function openingError(message){
+  fallback.classList.toggle('over-reader',!!active);
+  fallback.setAttribute('data-error','');
+  fallback.hidden=false;notice.textContent=message;
+}
+function backgroundAssets(){
+  // Loading artwork or installing an offline shell must not compete with
+  // the initial text, current recording or the first paint of the dock.
+  loadPersonal();
+  requestArtwork();
+  if('serviceWorker' in navigator)navigator.serviceWorker.register(shelfWorker,{updateViaCache:'none'}).catch(()=>{});
+}
 async function switchBook(slug,spot=null){
   if(!books.has(slug))return;
   const seq=++epoch;if(pending){pending.remove();pending=null}
@@ -1627,18 +1646,26 @@ async function switchBook(slug,spot=null){
   let edition;
   const route=(books.get(slug).podcast?'/audiobooks/':personalId.test(slug)?privateBase:'/')+slug+'/';
   const f=document.createElement('iframe');pending=f;f.className='pending';f.title=title;f.allow='autoplay; fullscreen';
-  const fail=()=>{if(seq!==epoch)return;clearTimeout(timer);f.remove();pending=null;
-    fallback.hidden=false;notice.textContent='Could not open '+title+'. Choose a saved book or retry online.'};
+  const fail=()=>{if(seq!==epoch||pending!==f)return;clearTimeout(timer);f.remove();pending=null;
+    openingError('Could not open '+title+'. Choose a saved book or retry online.')};
   const timer=setTimeout(fail,25000);
   async function mountWhenReady(){
     if(seq!==epoch||pending!==f)return;
     try{
       const d=f.contentDocument;
+      // Window.load also waits for images and media. Mount the real reader
+      // as soon as its DOM and chapter are ready, even on a slow connection.
+      if(!d||d.URL==='about:blank'||d.readyState==='loading'){
+        setTimeout(mountWhenReady,40);return;
+      }
       if(!text&&(d.location.pathname!==route||!d.querySelector('audio')))throw Error('Wrong edition');
       // The packet reader intentionally has no audio source in text-only
       // mode. Wait for its current packet instead of an enabled Play button.
       const textPacket=d.documentElement.dataset.audioControls==='off'&&d.querySelector('#reader [id^="section-"]');
-      if(!text&&!textPacket&&!f.contentWindow.readerApi&&!d.querySelector('#play:not(:disabled)')){
+      const win=f.contentWindow;
+      const packetPending=()=>typeof win.sliceAt==='function'&&typeof win.bookTime==='function'&&
+        win.sliceAt(win.bookTime())?.region?.classList.contains('unloaded');
+      if(!text&&!textPacket&&!win.readerApi&&(!d.querySelector('#play:not(:disabled)')||packetPending())){
         if(d.querySelector('#status')?.classList.contains('error'))throw Error('Book unavailable');
         setTimeout(mountWhenReady,70);return;
       }
@@ -1653,11 +1680,14 @@ async function switchBook(slug,spot=null){
         if(d.querySelector('#status')?.classList.contains('error'))throw Error('Chapter unavailable');
         setTimeout(mountWhenReady,70);return;
       }
+      dockRules=await dockReady;
+      if(seq!==epoch||pending!==f)return;
+      if(!dockRules)throw Error('Missing reader styles');
       const mountedRows=editionRows(f.contentWindow,rows);
       decorate(d,slug,mountedRows);
       if(text)bookText.prepare(d,slug,edition,spot);
       bookSpots.mount(d,slug,mountedRows,spot,()=>{
-        fallback.hidden=false;notice.textContent='The selected text changed. Opened the chapter instead.';
+        openingError('The selected text changed. Opened the chapter instead.');
         setTimeout(()=>{if(epoch===seq)fallback.hidden=true},5000);
       });
       if(active){
@@ -1665,15 +1695,18 @@ async function switchBook(slug,spot=null){
         old.dispatchEvent(new active.contentWindow.Event('ab:unmount'));
         old.querySelector('audio')?.pause();active.remove();
       }
+      const initial=!active;
       clearTimeout(timer);active=f;activeSlug=slug;pending=null;f.className='';
       fallback.hidden=true;notice.textContent='';document.title=title+' | Audiobooks';
       bookIcon(slug,books.get(slug));
       try{localStorage.setItem(key,slug)}catch{}
+      if(initial)requestAnimationFrame(()=>requestAnimationFrame(backgroundAssets));
     }catch{fail()}
   }
-  f.onload=mountWhenReady;
   f.onerror=fail;
-  if(!active){fallback.hidden=false;notice.textContent='Opening '+title+'…'}
+  fallback.removeAttribute('data-error');
+  fallback.hidden=!!active;notice.textContent='';
+  if(!active)openingLayout(slug);
   if(text){
     try{
       edition=await bookGloss.resource(text);
@@ -1683,6 +1716,7 @@ async function switchBook(slug,spot=null){
     }catch{return fail()}
   }else f.src=route+bookSpots.frameHash(slug,rows,spot);
   host.append(f);
+  requestAnimationFrame(mountWhenReady);
 }
 async function navigate(){
   let slug=new URL(location.href).searchParams.get('book');
@@ -1692,7 +1726,7 @@ async function navigate(){
     await loadPersonal();
     if(epoch!==before)return;
     if(!books.has(slug)){
-      fallback.hidden=false;notice.textContent='This book is unavailable. Retry online or choose a saved book.';
+      openingError('This book is unavailable. Retry online or choose a saved book.');
       return;
     }
   }
@@ -1701,12 +1735,14 @@ async function navigate(){
 }
 async function boot(){
   try{
-    loadPersonal();
-    const response=await fetch('./dock.css?v=5f99098c50f3');
-    if(!response.ok)throw Error();dockRules=await response.text();
+    const selected=new URL(location.href).searchParams.get('book');
+    let last;
+    try{last=localStorage.getItem(key)}catch{}
+    if(personalId.test(selected||last))loadPersonal();
+    const before=epoch;
     chapters??=(await chapterList)||{};indexChapters();
-    navigate();window.addEventListener('hashchange',navigate);
-  }catch{notice.textContent='The player could not load. Reopen online to save it.'}
-  if('serviceWorker' in navigator)navigator.serviceWorker.register(shelfWorker,{updateViaCache:'none'}).catch(()=>{});
+    if(before===epoch)await navigate();
+    window.addEventListener('hashchange',navigate);
+  }catch{openingError('The player could not load. Reopen online to save it.')}
 }
 boot();

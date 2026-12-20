@@ -5,15 +5,130 @@
   <meta name="color-scheme" content="light dark">
   <title>Audiobooks</title>
   <link rel="icon" id="book-icon" href="data:,">
-  <link rel="stylesheet" href="./library.css?v=76012e151a17">
+  <style id="first-paint">
+    /* Paint the reader before the catalogue, external CSS, or frame is available. */
+    html{color-scheme:light dark}body{margin:0}
+    #reader-host,iframe{position:absolute;inset:0;border:0;width:100%;height:100%}
+    iframe.pending{visibility:hidden;pointer-events:none}
+    #fallback{--bg:#f7f5ef;--fg:#272e2b;--line:#d6dcd3;--bar:#fffdf8;
+      position:fixed;inset:0;z-index:1;color:var(--fg);background:var(--bg);
+      font:500 13px/1.2 "Avenir Next",sans-serif;--button:48px;--gap:clamp(3px,1.1vw,9px)}
+    #fallback[data-dark]{--bg:#181c1b;--fg:#e2e7df;--line:#3c4941;--bar:#202623}
+    #fallback[data-legacy]{--bar:var(--bg)}
+    #fallback:not([data-metro]) .download{display:none}
+    #fallback[data-dark][data-legacy]{--bg:#14161a;--fg:#e6e4de;--line:#333941}
+    #fallback[hidden],#fallback[data-text] footer,#fallback:not([data-text]) .text-tools,
+    #fallback[data-legacy] .position,#fallback:not([data-error]) #retry{display:none}
+    #fallback svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;
+      stroke-linecap:round;stroke-linejoin:round;stroke-width:2}
+    #fallback nav,#fallback .row,#fallback .track{display:flex;align-items:center;justify-content:center}
+    #fallback nav{position:absolute;right:calc(7px + env(safe-area-inset-right));top:calc(5px + env(safe-area-inset-top));gap:3px}
+    #fallback button,#fallback .icon{box-sizing:border-box;display:grid;place-items:center;
+      color:inherit;border:0;background:none;min-width:44px;height:44px;padding:0;border-radius:50%}
+    #shelf:enabled:hover,#retry:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+    #fallback :disabled,#fallback .icon,#fallback .key{opacity:.56}
+    #fallback footer{position:absolute;inset:auto 0 0;border-top:1px solid var(--line);
+      padding:4px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));background:var(--bar)}
+    #fallback .track{gap:4px;height:46px}
+    #fallback .track svg{width:18px;height:18px}
+    #fallback .rail{position:relative;flex:1;margin-bottom:18px;height:5px;overflow:hidden;
+      background:var(--line);border-radius:4px}
+    #fallback:not([data-error]) .rail:after{content:"";position:absolute;inset:0 auto 0 0;width:22%;
+      background:currentColor;opacity:.42;border-radius:inherit;animation:opening 1.6s ease-in-out infinite alternate}
+    @keyframes opening{to{transform:translateX(355%)}}
+    @media(prefers-reduced-motion:reduce){#fallback .rail:after{animation:none!important}}
+    #fallback .row{height:52px;padding-top:4px;gap:var(--gap);box-sizing:border-box}
+    #fallback[data-legacy] .row{height:55px;padding-top:0}
+    #fallback[data-legacy] footer{padding-top:6px}
+    @media not all and (any-pointer:coarse){#fallback[data-legacy] footer{padding-bottom:18px}}
+    @media(any-pointer:coarse){#fallback nav{outline:1px solid var(--line);border-radius:24px}}
+    #fallback .key{position:relative;box-sizing:border-box;display:grid;place-items:center;
+      width:var(--button);height:var(--button);border:1px solid var(--line);border-radius:7px;
+      font-weight:700;background:var(--bg)}
+    #fallback .play{border-radius:50%}
+    #fallback .play svg{fill:currentColor;stroke:none;width:26px;height:26px}
+    #fallback .skip svg{position:absolute;width:46px;height:46px;stroke-width:3}
+    #fallback .forward svg{transform:scaleX(-1)}
+    #fallback .text-tools{display:flex;gap:3px}
+    #fallback .message{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);
+      width:min(85%,28rem);text-align:center;line-height:1.6}
+    #fallback[data-error] .message{padding:14px;border-radius:12px;background:var(--bar);border:1px solid var(--line)}
+    #fallback #retry{margin:8px auto 0;border:1px solid var(--line);border-radius:8px;padding-inline:22px}
+    #fallback.over-reader{background:none;pointer-events:none}
+    #fallback.over-reader :is(footer,nav){display:none}
+    #fallback.over-reader .message{pointer-events:auto}
+    @media(min-width:760px),(max-width:355px){#fallback footer{padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right))}}
+    @media(max-width:400px){#fallback{--gap:clamp(0px,calc((100vw - 350px)/6),6px)}}
+    @media(max-width:355px){#fallback{--button:44px}#fallback[data-metro] .icon{min-width:32px}}
+    @media(max-width:370px){#fallback[data-metro]{--button:42px;--gap:0px}#fallback[data-metro] .row .icon{min-width:34px}}
+    @media(any-pointer:coarse){#fallback footer{padding-bottom:max(32px,calc(env(safe-area-inset-bottom) + 12px))}}
+  </style>
+  <link rel="stylesheet" href="./library.css?v=9ed7948cf935" media="print" onload="this.media='all'" fetchpriority="high">
   <script src="./locations.js?v=efb67ff85e06" defer></script>
   <script src="./book-icons.js?v=3becf56f8e27" defer></script>
   <script src="./phonetic.js?v=7e718cc42e57" defer></script>
   <script src="./gloss.js?v=62e20177f697" defer></script>
-  <script src="./library.js?v=405f67ba885d" data-worker="./sw.js?v=8f7864436edb" defer></script>
+  <script src="./library.js?v=f19f0509af54" data-worker="./sw.js?v=3870f064ee45" defer></script>
 </head><body>
   <main id="reader-host" aria-label="Audiobook reader"></main>
-  <div id="fallback"><button id="shelf" type="button" aria-haspopup="dialog">Books</button><span id="notice" role="status"></span></div>
+  <div id="fallback">
+    <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="opening-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+      <symbol id="opening-find" viewBox="0 0 24 24"><path d="M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0"/></symbol>
+      <symbol id="opening-skip" viewBox="0 0 64 64"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25"/></symbol>
+    </svg>
+    <nav aria-label="Reading tools">
+      <button id="shelf" type="button" aria-haspopup="dialog" aria-label="Library" title="Library" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v14M3 3v18M7 3v18M16 3l4 18"/></svg>
+      </button>
+      <span class="text-tools" aria-hidden="true"><span class="icon"><svg><use href="#opening-list"/></svg></span><span class="icon"><svg><use href="#opening-find"/></svg></span></span>
+      <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4v5m0 5v6m8-16v10m0 4v2m8-16v2m0 5v9M1 10h6m2 5h6m2-7h6"/></svg></span>
+    </nav>
+    <div class="message"><span id="notice" role="status" aria-label="Opening reader"></span><button id="retry" type="button">Retry</button></div>
+    <footer aria-hidden="true">
+      <div class="track">
+        <span class="icon"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7z"/></svg></span>
+        <span class="rail"></span>
+        <span class="icon"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7z"/></svg></span>
+      </div>
+      <div class="row">
+        <span class="icon"><svg><use href="#opening-list"/></svg></span>
+        <span class="key" id="opening-speed"></span>
+        <span class="key skip"><svg><use href="#opening-skip"/></svg><span></span></span>
+        <span class="key play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+        <span class="key skip forward"><svg><use href="#opening-skip"/></svg><span></span></span>
+        <span class="icon download"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></span>
+        <span class="icon position"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+        <span class="icon"><svg><use href="#opening-find"/></svg></span>
+      </div>
+    </footer>
+  </div>
+  <script>
+    function openingLayout(slug) {
+      const stored=k=>{try{return localStorage.getItem(k)}catch{return null}};
+      slug=slug||stored('audiobooks:active-book:v1')||'antimemetics';
+      const panel=document.getElementById('fallback');
+      const legacy=slug==='antimemetics'||slug==='three-worlds-collide';
+      const edition=slug==='unsong'?'tachylexics-unsong-ten-v1':slug==='metropolitan-man'?'readalong-metropolitan-man-seven-v1':slug+'-web-reader-v1';
+      let prefs;
+      try{prefs=JSON.parse(stored(edition))}catch{}
+      const theme=legacy?stored('reader-theme'):prefs?.theme;
+      const speed=Number(legacy?stored((slug==='antimemetics'?'antimemetics.w01.v1':'threeWorlds.audio.v1')+'-playback-rate'):prefs?.rate)||1;
+      panel.toggleAttribute('data-dark',theme==='dark'||(theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches));
+      panel.toggleAttribute('data-text',slug==='cave'||slug==='sherlock-holmes'||stored('audiobooks:text-only:v1:'+slug)==='1');
+      panel.toggleAttribute('data-legacy',legacy);
+      panel.toggleAttribute('data-metro',slug==='metropolitan-man');
+      document.getElementById('opening-speed').textContent=speed+'\u00d7';
+      for(const el of panel.querySelectorAll('.skip span'))el.textContent=legacy?Math.round(speed*10):15;
+    }
+    openingLayout(new URL(location.href).searchParams.get('book'));
+    document.getElementById('retry').onclick=()=>location.reload();
+    addEventListener('DOMContentLoaded',()=>{
+      if(!document.getElementById('shelf').disabled)return;
+      document.getElementById('fallback').setAttribute('data-error','');
+      document.getElementById('notice').textContent='The reader could not start.';
+    });
+  </script>
   <dialog id="library" aria-labelledby="heading">
     <header>
       <h1 id="heading">Audiobooks</h1>

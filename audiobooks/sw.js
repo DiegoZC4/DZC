@@ -1,7 +1,7 @@
 /* Only the small bookshelf shell. Each edition owns its own audio and consent. */
 'use strict';
 const base=new URL('./',self.location.href), name='audiobooks:library-shell:v1';
-const urls=['','index.html','library.css?v=76012e151a17','locations.js?v=efb67ff85e06','book-icons.js?v=3becf56f8e27','phonetic.js?v=7e718cc42e57','gloss.js?v=62e20177f697','library.js?v=405f67ba885d','dock.css?v=5f99098c50f3','chapters.json?v=fa181e0a88ef'].map(p=>new URL(p,base).href);
+const urls=['','index.html','library.css?v=9ed7948cf935','locations.js?v=efb67ff85e06','book-icons.js?v=3becf56f8e27','phonetic.js?v=7e718cc42e57','gloss.js?v=62e20177f697','library.js?v=f19f0509af54','dock.css?v=5f99098c50f3','chapters.json?v=fa181e0a88ef'].map(p=>new URL(p,base).href);
 const english=new URL('phonetic-english.js?v=544448c90d3a',base).href;
 const covers=new URL('covers.json',base).href;
 const catalogue=new URL('personal/published.json?v=d76a7772250f',base).href;
@@ -9,14 +9,14 @@ const jacketVersion=new URL(catalogue).search;
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const c=await caches.open(name);
   await c.addAll(urls.map(u=>new Request(u,{cache:'reload'})));
-  // Don't pin a temporary host error page as the cache-first artwork.
-  await refreshCovers(c).catch(()=>{});
   await c.add(new Request(catalogue,{credentials:'omit'})).catch(()=>{});
+  // Jackets are optional. This worker is registered after the first chapter.
+  await refreshCovers(c).catch(()=>{});
   await self.skipWaiting();
 })()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 async function refreshCovers(c){
-  const r=await fetch(covers,{cache:'reload',signal:AbortSignal.timeout(5000)});
+  const r=await fetch(covers,{cache:'reload',priority:'low',signal:AbortSignal.timeout(5000)});
   if(r.ok&&!r.redirected&&r.headers.get('content-type')?.includes('application/json'))await c.put(covers,r.clone());
   return r;
 }
@@ -52,6 +52,10 @@ self.addEventListener('fetch',e=>{
       return r;
     }
     if(u.href===covers)return await c.match(covers)||refreshCovers(c);
+    if(u.searchParams.has('v')){
+      const hit=await c.match(u.href);
+      if(hit)return hit;
+    }
     try{const r=await fetch(e.request,{cache:'no-cache',signal:AbortSignal.timeout(3500)});if(r.ok&&!r.redirected){await c.put(u.href,r.clone());return r}return await c.match(u.href)||r}
     catch(err){const r=await c.match(u.href);if(r)return r;throw err}
   })());

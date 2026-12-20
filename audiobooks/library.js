@@ -19,7 +19,7 @@ const filter=document.querySelector('#filter'), matches=document.querySelector('
 const resultRows=matches.querySelector('tbody');
 const personalId=/^lib-[0-9a-f]{12}$/;
 const privateBase='/audiobooks/personal/';
-const publishedIndex='published.json?v=a76c7f182900';
+const publishedIndex='published.json?v=ff5448d77186';
 // Apply shelf labels to the catalogue and offline fallback alike. Keep the
 // edition ID, chapters and device-local reading position on the original book.
 const featured=new Map([
@@ -1150,6 +1150,10 @@ function mountReadingMode(d,slug,panel,display){
 function mountSettings(d,slug,panel){
   const {title,author,text}=books.get(slug);
   panel.classList.add('ab-settings');
+  // Legacy players bind Space to playback even with a settings button focused.
+  d.defaultView.addEventListener('keydown',e=>{
+    if(e.key===' '&&panel.contains(e.target)&&e.target.closest('button,[role="switch"]'))e.stopPropagation();
+  },true);
   const heading=panel.querySelector('.dialog-heading');
   const info=d.createElement('div'),example=d.createElement('span'),art=jacket(d,slug);
   info.className='ab-books';info.setAttribute('role','heading');info.setAttribute('aria-level','2');

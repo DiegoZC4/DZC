@@ -2,7 +2,7 @@
 // Both formats resolve a word to [short gloss, optional detail]. Occurrence
 // glosses are addressed by their source position, never by normalized spelling.
 const bookGloss=(()=>{
-  const dictionaries={ficciones:'./ficciones-gloss.json?v=f339f460b3f2'};
+  const dictionaries={ficciones:'./ficciones-gloss.json?v=07c4d8d39c78'};
   const modes=['Hidden','On demand','Interlinear'];
   async function resource(url){
     const key=new URL(url,location.href).href;
@@ -38,7 +38,10 @@ const bookGloss=(()=>{
     const nodes=()=>reader.querySelectorAll('[data-w]');
     const canonical=t=>t.normalize('NFC').toLowerCase().replace(/^([^\p{L}]+)|([^\p{L}]+)$/gu,'');
     function lookup(word){
-      if(!edition)return lexicon?.entries[canonical(word.textContent)];
+      if(!edition){
+        const key=canonical(word.textContent),row=lexicon?.context?.[word.dataset.w];
+        return row&&row[0]===key?row.slice(1):lexicon?.entries[key];
+      }
       const i=word.dataset.syntax;
       return [word.dataset.gloss,i==null?'':edition.notes[i][1]];
     }
@@ -142,7 +145,7 @@ const bookGloss=(()=>{
         const link=d.createElement('a');link.href=lexicon.source;link.target='_blank';link.rel='noopener';
         link.textContent='Wiktionary';
         const license=link.cloneNode();license.href=lexicon.license;license.textContent='CC BY-SA';
-        status.append('Dictionary hints · ',link,' · ',license);
+        status.append(lexicon.context?'Context & dictionary hints · ':'Dictionary hints · ',link,' · ',license);
         if(mode===1&&win.matchMedia('(pointer:coarse)').matches&&reader.querySelector('.timed[data-gloss]'))
           status.append(d.createElement('br'),'Tap once to look up, twice to play.');
       }

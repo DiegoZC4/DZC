@@ -16,7 +16,7 @@ const bookSpelling=(()=>{
         timeout.addEventListener('abort',resolve,{once:true});
       });
     }
-    const module=await import('./phonetic-english.js?v=bd9e1e198b99');
+    const module=await import('./phonetic-english.js?v=544448c90d3a');
     return module.default();
   }
   function load(){
@@ -58,7 +58,7 @@ const bookSpelling=(()=>{
         watch(node.closest(blocks)||node);
       }
     });
-    function decorate(word){
+    function decorate(word,choice){
       // Legacy editions nest emphasis or links inside the timed span. Keep
       // those elements and the original text node, so search and anchors agree.
       let el=word;
@@ -69,11 +69,12 @@ const bookSpelling=(()=>{
       if(lang&&!/^en(?:-|$)/i.test(lang))return;
       const text=el.textContent;
       if(!/\p{L}/u.test(text))return;
-      if(!memo.has(text))memo.set(text,spell(text));
+      const variant=choice==null?text:text+'\0'+choice;
+      if(!memo.has(variant))memo.set(variant,spell(text,choice));
       const original=d.createElement('span');
       original.className='ab-original';
       original.append(el.firstChild);
-      el.dataset.abSound=memo.get(text);
+      el.dataset.abSound=memo.get(variant);
       el.append(original);
       // Inline grids permit a break even before a period. Keep punctuation
       // next to its word, without adding it to the timed/clickable span.
@@ -99,7 +100,12 @@ const bookSpelling=(()=>{
       }
       if(!roots.length)return;
       reflow(()=>{
-        for(const root of roots)for(const word of root.querySelectorAll(words))decorate(word);
+        for(const root of roots){
+          const list=[...root.querySelectorAll(words)];
+          const tokens=list.map(word=>word.textContent.toLowerCase().replaceAll('’',"'")
+            .replace(/^[^a-z]+|[^a-z]+$/g,''));
+          list.forEach((word,i)=>decorate(word,spell.choose(tokens,i,slug,Number(word.dataset.w))));
+        }
       });
     }
     // Find a visible word even behind a modal. One reflow after the change

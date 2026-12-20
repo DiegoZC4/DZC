@@ -1,10 +1,10 @@
 /* Only the small bookshelf shell. Each edition owns its own audio and consent. */
 'use strict';
 const base=new URL('./',self.location.href), name='audiobooks:library-shell:v1';
-const urls=['','index.html','library.css?v=9ed7948cf935','locations.js?v=efb67ff85e06','book-icons.js?v=3becf56f8e27','phonetic.js?v=7e718cc42e57','gloss.js?v=62e20177f697','library.js?v=b8ee9269c5a2','dock.css?v=5f99098c50f3','chapters.json?v=fa181e0a88ef'].map(p=>new URL(p,base).href);
+const urls=['','index.html','library.css?v=9ed7948cf935','locations.js?v=efb67ff85e06','book-icons.js?v=3becf56f8e27','phonetic.js?v=7e718cc42e57','gloss.js?v=62e20177f697','library.js?v=84a6db2a92af','dock.css?v=5f99098c50f3','chapters.json?v=fa181e0a88ef'].map(p=>new URL(p,base).href);
 const english=new URL('phonetic-english.js?v=544448c90d3a',base).href;
 const covers=new URL('covers.json',base).href;
-const catalogue=new URL('personal/published.json?v=195c8e9307e8',base).href;
+const catalogue=new URL('personal/published.json?v=7649a1664f9d',base).href;
 const jacketVersion=new URL(catalogue).search;
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const c=await caches.open(name);

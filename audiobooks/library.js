@@ -1,3 +1,235 @@
+// Text-only adapter for the same shelf, navigation, location and gloss layers.
+// Only fixed interface markup goes in srcdoc. Books are plain data.
+'use strict';
+const bookText=(()=>{
+  const template='<!doctype html><html lang="en"><meta charset="utf-8">'+
+    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'+
+    '<body class="ab-text"><header class="topbar"><nav><button id="schedule-open"></button>'+
+    '<button id="search-open"></button><button id="settings-open"></button></nav></header>'+
+    '<main><header class="ab-front"><div></div><h1></h1></header><article id="reader"></article><footer></footer></main>'+
+    '<dialog id="settings-dialog" aria-label="Reader settings"><div class="dialog-heading"><h2>Reader</h2><button data-close>Close</button></div>'+
+    '<div id="gloss-slot"></div><label>Text size<input type="range" min="16" max="34" id="font-size"></label>'+
+    '<label>Theme<select id="theme-mode"><option value="system">Device</option><option value="light">Light</option><option value="dark">Dark</option></select></label></dialog>'+
+    '<dialog id="schedule-dialog" aria-label="Contents"><div class="dialog-heading"><h2>Contents</h2><button data-close>Close</button></div><nav id="chapter-list"></nav></dialog>'+
+    '<dialog id="search-dialog" aria-label="Find"><div class="dialog-heading"><input id="search-query" aria-label="Find in text or glosses" placeholder="Text or English gloss" type="search" autocomplete="off"><button data-close>Close</button></div>'+
+    '<small role="status" id="search-status"></small><div id="search-results"></div></dialog>';
+  const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('ς','σ')
+    .replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const proseTags=new Set('p span div em strong h4 h3 br td tr li blockquote cite h2 sup table th hr ol'.split(' '));
+  function proseNode(d,block){
+    if(typeof block==='string')return d.createTextNode(block);
+    const [tag,children,data]=block;
+    if(tag==='img'){
+      const el=d.createElement('img');
+      el.alt=children;el.src='data:image/png;base64,'+data;
+      const header=d.defaultView.atob(data.slice(0,32));
+      const bytes=new DataView(Uint8Array.from(header,c=>c.charCodeAt(0)).buffer);
+      el.width=bytes.getUint32(16);el.height=bytes.getUint32(20);
+      return el;
+    }
+    if(!proseTags.has(tag))throw Error('Invalid story element');
+    const el=d.createElement(tag);
+    for(const child of children)el.append(proseNode(d,child));
+    return el;
+  }
+  function paragraphPosition(win,tokens){
+    function anchor(){
+      if(win.scrollY<4)return null;
+      let lo=0,hi=tokens.length-1;
+      while(lo<hi){
+        const mid=(lo+hi)>>1;
+        if(tokens[mid].getBoundingClientRect().bottom<win.innerHeight*.25)lo=mid+1;
+        else hi=mid;
+      }
+      const el=tokens[lo];return {el,y:el.getBoundingClientRect().top};
+    }
+    return {anchor,reflow(fn){
+      const at=anchor();fn();
+      if(at)win.scrollBy({top:at.el.getBoundingClientRect().top-at.y,behavior:'instant'});
+    }};
+  }
+  function prepare(d,slug,edition,spot){
+    const win=d.defaultView,$=id=>d.getElementById(id),reader=$('reader');
+    const key='audiobooks:text:v1:'+slug;
+    let saved={};
+    try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
+    const store=()=>{try{localStorage.setItem(key,JSON.stringify(saved))}catch{}};
+    const fresh=!!spot;
+    const tokens=[],breaks=new Set(edition.paragraphs),passages=[];
+    const node=(tag,text,root)=>{const el=d.createElement(tag);el.textContent=text;root.append(el);return el};
+    d.title=edition.title;
+    d.querySelector('h1').textContent=edition.title;
+    d.querySelector('.ab-front div').textContent=[edition.author,edition.work,edition.range].filter(Boolean).join(' · ');
+    reader.lang=edition.language;
+    if(reader.lang==='grc')$('search-query').placeholder='Greek or English';
+    const prose=edition.format==='reading-prose/1';
+    if(prose){
+      $('search-query').placeholder='Find in text';
+      $('search-query').setAttribute('aria-label','Find in text');
+      const rules=d.createElement('style');
+      rules.textContent='.ab-text #reader img{max-width:100%;height:auto}.ab-text #reader h3{font-size:1.55em;line-height:1.15;margin:2.8em 0 1em}.ab-text #reader h2{font:inherit;font-style:italic;margin-top:3em}.ab-text #reader h4{margin-bottom:.3em}.ab-text #reader h4+h4{margin-top:0}.ab-text #reader div+div{margin-top:.5em}.ab-text #reader table{width:100%;table-layout:fixed}';
+      d.head.append(rules);
+    }
+    let p;
+    for(const [idx,part] of edition.sections.entries()){
+      const label=part.id+' · '+part.label;
+      const b=node('button','',$('chapter-list'));
+      node('small',part.id,b);b.append(part.label);
+      const marker=d.createElement('span');marker.className='ab-loc';marker.id='section-'+(idx+1);
+      marker.dataset.ref=part.id;marker.setAttribute('aria-label',label);
+      b.onclick=()=>{$('schedule-dialog').close();go(marker)};
+      const start=tokens.length;
+      if(prose){
+        for(const block of part.blocks){
+          const el=proseNode(d,block);
+          el.dataset.w=tokens.length;
+          if(tokens.length===start){
+            el.id=marker.id;
+            b.onclick=()=>{$('schedule-dialog').close();go(el)};
+          }
+          reader.append(el);tokens.push(el);
+        }
+        passages.push({label,start,count:tokens.length-start});
+        continue;
+      }
+      for(const [i,[surface,gloss,syntax]] of part.tokens.entries()){
+        if(!surface||!gloss)throw Error('Unpaired text in '+part.id);
+        if(!p||breaks.has(tokens.length))p=node('p','',reader);
+        else if(!p.textContent.endsWith('—'))p.append(' ');
+        if(!i)p.append(marker);
+        const w=node('span',surface,p);
+        w.dataset.w=tokens.length;w.dataset.gloss=gloss;
+        if(syntax!=null)w.dataset.syntax=syntax;
+        tokens.push(w);
+      }
+      passages.push({label,start,count:part.tokens.length});
+    }
+    const footer=d.querySelector('footer');
+    node('p',edition.attribution,footer);
+    for(const [text,href] of edition.links){
+      const a=node('a',text,footer);a.href=href;a.target='_blank';a.rel='noopener noreferrer';
+    }
+    const size=$('font-size'),theme=$('theme-mode');
+    size.value=Number(saved.size)||23;theme.value=saved.theme||'system';
+    function style(){d.documentElement.dataset.theme=theme.value;reader.style.fontSize=size.value+'px'}
+    style();
+    const panel=$('settings-dialog'),gloss=prose?paragraphPosition(win,tokens):bookGloss.mount(d,slug,panel,edition);
+    for(const input of [size,theme])input.oninput=()=>{
+      gloss.reflow(style);saved.size=Number(size.value);saved.theme=theme.value;store();
+    };
+    const search=$('search-dialog'),query=$('search-query'),results=$('search-results');
+    const desktop=win.matchMedia('(min-width: 1121px)');
+    let hits=[];
+    function clear(){for(const w of hits)w.classList.remove('ab-found');hits=[]}
+    function go(el){
+      // Firefox scrolls the whole line box for inline anchors, not the glyph.
+      win.scrollBy({top:el.getBoundingClientRect().top-parseFloat(win.getComputedStyle(el).scrollMarginTop),behavior:'instant'});
+      reader.dispatchEvent(new win.CustomEvent('reading-jump',{detail:el}));
+      save();
+    }
+    // Normalization is for matching only; links and clipboard use the original.
+    const index=passages.map(part=>{
+      const list=tokens.slice(part.start,part.start+part.count);
+      return {...part,list,original:list.map(w=>fold(w.textContent)),english:prose?null:list.map(w=>fold(w.dataset.gloss))};
+    });
+    function find(){
+      clear();results.replaceChildren();
+      const term=fold(query.value);
+      let n=0;
+      if(term)for(const part of index){
+        if(prose){
+          for(let i=0;i<part.count;i++){
+            const pos=part.original[i].indexOf(term);
+            if(pos<0)continue;
+            if(++n>100)break;
+            const block=part.list[i],text=block.textContent;
+            const b=node('button','',results);node('small',part.label,b);
+            const at=text.toLowerCase().indexOf(query.value.toLowerCase());
+            const start=Math.max(0,(at<0?pos:at)-45);
+            const clip=node('span',start?'...':'',b);
+            if(at<0)clip.append(text.slice(start,start+145));
+            else{
+              clip.append(text.slice(start,at));
+              node('mark',text.slice(at,at+query.value.length),clip);
+              clip.append(text.slice(at+query.value.length,at+query.value.length+90));
+            }
+            b.onclick=()=>{
+              if(!desktop.matches)search.close();
+              clear();hits=[block];block.classList.add('ab-found');go(block);
+            };
+          }
+          if(n>100)break;
+          continue;
+        }
+        const arr=/\p{Script=Greek}/u.test(term)?part.original:part.english;
+        const phrase=arr.join(' ');
+        let offset=0;
+        for(let i=0;i<arr.length;i++){
+          const pos=phrase.indexOf(term,offset);
+          if(pos<0)break;
+          const end=offset+arr[i].length;offset=end+1;
+          if(pos>=end)continue;
+          let j=i,last=end;
+          while(last<pos+term.length&&j+1<arr.length)last+=1+arr[++j].length;
+          const b=node('button','',results);node('small',part.label,b);
+          const clip=node('span','',b);clip.lang=reader.lang;
+          for(let k=Math.max(0,i-3);k<Math.min(part.count,j+5);k++){
+            if(k>=i&&k<=j)node('mark',part.list[k].textContent,clip);
+            else clip.append(part.list[k].textContent);
+            clip.append(' ');
+          }
+          b.onclick=()=>{
+            if(!desktop.matches)search.close();
+            clear();hits=part.list.slice(i,j+1);
+            for(const w of hits)w.classList.add('ab-found');
+            go(hits[0]);
+          };
+          n++;
+        }
+      }
+      $('search-status').textContent=prose&&n>100?'First 100 matching passages':term?n+' match'+(n===1?'':'es'):'';
+    }
+    query.oninput=find;
+    query.onkeydown=e=>{
+      if(e.key==='Enter'&&!e.isComposing)results.firstChild?.click();
+      if(e.key==='ArrowDown'&&results.firstChild){e.preventDefault();results.firstChild.focus()}
+    };
+    function openFind(){
+      if(search.open)return query.focus();
+      if(desktop.matches){gloss.reflow(()=>{d.body.classList.add('ab-find');search.show()})}
+      else search.showModal();
+      query.focus();query.select();
+    }
+    search.onclose=()=>{if(d.body.classList.contains('ab-find'))gloss.reflow(()=>d.body.classList.remove('ab-find'))};
+    desktop.onchange=()=>{if(search.open){search.close();win.requestAnimationFrame(openFind)}};
+    $('search-open').onclick=openFind;
+    $('settings-open').onclick=()=>panel.showModal();
+    $('schedule-open').onclick=()=>$('schedule-dialog').showModal();
+    for(const close of d.querySelectorAll('[data-close]'))close.onclick=()=>close.closest('dialog').close();
+    d.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&search.open&&!d.querySelector(':modal'))search.close();
+      if(e.key==='Escape'&&!search.open)clear();
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'&&!panel.open&&!$('schedule-dialog').open){e.preventDefault();openFind()}
+    });
+    let timer,manual=false;
+    function save(){
+      const at=gloss.anchor();
+      saved.word=at?Number(at.el.dataset.w):0;
+      saved.y=at?.y||0;store();
+    }
+    for(const type of ['wheel','touchmove','keydown'])win.addEventListener(type,()=>{manual=true},{passive:true});
+    win.addEventListener('scroll',()=>{
+      if(!manual)return;
+      win.clearTimeout(timer);timer=win.setTimeout(save,240);
+    },{passive:true});
+    win.addEventListener('pagehide',()=>{if(manual)save()});
+    if(!fresh&&saved.word>0&&tokens[saved.word]){
+      win.scrollBy({top:tokens[saved.word].getBoundingClientRect().top-saved.y,behavior:'instant'});
+    }
+  }
+  return {template,prepare};
+})();
+
 'use strict';
 const shelfWorker=document.currentScript.dataset.worker;
 const books = new Map([
@@ -29,8 +261,75 @@ books.set('pokemon',{
   title:'Pokémon: The Origin of Species',author:'Daystar Eld',aliases:'DaystarEld PTOOS Askwho',
   podcast:true,art:'/audiobooks/pokemon/cover.jpg'
 });
+books.set('sherlock-holmes',{
+  title:'The Complete Sherlock Holmes',author:'Arthur Conan Doyle',
+  text:'./holmes-72573d84b687ec35.json',art:'./holmes-decbb30f1789a51a.jpg',
+  stories:[
+    "A Study In Scarlet",
+    "The Sign of the Four",
+    "A Scandal in Bohemia",
+    "The Red-Headed League",
+    "A Case of Identity",
+    "The Boscombe Valley Mystery",
+    "The Five Orange Pips",
+    "The Man with the Twisted Lip",
+    "The Adventure of the Blue Carbuncle",
+    "The Adventure of the Speckled Band",
+    "The Adventure of the Engineer's Thumb",
+    "The Adventure of the Noble Bachelor",
+    "The Adventure of the Beryl Coronet",
+    "The Adventure of the Copper Beeches",
+    "Silver Blaze",
+    "The Yellow Face",
+    "The Stock-Broker's Clerk",
+    "The “Gloria Scott”",
+    "The Musgrave Ritual",
+    "The Reigate Squires",
+    "The Crooked Man",
+    "The Resident Patient",
+    "The Greek Interpreter",
+    "The Naval Treaty",
+    "The Final Problem",
+    "The Adventure of the Empty House",
+    "The Adventure of the Norwood Builder",
+    "The Adventure of the Dancing Men",
+    "The Adventure of the Solitary Cyclist",
+    "The Adventure of the Priory School",
+    "The Adventure of Black Peter",
+    "The Adventure of Charles Augustus Milverton",
+    "The Adventure of the Six Napoleons",
+    "The Adventure of the Three Students",
+    "The Adventure of the Golden Pince-Nez",
+    "The Adventure of the Missing Three-Quarter",
+    "The Adventure of the Abbey Grange",
+    "The Adventure of the Second Stain",
+    "The Hound of the Baskervilles",
+    "The Valley Of Fear",
+    "The Adventure of Wisteria Lodge",
+    "The Adventure of the Cardboard Box",
+    "The Adventure of the Red Circle",
+    "The Adventure of the Bruce-Partington Plans",
+    "The Adventure of the Dying Detective",
+    "The Disappearance of Lady Frances Carfax",
+    "The Adventure of the Devil's Foot",
+    "His Last Bow",
+    "The Illustrious Client",
+    "The Blanched Soldier",
+    "The Adventure Of The Mazarin Stone",
+    "The Adventure of the Three Gables",
+    "The Adventure of the Sussex Vampire",
+    "The Adventure of the Three Garridebs",
+    "The Problem of Thor Bridge",
+    "The Adventure of the Creeping Man",
+    "The Adventure of the Lion's Mane",
+    "The Adventure of the Veiled Lodger",
+    "The Adventure of Shoscombe Old Place",
+    "The Adventure of the Retired Colourman"
+  ]
+});
 const publicIds=[...books.keys()];
 const chapterList=fetch('./chapters.json?v=fa181e0a88ef').then(r=>r.json()).then(data=>{
+  for(const [id,entry] of books)if(entry.stories)data[id]=entry.stories.map(title=>[title,0]);
   if(!publicIds.every(id=>Array.isArray(data[id])&&data[id].length))throw Error('Incomplete catalogue');
   return data;
 }).catch(()=>null);
@@ -107,6 +406,10 @@ function search(){
     button.type='button';button.dataset.book=r.slug;
     button.textContent=title;
     button.setAttribute('aria-label',r.ch?'Open '+r.label+' in '+title+' by '+author:'Open '+title+' by '+author);
+    if(books.get(r.slug).text){
+      button.append(noAudio());
+      button.setAttribute('aria-label',button.getAttribute('aria-label')+', text only');
+    }
     if(r.ch)button.dataset.chapter=r.ch;
     byline.textContent='by '+author;
     book.append(button,byline);
@@ -135,6 +438,14 @@ shelf.addEventListener('keydown',e=>{
     e.preventDefault();(row?row.nextElementSibling?.querySelector('button'):first)?.focus();
   }else if(e.key==='ArrowUp'&&row){e.preventDefault();(row.previousElementSibling?.querySelector('button')||filter).focus()}
 });
+function noAudio(){
+  const icon=document.createElement('span');
+  icon.title='Text only, no audio';
+  icon.setAttribute('aria-hidden','true');
+  icon.style.cssText='display:inline-flex;vertical-align:middle;margin-inline:.35em;color:inherit';
+  icon.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14v-2q0-2.8 1.6-5.1M8 4a9 9 0 0 1 13 8v4M3 14h4v7H5a2 2 0 0 1-2-2zM17 14h4M17 18v3h2M2 2l20 20"/></svg>';
+  return icon;
+}
 function addTile(id,{title,author,transcript,coverage},first=false){
   const b=document.createElement('button');b.type='button';b.dataset.book=id;
   const art=document.createElement('span');art.className='jacket';art.append(jacket(document,id));
@@ -156,7 +467,7 @@ function addTile(id,{title,author,transcript,coverage},first=false){
   }
   if(books.get(id).text){
     const note=document.createElement('span');note.className='edition';
-    note.textContent=id==='cave'?'Greek · Text only':'Text only';by.append(note);
+    note.append(noAudio(),id==='cave'?'Greek · Text only':'Text only');by.append(note);
   }
   b.onclick=()=>{shelf.close();if(id!==activeSlug||pending)switchBook(id)};
   if(first)titles.prepend(b);else titles.append(b);
@@ -1182,7 +1493,7 @@ function mountSettings(d,slug,panel){
   }else panel.prepend(info);
   const display=displayControls(d,slug,panel);
   (heading||info).after(display);
-  if(!text&&!books.get(slug).podcast)mountReadingMode(d,slug,panel,display);
+  if(!text&&(!books.get(slug).podcast||d.querySelector('#reader[data-readalong]')))mountReadingMode(d,slug,panel,display);
   const reserve=panel.querySelector('#window-enable');
   if(reserve){
     const section=reserve.closest('.offline-settings')||reserve.parentElement;
@@ -1297,7 +1608,7 @@ function decorate(d,slug,rows){
   const style=d.createElement('style');style.textContent=dockRules;d.head.append(style);
   const example=mountSettings(d,slug,panel);
   if(!books.get(slug).text){
-    if(!books.get(slug).podcast)bookSpelling.mount(d,slug,panel,example);
+    if(!books.get(slug).podcast||d.querySelector('#reader[data-readalong]'))bookSpelling.mount(d,slug,panel,example);
     bookGloss.mount(d,slug,panel);
     const language=panel.querySelector('.ab-spelling');
     if(language)panel.querySelector('.ab-display').after(language);
@@ -1367,7 +1678,7 @@ async function switchBook(slug,spot=null){
     try{
       edition=await bookGloss.resource(text);
       if(seq!==epoch||pending!==f)return;
-      if(edition.format!=='reading-gloss/1'||edition.title!==title||!edition.sections?.length)return fail();
+      if(!['reading-gloss/1','reading-prose/1'].includes(edition.format)||edition.title!==title||!edition.sections?.length)return fail();
       f.srcdoc=bookText.template;
     }catch{return fail()}
   }else f.src=route+bookSpots.frameHash(slug,rows,spot);

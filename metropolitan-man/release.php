@@ -67,6 +67,10 @@ function metropolitan_serve(string $root): void {
         metropolitan_error(503, 'Reading asset unavailable. Please try again shortly.');
         return;
     }
+    if (preg_match('~^/metropolitan-man/data/week-\d\d\.json$~D',explode('?',$_SERVER['REQUEST_URI'],2)[0])) {
+        require_once rtrim($_SERVER['DOCUMENT_ROOT'],'/').'/book-player/word-clock.php';
+        if (wordClockRequest()) serveWordClock(file_get_contents($actual));
+    }
     $size = $entry['bytes'];
     $range = metropolitan_range($_SERVER['HTTP_RANGE'] ?? null, $size);
     if ($range === null) {

@@ -360,10 +360,10 @@ async function prepareDownload(page, id, codec, mode = 'single') {
       await cache.put(key, await boundedResponse(key, /javascript|text\/css|image\/svg\+xml/));
     }
     for (const item of selected) {
-      const packetUrl = scoped(item.packet, page).href;
+      const packetUrl = wordClockURL(scoped(item.packet, page).href);
       const packet = await boundedResponse(packetUrl, /application\/json/);
       const data = await packet.clone().json();
-      if (data.id !== item.id || typeof data.html !== 'string' || !Array.isArray(data.timings)) throw new Error('Invalid reading text');
+      if (data.id !== item.id || typeof data.html !== 'string' || !Array.isArray(expandWordClock(data).timings)) throw new Error('Invalid reading text');
       await cache.put(packetUrl, packet);
     }
     // Offline availability means selected text/audio assets, not 100% downloaded.
@@ -490,3 +490,32 @@ self.addEventListener('message', event => {
     } catch (error) { event.ports[0]?.postMessage({error: error.message}); }
   })());
 });
+
+// Chapter packets without a clock are existing editions with explicit [word, ms] pairs.
+function expandWordClock(packet) {
+  if (!packet.wordClock) return packet;
+  const [first,base,unit,deltas,jumps]=packet.wordClock;
+  if (packet.timings || ![first,base,unit].every(Number.isSafeInteger) ||
+      first<0 || unit<1 || !Array.isArray(deltas)) throw Error('Invalid word clock');
+  let ms=base,offset=first;
+  const cues=[];
+  deltas.forEach((dt,index)=>{
+    if (jumps && Object.hasOwn(jumps,index)) {
+      if (!Number.isSafeInteger(jumps[index]) || jumps[index]<0) throw Error('Invalid word ID');
+      offset=jumps[index]-index;
+    }
+    if (dt===null) return;
+    ms+=dt*unit;
+    if (!Number.isSafeInteger(dt) || dt<0 || !Number.isSafeInteger(ms)) throw Error('Invalid word delta');
+    cues.push([offset+index,ms]);
+  });
+  delete packet.wordClock;
+  packet.timings=cues;
+  return packet;
+}
+
+function wordClockURL(path){
+  if(/[?&]wc=1(?:&|$)/.test(path))return path;
+  if(!/(?:^|\/)(?:week-\d+|part-\d+|(?:ep|ch|story)-\d+-[a-f0-9]+)\.json(?:\?|$)/.test(path))return path;
+  return path+(path.includes('?')?'&':'?')+'wc=1';
+}

@@ -1,0 +1,6 @@
+# Only content-addressed chapter packets, never the media, shell or search index.
+RewriteEngine On
+RewriteCond %{QUERY_STRING} (^|&)wc=1(&|$)
+RewriteCond %{HTTP:Range} ^$
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^data/(?:ch|ep|story)-[0-9]+-[a-f0-9]+\.json$ /book-player/word-clock.php [END]

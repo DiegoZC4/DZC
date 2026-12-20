@@ -513,7 +513,7 @@ applyTheme();
 function persist() { try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch { toast('Device storage unavailable; progress cannot be saved.'); } }
 function toast(text) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 3500); }
 function scope() { const through=new URLSearchParams(location.search).get('through'); if(local&&through)return '?'+new URLSearchParams({through}); return !local ? '' : '?' + new URLSearchParams(previewMode === 'all' ? {preview:'all'} : {asOf:asOf}); }
-function resource(path) { return path + scope(); }
+function resource(path) { return wordClockURL(path + scope()); }
 function duration(s) { s = Math.max(0, Math.round(s || 0)); return s >= 3600 ? Math.floor(s/3600)+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0') : Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 function dateLabel(value, time=false) { return new Intl.DateTimeFormat(undefined, {timeZone:catalog.timeZone,month:'short',day:'numeric', ...(time?{weekday:'short',hour:'numeric',minute:'2-digit',timeZoneName:'short'}:{})}).format(new Date(value)); }
 function discussionDateLabel(value, number) { if(!value)return number?'Reading '+number:'Date not set'; return new Intl.DateTimeFormat(undefined, {timeZone:catalog.timeZone,weekday:'short',month:'short',day:'numeric'}).format(new Date(value)); }
@@ -677,8 +677,8 @@ async function loadWeek(id, explicitTime=null, options={}) {
   const next=catalog.weeks.find(w=>w.id===id&&w.available);if(!next)throw Error('This reading is not yet available.');
   clearTimeout(toastTimer);$('toast').hidden=true;
   savePosition();pausePlayback();const token=++loading, continuation=continuationSerial;if(options.autoplay){resumeRequested=true;playbackIntent=true;syncPlay();}$('status').textContent='Loading reading…';$('play').disabled=!options.autoplay;$('share').disabled=true;
-  const key=next.packet;let data=packetCache.get(key);if(!data){data=await safeFetch(resource(key));packetCache.set(key,data);}if(token!==loading)return;
-  week=next;packet=data;readingBlock=null;activeWord=null;attached=true;wordNodes.clear();times=packet.timings;
+  const key=next.packet;let data=packetCache.get(key);if(!data){data=await safeFetch(resource(key)).catch(()=>safeFetch(key+scope()));packetCache.set(key,data);}if(token!==loading)return;
+  week=next;packet=data;readingBlock=null;activeWord=null;attached=true;wordNodes.clear();times=expandWordClock(packet).timings;
   $('reader').innerHTML=packet.html;
   let annotationSection;
   for(const child of [...$('reader').children]){
@@ -890,7 +890,7 @@ function getSearchIndex() {
   job.promise=(async()=>{
     for(const reading of readings){
       if(!searchIndexes.has(reading.id)){
-        const data=packetCache.get(reading.packet)||await safeFetch(reading.packet+suffix,{signal:job.controller.signal});
+        const data=packetCache.get(reading.packet)||await safeFetch(wordClockURL(reading.packet+suffix),{signal:job.controller.signal});
         if(job.controller.signal.aborted||generation!==searchGeneration)throw new DOMException('Search cancelled','AbortError');
         searchIndexes.set(reading.id,indexSearchPacket(reading,data));
         // Yield between packets so typing/closing stays responsive on phones.
@@ -1059,3 +1059,32 @@ loadCatalog().then(()=>{
 }).catch(displayError);
 
 for(const name of ['dzc:annotations-open','dzc:annotation-jump'])document.addEventListener(name,()=>{attached=false;});
+
+// Chapter packets without a clock are existing editions with explicit [word, ms] pairs.
+function expandWordClock(packet) {
+  if (!packet.wordClock) return packet;
+  const [first,base,unit,deltas,jumps]=packet.wordClock;
+  if (packet.timings || ![first,base,unit].every(Number.isSafeInteger) ||
+      first<0 || unit<1 || !Array.isArray(deltas)) throw Error('Invalid word clock');
+  let ms=base,offset=first;
+  const cues=[];
+  deltas.forEach((dt,index)=>{
+    if (jumps && Object.hasOwn(jumps,index)) {
+      if (!Number.isSafeInteger(jumps[index]) || jumps[index]<0) throw Error('Invalid word ID');
+      offset=jumps[index]-index;
+    }
+    if (dt===null) return;
+    ms+=dt*unit;
+    if (!Number.isSafeInteger(dt) || dt<0 || !Number.isSafeInteger(ms)) throw Error('Invalid word delta');
+    cues.push([offset+index,ms]);
+  });
+  delete packet.wordClock;
+  packet.timings=cues;
+  return packet;
+}
+
+function wordClockURL(path){
+  if(/[?&]wc=1(?:&|$)/.test(path))return path;
+  if(!/(?:^|\/)(?:week-\d+|part-\d+|(?:ep|ch|story)-\d+-[a-f0-9]+)\.json(?:\?|$)/.test(path))return path;
+  return path+(path.includes('?')?'&':'?')+'wc=1';
+}

@@ -40,5 +40,20 @@ function publishedEdition(string $root, string $vault, string $uri): void {
         deliver($file,'audio/webm',true);
     }
     if (!hash_equals($sha,hash_file('sha256',$file))) reject(404);
+    // Signed sources stay intact. Upgrade the older immutable script pins
+    // after checking the edition; older clients still receive legacy JSON.
+    $clock=$root.'/book-player/word-clock.php';
+    if (($name==='' || str_starts_with($name,'part-')) && is_file($clock)) {
+        if ($name==='') {
+            header('Content-Type: text/html; charset=utf-8');
+            echo strtr(file_get_contents($file),[
+                '/book-player/continuous-77567036cc072e6a.js'=>'/book-player/continuous-61e2f9fb20845d70.js',
+                '/book-player/window-0ab3750cf10de8d4.js'=>'/book-player/window-49f31b5cf0a00211.js'
+            ]);
+            exit;
+        }
+        require_once $clock;
+        if (wordClockRequest()) serveWordClock(gzdecode(file_get_contents($file)));
+    }
     deliver($file,$name===''?'text/html; charset=utf-8':'application/json; charset=utf-8');
 }

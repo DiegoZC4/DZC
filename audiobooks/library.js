@@ -251,7 +251,7 @@ const filter=document.querySelector('#filter'), matches=document.querySelector('
 const resultRows=matches.querySelector('tbody');
 const personalId=/^lib-[0-9a-f]{12}$/;
 const privateBase='/audiobooks/personal/';
-const publishedIndex='published.json?v=d76a7772250f';
+const publishedIndex='published.json?v=195c8e9307e8';
 // Apply shelf labels to the catalogue and offline fallback alike. Keep the
 // edition ID, chapters and device-local reading position on the original book.
 const featured=new Map([
@@ -1664,7 +1664,7 @@ async function switchBook(slug,spot=null){
       const textPacket=d.documentElement.dataset.audioControls==='off'&&d.querySelector('#reader [id^="section-"]');
       const win=f.contentWindow;
       const packetPending=()=>typeof win.sliceAt==='function'&&typeof win.bookTime==='function'&&
-        win.sliceAt(win.bookTime())?.region?.classList.contains('unloaded');
+        !/^#section-\d+$/.test(win.location.hash)&&win.sliceAt(win.bookTime())?.region?.classList.contains('unloaded');
       if(!text&&!textPacket&&!win.readerApi&&(!d.querySelector('#play:not(:disabled)')||packetPending())){
         if(d.querySelector('#status')?.classList.contains('error'))throw Error('Book unavailable');
         setTimeout(mountWhenReady,70);return;

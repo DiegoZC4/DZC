@@ -12,4 +12,4 @@
 #reader h2 small,#reader h2 a{font:inherit;font-size:.76em;font-variant-numeric:tabular-nums}
 #reader h2 small{color:var(--muted)}
 #reader h2 a{display:grid;place-items:center;min-width:44px;min-height:44px;margin-right:5px}
-#codec-detail,#download,.offline-settings,#follow{display:none!important}
+#codec-detail,#download,#follow{display:none!important}

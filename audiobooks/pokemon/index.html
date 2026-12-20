@@ -18,7 +18,7 @@
   <title>Pokémon: The Origin of Species · Audiobook</title>
   <link rel="stylesheet" href="/book-player/reader-e7d38cf877f140ef.css">
 <meta name="referrer" content="no-referrer">
-<link rel="stylesheet" href="podcast.css?v=20485e8d697e">
+<link rel="stylesheet" href="podcast.css?v=c00c2cd115c0">
 </head>
 <body>
   <a href="#reader" class="skip-link">Skip to reading</a>
@@ -103,7 +103,12 @@
     <div class="setting" hidden><span>Follow narration</span><button id="follow" type="button" aria-pressed="true">On</button></div>
     <div class="setting" hidden><span>Audio format</span><div id="codec-pill" class="pill" role="group" aria-label="Audio format"><span class="thumb" aria-hidden="true"></span><button type="button" data-codec="opus" aria-pressed="true">Opus</button><button type="button" data-codec="mp3" aria-pressed="false">MP3</button></div></div>
     <p id="codec-detail" class="muted small"></p><a id="download" download>Download audiobook</a>
-
+    <section class="offline-settings" aria-label="Offline listening">
+      <div class="setting"><span>Offline listening</span><button id="window-enable" type="button" aria-pressed="false">Keep my place offline</button></div>
+      <p id="window-status" class="muted small" role="status">Streaming only</p>
+      <p class="muted small">45 min ahead · 15 min behind, at your playback speed.</p>
+      <button id="window-trip" type="button" hidden>Save next 3 hours</button>
+    </section>
     <details><summary>Import Readalong bookmarks</summary><input id="places-file" type="file" accept=".json,application/json" aria-label="Import private saved places"><p class="muted small">Stays on this device. Existing places are kept.</p></details>
     <p class="muted small">Drag numbers up/down, or focus them and use arrow keys. Tap a chapter to play it. Space plays/pauses; ←/→ skip 15 seconds.</p>
   </dialog>
@@ -114,6 +119,7 @@
     <button id="copy-feed" type="button" data-feed="https://api.substack.com/feed/podcast/2280890/s/517348.rss">Copy podcast feed</button>
   </dialog>
   <div id="toast" role="status" hidden></div>
-  <script src="podcast.js?v=1d1afae727b6" defer></script>
+  <script src="/book-player/window-0ab3750cf10de8d4.js" defer></script>
+  <script src="podcast.js?v=c882f36331ed" defer></script>
   <script src="/book-player/continuous-77567036cc072e6a.js" defer></script>
 </body></html>

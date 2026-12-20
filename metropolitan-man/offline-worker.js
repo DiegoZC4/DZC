@@ -361,8 +361,8 @@ async function prepareDownload(page, id, codec, mode = 'single') {
     }
     for (const item of selected) {
       const packetUrl = wordClockURL(scoped(item.packet, page).href);
-      const packet = await boundedResponse(packetUrl, /application\/json/);
-      const data = await packet.clone().json();
+      const packet = await boundedResponse(packetUrl, /application\/(?:json|octet-stream)/);
+      const data = await readWordPacket(packet.clone());
       if (data.id !== item.id || typeof data.html !== 'string' || !Array.isArray(expandWordClock(data).timings)) throw new Error('Invalid reading text');
       await cache.put(packetUrl, packet);
     }
@@ -491,10 +491,49 @@ self.addEventListener('message', event => {
   })());
 });
 
+// Zero means unmatched, not a simultaneous start. Avoid bitwise truncation of
+// decoded JavaScript numbers (and reject a partial or overlong final integer).
+function clockDeltas(bytes,count) {
+  if(!Number.isSafeInteger(count)||count<0||count>bytes.length)throw Error('Invalid word count');
+  const out=[];
+  let n=0,factor=1;
+  for(const b of bytes){
+    n+=(b&127)*factor;
+    if(b>=128){
+      factor*=128;
+      if(factor>2**49)throw Error('Oversized word delta');
+      continue;
+    }
+    if((factor!==1&&!b)||!Number.isSafeInteger(n))throw Error('Invalid word delta');
+    out.push(n===0?null:n-1);
+    n=0;factor=1;
+  }
+  if(factor!==1||out.length!==count)throw Error('Word clock length mismatch');
+  return out;
+}
+
+function inlineDeltas(s) {
+  const colon=s.indexOf(':');
+  if(colon<1)throw Error('Invalid inline clock');
+  return clockDeltas(Uint8Array.from(atob(s.slice(colon+1)),c=>c.charCodeAt(0)),Number(s.slice(0,colon)));
+}
+
+async function readWordPacket(response) {
+  const type=response.type==='application/octet-stream'||response.headers?.get('Content-Type')?.split(';')[0]==='application/octet-stream';
+  if(!type)return response.json?response.json():JSON.parse(await response.text());
+  const data=await response.arrayBuffer(),view=new DataView(data);
+  if(view.byteLength<8||view.getUint32(0)!==0x57434232)throw Error('Invalid binary chapter');
+  const length=view.getUint32(4,true);
+  const p=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(data,8,length)));
+  p.wordClock[3]=clockDeltas(new Uint8Array(data,8+length),p.wordClock[3]);
+  return p;
+}
+
 // Chapter packets without a clock are existing editions with explicit [word, ms] pairs.
 function expandWordClock(packet) {
   if (!packet.wordClock) return packet;
-  const [first,base,unit,deltas,jumps]=packet.wordClock;
+  const [first,base,unit,raw,jumps]=packet.wordClock;
+  const deltas=typeof raw==='string'?inlineDeltas(raw):raw;
   if (packet.timings || ![first,base,unit].every(Number.isSafeInteger) ||
       first<0 || unit<1 || !Array.isArray(deltas)) throw Error('Invalid word clock');
   let ms=base,offset=first;
@@ -515,7 +554,19 @@ function expandWordClock(packet) {
 }
 
 function wordClockURL(path){
-  if(/[?&]wc=1(?:&|$)/.test(path))return path;
+  if(/[?&]wc=[12](?:&|$)/.test(path))return path;
   if(!/(?:^|\/)(?:week-\d+|part-\d+|(?:ep|ch|story)-\d+-[a-f0-9]+)\.json(?:\?|$)/.test(path))return path;
-  return path+(path.includes('?')?'&':'?')+'wc=1';
+  return path+(path.includes('?')?'&':'?')+'wc=2';
+}
+
+async function fetchWordPacket(path,options){
+  // A saved offline chapter can predate both the decoder and the active shell.
+  const url=wordClockURL(path);
+  const keys=new Set([url,url.replace(/([?&])wc=2(?=&|$)/,'$1wc=1'),path]);
+  let failure;
+  for(const key of keys){
+    try{return expandWordClock(await safeFetch(key,options))}
+    catch(e){if(options?.signal?.aborted)throw e;failure=e}
+  }
+  throw failure;
 }

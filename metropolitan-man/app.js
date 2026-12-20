@@ -518,7 +518,7 @@ function duration(s) { s = Math.max(0, Math.round(s || 0)); return s >= 3600 ? M
 function dateLabel(value, time=false) { return new Intl.DateTimeFormat(undefined, {timeZone:catalog.timeZone,month:'short',day:'numeric', ...(time?{weekday:'short',hour:'numeric',minute:'2-digit',timeZoneName:'short'}:{})}).format(new Date(value)); }
 function discussionDateLabel(value, number) { if(!value)return number?'Reading '+number:'Date not set'; return new Intl.DateTimeFormat(undefined, {timeZone:catalog.timeZone,weekday:'short',month:'short',day:'numeric'}).format(new Date(value)); }
 function syncPill(id, value, attr) { const parent = $(id), buttons = [...parent.querySelectorAll('button')]; for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset[attr] === value)); const selected=buttons.find(b=>b.dataset[attr]===value); if(!selected) return; const thumb=parent.querySelector('.thumb'); thumb.style.width=selected.offsetWidth+'px'; thumb.style.height=selected.offsetHeight+'px'; thumb.style.transform='translateX('+(selected.offsetLeft-3)+'px)'; }
-function safeFetch(path,options) { return fetch(path,options).then(r=>{if(!r.ok) throw Error('Could not load '+path.split('?')[0]+' ('+r.status+').'); return r.json();}); }
+function safeFetch(path,options) { return fetch(path,options).then(r=>{if(!r.ok) throw Error('Could not load '+path.split('?')[0]+' ('+r.status+').'); return readWordPacket(r);}); }
 function progress() { return saved.weeks[week.id] ||= {}; }
 // One interval in narration time, independent of UI frames and playback speed.
 function createResumeClock() {
@@ -677,7 +677,7 @@ async function loadWeek(id, explicitTime=null, options={}) {
   const next=catalog.weeks.find(w=>w.id===id&&w.available);if(!next)throw Error('This reading is not yet available.');
   clearTimeout(toastTimer);$('toast').hidden=true;
   savePosition();pausePlayback();const token=++loading, continuation=continuationSerial;if(options.autoplay){resumeRequested=true;playbackIntent=true;syncPlay();}$('status').textContent='Loading reading…';$('play').disabled=!options.autoplay;$('share').disabled=true;
-  const key=next.packet;let data=packetCache.get(key);if(!data){data=await safeFetch(resource(key)).catch(()=>safeFetch(key+scope()));packetCache.set(key,data);}if(token!==loading)return;
+  const key=next.packet;let data=packetCache.get(key);if(!data){data=await fetchWordPacket(key+scope());packetCache.set(key,data);}if(token!==loading)return;
   week=next;packet=data;readingBlock=null;activeWord=null;attached=true;wordNodes.clear();times=expandWordClock(packet).timings;
   $('reader').innerHTML=packet.html;
   let annotationSection;
@@ -890,7 +890,7 @@ function getSearchIndex() {
   job.promise=(async()=>{
     for(const reading of readings){
       if(!searchIndexes.has(reading.id)){
-        const data=packetCache.get(reading.packet)||await safeFetch(wordClockURL(reading.packet+suffix),{signal:job.controller.signal});
+        const data=packetCache.get(reading.packet)||await fetchWordPacket(reading.packet+suffix,{signal:job.controller.signal});
         if(job.controller.signal.aborted||generation!==searchGeneration)throw new DOMException('Search cancelled','AbortError');
         searchIndexes.set(reading.id,indexSearchPacket(reading,data));
         // Yield between packets so typing/closing stays responsive on phones.
@@ -1060,10 +1060,49 @@ loadCatalog().then(()=>{
 
 for(const name of ['dzc:annotations-open','dzc:annotation-jump'])document.addEventListener(name,()=>{attached=false;});
 
+// Zero means unmatched, not a simultaneous start. Avoid bitwise truncation of
+// decoded JavaScript numbers (and reject a partial or overlong final integer).
+function clockDeltas(bytes,count) {
+  if(!Number.isSafeInteger(count)||count<0||count>bytes.length)throw Error('Invalid word count');
+  const out=[];
+  let n=0,factor=1;
+  for(const b of bytes){
+    n+=(b&127)*factor;
+    if(b>=128){
+      factor*=128;
+      if(factor>2**49)throw Error('Oversized word delta');
+      continue;
+    }
+    if((factor!==1&&!b)||!Number.isSafeInteger(n))throw Error('Invalid word delta');
+    out.push(n===0?null:n-1);
+    n=0;factor=1;
+  }
+  if(factor!==1||out.length!==count)throw Error('Word clock length mismatch');
+  return out;
+}
+
+function inlineDeltas(s) {
+  const colon=s.indexOf(':');
+  if(colon<1)throw Error('Invalid inline clock');
+  return clockDeltas(Uint8Array.from(atob(s.slice(colon+1)),c=>c.charCodeAt(0)),Number(s.slice(0,colon)));
+}
+
+async function readWordPacket(response) {
+  const type=response.type==='application/octet-stream'||response.headers?.get('Content-Type')?.split(';')[0]==='application/octet-stream';
+  if(!type)return response.json?response.json():JSON.parse(await response.text());
+  const data=await response.arrayBuffer(),view=new DataView(data);
+  if(view.byteLength<8||view.getUint32(0)!==0x57434232)throw Error('Invalid binary chapter');
+  const length=view.getUint32(4,true);
+  const p=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(data,8,length)));
+  p.wordClock[3]=clockDeltas(new Uint8Array(data,8+length),p.wordClock[3]);
+  return p;
+}
+
 // Chapter packets without a clock are existing editions with explicit [word, ms] pairs.
 function expandWordClock(packet) {
   if (!packet.wordClock) return packet;
-  const [first,base,unit,deltas,jumps]=packet.wordClock;
+  const [first,base,unit,raw,jumps]=packet.wordClock;
+  const deltas=typeof raw==='string'?inlineDeltas(raw):raw;
   if (packet.timings || ![first,base,unit].every(Number.isSafeInteger) ||
       first<0 || unit<1 || !Array.isArray(deltas)) throw Error('Invalid word clock');
   let ms=base,offset=first;
@@ -1084,7 +1123,19 @@ function expandWordClock(packet) {
 }
 
 function wordClockURL(path){
-  if(/[?&]wc=1(?:&|$)/.test(path))return path;
+  if(/[?&]wc=[12](?:&|$)/.test(path))return path;
   if(!/(?:^|\/)(?:week-\d+|part-\d+|(?:ep|ch|story)-\d+-[a-f0-9]+)\.json(?:\?|$)/.test(path))return path;
-  return path+(path.includes('?')?'&':'?')+'wc=1';
+  return path+(path.includes('?')?'&':'?')+'wc=2';
+}
+
+async function fetchWordPacket(path,options){
+  // A saved offline chapter can predate both the decoder and the active shell.
+  const url=wordClockURL(path);
+  const keys=new Set([url,url.replace(/([?&])wc=2(?=&|$)/,'$1wc=1'),path]);
+  let failure;
+  for(const key of keys){
+    try{return expandWordClock(await safeFetch(key,options))}
+    catch(e){if(options?.signal?.aborted)throw e;failure=e}
+  }
+  throw failure;
 }

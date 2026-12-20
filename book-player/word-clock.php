@@ -2,13 +2,13 @@
 declare(strict_types=1);
 
 // The stored edition and its receipt stay immutable. Old readers get the same
-// bytes; only a reader requesting wc=1 receives the compact representation.
+// bytes. wc=1 remains JSON for old readers; wc=2 carries the exact binary map.
 function wordClockRequest(): bool {
-    return ($_GET['wc'] ?? null)==='1' && !isset($_SERVER['HTTP_RANGE'])
+    return in_array($_GET['wc'] ?? null,['1','2'],true) && !isset($_SERVER['HTTP_RANGE'])
         && in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET','HEAD'],true);
 }
 
-function compactChapter(string $json): string {
+function compactChapter(string $json, bool $binary=false): string {
     // Parse only the numeric map. Preserve the exact HTML, identifiers, math,
     // annotations, and even the formatting of other fields.
     if (!preg_match('/"timings"\s*:\s*\[/', $json, $m, PREG_OFFSET_CAPTURE)) return $json;
@@ -39,21 +39,34 @@ function compactChapter(string $json): string {
     }
     if (!preg_match('/\G\s*\]/',$json,$end,0,$pos)) return $json;
     if ($unit>1) foreach ($deltas as $i=>$dt) if ($dt!==null) $deltas[$i]=intdiv($dt,$unit);
-    $map=[$first??0,$base??0,$unit?:1,$deltas];
+    $map=[$first??0,$base??0,$unit?:1,$binary?count($deltas):$deltas];
     if ($jumps) $map[]=(object)$jumps;
     $clock=json_encode($map,JSON_THROW_ON_ERROR);
-    return substr($json,0,$start).'"wordClock":'.$clock.substr($json,$pos+strlen($end[0]));
+    $header=substr($json,0,$start).'"wordClock":'.$clock.substr($json,$pos+strlen($end[0]));
+    if (!$binary) return $header;
+    $body='WCB2'.pack('V',strlen($header)).$header;
+    foreach ($deltas as $dt) {
+        if ($dt>=9007199254740991) return $json;
+        $n=($dt===null)?0:$dt+1;
+        while ($n>=128) {
+            $body.=chr(128 | ($n & 127));
+            $n>>=7;
+        }
+        $body.=chr($n);
+    }
+    return $body;
 }
 
 function serveWordClock(string $json): never {
-    $body=compactChapter($json);
+    $body=compactChapter($json,($_GET['wc'] ?? null)==='2');
+    $binary=str_starts_with($body,'WCB2');
     $gzip=preg_match('/\bgzip\b/i',$_SERVER['HTTP_ACCEPT_ENCODING'] ?? '');
     if ($gzip) {
         $body=gzencode($body,4);
         header('Content-Encoding: gzip');
     }
     header('Vary: Accept-Encoding',false);
-    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Type: '.($binary?'application/octet-stream':'application/json; charset=utf-8'));
     header('X-Content-Type-Options: nosniff');
     header('Content-Length: '.strlen($body));
     if ($_SERVER['REQUEST_METHOD']==='GET') echo $body;

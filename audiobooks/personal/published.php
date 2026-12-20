@@ -47,8 +47,10 @@ function publishedEdition(string $root, string $vault, string $uri): void {
         if ($name==='') {
             header('Content-Type: text/html; charset=utf-8');
             echo strtr(file_get_contents($file),[
-                '/book-player/continuous-77567036cc072e6a.js'=>'/book-player/continuous-61e2f9fb20845d70.js',
-                '/book-player/window-0ab3750cf10de8d4.js'=>'/book-player/window-49f31b5cf0a00211.js'
+                '/book-player/continuous-61e2f9fb20845d70.js'=>'/book-player/continuous-333f0c8eae9bb763.js',
+                '/book-player/window-49f31b5cf0a00211.js'=>'/book-player/window-ccf452dc640031ce.js',
+                '/book-player/continuous-77567036cc072e6a.js'=>'/book-player/continuous-333f0c8eae9bb763.js',
+                '/book-player/window-0ab3750cf10de8d4.js'=>'/book-player/window-ccf452dc640031ce.js'
             ]);
             exit;
         }

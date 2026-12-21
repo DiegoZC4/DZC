@@ -882,7 +882,18 @@ function mountBookTransport(d){
     if(type==='ended'){wanted=false;stopTimers();return}
     if(type==='seeking'&&!atEnd)allowEnd=false;
     if(type==='waiting'||type==='stalled'||type==='play')watchStall();
-    if(type==='loadedmetadata')awaiting=false;
+    if(type==='loadedmetadata'){
+      // A second seek can clear pendingTime between HAVE_METADATA and
+      // delivery of this event. Older adapters then apply zero. Capture
+      // the real target before their handler and restore only that reset.
+      if(awaiting&&continuous&&!w.podcastStream){
+        const requested=w.mediaTime(position()),src=audio.src;
+        if(requested>0)audio.addEventListener('loadedmetadata',()=>{
+          if(audio.src===src&&audio.currentTime===0)audio.currentTime=requested;
+        },{once:true});
+      }
+      awaiting=false;
+    }
     if(!awaiting&&!audio.error&&audio.readyState>=1&&
        ['seeking','seeked','playing','timeupdate'].includes(type)){
       const next=position();
@@ -1333,7 +1344,12 @@ function mountChapterBar(d,rows,keys,panel){
   range.onchange=()=>{
     preview=false;
     if(loading)return;
-    let t=start+Math.min(Number(range.value),Math.max(0,length-.1));
+    // File seeks must stay outside the last 100 ms: a new recording
+    // resets the transport's seek intent, and Firefox rounds to that
+    // boundary. A deliberate End would otherwise look like a false EOF.
+    const next=rows[index+1];
+    const margin=whole||!next||next[2]!==rows[index][2] ? .15 : .1;
+    let t=start+Math.min(Number(range.value),Math.max(0,length-margin));
     const target=whole?chapterAt(t):index,crossing=target!==index;
     if(whole&&offsets.size){
       const packet=rows[target][2];

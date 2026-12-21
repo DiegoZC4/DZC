@@ -420,10 +420,7 @@ function search(){
     by.className='result-author';by.textContent=author;
     chapter.textContent=r.ch?r.label:'Whole book';
     if(!r.ch)chapter.className='whole-book';
-    row.onclick=()=>{
-      shelf.close();
-      if(r.ch||r.slug!==activeSlug||pending)switchBook(r.slug,r.ch?{ch:r.ch}:null);
-    };
+    row.onclick=()=>switchBook(r.slug,r.ch?{ch:r.ch}:null,true);
     list.append(row);
   }
   resultRows.append(list);
@@ -473,7 +470,7 @@ function addTile(id,{title,author,transcript,coverage},first=false){
     const note=document.createElement('span');note.className='edition';
     note.append(noAudio(),id==='cave'?'Greek · Text only':'Text only');by.append(note);
   }
-  b.onclick=()=>{shelf.close();if(id!==activeSlug||pending)switchBook(id)};
+  b.onclick=()=>switchBook(id,null,true);
   if(first)titles.prepend(b);else titles.append(b);
 }
 for(const [id,metadata] of books)addTile(id,metadata);
@@ -534,7 +531,11 @@ function loadPersonal(){
 document.querySelector('#shelf').onclick=e=>menu(e.currentTarget);
 document.querySelector('#shelf').disabled=false;
 document.querySelector('#close').onclick=()=>shelf.close();
-shelf.addEventListener('close',()=>{if(opener?.isConnected)opener.focus({preventScroll:true})});
+shelf.addEventListener('close',()=>{
+  if(shelf.open)return;
+  clearPickerLoad();
+  if(opener?.isConnected)opener.focus({preventScroll:true});
+});
 shelf.addEventListener('click',e=>{if(e.target===shelf){const r=shelf.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)shelf.close()}});
 function addBookSwitch(d,slug,panel,opener){
   const button=d.createElement('button'), label=d.createElement('span'), action=d.createElement('span');
@@ -1637,20 +1638,57 @@ function backgroundAssets(){
   requestArtwork();
   if('serviceWorker' in navigator)navigator.serviceWorker.register(shelfWorker,{updateViaCache:'none'}).catch(()=>{});
 }
-async function switchBook(slug,spot=null){
+// Keep feedback in the sticky header, independent of search results being rebuilt.
+const pickerLoad=document.createElement('div');
+const pickerStatus=document.createElement('span'),pickerAction=document.createElement('button');
+pickerLoad.className='picker-load';pickerLoad.hidden=true;
+pickerStatus.setAttribute('role','status');
+pickerAction.type='button';
+pickerLoad.append(pickerStatus,pickerAction);
+shelf.querySelector('header').append(pickerLoad);
+let cancelPick=null;
+function clearPickerLoad(){
+  cancelPick?.();cancelPick=null;
+  pickerLoad.hidden=true;pickerAction.onclick=null;pickerStatus.textContent='';
+}
+function showPickerLoad(label,failed,action){
+  pickerLoad.hidden=false;
+  pickerLoad.classList.toggle('failed',failed);
+  pickerStatus.textContent=failed?'Could not open '+label:'Opening '+label+'\u2026';
+  pickerAction.textContent=failed?'Retry':'Cancel';
+  pickerAction.onclick=action;
+}
+async function switchBook(slug,spot=null,fromShelf=false){
   if(!books.has(slug))return;
+  clearPickerLoad();
   const seq=++epoch;if(pending){pending.remove();pending=null}
-  if(activeSlug===slug&&!spot){fallback.hidden=true;return}
+  if(activeSlug===slug&&!spot){fallback.hidden=true;if(fromShelf)shelf.close();return}
   const rows=chapters?.[slug]||[];
   const {title,text}=books.get(slug);
+  const label=title+(spot?.ch?' \u00b7 Ch. '+spot.ch:'');
   let edition;
   const route=(books.get(slug).podcast?'/audiobooks/':personalId.test(slug)?privateBase:'/')+slug+'/';
   const f=document.createElement('iframe');pending=f;f.className='pending';f.title=title;f.allow='autoplay; fullscreen';
-  const fail=()=>{if(seq!==epoch||pending!==f)return;clearTimeout(timer);f.remove();pending=null;
-    openingError('Could not open '+title+'. Choose a saved book or retry online.')};
+  const current=()=>seq===epoch&&pending===f&&(!fromShelf||shelf.open);
+  const discard=()=>{
+    clearTimeout(timer);pending=null;f.remove();
+    if(fromShelf&&!active)openingError('Choose a book or retry the original page.');
+  };
+  const fail=()=>{
+    if(!current())return;
+    discard();
+    if(fromShelf){
+      cancelPick=null;
+      showPickerLoad(label,true,()=>switchBook(slug,spot,true));
+    }else openingError('Could not open '+title+'. Choose a saved book or retry online.');
+  };
   const timer=setTimeout(fail,25000);
+  if(fromShelf){
+    cancelPick=discard;
+    showPickerLoad(label,false,clearPickerLoad);
+  }
   async function mountWhenReady(){
-    if(seq!==epoch||pending!==f)return;
+    if(!current())return;
     try{
       const d=f.contentDocument;
       // Window.load also waits for images and media. Mount the real reader
@@ -1663,25 +1701,36 @@ async function switchBook(slug,spot=null){
       // mode. Wait for its current packet instead of an enabled Play button.
       const textPacket=d.documentElement.dataset.audioControls==='off'&&d.querySelector('#reader [id^="section-"]');
       const win=f.contentWindow;
-      const packetPending=()=>typeof win.sliceAt==='function'&&typeof win.bookTime==='function'&&
-        !/^#section-\d+$/.test(win.location.hash)&&win.sliceAt(win.bookTime())?.region?.classList.contains('unloaded');
-      if(!text&&!textPacket&&!win.readerApi&&(!d.querySelector('#play:not(:disabled)')||packetPending())){
-        if(d.querySelector('#status')?.classList.contains('error'))throw Error('Book unavailable');
-        setTimeout(mountWhenReady,70);return;
+      // An explicit chapter seek can round just before its start on the media clock.
+      const status=d.querySelector('#status'),playable=d.querySelector('#play:not(:disabled)');
+      if(!text&&!textPacket&&!win.readerApi){
+        // Audio format errors and background prefetch failures don't mean
+        // the requested text failed. Check the requested packet itself.
+        if(!playable){
+          if(status?.classList.contains('error')||/could not load|failed to fetch|networkerror|load failed|unavailable/i.test(status?.textContent||''))return fail();
+          setTimeout(mountWhenReady,70);return;
+        }
+        if(!/^#section-\d+$/.test(win.location.hash)&&typeof win.sliceAt==='function'&&typeof win.bookTime==='function'){
+          const region=win.sliceAt(win.bookTime())?.region;
+          if(region?.classList.contains('unloaded')){
+            if(region.querySelector('button'))return fail();
+            setTimeout(mountWhenReady,70);return;
+          }
+        }
       }
       if(!text&&spot&&(spot.quote||bookSpots.textMode(slug))&&!f.contentWindow.readerApi&&!rows[spot.ch-1][2]){
         // A native #section link is an explicit seek and writes the resume
         // clock. A shared quote needs just its packet, not a media seek.
         const win=f.contentWindow;
         await win.mount(win.partForBlock('section-'+spot.ch));
-        if(seq!==epoch||pending!==f)return;
+        if(!current())return;
       }
       if(!text&&spot&&!d.getElementById((f.contentWindow.readerApi?'c':'section-')+spot.ch)){
-        if(d.querySelector('#status')?.classList.contains('error'))throw Error('Chapter unavailable');
+        if(status?.classList.contains('error')||playable&&win.partForBlock?.('section-'+spot.ch)?.region?.matches('.unloaded:has(button)'))return fail();
         setTimeout(mountWhenReady,70);return;
       }
       dockRules=await dockReady;
-      if(seq!==epoch||pending!==f)return;
+      if(!current())return;
       if(!dockRules)throw Error('Missing reader styles');
       const mountedRows=editionRows(f.contentWindow,rows);
       decorate(d,slug,mountedRows);
@@ -1697,6 +1746,7 @@ async function switchBook(slug,spot=null){
       }
       const initial=!active;
       clearTimeout(timer);active=f;activeSlug=slug;pending=null;f.className='';
+      if(fromShelf){cancelPick=null;clearPickerLoad();shelf.close()}
       fallback.hidden=true;notice.textContent='';document.title=title+' | Audiobooks';
       bookIcon(slug,books.get(slug));
       try{localStorage.setItem(key,slug)}catch{}
@@ -1704,13 +1754,14 @@ async function switchBook(slug,spot=null){
     }catch{fail()}
   }
   f.onerror=fail;
+  f.onload=()=>{if(!f.contentDocument)fail()};
   fallback.removeAttribute('data-error');
   fallback.hidden=!!active;notice.textContent='';
   if(!active)openingLayout(slug);
   if(text){
     try{
       edition=await bookGloss.resource(text);
-      if(seq!==epoch||pending!==f)return;
+      if(!current())return;
       if(!['reading-gloss/1','reading-prose/1'].includes(edition.format)||edition.title!==title||!edition.sections?.length)return fail();
       f.srcdoc=bookText.template;
     }catch{return fail()}

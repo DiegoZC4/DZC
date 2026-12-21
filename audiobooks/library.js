@@ -548,6 +548,83 @@ async function publishedCatalogue(){
     return savedEditions().catch(()=>[]);
   }
 }
+// BEGIN collection volumes
+const collected='lib-9f25e4bbf975';
+const volumes=new Map();
+function splitCollection(rows){
+  const row=rows.find(r=>r.id===collected);
+  if(!row||row.chapters.length!==852)return rows;
+  const parts=row.chapters,starts=[];
+  for(let i=0;i<parts.length;i++){
+    const title=parts[i][0].split(':')[0];
+    if(!i||parts[i-1][0].split(':')[0]!==title)starts.push(i);
+  }
+  const results=[];
+  for(const [i,first] of starts.entries()){
+    if([0,1,668,745,851].includes(first))continue;
+    const end=starts[i+1],base=parts[first][1],prefix=parts[first][0].split(':')[0];
+    const title=prefix.replace('Unpleasent','Unpleasant');
+    const id='lib-9f25e4bbf'+String(first).padStart(3,'0');
+    const chapters=parts.slice(first,end).map(([label,t])=>[
+      label.startsWith(prefix+': ')?label.slice(prefix.length+2):title,
+      (Math.round(t*1000)-Math.round(base*1000))/1000
+    ]);
+    results.push({id,title,chapters,first,end,base,limit:parts[end][1],
+      author:first===847?'Virginia Woolf':row.author,aliases:'Dostoevsky Dostoyevsky'+
+        (first===339?' Eternal Husband':'')+(first===467?' Notes from Underground':''),
+      art:privateBase+collected+'/cover.webp?v='+publishedIndex.split('=')[1]});
+  }
+  if(results.length!==37)return rows;
+  for(const entry of results)volumes.set(entry.id,entry);
+  return rows.flatMap(r=>r===row?results:[r]);
+}
+function oldPlace(key){
+  try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}
+}
+function inheritPlace(v){
+  const book='-web-reader-v1',text='audiobooks:reading-place:v1:',mode='audiobooks:text-only:v1:';
+  const saved=oldPlace(collected+book),place=oldPlace(text+collected);
+  const inside=t=>t>=v.base&&t<v.limit;
+  const block=id=>id?.startsWith('section-')?'section-'+(Number(id.slice(8))-v.first):id;
+  try{
+    if(saved&&!localStorage.getItem(v.id+book)){
+      const p=saved.weeks?.book;
+      const pos=inside(p?.time)?{...p,time:p.time-v.base,block:block(p.block)}:{};
+      const marks=(saved.importedPlaces||[]).filter(m=>inside(m.time)).map(m=>({...m,time:m.time-v.base}));
+      localStorage.setItem(v.id+book,JSON.stringify({...saved,weeks:{book:pos},importedPlaces:marks}));
+    }
+    if(place?.ch>v.first&&place.ch<=v.end&&!localStorage.getItem(text+v.id)){
+      localStorage.setItem(text+v.id,JSON.stringify({...place,ch:place.ch-v.first,block:block(place.block)}));
+    }
+    if(localStorage.getItem(mode+v.id)===null&&bookSpots.textMode(collected))bookSpots.setTextMode(v.id,true);
+  }catch{}
+}
+function collectionTarget(){
+  const list=[...volumes.values()];
+  const hash=new URLSearchParams(location.hash.slice(1));
+  const ch=Number(hash.get('ch'));
+  const explicit=Number.isInteger(ch)&&ch>0&&ch<=852&&(hash.has('q')||history.state?.resumeHere!==location.href);
+  const prior=oldPlace(collected+'-web-reader-v1')?.weeks?.book;
+  const text=bookSpots.textMode(collected)&&oldPlace('audiobooks:reading-place:v1:'+collected);
+  const target=explicit?ch:text?.ch;
+  const volume=(target?list.find(v=>v.end>=target):list.find(v=>v.limit>(prior?.time||0)))||list.at(-1);
+  if(explicit){
+    hash.set('ch',Math.max(1,Math.min(volume.chapters.length,ch-volume.first)));
+    const quote=hash.get('q');
+    const local=Number(hash.get('ch'))-1,short=volume.chapters[local][0];
+    const original=volume.title.replace('Unpleasant','Unpleasent');
+    if(quote&&short!==volume.title&&/^[0-9a-z]+\./.test(quote)){
+      const offset=parseInt(quote,36)-original.length-2;
+      if(offset>=0)hash.set('q',offset.toString(36)+quote.slice(quote.indexOf('.')));
+    }
+  }
+  const url=new URL(location.href);
+  url.searchParams.set('book',volume.id);
+  url.hash=explicit?hash.toString():'';
+  history.replaceState({...history.state,resumeHere:null},'',url);
+  return volume.id;
+}
+// END collection volumes
 let catalogueLoad=null;
 function loadPersonal(){
   if(!privateBase)return;
@@ -555,7 +632,7 @@ function loadPersonal(){
   catalogueLoad=Promise.all([chapterList,publishedCatalogue()]).then(([index,rows])=>{
     if(!rows.length){catalogueLoad=null;return}
     chapters??=index||{};
-    for(const row of rows){
+    for(const row of splitCollection(rows)){
       if(!personalId.test(row.id)||books.has(row.id)||!Array.isArray(row.chapters)||!row.chapters.length)continue;
       const feature=featured.get(row.title);
       const entry=feature?{...row,...feature}:row;
@@ -836,7 +913,7 @@ function mountBookTransport(d){
     const wait=Math.min(30000,750*2**Math.min(failures,6))-(Date.now()-lastRetry);
     if(!failures||wait<=0)return reload();
     // Back and the play bar must also work while a retry is pending.
-    if(audio.ended||audio.currentTime>=duration()-.1){
+    if(audio.ended||position()>=duration()-.1){
       audio.currentTime=continuous?w.mediaTime(good):good;
     }
     retry=w.setTimeout(reload,wait);
@@ -855,7 +932,7 @@ function mountBookTransport(d){
       stopTimers();source=audio.src;failures=0;awaiting=false;
       wanted=!audio.paused;good=position()||0;allowEnd=false;discardEnd=false;
     }
-    const type=e.type, end=w.podcastStream?.end()??duration(), t=w.podcastStream?position():audio.currentTime;
+    const type=e.type, end=w.podcastStream?.end()??duration(), t=w.podcastStream||w.volumeClock?position():audio.currentTime;
     if(type==='play'||type==='playing'){wanted=true;discardEnd=false}
     if(discardEnd&&(type==='pause'||type==='ended')){
       if(type==='ended')discardEnd=false;
@@ -1849,6 +1926,7 @@ function showPickerLoad(label,failed,action){
 }
 async function switchBook(slug,spot=null,fromShelf=false){
   if(!books.has(slug))return;
+  if(volumes.has(slug))inheritPlace(volumes.get(slug));
   clearPickerLoad();
   const seq=++epoch;if(pending){pending.remove();pending=null}
   if(activeSlug===slug&&!spot){fallback.hidden=true;if(fromShelf)shelf.close();return}
@@ -1979,6 +2057,7 @@ async function navigate(){
     const before=epoch;
     await loadPersonal();
     if(epoch!==before)return;
+    if(slug===collected&&volumes.size)slug=collectionTarget();
     if(!books.has(slug)){
       openingError('This book is unavailable. Retry online or choose a saved book.');
       return;

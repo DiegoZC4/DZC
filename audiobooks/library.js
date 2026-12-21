@@ -251,7 +251,7 @@ const filter=document.querySelector('#filter'), matches=document.querySelector('
 const resultRows=matches.querySelector('tbody');
 const personalId=/^lib-[0-9a-f]{12}$/;
 const privateBase='/audiobooks/personal/';
-const publishedIndex='published.json?v=7649a1664f9d';
+const publishedIndex='published.json?v=c9cdd8d48834';
 // Apply shelf labels to the catalogue and offline fallback alike. Keep the
 // edition ID, chapters and device-local reading position on the original book.
 const featured=new Map([

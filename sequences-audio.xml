@@ -10,7 +10,7 @@
     <description>One chaptered audio episode for each weekly Lighthaven Sequences Reading Group packet. Every narration is credited and linked to its source.</description>
     <language>en-us</language>
     <copyright>2026 Lighthaven Sequences Reading Group. Third-party audio remains property of its respective rights holders.</copyright>
-    <lastBuildDate>Tue, 08 Dec 2026 01:40:08 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 21 Dec 2026 23:54:47 +0000</lastBuildDate>
     <generator>Sequences audio feed builder</generator>
     <atom:link href="https://diegozc.com/sequences-audio.xml" rel="self" type="application/rss+xml" />
     <itunes:author>Lighthaven Sequences Reading Group</itunes:author>
@@ -30,6 +30,40 @@
       <title>Lighthaven Sequences Reading Group Audio</title>
       <link>https://diegozc.com/lsrg/</link>
     </image>
+    <item>
+      <title>#112 - Lawful Truth</title>
+      <link>https://diegozc.com/lsrg/#lsrg-112</link>
+      <guid isPermaLink="false">urn:lsrg:112:weekly</guid>
+      <pubDate>Mon, 21 Dec 2026 23:54:47 +0000</pubDate>
+      <description><![CDATA[
+0:00 - Universal Fire by Eliezer Yudkowsky
+https://www.lesswrong.com/s/oFePMp9rKftEeZDDr/p/LaM5aTcXvXzwQSC2Q
+
+6:47 - Universal Law by Eliezer Yudkowsky
+
+11:55 - Is Reality Ugly? by Eliezer Yudkowsky
+
+23:26 - (Optional) The Unreasonable Effectiveness of Mathematics in the Natural Sciences by Eugene P. Wigner
+https://math.dartmouth.edu/~matc/MathDrama/reading/Wigner.html
+Assigned excerpt: by Eugene Wigner
+
+Read along: https://diegozc.com/lsrg/#lsrg-112
+
+Sources
+Rationality: From AI to Zombies, by Eliezer Yudkowsky
+https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id1299826696
+
+AI narration: Gemini 3.8 Flash TTS (Fola voice), generated for LSRG
+https://aistudio.google.com/docs/models/gemini-3.8-flash-tts
+]]></description>
+      <itunes:author>Eliezer Yudkowsky and Eugene P. Wigner</itunes:author>
+      <itunes:episode>112</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>3763</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+      <podcast:chapters url="https://diegozc.com/audio/lsrg-112-weekly-chapters.json" type="application/json+chapters" />
+      <enclosure url="https://diegozc.com/sequences-audio-download.php?file=lsrg-112-weekly.m4a" length="23637343" type="audio/mp4" />
+    </item>
     <item>
       <title>#110 - Words Gone Wrong</title>
       <link>https://diegozc.com/lsrg/#lsrg-110</link>

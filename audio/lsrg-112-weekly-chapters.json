@@ -1,0 +1,34 @@
+{
+  "version": "1.2.0",
+  "author": "Eliezer Yudkowsky and Eugene P. Wigner",
+  "title": "#112 - Lawful Truth",
+  "podcastName": "Lighthaven Sequences Reading Group Audio",
+  "description": "Weekly reading packet for December 22, 2026.",
+  "fileName": "lsrg-112-weekly.m4a",
+  "chapters": [
+    {
+      "startTime": 0.0,
+      "endTime": 407.15,
+      "title": "Universal Fire",
+      "url": "https://www.lesswrong.com/s/oFePMp9rKftEeZDDr/p/LaM5aTcXvXzwQSC2Q"
+    },
+    {
+      "startTime": 407.15,
+      "endTime": 714.95,
+      "title": "Universal Law",
+      "url": "https://www.lesswrong.com/s/oFePMp9rKftEeZDDr/p/7iTwGquBFZKttpEdE"
+    },
+    {
+      "startTime": 714.95,
+      "endTime": 1406.15,
+      "title": "Is Reality Ugly?",
+      "url": "https://www.lesswrong.com/posts/oKiy7YwGToaYXdvnj/is-reality-ugly"
+    },
+    {
+      "startTime": 1406.15,
+      "endTime": 3763.18,
+      "title": "(Optional) The Unreasonable Effectiveness of Mathematics in the Natural Sciences",
+      "url": "https://math.dartmouth.edu/~matc/MathDrama/reading/Wigner.html"
+    }
+  ]
+}

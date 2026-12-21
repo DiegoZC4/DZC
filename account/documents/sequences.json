@@ -538,5 +538,29 @@
     "published": true,
     "title": "The Power of Positivist Thinking",
     "url": "https://www.lesswrong.com/posts/azoP7WeKYYfgCozoh/the-power-of-positivist-thinking"
+  },
+  "sequences-5ae366bab263c1d49269163f": {
+    "app": "sequences",
+    "published": true,
+    "title": "Universal Fire",
+    "url": "https://www.lesswrong.com/s/oFePMp9rKftEeZDDr/p/LaM5aTcXvXzwQSC2Q"
+  },
+  "sequences-771bd14422a6336cd7c314f6": {
+    "app": "sequences",
+    "published": true,
+    "title": "Universal Law",
+    "url": "https://www.lesswrong.com/s/oFePMp9rKftEeZDDr/p/7iTwGquBFZKttpEdE"
+  },
+  "sequences-1f44c234762596aad85a32d3": {
+    "app": "sequences",
+    "published": true,
+    "title": "Is Reality Ugly?",
+    "url": "https://www.lesswrong.com/posts/oKiy7YwGToaYXdvnj/is-reality-ugly"
+  },
+  "sequences-41bee18258b69955c46a7c3d": {
+    "app": "sequences",
+    "published": true,
+    "title": "The Unreasonable Effectiveness of Mathematics in the Natural Sciences",
+    "url": "https://math.dartmouth.edu/~matc/MathDrama/reading/Wigner.html"
   }
 }

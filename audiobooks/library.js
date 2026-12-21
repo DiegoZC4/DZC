@@ -1632,9 +1632,17 @@ function mountOffline(d,slug,panel){
     }else if(packet)void savePacket(manual);
   }
   toggle.onclick=()=>{
-    remember(!on);
+    const next=!on;
+    if(reserve){
+      // The current rolling player reads this same key synchronously to
+      // distinguish "save on first play" from "off". Toggle it BEFORE
+      // committing our preference, or an opt-out starts the download.
+      if(enabled()!==next)switchSource();
+      remember(next);
+      return;
+    }
+    remember(next);
     if(on)start(true);
-    else if(enabled())switchSource();
     else if(auto?.checked){auto.checked=false;auto.dispatchEvent(new w.Event('change',{bubbles:true}))}
     else if(packet?.dataset.state==='saving')packet.click();
   };

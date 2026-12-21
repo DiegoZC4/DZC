@@ -1669,6 +1669,16 @@ async function switchBook(slug,spot=null,fromShelf=false){
   let edition;
   const route=(books.get(slug).podcast?'/audiobooks/':personalId.test(slug)?privateBase:'/')+slug+'/';
   const f=document.createElement('iframe');pending=f;f.className='pending';f.title=title;f.allow='autoplay; fullscreen';
+  // Pass the requested chapter before the iframe boots, without overwriting
+  // the audio checkpoint for a shared quote or an independent text bookmark.
+  let initialChapter=spot?.ch;
+  if(!initialChapter&&bookSpots.textMode(slug)){
+    try{
+      const pos=JSON.parse(localStorage.getItem('audiobooks:reading-place:v1:'+slug));
+      initialChapter=pos?.start?1:pos?.ch;
+    }catch{}
+  }
+  f.dataset.shelfChapter=Number.isInteger(initialChapter)&&rows[initialChapter-1]?String(initialChapter):'';
   const current=()=>seq===epoch&&pending===f&&(!fromShelf||shelf.open);
   const discard=()=>{
     clearTimeout(timer);pending=null;f.remove();
@@ -1701,6 +1711,10 @@ async function switchBook(slug,spot=null,fromShelf=false){
       // mode. Wait for its current packet instead of an enabled Play button.
       const textPacket=d.documentElement.dataset.audioControls==='off'&&d.querySelector('#reader [id^="section-"]');
       const win=f.contentWindow;
+      if(win.chapterReady){
+        await win.chapterReady;
+        if(!current())return;
+      }
       // An explicit chapter seek can round just before its start on the media clock.
       const status=d.querySelector('#status'),playable=d.querySelector('#play:not(:disabled)');
       if(!text&&!textPacket&&!win.readerApi){
@@ -1710,7 +1724,7 @@ async function switchBook(slug,spot=null,fromShelf=false){
           if(status?.classList.contains('error')||/could not load|failed to fetch|networkerror|load failed|unavailable/i.test(status?.textContent||''))return fail();
           setTimeout(mountWhenReady,70);return;
         }
-        if(!/^#section-\d+$/.test(win.location.hash)&&typeof win.sliceAt==='function'&&typeof win.bookTime==='function'){
+        if(!f.dataset.shelfChapter&&!/^#section-\d+$/.test(win.location.hash)&&typeof win.sliceAt==='function'&&typeof win.bookTime==='function'){
           const region=win.sliceAt(win.bookTime())?.region;
           if(region?.classList.contains('unloaded')){
             if(region.querySelector('button'))return fail();

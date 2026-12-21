@@ -70,7 +70,14 @@ function unsong_serve(string $root): void {
     }
     if (preg_match('~^/unsong/data/week-\d\d\.json$~D',explode('?',$_SERVER['REQUEST_URI'],2)[0])) {
         require_once rtrim($_SERVER['DOCUMENT_ROOT'],'/').'/book-player/word-clock.php';
-        if (wordClockRequest()) serveWordClock(file_get_contents($actual));
+        if (wordClockRequest()) {
+            $body = file_get_contents($actual);
+            if (isset($_GET['chapter'])) {
+                require_once rtrim($_SERVER['DOCUMENT_ROOT'],'/').'/book-player/chapter-slice.php';
+                $body = readingSlice($body, $_GET['chapter'], false);
+            }
+            serveWordClock($body);
+        }
     }
     $size = $entry['bytes'];
     $range = unsong_range($_SERVER['HTTP_RANGE'] ?? null, $size);

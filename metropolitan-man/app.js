@@ -56,11 +56,7 @@ function preloadNextReading() {
   const key = resource(next.packet), audioKey = offlineAudioUrl(next.audio[codec]).href;
   if (warmedNext === audioKey) return;
   warmedNext = audioKey;
-  if (!packetCache.has(next.packet)) {
-    safeFetch(key, {signal: AbortSignal.timeout(15000)}).then(data => {
-      if (data.id === next.id) packetCache.set(next.packet, data);
-    }).catch(() => {});
-  }
+  metroPacket(next,next.chapters[0]).catch(()=>{});
   if (offlineCopy.worker) offlineMessage('metro-preload', {week: next.id, codec}).catch(() => {});
 }
 $('continuous-pill').addEventListener('click', () => chooseContinuousPlayback(!continuousPlayback));
@@ -379,6 +375,8 @@ function seek(value) {
   } else if (audio.readyState >= 1 && !audioDurationMatches()) {
     recoverAudio('seek against an incomplete recording');
   } else if (audio.readyState >= 1) audio.currentTime = desired;
+  const target=currentChapter(desired);
+  if(target&&!target.region.dataset.annotationDocument)showSection(target,true).catch(displayError);
   updatePlayback();savePosition('seek',desired);
 }
 
@@ -663,7 +661,9 @@ async function loadCatalog(preferred) {
   resetSearch();$('search-open').disabled=true;
   savePosition();pausePlayback();const token=++loading;const data=await safeFetch(resource('data/catalog.json'));if(token!==loading)return;
   catalog=data;$('preview').hidden=!(local&&catalog.localOnly);$('clock-label').hidden=!catalog.scheduleConfigured||previewMode==='all';$('preview-date').value=asOf;syncPill('visibility-pill',previewMode,'mode');
-  const hash=location.hash.slice(1).match(/^(week-\d\d)(?:@([\d.]+))?$/);const requested=preferred||hash?.[1];
+  const hash=location.hash.slice(1).match(/^(week-\d\d)(?:@([\d.]+))?$/);const shelf=window.frameElement?.dataset.shelfChapter;
+  const selected=shelf&&catalog.weeks.find(w=>w.chapters?.some(c=>c.number===+shelf));
+  const requested=preferred||hash?.[1]||selected?.id||(shelf!==undefined&&saved.lastWeek);
   let target=catalog.weeks.find(w=>w.id===requested&&w.available);
   target ||= catalog.weeks.findLast(w=>w.available);
   renderSchedule();updateSearchScope();$('search-open').disabled=false;
@@ -673,37 +673,114 @@ async function loadCatalog(preferred) {
     week=null;$('reader').replaceChildren();$('week-title').textContent='First packet has not been released';$('week-number').textContent='Metropolitan Man';$('week-number').removeAttribute('datetime');$('finish').hidden=true;$('play').disabled=true;$('share').disabled=true;audio.removeAttribute('src');audio.load();$('chapter-list').replaceChildren();$('status').textContent='Opens '+dateLabel(catalog.weeks[0].releaseAt,true)+'.';
   }
 }
-async function loadWeek(id, explicitTime=null, options={}) {
-  const next=catalog.weeks.find(w=>w.id===id&&w.available);if(!next)throw Error('This reading is not yet available.');
-  clearTimeout(toastTimer);$('toast').hidden=true;
-  savePosition();pausePlayback();const token=++loading, continuation=continuationSerial;if(options.autoplay){resumeRequested=true;playbackIntent=true;syncPlay();}$('status').textContent='Loading reading…';$('play').disabled=!options.autoplay;$('share').disabled=true;
-  const key=next.packet;let data=packetCache.get(key);if(!data){data=await fetchWordPacket(key+scope());packetCache.set(key,data);}if(token!==loading)return;
-  week=next;packet=data;readingBlock=null;activeWord=null;attached=true;wordNodes.clear();times=expandWordClock(packet).timings;
-  $('reader').innerHTML=packet.html;
-  let annotationSection;
-  for(const child of [...$('reader').children]){
-    if(child.matches('h2[id^="section-"]')){
-      annotationSection=document.createElement('section');
-      annotationSection.dataset.annotationDocument='metropolitan-man-'+child.id.slice(8);
-      annotationSection.dataset.annotationTitle=child.textContent;
-      child.before(annotationSection);
+// Existing offline copies can still contain whole, validated reading packets.
+function slicePacket(data,id,groupedRefs){
+  const start=data.html.indexOf('<h2 id="'+id+'"');
+  if(start<0)throw Error('Wrong text for '+id);
+  const next=data.html.indexOf('<h2 id="section-',start+1);
+  if(!start&&next<0)return data;
+  const html=data.html.slice(start,next<0?undefined:next);
+  const words=new Set(Array.from(html.matchAll(/ data-w="(\d+)"/g),m=>Number(m[1])));
+  return {...data,html,timings:data.timings.filter(([i])=>words.has(i)),
+    referenceOccurrences:groupedRefs?data.referenceOccurrences:data.referenceOccurrences.filter(r=>r.sectionId===id)};
+}
+async function chapterPacket(path,id,groupedRefs){
+  const url=path+(path.includes('?')?'&':'?')+'chapter='+id.slice(8);
+  try{return slicePacket(await fetchWordPacket(url),id,groupedRefs);}
+  catch(err){
+    // Only try saved copies, never start a second, multi-megabyte download.
+    if(window.caches)for(const key of [wordClockURL(path),wordClockURL(path).replace('wc=2','wc=1'),path]){
+      const old=await caches.match(key);
+      if(old?.ok)return slicePacket(expandWordClock(await readWordPacket(old)),id,groupedRefs);
     }
-    if(annotationSection)annotationSection.append(child);
+    throw err;
   }
+}
 
-  // Use the existing source URL on the title itself, keeping packet text and
-  // timing anchors intact while removing the separate "Original" row.
-  for(const source of $('reader').querySelectorAll('a.source-link')){
+let sectionsObserver;
+function metroPacket(w,c){
+  const key=w.packet+'#'+c.id;
+  if(!packetCache.has(key)){
+    const saved=packetCache.get(w.packet);
+    const work=saved?Promise.resolve(slicePacket(saved,c.id,true)):chapterPacket(w.packet+scope(),c.id,true);
+    packetCache.set(key,work.catch(error=>{packetCache.delete(key);throw error;}));
+  }
+  return packetCache.get(key);
+}
+function fillSection(c,data){
+  const el=c.region;
+  if(el.dataset.annotationDocument)return;
+  const before=el.getBoundingClientRect();
+  el.innerHTML=data.html;
+  el.dataset.annotationDocument='metropolitan-man-'+c.number;
+  el.dataset.annotationTitle=el.querySelector('h2').textContent;
+  el.style.minHeight='';
+  for(const source of el.querySelectorAll('a.source-link')){
     const heading=source.previousElementSibling;if(!heading?.matches('h2[id^="section-"]'))continue;
     source.className='chapter-source';source.title='Read the original chapter (opens in a new tab)';
     source.replaceChildren(...heading.childNodes);heading.append(source);
   }
-  for(const node of $('reader').querySelectorAll('[data-w]'))wordNodes.set(Number(node.dataset.w),node);
-  for(const [idx] of times)wordNodes.get(idx)?.classList.add('timed');
+  for(const node of el.querySelectorAll('[data-w]'))wordNodes.set(Number(node.dataset.w),node);
+  for(const [idx] of data.timings)wordNodes.get(idx)?.classList.add('timed');
+  times=times.concat(data.timings).sort((a,b)=>a[1]-b[1]);
   mountReferences();
+  if(before.bottom<0)window.scrollBy({top:el.getBoundingClientRect().height-before.height,behavior:'instant'});
+}
+async function showSection(c,land=false){
+  if(!c)return;
+  const target=week,el=c.region;
+  if(!el.dataset.annotationDocument){
+    let data;
+    try{data=await metroPacket(target,c);}
+    catch(error){
+      if(week===target&&el===c.region){
+        const retry=document.createElement('button');retry.textContent='Retry '+c.label;
+        retry.onclick=()=>showSection(c,land).catch(displayError);el.replaceChildren(retry);
+      }
+      throw error;
+    }
+    if(week!==target||el!==c.region)return;
+    fillSection(c,data);updatePlayback();
+  }
+  if(land)scrollToNode($(c.id),'instant');
+}
+function showReading(first,data){
+  sectionsObserver?.disconnect();
+  sectionsObserver=new IntersectionObserver(entries=>{
+    for(const entry of entries)if(entry.isIntersecting){
+      sectionsObserver.unobserve(entry.target);
+      showSection(week.chapters.find(c=>c.region===entry.target)).catch(displayError);
+    }
+  },{rootMargin:'450px 0px'});
+  $('reader').replaceChildren(...week.chapters.map(c=>{
+    const el=document.createElement('section');el.style.minHeight='110vh';
+    el.setAttribute('aria-label',c.label);c.region=el;return el;
+  }));
+  fillSection(first,data);
+  const owner=sectionsObserver;
+  function follow(){
+    if(owner!==sectionsObserver){removeEventListener('scroll',follow);return;}
+    if(performance.now()<programmaticUntil)return;
+    removeEventListener('scroll',follow);
+    for(const c of week.chapters)if(c!==first)owner.observe(c.region);
+  }
+  addEventListener('scroll',follow,{passive:true});
+}
+
+async function loadWeek(id, explicitTime=null, options={}) {
+  const next=catalog.weeks.find(w=>w.id===id&&w.available);if(!next)throw Error('This reading is not yet available.');
+  clearTimeout(toastTimer);$('toast').hidden=true;
+  savePosition();pausePlayback();const token=++loading, continuation=continuationSerial;if(options.autoplay){resumeRequested=true;playbackIntent=true;syncPlay();}$('status').textContent='Loading reading…';$('play').disabled=!options.autoplay;$('share').disabled=true;
+  const time=explicitTime??saved.weeks[next.id]?.time??0;
+  const selected=!week&&Number(window.frameElement?.dataset.shelfChapter);
+  const first=next.chapters.find(c=>c.number===selected)||next.chapters.findLast(c=>c.start<=time)||next.chapters[0];
+  const data=await metroPacket(next,first);if(token!==loading)return;
+  if(data.id!==next.id)throw Error('Wrong reading');
+  week=next;packet=data;readingBlock=null;activeWord=null;attached=true;wordNodes.clear();times=[];
+  showReading(first,data);
   $('week-number').textContent=discussionDateLabel(week.discussionAt,week.number);if(week.discussionAt)$('week-number').dateTime=week.discussionAt;else $('week-number').removeAttribute('datetime');$('week-title').textContent=week.label;$('share').disabled=false;
   $('chapter-summary').textContent='Chapters';$('chapter-list').replaceChildren();
-  week.chapters.forEach(c=>{const li=document.createElement('li'),button=document.createElement('button'),time=document.createElement('small');button.textContent=c.label;time.textContent=duration(c.start);button.append(time);button.addEventListener('click',()=>{seek(c.start);$('chapter-details').open=false;$('schedule-dialog').close();scrollToNode($(c.id));});li.append(button);$('chapter-list').append(li);});
+  week.chapters.forEach(c=>{const li=document.createElement('li'),button=document.createElement('button'),time=document.createElement('small');button.textContent=c.label;time.textContent=duration(c.start);button.append(time);button.addEventListener('click',()=>{seek(c.start);$('chapter-details').open=false;$('schedule-dialog').close();showSection(c,true).catch(displayError);});li.append(button);$('chapter-list').append(li);});
   $('chapter-details').open=false;$('finish').hidden=false;syncContinuousPlayback();
   const nextWeek=catalog.weeks[week.number];$('next-week').hidden=!nextWeek;$('next-week').disabled=!nextWeek?.available;$('next-week').textContent=nextWeek?.available?'Next assignment':nextWeek?(nextWeek.releaseAt?'Next unlocks '+dateLabel(nextWeek.releaseAt):'Next reading not released'):'';
   updateDone();$('alignment-detail').textContent='Word timing coverage: '+(100*week.alignmentCoverage).toFixed(1)+'%. '+(week.addedAlignedWords?week.addedAlignedWords.toLocaleString()+' verified gap fills included. ':'')+'Untimed words are readable but not highlighted or seekable. No interpolated timings.';
@@ -713,7 +790,7 @@ async function loadWeek(id, explicitTime=null, options={}) {
   if(explicitTime!==null)savePosition('seek',start);
   setAudio(start,null,!!options.autoplay&&continuation===continuationSerial&&continuousPlayback&&audioControls);updateStats();renderSchedule();$('status').textContent=!audioControls||week.audio[codec]?'':'Audio is being prepared; all text is ready.';
   history.replaceState(null,'',location.pathname+location.search+'#'+week.id+(explicitTime!==null?'@'+explicitTime.toFixed(2):''));
-  requestAnimationFrame(()=>{if(restoreBlock&&$(restoreBlock))scrollToNode($(restoreBlock),'instant');else window.scrollTo({top:0,behavior:'instant'});});
+  requestAnimationFrame(()=>{if(restoreBlock&&$(restoreBlock))scrollToNode($(restoreBlock),'instant');else if(first!==next.chapters[0])scrollToNode($(first.id),'instant');else window.scrollTo({top:0,behavior:'instant'});});
 }
 function scrollToNode(node, behavior='smooth') { if(!node)return;programmaticUntil=performance.now()+900;node.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':behavior}); }
 function findWord(t) { let lo=0,hi=times.length;while(lo<hi){const mid=(lo+hi)>>>1;if(times[mid][1]<=t*1000)lo=mid+1;else hi=mid;}const row=times[lo-1];return row&&t*1000-row[1]<1800?wordNodes.get(row[0]):null; }
@@ -727,7 +804,12 @@ function updatePlayback() {
   $('time').title=showRemaining?'Remaining at '+rate+'× · tap for total duration':'Total duration · tap for remaining listening time';
   $('seek').setAttribute('aria-valuetext',duration(t)+' of '+duration(d));
   $('seek-progress').style.width=(d>0?100*Math.min(t,d)/d:0)+'%';
-  const chapter=currentChapter(t);$('playing-chapter').textContent=chapter?.label||week.label;
+  const chapter=currentChapter(t);
+  if(!audio.paused&&chapter&&!chapter.region.dataset.annotationDocument&&!chapter.region.childNodes.length&&!chapter.loading){
+    chapter.loading=true;
+    showSection(chapter).catch(displayError).finally(()=>chapter.loading=false);
+  }
+  $('playing-chapter').textContent=chapter?.label||week.label;
   const current=audioControls?findWord(t):null;if(current!==activeWord){activeWord?.classList.remove('active');activeWord=current;activeWord?.classList.add('active');if(activeWord&&!audio.paused&&follow&&attached&&!document.hidden){const rect=activeWord.getBoundingClientRect();if(rect.top<70||rect.bottom>readingBottom())scrollToNode(activeWord);}}
   returnControl();
   if('mediaSession'in navigator&&navigator.mediaSession.setPositionState&&d>0){try{navigator.mediaSession.setPositionState({duration:d,position:Math.min(t,d),playbackRate:rate});}catch{}}
@@ -982,6 +1064,8 @@ async function openSearchResult(entry) {
   if(!catalog.weeks.some(w=>w.id===entry.weekId&&w.available))return;
   const needle=searchNeedle;$('search-dialog').close();
   if(week?.id!==entry.weekId)await loadWeek(entry.weekId);
+  if(week?.id!==entry.weekId)return;
+  await showSection(week.chapters.find(c=>c.id===entry.sectionId));
   if(week?.id!==entry.weekId)return;
   await new Promise(requestAnimationFrame);attached=false;
   const block=$(entry.blockId)||$(entry.sectionId);if(!block)return;

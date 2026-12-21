@@ -37,7 +37,12 @@ dialog#settings-dialog.ab-settings{
   border:1px solid var(--ab-edge);background:none;border-radius:7px;color:inherit;
 }
 .ab-settings input#font-size{width:90px}
-.ab-settings .ab-choices.ab-theme{min-width:156px;flex:1;max-width:205px}
+.ab-settings button.ab-theme{
+  display:grid;place-items:center;width:44px;height:44px;min-width:44px;
+  padding:0;margin:0;color:inherit;border:1px solid var(--ab-edge);border-radius:50%;
+  background:transparent;cursor:pointer;
+}
+.ab-settings button.ab-theme:is(:hover,:active){background:var(--ab-edge)}
 .ab-settings .ab-spelling .ab-choices{flex:1;min-width:min(100%,235px)}
 .ab-settings .ab-spelling-status,.ab-settings .ab-gloss-status{flex-basis:100%}
 .ab-settings .ab-gloss-label{margin:0}
@@ -45,11 +50,13 @@ dialog#settings-dialog.ab-settings{
 .ab-settings .ab-reserve{margin:0;padding:0 0 5px;border:0;border-bottom:1px solid var(--ab-edge)}
 #settings-dialog.ab-settings .ab-reserve .setting{border:0;padding:2px 0}
 .ab-settings :is(.ab-reserve p,#codec-detail,#offline-detail){margin:0;font-size:12px;line-height:1.4}
-.ab-settings #window-enable{
-  min-height:44px;min-width:64px;margin:0;text-decoration:none;
-  border-radius:22px;color:inherit;font-size:14px;
+.ab-settings button.ab-offline{
+  min-height:44px;min-width:64px;margin:0;text-decoration:none;padding:0 12px;
+  border:1px solid var(--ab-edge);border-radius:22px;color:inherit;font-size:14px;
+  background:none;cursor:pointer;
 }
-.ab-settings #window-enable[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 20%,transparent)}
+.ab-settings .ab-offline[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 20%,transparent)}
+.ab-settings .ab-reserve.setting{display:flex;align-items:center;justify-content:space-between}
 .ab-settings .ab-download #download{margin:0;padding:0;display:inline-flex;align-items:center;min-height:44px}
 .ab-settings>details{margin:0;padding:0;font-size:14px}
 .ab-settings>details>summary{padding:12px 0;cursor:pointer;line-height:20px}
@@ -74,7 +81,7 @@ dialog#settings-dialog.ab-settings{
 #settings-panel.ab-settings #window-status:not([hidden]){flex-basis:100%}
 html[data-ab-reading]{--player-height:0px!important}
 html[data-ab-reading] :is(.transport,.player-dock,#narration-return,#return-audio,.ab-line,.narration-row-highlight,.ab-playbar-setting,.ab-download){display:none!important}
-html[data-ab-reading] .ab-reserve:has([aria-pressed=false]){display:none!important}
+html[data-ab-reading] .ab-reserve{display:none!important}
 html[data-ab-reading] #reader.ab-narrated :is(.timed,.reader-word,.ab-spoken):not(.search-hit){
   cursor:text;background:transparent;outline:none;box-shadow:none;
 }
@@ -103,16 +110,8 @@ html[data-ab-reading] #reader.ab-narrated :is(.timed,.reader-word,.ab-spoken):no
     background:transparent;outline:none;
   }
 }
-.ab-library{
-  display:flex;gap:10px;align-items:center;width:100%;min-height:44px;text-align:left;
-  border:0;border-bottom:1px solid var(--line,#8886);border-radius:0;
-  background:transparent;color:inherit;padding:6px 0;margin:0 0 .35rem;
-  font:600 15px/1.25 system-ui,sans-serif;cursor:pointer;
-}
 .ab-books .ab-cover{width:28px;height:var(--ab-cover-height);max-width:28px;max-height:var(--ab-cover-height);flex:none;object-fit:contain}
 .ab-books .ab-cover[hidden]{display:none}
-.ab-switch-label{min-width:0;overflow-wrap:anywhere}
-.ab-library>span:last-child{margin-left:auto;white-space:nowrap;color:var(--accent,currentColor);font-size:13px}
 .ab-extras{display:flex;gap:.5rem;flex-wrap:wrap;margin-block:.6rem}
 .ab-extras button{min-height:44px}
 #settings-panel .ab-books{border-bottom:1px solid var(--ab-edge)}
@@ -223,7 +222,7 @@ dialog,#drawer,.drawer-panel,#chapter-list,#search-results{overscroll-behavior-y
 .ab-primary>button[role=spinbutton]{touch-action:none;cursor:ns-resize;user-select:none;-webkit-user-select:none}
 .ab-keys .ab-primary>#rate-drag,.ab-keys .ab-primary>#speed{position:relative;inset:auto;transform:none}
 .ab-primary>button:nth-child(3){border-radius:50%}
-.ab-library:focus-visible,.ab-tool:focus-visible,.ab-primary>button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.ab-settings button.ab-theme:focus-visible,.ab-settings button.ab-offline:focus-visible,.ab-tool:focus-visible,.ab-primary>button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 body .topbar[hidden],body.ab-legacy .float-chrome::before{display:none}
 body>.ab-top,.ab-legacy .float-chrome{
   position:fixed;top:calc(env(safe-area-inset-top,0px) + 5px);
@@ -244,7 +243,6 @@ body>.ab-top{z-index:9}
 .ab-top nav{gap:3px}
 @media(hover:hover){
   :is(.ab-top nav,.ab-keys,.ab-timeline) .ab-tool:enabled:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
-  .ab-library:hover span:last-child{text-decoration:underline}
 }
 .ab-legacy main#reader{padding-top:calc(env(safe-area-inset-top,0px) + .5rem)}
 .ab-legacy #reader .bookplate{padding:.3rem 0 1rem}
@@ -367,7 +365,6 @@ body.ab-text{
   font:inherit;text-align:left;cursor:pointer;min-height:44px;
   padding:.45rem 0;color:inherit;background:none;border:none;
 }
-.ab-text dialog .ab-library{font-size:14px;border-bottom:1px solid var(--line)}
 .ab-text dialog :is(.ab-choices button){font-size:13px;text-align:center}
 .ab-text dialog [data-close]{color:var(--accent);font-size:14px;min-width:44px;text-align:right}
 .ab-text #settings-dialog label{

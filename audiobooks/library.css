@@ -1,5 +1,5 @@
-:root {color-scheme:light dark; --paper:#fbfaf6; --ink:#202821; --muted:#536657; --edge:#d6dad1; --tint:#e0ecdf; --accent:#246241}
-@media(prefers-color-scheme:dark){:root{--paper:#1a1e1b;--ink:#e7ebe5;--muted:#a9bfad;--edge:#39473d;--tint:#2b4034;--accent:#98d6b3}}
+:root {color-scheme:light dark; --paper:#fbfaf6; --ink:#202821; --muted:#536657; --edge:#d6dad1; --tint:#e0ecdf; --accent:#246241; --match:#ffe297; --match-ink:#332406}
+@media(prefers-color-scheme:dark){:root{--paper:#1a1e1b;--ink:#e7ebe5;--muted:#a9bfad;--edge:#39473d;--tint:#2b4034;--accent:#98d6b3;--match:#765620;--match-ink:#fff3ce}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,serif}
 #reader-host,iframe{position:absolute;inset:0;border:0;width:100%;height:100%}
@@ -71,6 +71,8 @@ h1{font-size:1.55rem;letter-spacing:-.035em;font-weight:normal;margin:0}
 #matches button{display:block;text-align:left;background:none;border:0;padding:0;width:100%;overflow-wrap:anywhere}
 #matches :where(td.result-author,.whole-book,small){font:.875rem/1.4 "Avenir Next",sans-serif;color:var(--muted)}
 #matches small{display:none}
+#matches mark{background:var(--match);color:var(--match-ink);border-radius:.14em}
+@media(forced-colors:active){#matches mark{text-decoration:underline double}}
 #matches tr:has(button:focus-visible){background:var(--tint);outline:2px solid var(--accent);outline-offset:-2px}
 #matches button:focus-visible{outline:none}
 @media(hover:hover){#matches tbody tr:hover{background:var(--tint)}}

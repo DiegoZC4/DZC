@@ -375,7 +375,51 @@ function menu(from){
   (matchMedia('(pointer:fine)').matches?filter:selected).focus();
   selected.scrollIntoView({block:'nearest'});
 }
-const fold=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const searchText=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,' ');
+const fold=s=>searchText(s).replace(/ +/g,' ').trim();
+// Numeric terms must be whole numbers in both the filter and the highlight.
+const matchAt=(text,token,from=0)=>/^\d+$/.test(token)
+  ?(' '+text+' ').indexOf(' '+token+' ',from):text.indexOf(token,from);
+function markMatches(node,text,tokens,alias=''){
+  const key=searchText(text),hits=[];
+  function collect(value,offset=i=>i){
+    for(const token of tokens){
+      for(let i=matchAt(value,token);i>=0;i=matchAt(value,token,i+1))
+        hits.push([offset(i),offset(i+token.length-1)+1]);
+    }
+  }
+  collect(key);
+  if(alias){
+    // A joined alias such as HuggingFace must point to the visible, spaced title.
+    const joined=fold(alias),start=key.replaceAll(' ','').indexOf(joined);
+    if(start>=0){
+      const letters=Array.from(key.matchAll(/[^ ]/g),m=>m.index);
+      collect(joined,i=>letters[start+i]);
+    }
+  }
+  if(!hits.length){node.append(text);return}
+  // Most offsets already match. Map decomposed accents and expanded ligatures
+  // back to the original glyphs rather than changing the displayed spelling.
+  if(key.length!==text.length||/\p{M}/u.test(text)){
+    const source=[];
+    for(const m of text.matchAll(/\P{M}\p{M}*/gu))
+      for(let n=searchText(m[0]).length;n>0;n--)source.push(m);
+    for(const hit of hits){
+      const last=source[hit[1]-1];
+      hit[0]=source[hit[0]].index;hit[1]=last.index+last[0].length;
+    }
+  }
+  hits.sort((a,b)=>a[0]-b[0]);
+  let end=0;
+  for(let i=0;i<hits.length;i++){
+    let [a,b]=hits[i];
+    while(i+1<hits.length&&hits[i+1][0]<=b)b=Math.max(b,hits[++i][1]);
+    const mark=document.createElement('mark');
+    mark.textContent=text.slice(a,b);
+    node.append(text.slice(end,a),mark);end=b;
+  }
+  node.append(text.slice(end));
+}
 const libraryIndex=[];
 function indexChapters(){
   libraryIndex.length=0;
@@ -391,11 +435,11 @@ function indexChapters(){
   }
 }
 function search(){
-  const q=fold(filter.value),tokens=q.split(' ');
+  const q=fold(filter.value),tokens=[...new Set(q.split(' '))];
   titles.hidden=!!q;matches.hidden=!q;
   resultRows.replaceChildren();count.textContent='';shelf.scrollTop=matches.scrollTop=0;
   if(!q)return;
-  const has=(text,token)=>/^\d+$/.test(token)?(' '+text+' ').includes(' '+token+' '):text.includes(token);
+  const has=(text,token)=>matchAt(text,token)>=0;
   const result=libraryIndex.filter(row=>{
     const rest=tokens.filter(w=>!has(row.book,w));
     return row.ch?rest.length>0&&rest.every(t=>has(row.chapter,t)):!rest.length;
@@ -404,22 +448,23 @@ function search(){
   result.sort((a,b)=>score(a)-score(b));
   const list=document.createDocumentFragment();
   for(const r of result){
-    const {title,author}=books.get(r.slug);
+    const {title,author,aliases}=books.get(r.slug);
     const row=document.createElement('tr'),book=row.insertCell(),by=row.insertCell(),chapter=row.insertCell();
     const button=document.createElement('button'),byline=document.createElement('small');
     button.type='button';button.dataset.book=r.slug;
-    button.textContent=title;
+    markMatches(button,title,tokens,aliases);
     button.setAttribute('aria-label',r.ch?'Open '+r.label+' in '+title+' by '+author:'Open '+title+' by '+author);
     if(books.get(r.slug).text){
       button.append(noAudio());
       button.setAttribute('aria-label',button.getAttribute('aria-label')+', text only');
     }
     if(r.ch)button.dataset.chapter=r.ch;
-    byline.textContent='by '+author;
+    by.className='result-author';
+    markMatches(by,author,tokens);
+    byline.append('by ',...Array.from(by.childNodes,n=>n.cloneNode(true)));
     book.append(button,byline);
-    by.className='result-author';by.textContent=author;
-    chapter.textContent=r.ch?r.label:'Whole book';
-    if(!r.ch)chapter.className='whole-book';
+    if(r.ch)markMatches(chapter,r.label,tokens);
+    else{chapter.textContent='Whole book';chapter.className='whole-book'}
     row.onclick=()=>switchBook(r.slug,r.ch?{ch:r.ch}:null,true);
     list.append(row);
   }
@@ -537,23 +582,6 @@ shelf.addEventListener('close',()=>{
   if(opener?.isConnected)opener.focus({preventScroll:true});
 });
 shelf.addEventListener('click',e=>{if(e.target===shelf){const r=shelf.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)shelf.close()}});
-function addBookSwitch(d,slug,panel,opener){
-  const button=d.createElement('button'), label=d.createElement('span'), action=d.createElement('span');
-  const title=books.get(slug).title;
-  button.type='button';button.className='ab-library';
-  button.setAttribute('aria-label','Switch audiobook: '+title);button.setAttribute('aria-haspopup','dialog');
-  label.className='ab-switch-label';label.textContent=title;
-  action.textContent='Switch book';
-  button.append(label,action);
-  const heading=panel.querySelector('.dialog-heading');
-  if(heading)heading.after(button);else panel.prepend(button);
-  button.onclick=()=>{
-    if(panel.open)panel.close();else d.querySelector('#menu-close').click();
-    // The older drawer restores focus in a MutationObserver. Let it finish
-    // before giving the parent dialog keyboard focus.
-    queueMicrotask(()=>menu(opener));
-  };
-}
 function floatTools(d,bar){
   const win=d.defaultView, audio=d.querySelector('audio');
   let last=win.scrollY, lastInput=-Infinity;
@@ -1349,29 +1377,29 @@ function displayControls(d,slug,panel){
   const oldTheme=select||themes[0];
   oldTheme?.closest('.setting,.packet-row,label')?.setAttribute('hidden','');
   row.className='ab-display';
-  row.innerHTML='<div class="ab-theme ab-choices" role="group" aria-label="Theme"></div>'+
+  row.innerHTML='<button type="button" class="ab-theme" aria-label="Dark theme">'+
+    '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false">'+
+    '<path d="M 20 8.69 V 4 h -4.69 L 12 0.69 L 8.69 4 H 4 v 4.69 L 0.69 12 L 4 15.31 V 20 h 4.69 L 12 23.31 L 15.31 20 H 20 v -4.69 L 23.31 12 L 20 8.69 Z M 12 18 c -0.89 0 -1.74 -0.2 -2.5 -0.55 C 11.56 16.5 13 14.42 13 12 s -1.44 -4.5 -3.5 -5.45 C 10.26 6.2 11.11 6 12 6 c 3.31 0 6 2.69 6 6 s -2.69 6 -6 6 Z"/>'+
+    '</svg></button>'+
     '<div class="ab-size"><span>Text size</span></div>';
-  const group=row.firstChild;
-  const values=['system','light','dark'];
+  const theme=row.firstChild,system=w.matchMedia('(prefers-color-scheme: dark)');
   const sync=()=>{
     const value=select?.value||themes.find(b=>b.classList.contains('active'))?.dataset.themeChoice;
-    const index=Math.max(0,values.indexOf(value));
-    group.style.setProperty('--choice',index);
-    Array.from(group.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+    const dark=value==='dark'||(value!=='light'&&system.matches);
+    theme.setAttribute('aria-pressed',String(dark));
+    theme.title=dark?'Switch to light theme':'Switch to dark theme';
+    return dark;
   };
-  for(const [i,name] of ['System','Light','Dark'].entries()){
-    const option=d.createElement('button');
-    option.type='button';option.textContent=name;
-    option.onclick=()=>{
-      if(select){
-        select.value=values[i];
-        select.dispatchEvent(new w.Event('input',{bubbles:true}));
-        select.dispatchEvent(new w.Event('change',{bubbles:true}));
-      }else themes.find(b=>b.dataset.themeChoice===(i?values[i]:'auto'))?.click();
-      sync();
-    };
-    group.append(option);
-  }
+  theme.onclick=()=>{
+    const choice=sync()?'light':'dark';
+    if(select){
+      select.value=choice;
+      select.dispatchEvent(new w.Event('input',{bubbles:true}));
+      select.dispatchEvent(new w.Event('change',{bubbles:true}));
+    }else themes.find(b=>b.dataset.themeChoice===choice)?.click();
+    sync();
+  };
+  system.addEventListener('change',sync);
   // Three Worlds Collide's original standalone page clears the theme
   // attribute after its controls have read the preference.
   if(!select&&themes.length&&!d.documentElement.hasAttribute('data-theme'))
@@ -1477,6 +1505,163 @@ function mountReadingMode(d,slug,panel,display){
   }
 }
 
+// Shelf preferences are per book. Starting a reserve is not the same as
+// opening a cover, reading text or exporting a complete file.
+function mountOffline(d,slug,panel){
+  const w=d.defaultView,audio=d.querySelector('audio');
+  const reserve=panel.querySelector('#window-enable');
+  const auto=panel.querySelector('#auto-download-audio');
+  const packet=d.getElementById('offline-download');
+  if(!audio||!(reserve||auto||packet))return;
+  const key='audiobooks:offline:v1:'+slug;
+  const packetKey=key+':automatic-packet';
+  const detail=packet&&panel.querySelector('#offline-detail');
+  const pref=k=>{try{return w.localStorage.getItem(k)}catch{return null}};
+  const enabled=()=>reserve?.getAttribute('aria-pressed')==='true';
+  let on=enabled()||auto?.checked||(
+    pref(key)!=='off'&&(!auto||pref('antimemetics.reader.v1.autoDownload')!=='false')
+  );
+  const toggle=d.createElement('button');
+  toggle.type='button';toggle.className='ab-offline';
+  toggle.setAttribute('aria-label','Offline audio');
+  const label=d.createElement('span');label.textContent='Offline audio';
+  const status=panel.querySelector('#window-status');
+  if(reserve){
+    // The single-track legacy seek handler compares its source string
+    // with the audio element and reopens HTTP on *any* mismatch.
+    const track=w.readerApi?.tracks?.length===1&&w.readerApi.tracks[0];
+    if(track){
+      const original=track.source;
+      const bind=()=>{track.source=audio.src.startsWith('blob:')?audio.src:original};
+      bind();
+      audio.addEventListener('loadedmetadata',bind,true);
+      new w.MutationObserver(bind).observe(audio,{attributes:true,attributeFilter:['src']});
+    }
+    const section=reserve.closest('.offline-settings')||reserve.parentElement;
+    section.classList.add('ab-reserve');
+    reserve.previousElementSibling?.replaceWith(label);
+    reserve.before(toggle);reserve.hidden=true;
+    const description=section.querySelector('p:not(#window-status)');
+    if(description)description.textContent='45 min ahead, 15 min behind at your speed';
+    toggle.setAttribute('aria-describedby','window-status');
+  }else{
+    const row=d.createElement('div');row.className='ab-reserve setting';
+    row.append(label,toggle);
+    if(auto){
+      const old=auto.closest('label');old.before(row);old.hidden=true;
+    }else panel.querySelector('#offline-detail').before(row);
+  }
+  function render(){
+    toggle.disabled=!!(reserve?.disabled||auto?.disabled||packet?.disabled);
+    toggle.textContent=on?'On':'Off';
+    toggle.setAttribute('aria-pressed',String(on));
+    if(status)status.hidden=!enabled()&&status.textContent==='Streaming only';
+    if(detail)detail.hidden=on&&detail.textContent.startsWith('Downloads start only');
+  }
+  function remember(value){
+    on=value;
+    try{w.localStorage.setItem(key,on?'on':'off')}catch{}
+    render();
+  }
+  function switchSource(){
+    // The installed reserve captures time and play state *before* registering
+    // its worker and fetching the range index. Keep newer actions during setup.
+    const original=audio.src,scope=new w.AbortController();
+    let time=audio.currentTime,play=!audio.paused;
+    function rememberClock(){
+      if(audio.src===original&&audio.readyState){
+        time=audio.currentTime;
+        play=!audio.paused;
+      }
+    }
+    for(const event of ['play','pause','timeupdate','seeking','seeked'])
+      audio.addEventListener(event,rememberClock,{capture:true,signal:scope.signal});
+    const transition=new w.MutationObserver(()=>{
+      if(audio.src===original){
+        if(!reserve.disabled)finish();
+        return;
+      }
+      const target=audio.src;
+      finish();
+      // The edition restores its original snapshot in loadedmetadata. This
+      // listener runs after it, and only on the replacement it just installed.
+      audio.addEventListener('loadedmetadata',()=>{
+        if(!audio.isConnected||audio.src!==target)return;
+        if(Math.abs(time-audio.currentTime)>.12)audio.currentTime=time;
+        if(!play)audio.pause();
+        else if(audio.paused&&!d.documentElement.hasAttribute('data-ab-reading'))
+          audio.play().catch(()=>{});
+      },{once:true});
+    });
+    function finish(){scope.abort();transition.disconnect()}
+    transition.observe(audio,{attributes:true,attributeFilter:['src']});
+    transition.observe(reserve,{attributes:true,attributeFilter:['disabled']});
+    reserve.click();
+  }
+  async function savePacket(manual){
+    const src=audio.src;
+    if(!src)return;
+    // This reader keeps one packet OR an explicit whole-book download.
+    // Advance only a packet previously started by the shelf itself.
+    let policy;
+    try{
+      await w.refreshOffline();
+      ({policy}=await w.offlineMessage('metro-status'));
+    }catch{return}
+    if(!on||(!manual&&audio.paused)||src!==audio.src||packet.disabled||
+       !['empty','partial'].includes(packet.dataset.state))return;
+    if(!manual&&policy?.url&&(policy.mode==='all'||policy.url!==pref(packetKey)))return;
+    const url=new URL(src);
+    url.searchParams.delete('audio-retry');
+    packet.click();
+    if(packet.dataset.state==='saving'&&policy?.mode!=='all'){
+      try{w.localStorage.setItem(packetKey,url.href)}catch{}
+    }
+  }
+  let waiting=false;
+  function start(manual=false){
+    waiting=false;
+    if(!on||(!manual&&audio.paused)||d.documentElement.hasAttribute('data-ab-reading'))return;
+    if((reserve&&!reserve.onclick)||packet?.disabled){waiting=!manual;return}
+    if(reserve){
+      if(!enabled()&&!reserve.disabled&&reserve.onclick)switchSource();
+    }else if(auto){
+      if(!auto.disabled&&!auto.checked){
+        auto.checked=true;auto.dispatchEvent(new w.Event('change',{bubbles:true}));
+      }
+    }else if(packet)void savePacket(manual);
+  }
+  toggle.onclick=()=>{
+    remember(!on);
+    if(on)start(true);
+    else if(enabled())switchSource();
+    else if(auto?.checked){auto.checked=false;auto.dispatchEvent(new w.Event('change',{bubbles:true}))}
+    else if(packet?.dataset.state==='saving')packet.click();
+  };
+  const observer=new w.MutationObserver(()=>{
+    render();
+    if(waiting&&!toggle.disabled&&(!reserve||reserve.onclick))start();
+  });
+  observer.observe(reserve||auto||packet,{attributes:true,attributeFilter:['disabled','aria-pressed']});
+  if(status)observer.observe(status,{childList:true});
+  if(detail)observer.observe(detail,{childList:true});
+  audio.addEventListener('playing',()=>start());
+  w.addEventListener('online',()=>start());
+  w.addEventListener('storage',e=>{if(e.key===key){on=e.newValue!=='off';render()}});
+  for(const el of [packet,panel.querySelector('#offline-all'),panel.querySelector('#offline-remove'),panel.querySelector('#save-offline'),panel.querySelector('#remove-offline-audio')]){
+    el?.addEventListener('click',e=>{
+      if(packet&&e.isTrusted){
+        try{w.localStorage.removeItem(packetKey)}catch{}
+      }
+      if(e.isTrusted&&(el.id.includes('remove')||packet?.dataset.state==='saving'||el.dataset.action==='pause')){
+        remember(false);
+        if(auto?.checked){auto.checked=false;try{w.localStorage.setItem('antimemetics.reader.v1.autoDownload','false')}catch{}}
+      }
+    },true);
+  }
+  render();
+}
+
 function mountSettings(d,slug,panel){
   const {title,author,text}=books.get(slug);
   panel.classList.add('ab-settings');
@@ -1501,26 +1686,7 @@ function mountSettings(d,slug,panel){
   (heading||info).after(display);
   if(!text&&(!books.get(slug).podcast||d.querySelector('#reader[data-readalong]')))mountReadingMode(d,slug,panel,display);
   const reserve=panel.querySelector('#window-enable');
-  if(reserve){
-    const section=reserve.closest('.offline-settings')||reserve.parentElement;
-    section.classList.add('ab-reserve');
-    const label=reserve.previousElementSibling;
-    if(label)label.textContent='Offline audio';
-    reserve.setAttribute('aria-label','Offline audio');
-    reserve.setAttribute('aria-describedby','window-status');
-    const status=panel.querySelector('#window-status');
-    const state=()=>{
-      const on=reserve.getAttribute('aria-pressed')==='true';
-      reserve.textContent=on?'On':'Off';
-      status.hidden=!on&&status.textContent==='Streaming only';
-    };
-    state();
-    const observer=new d.defaultView.MutationObserver(state);
-    observer.observe(reserve,{attributes:true,attributeFilter:['aria-pressed']});
-    observer.observe(status,{childList:true});
-    const description=section.querySelector('p:not(#window-status)');
-    if(description)description.textContent='45 min ahead, 15 min behind at your speed';
-  }
+  if(!text&&(reserve||!books.get(slug).podcast))mountOffline(d,slug,panel);
   const detail=panel.querySelector('#codec-detail'),download=panel.querySelector('#download');
   if(download&&detail&&!books.get(slug).podcast){
     const line=d.createElement('div');line.className='ab-download';
@@ -1559,7 +1725,6 @@ function decorate(d,slug,rows){
   const bar=d.createElement('div');bar.className='ab-top';
   const contents=d.querySelector('#schedule-open,#menu-open'),search=d.querySelector('#search-open'),settings=d.querySelector('#settings-open');
   const panel=d.querySelector('#settings-dialog,#settings-panel');
-  addBookSwitch(d,slug,d.querySelector('#schedule-dialog,#chapter-panel'),contents);
   const toolsRow=d.createElement('nav');toolsRow.setAttribute('aria-label','Reading tools');
   const library=toolButton(d.createElement('button'),'Library','M12 7v14M3 3v18M7 3v18M16 3l4 18');
   library.setAttribute('aria-haspopup','dialog');library.onclick=()=>menu(library);
@@ -1624,7 +1789,7 @@ function decorate(d,slug,rows){
   }
 }
 let dockRules='';
-const dockReady=fetch('./dock.css?v=5f99098c50f3',{priority:'high'})
+const dockReady=fetch('./dock.css?v=684876960a0a',{priority:'high'})
   .then(r=>r.ok?r.text():'').catch(()=>'');
 function openingError(message){
   fallback.classList.toggle('over-reader',!!active);

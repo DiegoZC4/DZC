@@ -4471,8 +4471,8 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
       return quote + '\n\n' + citation + (author ? ' by ' + escape(author) : '');
     }
 
-    // Reading and listening can be in different weeks. Resolve from the
-    // visible text at tap time, never from the currently playing audio.
+    // Reading and listening can be in different weeks. When the narration
+    // is out of view, prefer the text the reader is actually looking at.
     function closestToReadingPosition(elements) {
       if (elements.length < 2) return elements[0];
       const bottom = window.innerHeight - bottomPlayerHeight;
@@ -4483,7 +4483,27 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
       return elements.map(el => ({el, score: score(el)})).sort((a, b) => b.score - a.score)[0].el;
     }
 
+    function visibleNarrationLink() {
+      const reader = activeSyncedReader();
+      const row = reader?._rowHighlight;
+      if (!row?.classList.contains('visible') || reader.closest('[hidden], details:not([open])')) return;
+      const audio = document.getElementById(reader.dataset.audio);
+      // Shared links can position a paused player before media has loaded.
+      const seconds = audio._pendingPosition ?? audio.currentTime;
+      if (!chapterContainsTime(reader, seconds)) return;
+      const bounds = row.getBoundingClientRect();
+      const view = readingViewport(reader);
+      const middle = (bounds.top + bounds.bottom) / 2;
+      if (!bounds.height || middle < view.top || middle >= view.bottom) return;
+      const id = audio.closest('.track').id;
+      return {id, url: weekUrl(id, seconds), type: 'Timestamp'};
+    }
+
     function shareTarget(selection) {
+      if (!selection?.text.trim()) {
+        const moment = visibleNarrationLink();
+        if (moment) return moment;
+      }
       const body = selection?.body || closestToReadingPosition(
         [...document.querySelectorAll('.reader:not([hidden]) .reader-body, .assignment-text details[open] .reader-body')]
           .filter(el => !el.closest('[hidden],details:not([open])')));
@@ -6701,7 +6721,7 @@ const narrationPaging = (() => {
     function weekUrl(weekId, seconds) {
       const url = new URL(location.pathname, location.href);
       const week = /^lsrg-([0-9]+)$/.exec(weekId);
-      const time = seconds > 0.5 ? formatMomentTimestamp(seconds) : '';
+      const time = Number.isFinite(seconds) ? formatMomentTimestamp(seconds) : '';
       if (week) url.search = '?week=' + week[1] + (time ? '&t=' + time : '');
       else url.hash = weekId + (time ? '@' + time : '');
       return url;

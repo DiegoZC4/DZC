@@ -895,12 +895,21 @@ details.week:not([open]) > .week-head .text-only-search { display: none; }
   width: 44px; min-height: 44px; padding: 0;
   border: 0; border-radius: 50%; background: transparent; color: var(--muted);
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .reader-share svg {
   width: 19px; height: 19px; fill: none;
   stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round;
 }
-.reader-share:is(:hover, .has-quote) { color: var(--link); background: var(--soft); }
+.reader-share:is(:hover, .has-quote, [aria-describedby]) { color: var(--link); background: var(--soft); }
+#reader-share-preview {
+  position: fixed; z-index: 65; pointer-events: none;
+  box-sizing: border-box; max-width: min(22rem, calc(100vw - 24px));
+  padding: 9px 13px; border-radius: 9px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--ink); box-shadow: 0 3px 14px #0003;
+  font: 600 .875rem/1.4 "Avenir Next", sans-serif;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
 .is-docked .reader-share {
   grid-area: keys;
   justify-self: end; align-self: end;
@@ -4526,15 +4535,19 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
       return !!navigator.share && (event?.pointerType === 'touch' || matchMedia('(pointer: coarse)').matches);
     }
 
+    let pressedSelection, sharePress;
+    let suppressShareClick = false;
     function updateShareHint(event) {
-      const {type, label} = shareTarget(selectedReading());
-      const native = usesShareSheet(event);
+      const {type, label} = shareTarget((sharePress && pressedSelection) || selectedReading());
+      const native = usesShareSheet(sharePress || event);
       const action = (native ? 'Share link to ' : 'Copy link to ') + label;
       const hint = type === 'Quote' && !native ? '\nShift-click to copy Markdown' : '';
       if (shareButton.title !== action + hint) {
         shareButton.title = action + hint;
         shareButton.setAttribute('aria-label', action);
       }
+      const preview = sharePress?.preview;
+      if (preview && preview.textContent !== action) preview.textContent = action;
     }
 
     // Recheck on entry and focus, then follow the moving playhead only while
@@ -4543,7 +4556,7 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
     shareButton.addEventListener('focus', updateShareHint);
     let hintFrame = 0;
     function refreshShareHint() {
-      if (hintFrame || document.hidden || !shareButton.matches(':hover, :focus')) return;
+      if (hintFrame || document.hidden || (!sharePress?.preview && !shareButton.matches(':hover, :focus'))) return;
       hintFrame = requestAnimationFrame(() => {
         hintFrame = 0;
         updateShareHint();
@@ -4555,18 +4568,75 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
     window.addEventListener('resize', refreshShareHint);
     window.addEventListener('pageshow', updateShareHint);
 
+    function previewShare() {
+      if (!sharePress || sharePress.preview) return;
+      const preview = document.createElement('div');
+      preview.id = 'reader-share-preview';
+      preview.setAttribute('role', 'tooltip');
+      const bounds = shareButton.getBoundingClientRect();
+      preview.style.right = Math.max(12, innerWidth - bounds.right) + 'px';
+      preview.style.bottom = Math.max(bottomPlayerHeight, innerHeight - bounds.top) + 12 + 'px';
+      sharePress.preview = preview;
+      updateShareHint();
+      document.body.append(preview);
+      shareButton.setAttribute('aria-describedby', preview.id);
+    }
+
+    function endSharePress(event) {
+      if (!sharePress) return;
+      clearTimeout(sharePress.timer);
+      sharePress.listeners.abort();
+      // A compatibility click can follow pointerup, even after a long press.
+      // Only a fresh press or keyboard activation should share in that case.
+      suppressShareClick = event.type !== 'pointerup' || !!sharePress.preview ||
+        event.timeStamp - sharePress.start >= 600;
+      if (suppressShareClick) pressedSelection = null;
+      sharePress.preview?.remove();
+      shareButton.removeAttribute('aria-describedby');
+      sharePress = null;
+    }
+
     // Touch selection can collapse before the click, particularly on mobile.
-    let pressedSelection;
     document.addEventListener('selectionchange', () => {
       shareButton.classList.toggle('has-quote', !!selectedReading());
       refreshShareHint();
     });
     shareButton.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      suppressShareClick = false;
       pressedSelection = selectedReading();
       if (pressedSelection) event.preventDefault();
+      if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+      const listeners = new AbortController();
+      const options = {capture: true, signal: listeners.signal};
+      const {pointerId, pointerType, clientX, clientY} = event;
+      sharePress = {pointerType, listeners, start: event.timeStamp, timer: setTimeout(previewShare, 600)};
+      window.addEventListener('pointermove', move => {
+        if (move.pointerId === pointerId && Math.hypot(move.clientX - clientX, move.clientY - clientY) > 8) {
+          endSharePress(move);
+        }
+      }, options);
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        window.addEventListener(type, up => {
+          if (up.pointerId === pointerId) endSharePress(up);
+        }, options);
+      }
+      for (const type of ['pointerdown', 'blur', 'pagehide', 'resize']) {
+        window.addEventListener(type, endSharePress, {signal: listeners.signal, capture: type === 'pointerdown'});
+      }
+      document.addEventListener('visibilitychange', endSharePress, options);
+    });
+    shareButton.addEventListener('contextmenu', event => {
+      if (!sharePress) return;
+      event.preventDefault();
+      previewShare();
     });
     shareButton.addEventListener('pointercancel', () => { pressedSelection = null; });
     shareButton.addEventListener('click', async event => {
+      if (suppressShareClick && (event.detail || event.pointerType)) {
+        event.preventDefault();
+        return;
+      }
       const selection = (event.detail && pressedSelection) || selectedReading();
       pressedSelection = null;
       const {id, post, url, type} = shareTarget(selection);

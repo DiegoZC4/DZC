@@ -1,4 +1,4 @@
-// A visual layer over the reader's words, never a second transcript or cue map.
+// Independent visible layers share the original transcript, cue map and quote offsets.
 'use strict';
 const bookSpelling=(()=>{
   const words='[data-w],.reader-word';

@@ -1,5 +1,5 @@
 'use strict';
-// Both formats resolve a word to [short gloss, optional detail]. Occurrence
+// Gloss and California phonetics share [short gloss, optional detail]. Occurrence
 // glosses are addressed by their source position, never by normalized spelling.
 const bookGloss=(()=>{
   const dictionaries={ficciones:'./ficciones-gloss.json?v=07c4d8d39c78'};

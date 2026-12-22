@@ -1,0 +1,60 @@
+@font-face{font-family:Ivrit;src:url("../fonts/NotoSansHebrew-Variable.ttf") format("truetype");font-display:swap}
+:root{
+  color-scheme:light dark;
+  --ink:light-dark(#212724,#e9efeb);--quiet:light-dark(#535f5a,#b0beba);
+  --paper:light-dark(#f6f7f3,#171b1a);--tint:light-dark(#e3eae4,#26332f);
+  --surface:light-dark(#fff,#202724);--line:light-dark(#d0dcd4,#414e48);
+  --green:light-dark(#126853,#92e2bf);--inverse:light-dark(#fff,#0b3026);
+  --wrong:light-dark(#9f4922,#ffb89a);
+  background:var(--paper);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body,p,h1{margin:0}
+main{width:min(94%,640px);margin:clamp(20px,6vh,65px) auto;padding-bottom:22px}
+header,nav,form,.piece{display:flex;align-items:center}
+header{justify-content:space-between;padding:0 5px;margin-bottom:22px}
+h1{font-size:clamp(22px,5vw,30px);letter-spacing:-.04em;font-weight:650}
+p,#score{color:var(--quiet);font-size:14px}
+#score{font-variant-numeric:tabular-nums;text-align:right}
+nav{position:relative;background:var(--tint);border-radius:32px;padding:4px}
+input,button{font:inherit;font-size:16px;color:inherit;border:1px solid var(--line);background:var(--surface);min-height:46px;border-radius:12px;padding:8px 13px}
+button,summary{cursor:pointer;font-weight:550}
+button:hover,summary:hover{filter:brightness(.91)}
+nav button{position:relative;background:none;border:none;flex:1;padding:0 3px;font-size:clamp(12px,3.3vw,15px);color:var(--quiet)}
+nav button[aria-pressed=true]{color:var(--green)}
+#thumb{position:absolute;inset:4px auto 4px 0;border-radius:25px;background:var(--surface);pointer-events:none}
+@media(prefers-reduced-motion:no-preference){#thumb.slide{transition:transform .19s ease,width .19s ease}}
+.exercise{text-align:center;padding:24px 0 0}
+#hint{min-height:24px}
+#prompt{font:450 min(var(--size),112px)/1.6 Ivrit,Arial,sans-serif;min-height:clamp(154px,28vh,214px);display:grid;align-items:center}
+form{gap:8px}
+input{flex:auto;width:0;min-width:0}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+input[readonly]{background:var(--tint)}
+button[type=submit]{background:var(--green);color:var(--inverse);border-color:transparent;min-width:94px}
+#response{min-height:110px;padding:17px 0;overflow-wrap:anywhere}
+#response .hit,a{color:var(--green)}
+#response .miss{color:var(--wrong)}
+#response strong,#reading strong{display:block;font-size:20px;letter-spacing:.01em}
+.trace{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin:9px 0}
+.piece{gap:6px}
+.piece bdi{font:460 25px/1.6 Ivrit,Arial,sans-serif}
+details{border-top:1px solid var(--line);padding:0 3px}
+summary{padding:14px 0}
+details p,footer p{margin-bottom:12px}
+#key{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin:12px 0}
+#key .piece{border-radius:9px;justify-content:center;background:var(--tint)}
+#text{font:22px/1.5 Ivrit,Arial,sans-serif}
+#reading{text-align:center;margin:14px 0;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line);padding:18px 4px}
+footer p{font-size:12px;margin-bottom:5px}
+@media(max-width:450px){
+  #score,p{font-size:13px}
+  #score{max-width:106px}
+  nav button{flex:auto}
+  button,input{padding:7px 8px}
+  button[type=submit]{min-width:78px}
+  form{gap:5px}
+  #answer{font-size:16px}
+  #hint{min-height:40px}
+}

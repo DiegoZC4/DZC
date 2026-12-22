@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Read Hebrew · Sound drill</title>
+  <link href="drill.css" rel="stylesheet">
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Read Hebrew</h1><p>Modern Israeli pronunciation</p></div>
+    <div id="score" aria-live="polite"></div>
+  </header>
+  <nav aria-label="Practice mode">
+    <span id="thumb"></span>
+    <button data-mode="pairs">Dot pairs</button>
+    <button data-mode="letters">Consonants</button>
+    <button data-mode="syllables">Syllables</button>
+    <button data-mode="words">Words</button>
+  </nav>
+  <section class="exercise" aria-label="Practice">
+    <p id="hint"></p>
+    <div id="prompt" dir="rtl" lang="he" aria-live="polite"></div>
+    <form id="drill" autocomplete="off">
+      <input id="answer" aria-label="Sound in Latin letters" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="60" placeholder="Type the sound">
+      <button id="check" type="submit">Check ↵</button>
+      <button id="show" type="button">Reveal</button>
+    </form>
+    <div id="response" role="status" aria-live="polite"></div>
+  </section>
+  <details>
+    <summary>Sound key</summary>
+    <p>Type sounds, not letter names. Read from right to left; type from left to right. Use vowels like Spanish <b>a e i o u</b>. Stress and syllable breaks don’t count.</p>
+    <p>Use <b>sh</b> as in “ship”, <b>kh</b> as in “Bach” (also ch or x), <b>ts</b> as in “cats” (also tz), and <b>y</b> as in “yes”. The glottal stop in “uh-oh” is <b>'</b>. For isolated alef and ayin, <b>silent</b> also works. In words, omit glottal stops.</p>
+    <div id="key"></div>
+    <p>A dot inside bet, kaf or pe selects a stop, not a change in voicing. Gimel, dalet and tav sound the same with or without it. The upper dots of shin and sin are a different mark. Vav and yod here are consonants; in words they may help spell a vowel.</p>
+    <p>Generated syllables are open and stressed. In words, a sheva may be silent or <b>e</b>, and a qamats can be <b>a</b> or <b>o</b>. The word deck targets the listed dictionary reading, not every accent or possible pronunciation. A dash in the breakdown means no separate sound.</p>
+  </details>
+  <details>
+    <summary>Look up a pointed word</summary>
+    <form id="lookup">
+      <input id="text" aria-label="Hebrew word to read" lang="he" dir="rtl" maxlength="90" placeholder="שָׁלוֹם" autocomplete="off" spellcheck="false">
+      <button type="submit">Read</button>
+    </form>
+    <div id="reading" role="status"></div>
+    <p>Outside the dictionary, the rules give an ungraded estimate. Optional <b>(e)</b> means sheva, and <b>[a/o]</b> marks an ambiguous qamats. Even an unflagged estimate can be wrong.</p>
+  </details>
+  <footer>
+    <p id="storage">Progress stays in this browser. Reveal queues a retry without scoring.</p>
+    <p>Word data: <a href="https://kaikki.org/dictionary/Hebrew/" target="_blank" rel="noopener">Wiktionary contributors via Kaikki</a>, filtered and normalized under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. <a href="https://github.com/phonikud/phonikud#hebrew-phonemes-" target="_blank" rel="noopener">Sound reference</a>.</p>
+  </footer>
+</main>
+<script src="words.js"></script>
+<script src="read.js"></script>
+<script src="practice.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

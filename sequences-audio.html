@@ -4,9 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script>try { if (window.localStorage) history.scrollRestoration = 'manual'; } catch {}</script>
-  <meta name="dzc-annotations" content="sequences">
-  <link rel="stylesheet" href="/account/site-account.css?v=20261023-1" media="print" onload="this.media='all'">
-  <script type="module" src="/account/site-account.js?v=20261023-1"></script>
   <script type="application/json" id="offline-manifest">{"version":2,"week":"lsrg-112","date":"2026-12-22","revision":1,"audio":"/audio/lsrg-112-weekly.m4a?sa=81d0d9c5eefac019&bytes=23637343"}</script>
   <script>// A legacy offline worker can serve HTML without reaching the server redirect.
 // Replace only the address, preserving the episode, timestamp and query string.
@@ -239,9 +236,7 @@
     .week-head h2 { flex: 1; min-width: 0; margin: 0; font-size: clamp(22px, 3.5vw, 30px); line-height: 1; letter-spacing: -.025em; }
     .week-chevron { flex: 0 0 9px; width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 140ms ease; }
     .week[open] > .week-head .week-chevron { transform: rotate(45deg); }
-    .week-link { display: grid; flex: 0 0 34px; width: 34px; min-height: 34px; padding: 0; place-items: center; border: 0; border-radius: 50%; color: var(--muted); background: transparent; }
-    .week-link:hover, .week-link.is-copied { color: var(--link); background: var(--soft); }
-    .week-link svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .week-head .text-only-search { flex: 0 0 44px; width: 44px; min-height: 44px; }
     .track-main { padding: 10px 18px 0; }
     .week-search[hidden] { display: none; }
     .week-search {
@@ -740,11 +735,6 @@
   .current-week > .week-head { gap: 0; padding-right: 47px; }
   .current-week > .week-head h2 { font-size: clamp(1.0625rem, 4.4vw, 1.375rem); }
 }
-.current-week > .week-head :is(.week-link, .text-only-search) {
-  flex-basis: 44px;
-  width: 44px;
-  min-height: 44px;
-}
 .subscribe { position: absolute; top: 1px; right: 3px; z-index: 60; }
 .subscribe summary { list-style: none; -webkit-tap-highlight-color: transparent; }
 .subscribe summary::-webkit-details-marker { display: none; }
@@ -853,7 +843,6 @@ details.week:not([open]) > .week-head .text-only-search { display: none; }
 /* The search row and expanded post heading stay with the text, not the player. */
 :root { --bottom-player-height: 104px; scroll-padding-bottom: var(--bottom-player-height); }
 :root[data-audio-controls="off"] { --bottom-player-height: 0px; }
-body { padding-bottom: var(--bottom-player-height); }
 .narration-return { bottom: calc(var(--bottom-player-height) + 12px); }
 .reading-progress { bottom: var(--bottom-player-height); }
 .player-dock { margin: 0; padding: 0; z-index: 25; }
@@ -901,6 +890,29 @@ body { padding-bottom: var(--bottom-player-height); }
 .step-reading:disabled { cursor: default; opacity: .32; }
 .step-reading:not(:disabled):hover { color: var(--link); background: var(--soft); }
 .step-reading:focus-visible, .is-docked .player-time:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+.reader-share {
+  display: grid; place-items: center;
+  width: 44px; min-height: 44px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted);
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.reader-share svg {
+  width: 19px; height: 19px; fill: none;
+  stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round;
+}
+.reader-share:is(:hover, .has-quote) { color: var(--link); background: var(--soft); }
+.is-docked .reader-share {
+  grid-area: keys;
+  justify-self: end; align-self: end;
+  margin-right: max(0px, 50% - 251px);
+  z-index: 1;
+}
+.shell > .reader-share {
+  position: fixed; z-index: 40;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  border: 1px solid var(--line); background: var(--panel);
+}
 @media (max-width: 680px) {
   .custom-player.is-docked {
     grid-template-columns: 44px auto minmax(0, 1fr) auto 44px;
@@ -912,6 +924,26 @@ body { padding-bottom: var(--bottom-player-height); }
   .is-docked .player-time { min-height: 44px; min-width: 44px; padding: 0 4px; white-space: nowrap; font-size: 12px; }
   .is-docked .chapter-seek { height: 44px; margin-inline: 3px; }
   .is-docked .seek-segments { inset-block: 19px; }
+}
+/* Use the end of the timeline when there isn't a free slot beside Settings.
+   Keep all seven transport hit targets and the centered Play button intact. */
+@media (max-width: 514px) {
+  .custom-player.is-docked {
+    grid-template-columns: 44px auto minmax(0, 1fr) auto 44px 44px;
+    grid-template-areas: 'prev elapsed seek duration next share' 'keys keys keys keys keys keys';
+  }
+  .is-docked .reader-share { grid-area: share; margin: 0; }
+}
+@media (max-width: 365px) {
+  .custom-player.is-docked {
+    grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
+    grid-template-areas: 'prev seek next share' 'prev times next share' 'keys keys keys keys';
+  }
+  .is-docked .player-times { display: grid; margin-top: 0; }
+  .is-docked .player-time { grid-area: auto; min-height: 24px; }
+  .is-docked .chapter-seek { height: 28px; }
+  .is-docked .seek-segments { inset-block: 11px; }
+  .is-docked .reader-share { align-self: center; }
 }
 .is-docked .playback-controls {
   --key-gap: clamp(0px, (100cqi - 308px) / 6, 8px);
@@ -980,7 +1012,7 @@ body { padding-bottom: var(--bottom-player-height); }
 details.week > .week-head {
   gap: 0;
   min-height: 44px;
-  padding: 0 2px 0 14px;
+  padding: 0 12px 0 14px;
   -webkit-tap-highlight-color: transparent;
 }
 details.week > .week-head h2 {
@@ -1002,8 +1034,6 @@ details.week > .week-head h2 {
   letter-spacing: normal;
 }
 .week-head .week-chevron { flex-basis: 7px; width: 7px; height: 7px; margin-right: 15px; color: var(--muted); }
-.week-head :is(.week-link, .text-only-search) { flex-basis: 44px; width: 44px; min-height: 44px; }
-.week-head .week-link svg { width: 17px; height: 17px; }
 .archive-more {
   width: 100%;
   min-height: 46px;
@@ -1046,42 +1076,57 @@ html:has(.reader-dialog[open]) { overflow: hidden; }
 .reader-dialog #copy-feed { margin-top: 4px; border-top: 1px solid var(--line); }
 .reader-dialog header { position: sticky; top: -6px; background: var(--panel); z-index: 1; }
 .reader-dialog h2:focus { outline: none; }
-.reader-dialog.share-options button[data-share] {
-  display: block;
-  padding: 9px 10px;
-  text-align: left;
-  line-height: 1.25;
-  white-space: normal;
-}
-.share-options button[data-share] small {
-  display: block;
-  margin-top: 3px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: .85rem;
-  color: var(--muted);
-}
-.share-options button[data-share="post"] {
-  font-family: inherit;
-  font-size: 1rem;
-}
-.share-options :not([data-share="post"]) + [data-share="post"] { border-top: 1px solid var(--line); }
-.share-options button[data-share="quote"] { color: var(--link); }
-.share-selection[hidden] { display: none; }
-body .dzc-selection, .share-selection, .reader-notice {
+.reader-notice {
+  position: fixed;
   bottom: calc(var(--bottom-player-height) + 12px + env(safe-area-inset-bottom));
-}
-.share-selection, .reader-notice {
-  position: fixed; z-index: 42;
+  z-index: 60;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90%;
+  pointer-events: none;
   font: 600 .875rem "Avenir Next", sans-serif;
   color: var(--ink); background: var(--panel);
   border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 2px 12px #0002;
   padding: 10px 14px;
 }
-.share-selection { left: 12px; min-height: 44px; }
-.reader-notice { left: 50%; transform: translateX(-50%); max-width: 90%; pointer-events: none; }
 ::highlight(shared-quote) { background-color: color-mix(in srgb, var(--optional-ink) 38%, transparent); }
+
+/* Only occupy the corner during a detour. */
+:root:has(.reading-return:not([hidden])), :root[data-audio-controls="off"] {
+  --reader-end-space: calc(var(--bottom-player-height) + 68px + env(safe-area-inset-bottom));
+  scroll-padding-bottom: var(--reader-end-space);
+}
+body { padding-bottom: var(--reader-end-space, var(--bottom-player-height)); }
+.reading-return:not([hidden]) {
+  position: fixed;
+  left: calc(var(--find-rail, 0px) + 12px);
+  bottom: calc(var(--bottom-player-height) + 12px + env(safe-area-inset-bottom));
+  z-index: 41;
+  display: flex;
+  align-items: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: 0 2px 12px #0002;
+}
+body:has(.reader-notice, .subscribe-more[open]) .reading-return {
+  display: none;
+}
+.reading-return button {
+  min-width: 44px; min-height: 44px; padding: 0; gap: 7px;
+  border: 0; border-radius: inherit;
+  font: 600 .875rem "Avenir Next", sans-serif;
+  background: transparent; color: var(--muted);
+}
+.reading-return .back-to-place { padding: 0 8px 0 14px; color: var(--link); }
+.reading-return button:hover { background: var(--soft); }
+.reading-return svg {
+  width: 17px; height: 17px; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linejoin: round; stroke-linecap: round;
+}
+@media (max-width: 500px) {
+  body:has(.narration-return.visible) .reading-return:not([hidden]) { bottom: calc(var(--bottom-player-height) + 64px); }
+}
 
   </style>
 </head>
@@ -1089,6 +1134,7 @@ body .dzc-selection, .share-selection, .reader-notice {
   <main class="shell">
     <h1 class="visually-hidden">Lighthaven Sequences Reading Group Audio</h1>
 
+    <button type="button" class="reader-share" aria-label="Share" title="Share"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg></button>
     <nav class="subscribe" aria-label="Reader settings and subscriptions">
         <details class="subscribe-more">
           <summary class="button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5m0 5v6m8-16v10m0 4v2m8-16v2m0 5v9M1 10h6m2 5h6m2-7h6"/></svg></summary>
@@ -1099,7 +1145,6 @@ body .dzc-selection, .share-selection, .reader-notice {
               <label title="Keeps only this week. Skips connections marked cellular or Data Saver."><span>Auto-download current week</span><input type="checkbox" id="auto-download-audio"></label>
               <button id="remove-offline-audio" type="button" disabled>Remove downloaded audio<span class="download-size"></span></button>
             </div>
-            <button type="button" data-dzc-account>Private notes / sign in</button>
             <a class="button" id="report-bug" href="mailto:zamalloachion.diego@gmail.com?subject=%5BSequences%20bug%5D&amp;body=Page%3A%20https%3A%2F%2Fdiegozc.com%2Flsrg%2F%0D%0AWeek%20%2F%20reading%3A%0D%0ADevice%20and%20browser%3A%0D%0ASteps%20to%20reproduce%3A%0D%0AExpected%3A%0D%0AWhat%20happened%3A%0D%0A%0D%0APlease%20omit%20passwords%20and%20other%20private%20information.">Report a bug</a>
             <details class="rss-options">
               <summary class="button"><span class="subscribe-logo" style="--brand:#F26522" aria-hidden="true"><svg viewBox="0 0 24 24" role="presentation"><path d="M19.199 24C19.199 13.467 10.533 4.8 0 4.8V0c13.165 0 24 10.835 24 24h-4.801zM3.291 17.415c1.814 0 3.293 1.479 3.293 3.295 0 1.813-1.485 3.29-3.301 3.29C1.47 24 0 22.526 0 20.71s1.475-3.294 3.291-3.295zM15.909 24h-4.665c0-6.169-5.075-11.245-11.244-11.245V8.09c8.727 0 15.909 7.184 15.909 15.91z" /></svg></span><span>Subscribe to RSS Feed</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
@@ -1123,7 +1168,7 @@ body .dzc-selection, .share-selection, .reader-notice {
     <section class="week current-week">
   <header class="week-head">
     <h2>December 22 - Lawful Truth</h2>
-    <button class="week-link" type="button" data-week="lsrg-112" aria-label="Copy link to December 22 - Lawful Truth" title="Copy link to December 22 - Lawful Truth"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-112-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-112-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </header>
   <template class="episode-description">0:00 - Universal Fire by Eliezer Yudkowsky
 https://www.lesswrong.com/s/oFePMp9rKftEeZDDr/p/LaM5aTcXvXzwQSC2Q
@@ -1318,7 +1363,7 @@ https://aistudio.google.com/docs/models/gemini-3.8-flash-tts</template>
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>December 8 - Words Gone Wrong</h2>
-    <button class="week-link" type="button" data-week="lsrg-110" aria-label="Copy link to December 8 - Words Gone Wrong" title="Copy link to December 8 - Words Gone Wrong"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-110-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-110-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Variable Question Fallacies by Eliezer Yudkowsky
 https://www.lesswrong.com/s/SGB7Y5WERh4skwtnb/p/shoMpaoZypfkXv84Y
@@ -1421,7 +1466,7 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>December 1 - Mutual Information</h2>
-    <button class="week-link" type="button" data-week="lsrg-109" aria-label="Copy link to December 1 - Mutual Information" title="Copy link to December 1 - Mutual Information"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-109-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-109-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Mutual Information, and Density in Thingspace by Eliezer Yudkowsky
 https://www.lesswrong.com/s/SGB7Y5WERh4skwtnb/p/yLcuygFfMfrfK8KjF
@@ -1614,7 +1659,7 @@ https://www.buzzsprout.com/2037297/episodes/11592484-introduction-to-abstract-en
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>November 24 - Category Boundaries</h2>
-    <button class="week-link" type="button" data-week="lsrg-108" aria-label="Copy link to November 24 - Category Boundaries" title="Copy link to November 24 - Category Boundaries"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-108-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-108-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Sneaking in Connotations by Eliezer Yudkowsky
 https://www.lesswrong.com/s/SGB7Y5WERh4skwtnb/p/yuKaWPRTxZoov4z8K
@@ -1743,7 +1788,7 @@ https://danwahl.net/ssc-podcast/ethnic-tension-and-meaningless-arguments/</templ
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>November 17 - Taboo</h2>
-    <button class="week-link" type="button" data-week="lsrg-107" aria-label="Copy link to November 17 - Taboo" title="Copy link to November 17 - Taboo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-107-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-107-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Taboo Your Words by Eliezer Yudkowsky
 https://www.lesswrong.com/s/SGB7Y5WERh4skwtnb/p/WBdvyyHLdxZSAMmoz
@@ -1869,7 +1914,7 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>November 10 - Verbal Disputes</h2>
-    <button class="week-link" type="button" data-week="lsrg-106" aria-label="Copy link to November 10 - Verbal Disputes" title="Copy link to November 10 - Verbal Disputes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-106-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-106-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Disputing Definitions by Eliezer Yudkowsky
 https://www.lesswrong.com/s/SGB7Y5WERh4skwtnb/p/7X2j8HAkWdmMoS8PE
@@ -1995,7 +2040,7 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>November 3 - Bleggs and Rubes</h2>
-    <button class="week-link" type="button" data-week="lsrg-105" aria-label="Copy link to November 3 - Bleggs and Rubes" title="Copy link to November 3 - Bleggs and Rubes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-105-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-105-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Disguised Queries by Eliezer Yudkowsky
 https://www.lesswrong.com/posts/4FcxgdvdQP45D6Skg/disguised-queries
@@ -2109,7 +2154,7 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>October 27 - Thingspace</h2>
-    <button class="week-link" type="button" data-week="lsrg-104" aria-label="Copy link to October 27 - Thingspace" title="Copy link to October 27 - Thingspace"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-104-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-104-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Words as Hidden Inferences by Eliezer Yudkowsky
 https://www.lesswrong.com/s/SGB7Y5WERh4skwtnb/p/3nxs2WYDGzJbzcLMp
@@ -2250,7 +2295,7 @@ https://www.lesswrong.com/posts/895quRDaK6gR2rM82/diseased-thinking-dissolving-q
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>October 20 - Lost Purposes</h2>
-    <button class="week-link" type="button" data-week="lsrg-103" aria-label="Copy link to October 20 - Lost Purposes" title="Copy link to October 20 - Lost Purposes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-103-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-103-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Anthropomorphic Optimism by Eliezer Yudkowsky
 https://www.lesswrong.com/s/3HyeNiEpvbQQaqeoH/p/RcZeZt8cPk48xxiQ8
@@ -2379,7 +2424,7 @@ https://sscpodcast.libsyn.com/the-categories-were-made-for-man-not-man-for-the-c
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>October 13 - Specifying Wishes</h2>
-    <button class="week-link" type="button" data-week="lsrg-102" aria-label="Copy link to October 13 - Specifying Wishes" title="Copy link to October 13 - Specifying Wishes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-102-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-102-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Terminal Values and Instrumental Values by Eliezer Yudkowsky
 https://www.lesswrong.com/s/3HyeNiEpvbQQaqeoH/p/n5ucT5ZbPdhfGNLtP
@@ -2497,7 +2542,7 @@ https://www.buzzsprout.com/2034731/14292300</template>
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>October 6 - Ghostless Machines</h2>
-    <button class="week-link" type="button" data-week="lsrg-101" aria-label="Copy link to October 6 - Ghostless Machines" title="Copy link to October 6 - Ghostless Machines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-101-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-101-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Ghosts in the Machine by Eliezer Yudkowsky
 https://www.lesswrong.com/s/3HyeNiEpvbQQaqeoH/p/cnYHFNBF3kZEyx24v
@@ -2613,7 +2658,7 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>September 29 - Optimization Power</h2>
-    <button class="week-link" type="button" data-week="lsrg-100" aria-label="Copy link to September 29 - Optimization Power" title="Copy link to September 29 - Optimization Power"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-100-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-100-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Belief in Intelligence by Eliezer Yudkowsky
 https://www.lesswrong.com/s/3HyeNiEpvbQQaqeoH/p/HktFCy6dgsqJ9WPpX
@@ -2730,7 +2775,7 @@ https://sscpodcast.libsyn.com/yudkowsky-contra-christiano-on-ai-takeoff-speeds</
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>September 22 - Godshatter</h2>
-    <button class="week-link" type="button" data-week="lsrg-99" aria-label="Copy link to September 22 - Godshatter" title="Copy link to September 22 - Godshatter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-99-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-99-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - An Especially Elegant Evpsych Experiment by Eliezer Yudkowsky
 https://www.lesswrong.com/s/MH2b8NfWv22dBtrs8/p/J4vdsSKB7LzAvaAMB
@@ -2847,7 +2892,7 @@ https://sscpodcast.libsyn.com/classic-the-goddess-of-everything-else</template>
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>September 15 - Adaptation-Executers</h2>
-    <button class="week-link" type="button" data-week="lsrg-98" aria-label="Copy link to September 15 - Adaptation-Executers" title="Copy link to September 15 - Adaptation-Executers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-98-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-98-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - The Tragedy of Group Selectionism by Eliezer Yudkowsky
 https://www.lesswrong.com/s/MH2b8NfWv22dBtrs8/p/QsMJQSFj7WfoTMNgW
@@ -2973,7 +3018,7 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>September 8 - Limits of Selection</h2>
-    <button class="week-link" type="button" data-week="lsrg-97" aria-label="Copy link to September 8 - Limits of Selection" title="Copy link to September 8 - Limits of Selection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-97-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-97-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Evolutions Are Stupid (But Work Anyway) by Eliezer Yudkowsky
 https://www.lesswrong.com/s/MH2b8NfWv22dBtrs8/p/jAToJHtg39AMTAuJo
@@ -3090,7 +3135,7 @@ https://sscpodcast.libsyn.com/studies-on-slack</template>
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>September 1 - Blind Design</h2>
-    <button class="week-link" type="button" data-week="lsrg-96" aria-label="Copy link to September 1 - Blind Design" title="Copy link to September 1 - Blind Design"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-96-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-96-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - An Alien God by Eliezer Yudkowsky
 https://www.lesswrong.com/lw/kr/an_alien_god/
@@ -3195,7 +3240,7 @@ https://sscpodcast.libsyn.com/meditations-on-moloch</template>
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>August 25 - Intelligence</h2>
-    <button class="week-link" type="button" data-week="lsrg-95" aria-label="Copy link to August 25 - Intelligence" title="Copy link to August 25 - Intelligence"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-95-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-95-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Minds: An Introduction by Rob Bensinger
 https://www.lesswrong.com/s/MH2b8NfWv22dBtrs8/p/8GhSZzsQmusCN9is7
@@ -3297,7 +3342,7 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>August 18 - Lines of Retreat</h2>
-    <button class="week-link" type="button" data-week="lsrg-94" aria-label="Copy link to August 18 - Lines of Retreat" title="Copy link to August 18 - Lines of Retreat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-94-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-94-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Leave a Line of Retreat by Eliezer Yudkowsky
 https://www.lesswrong.com/lw/o4/leave_a_line_of_retreat/
@@ -3414,7 +3459,7 @@ http://secondenumerations.blogspot.com/2017/04/episode-10-crony-beliefs.html</te
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>August 11 - Oops</h2>
-    <button class="week-link" type="button" data-week="lsrg-93" aria-label="Copy link to August 11 - Oops" title="Copy link to August 11 - Oops"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-93-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-93-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - The Importance of Saying “Oops” by Eliezer Yudkowsky
 https://www.lesswrong.com/lw/i9/the_importance_of_saying_oops/
@@ -3576,7 +3621,7 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>July 28 - Conformity</h2>
-    <button class="week-link" type="button" data-week="lsrg-92" aria-label="Copy link to July 28 - Conformity" title="Copy link to July 28 - Conformity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-92-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-92-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Asch’s Conformity Experiment by Eliezer Yudkowsky
 https://www.lesswrong.com/lw/m9/aschs_conformity_experiment/
@@ -3705,7 +3750,7 @@ https://podtail.com/en/podcast/unsong-audiobook-version/asches-to-asches/</templ
   <summary class="week-head">
     <span class="week-chevron" aria-hidden="true"></span>
     <h2>July 21 - Guardians</h2>
-    <button class="week-link" type="button" data-week="lsrg-90" aria-label="Copy link to July 21 - Guardians" title="Copy link to July 21 - Guardians"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-90-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="week-search-toggle text-only-search" type="button" aria-controls="search-lsrg-90-row" aria-expanded="false" aria-label="Show search" title="Search readings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
   </summary>
   <template class="episode-description">0:00 - Guardians of the Truth by Eliezer Yudkowsky
 https://www.lesswrong.com/posts/etBrzxdfNop3DqJvA/guardians-of-the-truth
@@ -3898,7 +3943,7 @@ https://nulliusinverba.podbean.com/e/cargo-cult-science/</template>
     );
 
 // Inlined into the existing player. Only allowlisted numeric/action metadata is
-// sent; annotation bodies, quotations, search strings and account IDs never are.
+// sent; quotations, search strings and account IDs never are.
 function installPlaybackMetrics(audio) {
   let previous = null, seconds = 0, starting = null, buffering = null;
   const send = (event, fields = {}) => recordUsage(event, {w:usageWeek(audio), ...fields});
@@ -3941,12 +3986,6 @@ function installPlaybackMetrics(audio) {
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});
 }
 document.querySelectorAll('audio').forEach(installPlaybackMetrics);
-document.addEventListener('dzc:annotation-action',event=>{
-  const {action,document:id}=event.detail || {};
-  if (!['open','new','marker','save','save-error','delete'].includes(action)) return;
-  const root=[...document.querySelectorAll('[data-annotation-document]')].find(r=>r.dataset.annotationDocument===id);
-  recordUsage('annotation',{w:usageWeek(root),c:usageChapter(root),a:action});
-});
 for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('connectivity',{a:name}));
 
     async function copyText(value) {
@@ -3960,9 +3999,9 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
         field.style.opacity = '0';
         (document.querySelector('dialog:modal') || document.body).appendChild(field);
         field.select();
-        const copied = document.execCommand('copy');
-        field.remove();
-        return copied;
+        try { return document.execCommand('copy'); }
+        catch { return false; }
+        finally { field.remove(); }
       }
     }
 
@@ -4011,20 +4050,6 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
       previewDescription();
       const menu = moreMenu.querySelector('.subscribe-menu');
       menu.scrollTop += rssPreview.getBoundingClientRect().top - menu.getBoundingClientRect().top - 6;
-    });
-
-    document.querySelectorAll('.week-link').forEach((weekLink) => {
-      weekLink.title = weekLink.getAttribute('aria-label').replace('Copy link to', 'Share');
-      weekLink.setAttribute('aria-label', weekLink.title);
-      weekLink.setAttribute('aria-haspopup', 'dialog');
-      weekLink.addEventListener('pointerdown', event => {
-        if (selectedReading()) event.preventDefault();
-      });
-      weekLink.addEventListener('click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        showShareOptions(weekLink.closest('.week'));
-      });
     });
 
     document.querySelectorAll('[data-usage-app]').forEach((subscribeLink) => {
@@ -4103,6 +4128,7 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
 
     // Weeks keep their own media and position. Only the selected transport is fixed.
     const readerSettings = document.querySelector('.subscribe');
+    const shareButton = document.querySelector('.reader-share');
     let dockedAudio = null;
     let bottomPlayerHeight = 0;
     function measurePlayer() {
@@ -4130,6 +4156,8 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
         if (audioControlsEnabled()) mount.append(readerSettings);
         else mount.prepend(readerSettings);
       }
+      const shareMount = audioControlsEnabled() ? player : document.querySelector('.shell');
+      if (shareButton.parentElement !== shareMount) shareMount.append(shareButton);
       measurePlayer();
     }
 
@@ -4272,12 +4300,13 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
       });
     }
 
-    function showEarlierReadings() {
-      const first = document.querySelector('details.week[hidden]');
-      if (!first) return;
-      document.querySelectorAll('details.week[hidden]').forEach(week => week.hidden = false);
-      document.querySelector('.archive-more').hidden = true;
-      return first;
+    function showEarlierReadings(show = true) {
+      const more = document.querySelector('.archive-more');
+      if (!more) return;
+      const earlier = document.querySelectorAll('details.week[data-earlier]');
+      earlier.forEach(week => week.hidden = !show);
+      more.hidden = show;
+      return earlier[0];
     }
 
     function setupReadingArchive() {
@@ -4292,7 +4321,10 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
       const year = document.querySelector('.current-week audio').dataset.date.slice(0, 4);
       const limit = 8;
       weeks.forEach((week, index) => {
-        week.hidden = index >= limit;
+        if (index >= limit) {
+          week.dataset.earlier = '';
+          week.hidden = true;
+        }
         const label = week.querySelector('.week-head h2');
         const date = document.createElement('time');
         date.dateTime = week.querySelector('audio').dataset.date;
@@ -4361,7 +4393,7 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
       return [...week.querySelectorAll('.chapter, .assignment-text')].flatMap(row => {
         const body = row.querySelector('.reader-body');
         if (!body) return [];
-        const title = row.dataset.title || body.dataset.annotationTitle || row.querySelector('.chapter-title').textContent;
+        const title = row.dataset.title || row.querySelector('.chapter-title').textContent;
         const base = postSlug(title) || 'reading';
         let slug = base;
         for (let i = 2; seen.has(slug); i++) slug = base + '-' + i;
@@ -4376,7 +4408,9 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
       const range = selection.getRangeAt(0);
       const node = range.commonAncestorContainer;
       const body = (node.nodeType === 1 ? node : node.parentElement)?.closest('.week .reader-body');
-      if (body && !body.closest('[hidden], details:not([open])')) return { body, range };
+      if (body && !body.closest('[hidden], details:not([open])')) {
+        return { body, range: range.cloneRange(), text: selection.toString() };
+      }
     }
 
     function quoteUrl(url, body, range) {
@@ -4404,6 +4438,7 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
     }
 
     function readerNotice(message) {
+      document.querySelector('.reader-notice')?.remove();
       const notice = document.createElement('div');
       notice.className = 'reader-notice';
       notice.setAttribute('role', 'status');
@@ -4412,69 +4447,96 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
       setTimeout(() => notice.remove(), 2400);
     }
 
-    function showShareOptions(week) {
-      const track = week.querySelector('.track');
-      const audio = track.querySelector('audio');
-      const seconds = audio._pendingPosition ?? audio.currentTime;
-      const selection = selectedReading();
-      const posts = readingLinks(week);
-      const dialog = readerDialog('Copy link');
-      dialog.classList.add('share-options');
-      function choice(kind, label, url, detail) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.dataset.share = kind;
-        const name = document.createElement('span');
-        name.textContent = label;
-        button.append(name);
-        if (detail) {
-          const subtitle = document.createElement('small');
-          subtitle.textContent = detail;
-          button.append(subtitle);
-        }
-        button.addEventListener('click', async () => {
-          const copied = await copyText(url.href);
-          if (!dialog.open) return;
-          history.replaceState(history.state, '', url);
-          recordUsage('share', { w: track.id });
-          dialog.close();
-          readerNotice(copied ? 'Link copied' : 'Copy the link from the address bar');
-        });
-        dialog.append(button);
+    function quoteMarkdown(post, passage) {
+      const row = post.body.closest('.chapter, .assignment-text');
+      const source = row.querySelector('a.reading-source')?.href;
+      let author = row.dataset.author;
+      if (!author) {
+        // Legacy text-only assignments have no audio metadata. Use their
+        // explicit byline from this week's notes, never a default author.
+        const prefix = post.title + ' by ';
+        const notes = row.closest('.week').querySelector('.episode-description').content.textContent;
+        const line = notes.split('\n').find(line => line.startsWith(prefix));
+        author = line?.slice(prefix.length).replace(/ \(text only;.*$/, '').trim();
       }
-      for (const post of posts) {
-        post.url = weekUrl(track.id);
-        post.url.searchParams.set('post', post.slug);
-        if (selection?.body === post.body) {
-          const quote = quoteUrl(post.url, post.body, selection.range);
-          if (quote) choice('quote', 'Selected quote', quote, selection.range.toString().trim());
-        }
-      }
-      choice('week', 'Whole week', weekUrl(track.id), week.querySelector('h2').textContent);
-      if (seconds > 0.5) {
-        choice('time', 'From ' + formatMomentTimestamp(seconds), weekUrl(track.id, seconds),
-          chapterElementAtTime(audio)?.dataset.title);
-      }
-      for (const post of posts) choice('post', post.title, post.url);
-      dialog.showModal();
+      const escape = text => text.replace(/[\\`*_\[\]<>~|]/g, '\\$&');
+      const quote = passage.trim().replace(/\r\n?/g, '\n').split('\n').map(line => {
+        if (!line.trim()) return '>';
+        const text = escape(line.trim()).replace(/^([#+-])(?=\s)/, '\\$1')
+          .replace(/^(\d+)([.)])(?=\s)/, '$1\\$2');
+        return '> ' + text;
+      }).join('\n');
+      const title = escape(post.title);
+      const citation = source ? '[' + title + '](' + source.replaceAll('(', '%28').replaceAll(')', '%29') + ')' : title;
+      return quote + '\n\n' + citation + (author ? ' by ' + escape(author) : '');
     }
 
-    // A phone selection can be many screens away from the week header.
-    const shareSelection = document.createElement('button');
-    shareSelection.type = 'button';
-    shareSelection.className = 'share-selection';
-    shareSelection.hidden = true;
-    shareSelection.textContent = 'Share quote';
-    shareSelection.setAttribute('aria-haspopup', 'dialog');
-    shareSelection.addEventListener('pointerdown', event => event.preventDefault());
-    shareSelection.addEventListener('click', () => {
-      const selection = selectedReading();
-      if (selection) showShareOptions(selection.body.closest('.week'));
-    });
-    document.body.append(shareSelection);
+    // Reading and listening can be in different weeks. Resolve from the
+    // visible text at tap time, never from the currently playing audio.
+    function closestToReadingPosition(elements) {
+      if (elements.length < 2) return elements[0];
+      const bottom = window.innerHeight - bottomPlayerHeight;
+      const score = el => {
+        const r = el.getBoundingClientRect();
+        return Math.min(bottom, r.bottom) - Math.max(0, r.top);
+      };
+      return elements.map(el => ({el, score: score(el)})).sort((a, b) => b.score - a.score)[0].el;
+    }
+
+    function shareTarget(selection) {
+      const body = selection?.body || closestToReadingPosition(
+        [...document.querySelectorAll('.reader:not([hidden]) .reader-body, .assignment-text details[open] .reader-body')]
+          .filter(el => !el.closest('[hidden],details:not([open])')));
+      const week = body?.closest('.week') ||
+        closestToReadingPosition([...document.querySelectorAll('details.week[open]:not([hidden])')]) ||
+        document.querySelector('.current-week');
+      const id = week.querySelector('.track').id;
+      const url = weekUrl(id);
+      if (!body) return {id, url, type: 'Week'};
+      const post = readingLinks(week).find(item => item.body === body);
+      url.searchParams.set('post', post.slug);
+      const quote = selection && quoteUrl(url, body, selection.range);
+      return {id, post, url: quote || url, type: quote ? 'Quote' : 'Post'};
+    }
+
+    // Touch selection can collapse before the click, particularly on mobile.
+    let pressedSelection;
     document.addEventListener('selectionchange', () => {
-      shareSelection.hidden = !selectedReading();
+      const hasQuote = !!selectedReading();
+      shareButton.classList.toggle('has-quote', hasQuote);
+      shareButton.title = hasQuote ? 'Share selected text (Shift-click to copy Markdown)' : 'Share reading';
+      shareButton.setAttribute('aria-label', hasQuote ? 'Share selected text' : 'Share reading');
     });
+    shareButton.addEventListener('pointerdown', event => {
+      pressedSelection = selectedReading();
+      if (pressedSelection) event.preventDefault();
+    });
+    shareButton.addEventListener('pointercancel', () => { pressedSelection = null; });
+    shareButton.addEventListener('click', async event => {
+      const selection = (event.detail && pressedSelection) || selectedReading();
+      pressedSelection = null;
+      const {id, post, url, type} = shareTarget(selection);
+      const markdown = event.shiftKey && type === 'Quote' && quoteMarkdown(post, selection.text);
+      const touch = event.pointerType === 'touch' || matchMedia('(pointer: coarse)').matches;
+      if (!markdown && touch && navigator.share) {
+        try {
+          await navigator.share({ url: url.href });
+          recordUsage('share', { w: id });
+          return;
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+          // No system share target or the browser denied Web Share. Try copying.
+        }
+      }
+      if (await copyText(markdown || url.href)) {
+        recordUsage('share', { w: id });
+        readerNotice(markdown ? 'Markdown copied' : type + ' link copied');
+      } else {
+        // A manual copy fallback for insecure previews and blocked clipboards.
+        window.prompt(markdown ? 'Copy Markdown' : 'Copy link', markdown || url.href);
+      }
+    });
+
 
     function sharedRange(body, params) {
       const quote = params.get('quote');
@@ -4526,10 +4588,12 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
             const time = cue ? cue.startMs / 1000 : Number(reader.dataset.start);
             audio._pendingPosition = time;
             updateCustomPlayer(audio, time);
+            if (cue) syncReader(reader, audio, false, false);
           }
         }
         requestAnimationFrame(() => {
           if (!body.getClientRects().length) return;
+          automaticScrollUntil = Date.now() + 300;
           const rect = range && [...range.getClientRects()].find(r => r.width && r.height);
           if (!rect) row.scrollIntoView({ block: 'start' });
           else {
@@ -5931,7 +5995,7 @@ function waitForSearchText(search, rerun) {
         if (reader._initialized) return reader;
       }
       mountReaderText(reader);
-      if (archived && !reader.hidden) document.dispatchEvent(new CustomEvent('dzc:reader-ready'));
+
       const body = reader.querySelector('.reader-body');
       try {
         const timings = JSON.parse(reader.querySelector('.reader-timings').textContent);
@@ -6076,7 +6140,7 @@ function waitForSearchText(search, rerun) {
     function setReaderOpen(reader, open) {
       if (open) mountReaderText(reader);
       reader.hidden = !open;
-      if (open && !reader.querySelector('.reader-source[data-archive]')) document.dispatchEvent(new CustomEvent('dzc:reader-ready'));
+
       const toggle = reader.closest('.chapter').querySelector('.reader-toggle');
       const action = open ? 'Close' : 'Open';
       const label = `${action} ${toggle.dataset.title} reading text`;
@@ -7182,19 +7246,20 @@ applyAudioControlsPreference();
       const inOpenWeek = reader => !reader.closest('details.week:not([open])');
       let stored;
       try { stored = JSON.parse(localStorage.getItem(key)); } catch {}
-      const restored = stored && stored.latest === latest.id && Array.isArray(stored.weeks)
-        && Array.isArray(stored.readers) && Array.isArray(stored.detached) && Number.isFinite(stored.y);
+      const validView = state => state && state.latest === latest.id && Array.isArray(state.weeks)
+        && Array.isArray(state.readers) && Array.isArray(state.detached) && Number.isFinite(state.y);
+      const restored = validView(stored);
       const navigation = performance.getEntriesByType('navigation')[0]?.type;
       const sameVisit = navigation === 'reload' || navigation === 'back_forward';
       const link = audioLinkState();
       const linked = Boolean(link.id && document.getElementById(link.id)?.matches('.track'));
-      const linkKey = linked ? (link.id + '@' + (link.post || (link.seconds ?? ''))) : '';
-      const useView = restored && (!linked || (sameVisit && (stored.link === linkKey
+      const linkKey = target => target.id ? target.id + '@' + (target.post || (target.seconds ?? '')) : '';
+      const useView = restored && (!linked || (sameVisit && (stored.link === linkKey(link)
         || (stored.link === undefined && location.hash && stored.hash === location.hash))));
-      let interacted = false;
+      let interactions = 0;
       let dirty = false;
       let timer = 0;
-      const wake = () => { interacted = true; };
+      const wake = () => { interactions++; };
       for (const type of ['pointerdown', 'wheel', 'keydown', 'touchstart', 'hashchange']) {
         window.addEventListener(type, wake, { capture: true, passive: true });
       }
@@ -7220,35 +7285,41 @@ applyAudioControlsPreference();
         return null;
       }
 
+      function snapshot() {
+        const open = readers.filter(reader => !reader.hidden);
+        const target = audioLinkState();
+        return {
+          latest: latest.id, link: linkKey(target), weeks: archives.filter(week => week.open).map(weekId),
+          showEarlier: Boolean(document.querySelector('.archive-more')?.hidden),
+          textOnly: textOnly.filter(item => item.open).map(item => item.id),
+          sharedPosition: target.post || target.seconds !== null ? activeAudio?._pendingPosition : undefined,
+          readers: open.map(reader => reader.id), detached: open.filter(reader => reader._userDetached).map(reader => reader.id),
+          active: activeAudio?.id || null, y: Math.round(scrollY), anchor: visibleAnchor(open)
+        };
+      }
       function save() {
         clearTimeout(timer);
         timer = 0;
         if (!dirty) return;
         dirty = false;
-        const open = readers.filter(reader => !reader.hidden);
-        const snapshot = {
-          latest: latest.id, link: linkKey, weeks: archives.filter(week => week.open).map(weekId),
-          showEarlier: Boolean(document.querySelector('.archive-more')?.hidden),
-          textOnly: textOnly.filter(item => item.open).map(item => item.id),
-          sharedPosition: link.post ? activeAudio?._pendingPosition : undefined,
-          readers: open.map(reader => reader.id), detached: open.filter(reader => reader._userDetached).map(reader => reader.id),
-          active: activeAudio?.id || null, y: Math.round(scrollY), anchor: visibleAnchor(open)
-        };
-        try { localStorage.setItem(key, JSON.stringify(snapshot)); } catch {}
+        try { localStorage.setItem(key, JSON.stringify(snapshot())); } catch {}
       }
       function schedule() {
         dirty = true;
         if (!timer) timer = setTimeout(save, 180);
       }
 
-      if (useView) {
-        if (stored.showEarlier || archives.some(week => week.hidden && stored.weeks.includes(weekId(week)))) {
-          showEarlierReadings();
-        }
+      function restoreView(stored, returning = false) {
+        const start = interactions;
+        showEarlierReadings(stored.showEarlier ||
+          archives.some(week => week.hasAttribute('data-earlier') && stored.weeks.includes(weekId(week))));
         for (const week of archives) week.open = stored.weeks.includes(weekId(week));
         for (const item of textOnly) item.open = stored.textOnly?.includes(item.id) || false;
         for (const reader of readers) {
-          if (!stored.readers.includes(reader.id)) continue;
+          if (!stored.readers.includes(reader.id)) {
+            if (!reader.hidden) setReaderOpen(reader, false);
+            continue;
+          }
           setReaderOpen(reader, true);
           if (inOpenWeek(reader)) loadReader(reader).catch(console.error);
           reader._userDetached = stored.detached.includes(reader.id);
@@ -7256,7 +7327,7 @@ applyAudioControlsPreference();
         const audio = typeof stored.active === 'string' && document.getElementById(stored.active);
         if (audio?.matches?.('.track audio')) {
           activeAudio = audio;
-          if (linked && link.post && Number.isFinite(stored.sharedPosition)) {
+          if (!returning && linked && Number.isFinite(stored.sharedPosition)) {
             audio._pendingPosition = stored.sharedPosition;
             updateCustomPlayer(audio, stored.sharedPosition);
           }
@@ -7265,12 +7336,17 @@ applyAudioControlsPreference();
         }
         // Restore the mark, not the original scroll position or playback cue
         // if the recipient has since read or listened further.
-        if (linked && link.post) openSharedPost(document.getElementById(link.id).closest('.week'), link.post, true);
+        if (!returning && linked && link.post) openSharedPost(document.getElementById(link.id).closest('.week'), link.post, true);
+        if (returning && audioControlsEnabled() && audio && (audio._pendingPosition ?? audio.currentTime) >= 1 &&
+            !stored.readers.length && !stored.textOnly?.length) {
+          openReaderAtPosition(audio, audio._pendingPosition ?? audio.currentTime, true);
+          return;
+        }
         const anchor = stored.anchor;
         const reader = readers.find(item => item.id === anchor?.reader && !item.hidden && inOpenWeek(item));
         let placed = false;
         function place() {
-          if (interacted || document.hidden) return;
+          if (interactions !== start || document.hidden) return;
           placed = true;
           automaticScrollUntil = Date.now() + 350;
           const word = reader?._allWords?.find(item => item.dataset.w === anchor.word);
@@ -7291,6 +7367,81 @@ applyAudioControlsPreference();
           };
           document.addEventListener('visibilitychange', firstVisible);
         }
+      }
+
+      // A shared URL is a detour. Keep one pre-jump snapshot per tab so that
+      // later links and normal playback saves cannot move the return point.
+      const returnKey = key + '.return';
+      const back = document.createElement('div');
+      back.className = 'reading-return';
+      back.hidden = true;
+      back.innerHTML = '<button type="button" class="back-to-place"><svg viewBox="0 0 24 24" aria-hidden="true">' +
+        '<path d="m9 14-5-5 5-5M4 9h10a6 6 0 0 1 0 12h-2"/></svg>Back to my place</button>' +
+        '<button type="button" aria-label="Dismiss return to my place" title="Dismiss">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>';
+      document.body.append(back);
+      let previous;
+      function setReturn(state) {
+        previous = state;
+        back.hidden = !state;
+        try {
+          if (state) sessionStorage.setItem(returnKey, JSON.stringify(state));
+          else sessionStorage.removeItem(returnKey);
+        } catch {} // The in-memory shortcut also works with storage disabled.
+      }
+      function remember(view, inPage = false) {
+        if (previous) return;
+        const audio = document.getElementById(view.active) || latest.querySelector('audio');
+        const seconds = (inPage ? audio._pendingPosition ?? audio.currentTime :
+          view.sharedPosition ?? savedPlaybackPosition(audio)) || 0;
+        if (!view.readers.length && !view.textOnly?.length && seconds < 1 && !view.y) return;
+        setReturn({ view: { ...view, active: audio.id }, seconds });
+      }
+      function goBack() {
+        const {view, seconds} = previous;
+        const audio = document.getElementById(view.active);
+        const resume = playingWeek(dockedAudio) && seconds > 0 && !view.textOnly?.length;
+        if (!resume && playingWeek(dockedAudio)) pauseAudio(dockedAudio);
+        selectPlaybackWeek(audio);
+        if (audioControlsEnabled() && audio.readyState > 0) {
+          audio._pendingPosition = null;
+          seekAudioTo(audio, seconds);
+        } else {
+          audio._pendingPosition = seconds;
+          if (!audioControlsEnabled()) audio._textOnlyPosition = seconds;
+          else savePlaybackPosition(audio, seconds, true);
+          updateCustomPlayer(audio, seconds);
+        }
+        CSS.highlights?.delete('shared-quote');
+        const url = new URL(location.href);
+        for (const param of ['week', 't', 'post', 'quote', 'at', 'length']) url.searchParams.delete(param);
+        url.hash = '';
+        history.replaceState(history.state, '', url);
+        setReturn(null);
+        hideNarrationReturn();
+        restoreView(view, true);
+        if (resume && audio.paused) requestAudioPlay(audio);
+        schedule();
+        const focus = audio.closest('.track').querySelector('.reader-toggle[aria-expanded="true"]')
+          || shareButton;
+        focus.focus({preventScroll: true});
+      }
+      back.querySelector('.back-to-place').addEventListener('click', goBack);
+      back.querySelector('button:last-child').addEventListener('click', () => setReturn(null));
+      if (linked) {
+        let saved;
+        try { saved = JSON.parse(sessionStorage.getItem(returnKey)); } catch {}
+        if (validView(saved?.view) && document.getElementById(saved.view.active)?.matches('.track audio')
+            && Number.isFinite(saved.seconds)) setReturn(saved);
+        if (!useView) remember(restored ? stored : snapshot());
+      } else setReturn(null);
+      // Capture same-document legacy #lsrg-N@time jumps before the player seeks.
+      window.addEventListener('hashchange', () => {
+        if (document.getElementById(audioLinkState().id)?.matches('.track')) remember(snapshot(), true);
+      }, true);
+
+      if (useView) {
+        restoreView(stored);
       } else if (linked) {
         openLinkedWeek(true);
         applyLinkedMoment(true);
@@ -7317,7 +7468,7 @@ applyAudioControlsPreference();
       window.addEventListener('scroll', schedule, { passive: true });
       window.addEventListener('hashchange', schedule);
       function flush() {
-        if (changes.takeRecords().length || interacted) dirty = true;
+        if (changes.takeRecords().length || interactions) dirty = true;
         save();
       }
       document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
@@ -7389,12 +7540,6 @@ applyAudioControlsPreference();
     document.addEventListener('visibilitychange', resyncVisibleReaders);
     window.addEventListener('pageshow', resyncVisibleReaders);
     window.addEventListener('focus', resyncVisibleReaders);
-
-    for (const eventName of ['dzc:annotations-open', 'dzc:annotation-jump']) {
-      document.addEventListener(eventName, () => {
-        document.querySelectorAll('.reader').forEach(reader => { reader._userDetached = true; });
-      });
-    }
 
   </script>
   <script id="bug-report-script">

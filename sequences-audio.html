@@ -884,23 +884,35 @@ body { padding-bottom: var(--bottom-player-height); }
 .is-docked .player-times {
   grid-area: times;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr 1fr;
   margin-top: -3px;
   font-variant-numeric: tabular-nums;
 }
 .is-docked .duration-time { justify-self: end; }
-.step-reading, .dock-position {
+.step-reading {
   padding: 0; border: 0; background: transparent; color: var(--muted);
   touch-action: manipulation; cursor: pointer;
 }
-.dock-position { min-height: 22px; padding-inline: 5px; }
+.is-docked .current-time { justify-self: start; }
 .step-reading { display: grid; place-items: center; width: 44px; min-height: 44px; }
 .step-reading svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .prev-reading { grid-area: prev; }
 .next-reading { grid-area: next; }
 .step-reading:disabled { cursor: default; opacity: .32; }
-.step-reading:not(:disabled):hover, .dock-position:hover { color: var(--link); background: var(--soft); }
-.step-reading:focus-visible, .dock-position:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+.step-reading:not(:disabled):hover { color: var(--link); background: var(--soft); }
+.step-reading:focus-visible, .is-docked .player-time:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+@media (max-width: 680px) {
+  .custom-player.is-docked {
+    grid-template-columns: 44px auto minmax(0, 1fr) auto 44px;
+    grid-template-areas: 'prev elapsed seek duration next' 'keys keys keys keys keys';
+  }
+  .is-docked .player-times { display: contents; }
+  .is-docked .current-time { grid-area: elapsed; }
+  .is-docked .duration-time { grid-area: duration; }
+  .is-docked .player-time { min-height: 44px; min-width: 44px; padding: 0 4px; white-space: nowrap; font-size: 12px; }
+  .is-docked .chapter-seek { height: 44px; margin-inline: 3px; }
+  .is-docked .seek-segments { inset-block: 19px; }
+}
 .is-docked .playback-controls {
   --key-gap: clamp(0px, (100cqi - 308px) / 6, 8px);
   --key-width: min(50px, (100cqi - 6 * var(--key-gap)) / 7);
@@ -946,6 +958,130 @@ body { padding-bottom: var(--bottom-player-height); }
 .reader-settings .offline-copy-progress, .reader-settings .offline-size {
   margin-left: auto; color: var(--muted); white-space: nowrap;
 }
+
+/* Older weeks are an index, not a stack of episode cards. */
+.shell > .week {
+  --panel: var(--paper);
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.shell .track-main { padding: 0; }
+.shell .current-week .week-head h2 { line-height: 1.2; }
+.archive-heading {
+  margin: 24px 0 0;
+  padding: 0 12px 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font: 600 .875rem/1.3 "Avenir Next", sans-serif;
+}
+.shell > details.week { border-bottom: 1px solid var(--line); }
+.shell > details.week[hidden], .archive-more[hidden] { display: none; }
+details.week > .week-head {
+  gap: 0;
+  min-height: 44px;
+  padding: 0 2px 0 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+details.week > .week-head h2 {
+  display: grid;
+  grid-template-columns: 3.65rem minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+  padding-block: 5px;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.24;
+  letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+}
+.week-head time {
+  color: var(--muted);
+  font: 500 .8125rem/1.25 "Avenir Next", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}
+.week-head .week-chevron { flex-basis: 7px; width: 7px; height: 7px; margin-right: 15px; color: var(--muted); }
+.week-head :is(.week-link, .text-only-search) { flex-basis: 44px; width: 44px; min-height: 44px; }
+.week-head .week-link svg { width: 17px; height: 17px; }
+.archive-more {
+  width: 100%;
+  min-height: 46px;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font: 600 .875rem "Avenir Next", sans-serif;
+}
+@media (hover: hover) {
+  details.week > .week-head:hover .week-chevron, .archive-more:hover { color: var(--link); }
+  .archive-more:hover { text-decoration: underline; }
+}
+.archive-more:focus-visible, details.week > .week-head:focus-visible {
+  outline: 2px solid var(--link); outline-offset: -2px;
+}
+
+.reader-dialog.subscribe-menu {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(360px, calc(100vw - 28px));
+  max-height: calc(100dvh - 32px);
+  color: var(--ink);
+  padding: 6px 8px 8px;
+}
+.reader-dialog::backdrop { background: rgb(0 0 0 / .48); }
+html:has(.reader-dialog[open]) { overflow: hidden; }
+.reader-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.reader-dialog h2 { margin: 0; font-size: 1.2rem; line-height: 1.2; }
+.reader-dialog.subscribe-menu header button { width: 44px; justify-content: center; }
+.reader-dialog header svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; }
+.reader-dialog .rss-options { border: 0; margin: 0; }
+.reader-dialog .rss-options > summary, .reader-dialog .rss-preview { display: none; }
+.reader-dialog #copy-feed { margin-top: 4px; border-top: 1px solid var(--line); }
+.reader-dialog header { position: sticky; top: -6px; background: var(--panel); z-index: 1; }
+.reader-dialog h2:focus { outline: none; }
+.reader-dialog.share-options button[data-share] {
+  display: block;
+  padding: 9px 10px;
+  text-align: left;
+  line-height: 1.25;
+  white-space: normal;
+}
+.share-options button[data-share] small {
+  display: block;
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .85rem;
+  color: var(--muted);
+}
+.share-options button[data-share="post"] {
+  font-family: inherit;
+  font-size: 1rem;
+}
+.share-options :not([data-share="post"]) + [data-share="post"] { border-top: 1px solid var(--line); }
+.share-options button[data-share="quote"] { color: var(--link); }
+.share-selection[hidden] { display: none; }
+body .dzc-selection, .share-selection, .reader-notice {
+  bottom: calc(var(--bottom-player-height) + 12px + env(safe-area-inset-bottom));
+}
+.share-selection, .reader-notice {
+  position: fixed; z-index: 42;
+  font: 600 .875rem "Avenir Next", sans-serif;
+  color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 2px 12px #0002;
+  padding: 10px 14px;
+}
+.share-selection { left: 12px; min-height: 44px; }
+.reader-notice { left: 50%; transform: translateX(-50%); max-width: 90%; pointer-events: none; }
+::highlight(shared-quote) { background-color: color-mix(in srgb, var(--optional-ink) 38%, transparent); }
 
   </style>
 </head>
@@ -3822,7 +3958,7 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
         field.value = value;
         field.style.position = 'fixed';
         field.style.opacity = '0';
-        document.body.appendChild(field);
+        (document.querySelector('dialog:modal') || document.body).appendChild(field);
         field.select();
         const copied = document.execCommand('copy');
         field.remove();
@@ -3847,6 +3983,7 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
       buttonLabel.textContent = 'Copied';
       setTimeout(() => buttonLabel.textContent = 'Copy RSS', 1400);
       moreMenu.open = false;
+      copyFeedButton.closest('dialog')?.close();
     });
 
     const rssPreview = rssOptions.querySelector('.rss-preview');
@@ -3877,34 +4014,16 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
     });
 
     document.querySelectorAll('.week-link').forEach((weekLink) => {
-      weekLink.addEventListener('click', async (event) => {
+      weekLink.title = weekLink.getAttribute('aria-label').replace('Copy link to', 'Share');
+      weekLink.setAttribute('aria-label', weekLink.title);
+      weekLink.setAttribute('aria-haspopup', 'dialog');
+      weekLink.addEventListener('pointerdown', event => {
+        if (selectedReading()) event.preventDefault();
+      });
+      weekLink.addEventListener('click', (event) => {
         event.preventDefault();
         event.stopPropagation();
-        const weekId = weekLink.dataset.week;
-        recordUsage('share', { w: weekId });
-        // One link button per week: point it at the current position when this
-        // week's audio has one, and at the week itself when it has not started.
-        const audio = document.querySelector(`#${CSS.escape(weekId)} audio`);
-        const url = (audio && audio.currentTime > 0.5)
-          ? momentUrl(audio)
-          : (() => {
-              const plain = new URL(window.location.href);
-              plain.search = '';
-              plain.hash = weekId;
-              return plain;
-            })();
-        window.history.replaceState(null, '', url);
-        const copied = await copyText(url.href);
-        if (!copied) return;
-        const label = weekLink.getAttribute('aria-label');
-        weekLink.classList.add('is-copied');
-        weekLink.setAttribute('aria-label', 'Link copied');
-        weekLink.title = 'Link copied';
-        setTimeout(() => {
-          weekLink.classList.remove('is-copied');
-          weekLink.setAttribute('aria-label', label);
-          weekLink.title = label;
-        }, 1400);
+        showShareOptions(weekLink.closest('.week'));
       });
     });
 
@@ -3915,6 +4034,13 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
     });
 
     function audioLinkState() {
+      const params = new URLSearchParams(location.search);
+      const week = params.get('week');
+      // An old fragment can be followed from a page that already has a query.
+      if (!location.hash.startsWith('#lsrg-') && week && /^[0-9]+$/.test(week)) {
+        const post = params.get('post');
+        return { id: 'lsrg-' + week, seconds: post ? null : parseMomentTimestamp(params.get('t')), post };
+      }
       let value = '';
       try {
         value = decodeURIComponent(window.location.hash.slice(1));
@@ -3930,13 +4056,15 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
     }
 
     function openLinkedWeek(scroll = false) {
-      const { id, seconds } = audioLinkState();
+      const { id, seconds, post } = audioLinkState();
       if (!id) return;
       const target = document.getElementById(id);
       const week = target?.closest('.week');
       if (!week) return;
+      if (week.hidden) showEarlierReadings();
       if (week.matches('details')) week.open = true;
       if (!playingWeek(dockedAudio)) selectPlaybackWeek(week.querySelector('audio'));
+      if (post && openSharedPost(week, post)) return;
       if (scroll && seconds === null) requestAnimationFrame(() => week.scrollIntoView({ block: 'start' }));
     }
 
@@ -4007,6 +4135,8 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
 
     function selectPlaybackWeek(audio) {
       if (!audio) return;
+      // Do not measure a zero-height dock while waiting for a details toggle.
+      if (audio.closest('details.week[hidden]')) showEarlierReadings();
       activeAudio = audio;
       if (dockedAudio === audio) return;
       const previous = dockedAudio;
@@ -4068,11 +4198,13 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
       const next = chapterButton(1, 'Next reading', 'M19 5v14M5 5l10 7-10 7z');
       player.prepend(prev);
       player.querySelector('.chapter-seek').after(next);
-      const position = document.createElement('button');
-      position.type = 'button';
-      position.className = 'dock-position player-time';
-      position.addEventListener('click', () => openCurrentNarration(audio));
-      player.querySelector('.current-time').after(position);
+      // Keep the return shortcut on elapsed time instead of a second chapter label.
+      const elapsed = document.createElement('button');
+      elapsed.type = 'button';
+      elapsed.className = 'current-time player-time';
+      elapsed.addEventListener('click', () => openCurrentNarration(audio));
+      player.querySelector('.current-time').replaceWith(elapsed);
+      player.querySelector('.duration-time').dataset.mode = 'remaining';
       let lastIndex = -1;
       player._showChapter = () => {
         const found = chapters.findIndex(segment => segment.classList.contains('is-current'));
@@ -4081,9 +4213,8 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
         lastIndex = index;
         prev.disabled = index === 0;
         next.disabled = index === chapters.length - 1;
-        position.textContent = date + ' · ' + (index + 1) + ' / ' + chapters.length;
-        position.title = 'Return to ' + chapters[index].dataset.title;
-        position.setAttribute('aria-label', date + ': ' + position.title);
+        elapsed.title = 'Return to ' + chapters[index].dataset.title;
+        elapsed.setAttribute('aria-label', date + ': ' + elapsed.title);
       };
       const week = audio.closest('details.week');
       if (!week) return;
@@ -4139,6 +4270,275 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
         if (!repeated || !event.detail) skipAudio(audio, direction);
         repeated = false;
       });
+    }
+
+    function showEarlierReadings() {
+      const first = document.querySelector('details.week[hidden]');
+      if (!first) return;
+      document.querySelectorAll('details.week[hidden]').forEach(week => week.hidden = false);
+      document.querySelector('.archive-more').hidden = true;
+      return first;
+    }
+
+    function setupReadingArchive() {
+      const current = document.querySelector('.current-week .week-head h2');
+      current.textContent = current.textContent.replace(' - ', ' · ');
+      const weeks = [...document.querySelectorAll('details.week')];
+      if (!weeks.length) return;
+      const heading = document.createElement('h2');
+      heading.className = 'archive-heading';
+      heading.textContent = 'Previous readings';
+      weeks[0].before(heading);
+      const year = document.querySelector('.current-week audio').dataset.date.slice(0, 4);
+      const limit = 8;
+      weeks.forEach((week, index) => {
+        week.hidden = index >= limit;
+        const label = week.querySelector('.week-head h2');
+        const date = document.createElement('time');
+        date.dateTime = week.querySelector('audio').dataset.date;
+        date.textContent = new Date(date.dateTime + 'T12:00:00').toLocaleDateString('en-US',
+          { month: 'short', day: 'numeric', year: date.dateTime.startsWith(year) ? undefined : 'numeric' });
+        const title = document.createElement('span');
+        const split = label.textContent.indexOf(' - ');
+        title.textContent = split < 0 ? label.textContent : label.textContent.slice(split + 3);
+        label.replaceChildren(date, ' ', title);
+      });
+      if (weeks.length <= limit) return;
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'archive-more';
+      more.textContent = 'Show earlier readings';
+      more.addEventListener('click', event => {
+        const first = showEarlierReadings();
+        if (!event.detail) first?.querySelector('summary').focus({ preventScroll: true });
+      });
+      weeks.at(-1).after(more);
+    }
+
+    function readerDialog(title) {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'reader-dialog subscribe-menu';
+      dialog.setAttribute('aria-label', title);
+      dialog.innerHTML = '<header><h2 autofocus tabindex="-1"></h2>' +
+        '<button type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true">' +
+        '<path d="M6 6l12 12M6 18 18 6"/></svg></button></header>';
+      dialog.querySelector('h2').textContent = title;
+      dialog.querySelector('header button').onclick = () => dialog.close();
+      dialog.addEventListener('click', event => {
+        if (event.target !== dialog) return;
+        const rect = dialog.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right ||
+            event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+      });
+      dialog.addEventListener('close', () => dialog.remove(), { once: true });
+      document.body.append(dialog);
+      return dialog;
+    }
+
+    function showSubscriptions() {
+      // Reuse the app targets, Copy RSS action and analytics from Settings.
+      const dialog = readerDialog('Subscribe');
+      const parent = rssOptions.parentNode;
+      dialog.append(rssOptions);
+      rssOptions.open = true;
+      dialog.addEventListener('close', () => {
+        rssOptions.open = false;
+        parent.append(rssOptions);
+        const url = new URL(location.href);
+        url.searchParams.delete('subscribe');
+        history.replaceState(history.state, '', url);
+      }, { once: true });
+      dialog.showModal();
+    }
+
+    function postSlug(title) {
+      return title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+        .replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+    }
+
+    function readingLinks(week) {
+      const seen = new Set();
+      return [...week.querySelectorAll('.chapter, .assignment-text')].flatMap(row => {
+        const body = row.querySelector('.reader-body');
+        if (!body) return [];
+        const title = row.dataset.title || body.dataset.annotationTitle || row.querySelector('.chapter-title').textContent;
+        const base = postSlug(title) || 'reading';
+        let slug = base;
+        for (let i = 2; seen.has(slug); i++) slug = base + '-' + i;
+        seen.add(slug);
+        return [{ title, slug, body }];
+      });
+    }
+
+    function selectedReading() {
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return;
+      const range = selection.getRangeAt(0);
+      const node = range.commonAncestorContainer;
+      const body = (node.nodeType === 1 ? node : node.parentElement)?.closest('.week .reader-body');
+      if (body && !body.closest('[hidden], details:not([open])')) return { body, range };
+    }
+
+    function quoteUrl(url, body, range) {
+      const selected = range.toString();
+      const quote = selected.trim();
+      if (!quote) return;
+      const before = document.createRange();
+      before.selectNodeContents(body);
+      before.setEnd(range.startContainer, range.startOffset);
+      const start = before.toString().length + selected.indexOf(quote);
+      const text = body.textContent;
+      if (!text.startsWith(quote, start)) return;
+      const link = new URL(url);
+      link.searchParams.set('quote', quote);
+      // Keep long selections usable in messaging clients. Anchor by a short
+      // excerpt and exact UTF-16 offsets into this post, not a guessed word time.
+      if (link.href.length > 1600) {
+        link.searchParams.set('quote', Array.from(quote).slice(0, 64).join(''));
+        link.searchParams.set('at', start);
+        link.searchParams.set('length', quote.length);
+      } else if (text.indexOf(quote) !== text.lastIndexOf(quote)) {
+        link.searchParams.set('at', start);
+      }
+      return link;
+    }
+
+    function readerNotice(message) {
+      const notice = document.createElement('div');
+      notice.className = 'reader-notice';
+      notice.setAttribute('role', 'status');
+      document.body.append(notice);
+      notice.textContent = message;
+      setTimeout(() => notice.remove(), 2400);
+    }
+
+    function showShareOptions(week) {
+      const track = week.querySelector('.track');
+      const audio = track.querySelector('audio');
+      const seconds = audio._pendingPosition ?? audio.currentTime;
+      const selection = selectedReading();
+      const posts = readingLinks(week);
+      const dialog = readerDialog('Copy link');
+      dialog.classList.add('share-options');
+      function choice(kind, label, url, detail) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.share = kind;
+        const name = document.createElement('span');
+        name.textContent = label;
+        button.append(name);
+        if (detail) {
+          const subtitle = document.createElement('small');
+          subtitle.textContent = detail;
+          button.append(subtitle);
+        }
+        button.addEventListener('click', async () => {
+          const copied = await copyText(url.href);
+          if (!dialog.open) return;
+          history.replaceState(history.state, '', url);
+          recordUsage('share', { w: track.id });
+          dialog.close();
+          readerNotice(copied ? 'Link copied' : 'Copy the link from the address bar');
+        });
+        dialog.append(button);
+      }
+      for (const post of posts) {
+        post.url = weekUrl(track.id);
+        post.url.searchParams.set('post', post.slug);
+        if (selection?.body === post.body) {
+          const quote = quoteUrl(post.url, post.body, selection.range);
+          if (quote) choice('quote', 'Selected quote', quote, selection.range.toString().trim());
+        }
+      }
+      choice('week', 'Whole week', weekUrl(track.id), week.querySelector('h2').textContent);
+      if (seconds > 0.5) {
+        choice('time', 'From ' + formatMomentTimestamp(seconds), weekUrl(track.id, seconds),
+          chapterElementAtTime(audio)?.dataset.title);
+      }
+      for (const post of posts) choice('post', post.title, post.url);
+      dialog.showModal();
+    }
+
+    // A phone selection can be many screens away from the week header.
+    const shareSelection = document.createElement('button');
+    shareSelection.type = 'button';
+    shareSelection.className = 'share-selection';
+    shareSelection.hidden = true;
+    shareSelection.textContent = 'Share quote';
+    shareSelection.setAttribute('aria-haspopup', 'dialog');
+    shareSelection.addEventListener('pointerdown', event => event.preventDefault());
+    shareSelection.addEventListener('click', () => {
+      const selection = selectedReading();
+      if (selection) showShareOptions(selection.body.closest('.week'));
+    });
+    document.body.append(shareSelection);
+    document.addEventListener('selectionchange', () => {
+      shareSelection.hidden = !selectedReading();
+    });
+
+    function sharedRange(body, params) {
+      const quote = params.get('quote');
+      const text = body.textContent;
+      let start = params.has('at') ? Number(params.get('at')) : text.indexOf(quote);
+      if (!Number.isInteger(start) || start < 0) return;
+      if (!text.startsWith(quote, start)) {
+        // Re-anchor a moved quote only if it still has a unique exact match.
+        start = text.indexOf(quote);
+        if (start < 0 || start !== text.lastIndexOf(quote) || params.has('length')) return;
+      }
+      const length = params.has('length') ? Number(params.get('length')) : quote.length;
+      if (!Number.isInteger(length) || length < quote.length || start + length > text.length) return;
+      return textRangeForOffsets(body, start, start + length);
+    }
+
+    function openSharedPost(week, post, restoring = false) {
+      const entry = readingLinks(week).find(item => item.slug === postSlug(post));
+      if (!entry) {
+        readerNotice('Post not found in this week');
+        return false;
+      }
+      const { body } = entry;
+      const reader = body.closest('.reader');
+      const row = body.closest('.chapter, .assignment-text');
+      const params = new URLSearchParams(location.search);
+      if (restoring) {
+        if (!params.get('quote') || body.closest('[hidden], details:not([open])')) return true;
+      } else if (reader) setReaderOpen(reader, true);
+      else body.closest('details').open = true;
+      const ready = reader ? loadReader(reader) : Promise.resolve();
+      ready.then(() => {
+        if (body.closest('[hidden], details:not([open])')) return;
+        const quote = params.get('quote');
+        const range = quote && sharedRange(body, params);
+        if (quote && !range) readerNotice('Quote not found. Opened the post instead.');
+        if (range) {
+          if (window.CSS?.highlights) CSS.highlights.set('shared-quote', new Highlight(range));
+          else if (!restoring) window.getSelection().addRange(range);
+        }
+        if (restoring) return;
+        // Prepare Play at the linked prose without starting playback, fetching
+        // audio, or overwriting the recipient's saved listening position.
+        if (reader && audioControlsEnabled()) {
+          const audio = document.getElementById(reader.dataset.audio);
+          if (!playingWeek(audio) && audio === dockedAudio) {
+            const cue = range && reader._timingEntries?.find(({word}) =>
+              word.firstChild && range.intersectsNode(word.firstChild));
+            const time = cue ? cue.startMs / 1000 : Number(reader.dataset.start);
+            audio._pendingPosition = time;
+            updateCustomPlayer(audio, time);
+          }
+        }
+        requestAnimationFrame(() => {
+          if (!body.getClientRects().length) return;
+          const rect = range && [...range.getClientRects()].find(r => r.width && r.height);
+          if (!rect) row.scrollIntoView({ block: 'start' });
+          else {
+            const view = readingViewport(body);
+            window.scrollBy({ top: rect.top - view.top - (view.bottom - view.top) / 4, behavior: 'instant' });
+          }
+        });
+      }).catch(console.error);
+      return true;
     }
 
     function normalizedPlaybackRate(value) {
@@ -6234,11 +6634,12 @@ const narrationPaging = (() => {
       if (heading) narrationPaging.land(heading, readingViewport(heading), 'smooth');
     }
 
-    function momentUrl(audio) {
-      const url = new URL(window.location.href);
-      const weekId = audio.closest('.track').id;
-      url.search = '';
-      url.hash = `${weekId}@${formatMomentTimestamp(audio.currentTime)}`;
+    function weekUrl(weekId, seconds) {
+      const url = new URL(location.pathname, location.href);
+      const week = /^lsrg-([0-9]+)$/.exec(weekId);
+      const time = seconds > 0.5 ? formatMomentTimestamp(seconds) : '';
+      if (week) url.search = '?week=' + week[1] + (time ? '&t=' + time : '');
+      else url.hash = weekId + (time ? '@' + time : '');
       return url;
     }
 
@@ -6775,6 +7176,7 @@ applyAudioControlsPreference();
       const latest = document.querySelector('.current-week .track');
       if (!latest) return;
       const readers = [...document.querySelectorAll('.reader')];
+      const textOnly = [...document.querySelectorAll('.assignment-text > details[id]')];
       const archives = [...document.querySelectorAll('details.week')];
       const weekId = week => week.querySelector('.track').id;
       const inOpenWeek = reader => !reader.closest('details.week:not([open])');
@@ -6786,7 +7188,9 @@ applyAudioControlsPreference();
       const sameVisit = navigation === 'reload' || navigation === 'back_forward';
       const link = audioLinkState();
       const linked = Boolean(link.id && document.getElementById(link.id)?.matches('.track'));
-      const useView = restored && (!linked || (sameVisit && stored.hash === location.hash));
+      const linkKey = linked ? (link.id + '@' + (link.post || (link.seconds ?? ''))) : '';
+      const useView = restored && (!linked || (sameVisit && (stored.link === linkKey
+        || (stored.link === undefined && location.hash && stored.hash === location.hash))));
       let interacted = false;
       let dirty = false;
       let timer = 0;
@@ -6823,7 +7227,10 @@ applyAudioControlsPreference();
         dirty = false;
         const open = readers.filter(reader => !reader.hidden);
         const snapshot = {
-          latest: latest.id, hash: location.hash, weeks: archives.filter(week => week.open).map(weekId),
+          latest: latest.id, link: linkKey, weeks: archives.filter(week => week.open).map(weekId),
+          showEarlier: Boolean(document.querySelector('.archive-more')?.hidden),
+          textOnly: textOnly.filter(item => item.open).map(item => item.id),
+          sharedPosition: link.post ? activeAudio?._pendingPosition : undefined,
           readers: open.map(reader => reader.id), detached: open.filter(reader => reader._userDetached).map(reader => reader.id),
           active: activeAudio?.id || null, y: Math.round(scrollY), anchor: visibleAnchor(open)
         };
@@ -6835,7 +7242,11 @@ applyAudioControlsPreference();
       }
 
       if (useView) {
+        if (stored.showEarlier || archives.some(week => week.hidden && stored.weeks.includes(weekId(week)))) {
+          showEarlierReadings();
+        }
         for (const week of archives) week.open = stored.weeks.includes(weekId(week));
+        for (const item of textOnly) item.open = stored.textOnly?.includes(item.id) || false;
         for (const reader of readers) {
           if (!stored.readers.includes(reader.id)) continue;
           setReaderOpen(reader, true);
@@ -6845,9 +7256,16 @@ applyAudioControlsPreference();
         const audio = typeof stored.active === 'string' && document.getElementById(stored.active);
         if (audio?.matches?.('.track audio')) {
           activeAudio = audio;
+          if (linked && link.post && Number.isFinite(stored.sharedPosition)) {
+            audio._pendingPosition = stored.sharedPosition;
+            updateCustomPlayer(audio, stored.sharedPosition);
+          }
           const reader = readers.find(item => !item.hidden && inOpenWeek(item) && item.dataset.audio === audio.id);
           if (reader && chapterContainsTime(reader, audio._pendingPosition ?? audio.currentTime)) syncReader(reader, audio, false, false);
         }
+        // Restore the mark, not the original scroll position or playback cue
+        // if the recipient has since read or listened further.
+        if (linked && link.post) openSharedPost(document.getElementById(link.id).closest('.week'), link.post, true);
         const anchor = stored.anchor;
         const reader = readers.find(item => item.id === anchor?.reader && !item.hidden && inOpenWeek(item));
         let placed = false;
@@ -6888,9 +7306,11 @@ applyAudioControlsPreference();
 
       const changes = new MutationObserver(schedule);
       readers.forEach(reader => changes.observe(reader, { attributes: true, attributeFilter: ['hidden'] }));
+      textOnly.forEach(item => changes.observe(item, { attributes: true, attributeFilter: ['open'] }));
       archives.forEach(week => {
-        changes.observe(week, { attributes: true, attributeFilter: ['open'] });
+        changes.observe(week, { attributes: true, attributeFilter: ['open', 'hidden'] });
         week.addEventListener('toggle', () => {
+          if (week.open && week.hidden) showEarlierReadings();
           if (week.open) week.querySelectorAll('.reader:not([hidden])').forEach(reader => loadReader(reader).catch(console.error));
         });
       });
@@ -6904,8 +7324,10 @@ applyAudioControlsPreference();
       window.addEventListener('pagehide', flush);
     }
 
+    setupReadingArchive();
     setupReaderView();
     selectPlaybackWeek(activeAudio || document.querySelector('.current-week audio'));
+    if (new URLSearchParams(location.search).has('subscribe')) showSubscriptions();
 
     document.querySelectorAll('details.week').forEach((week) => {
       week.addEventListener('toggle', () => {

@@ -681,7 +681,9 @@ function floatTools(d,bar){
   // Settle the toolbar before the edition's play handler measures the viewport.
   const reading=()=>{lastInput=-Infinity;quiet(true)};
   audio?.addEventListener('play',reading,true);
-  d.querySelector('#return-audio,#narration-return')?.addEventListener('click',reading,true);
+  d.querySelector('#return-audio,#narration-return')?.addEventListener('click',e=>{
+    if(!e.currentTarget.hasAttribute('data-reattach'))reading();
+  },true);
   audio?.addEventListener('pause',()=>quiet(false));
   bar.addEventListener('focusin',()=>quiet(false));
   d.addEventListener('click',e=>{
@@ -690,6 +692,23 @@ function floatTools(d,bar){
   });
 }
 // BEGIN standalone transport
+// BEGIN shared number drag
+// Shared with the Audiobooks shelf. Pick a touch axis once, so moving
+// sideways to see a vertical drag never changes its meaning.
+function readerDragSteps(drag, event, pixels) {
+  const x = event.clientX - drag.x, up = drag.y - event.clientY;
+  const distance = Math.hypot(x, up);
+  if (distance > 4) drag.moved = true;
+  if (event.pointerType === 'touch' && !drag.axis) {
+    if (distance <= Math.max(4, pixels / 2)) return 0;
+    const large = Math.max(Math.abs(x), Math.abs(up));
+    // Wait in the two 30-degree wedges where the directions disagree.
+    if (x * up < 0 && large < Math.sqrt(3) * Math.min(Math.abs(x), Math.abs(up))) return 0;
+    drag.axis = Math.abs(x) > Math.abs(up) ? 'x' : 'y';
+  }
+  return Math.round((drag.axis === 'x' ? x : up) / pixels);
+}
+// END shared number drag
 function makeBookPager(window){
   const document=window.document,getComputedStyle=window.getComputedStyle.bind(window);
   const matchMedia=window.matchMedia.bind(window);
@@ -748,7 +767,48 @@ const narrationPaging = (() => {
     const smooth = behavior === 'smooth' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.scrollTo({top, behavior:smooth ? 'smooth' : 'instant'});
   }
-  return {needsTurn, land};
+  // A line passing through the viewport during a fling isn't a return.
+  // Only reconsider following after a real reading gesture has settled.
+  function watchReturn(onSettle) {
+    let finger = false, moved = false, deadline = 0, timer;
+    function stop() {
+      window.clearTimeout(timer);
+      moved = false;
+      deadline = 0;
+    }
+    function gesture(event) {
+      if (event.target?.closest?.('dialog, input, select, button, [contenteditable=true]')) return;
+      deadline = Date.now() + 700;
+    }
+    function settle() {
+      window.clearTimeout(timer);
+      if (!moved || finger) return;
+      timer = window.setTimeout(() => {
+        stop();
+        if (!document.hidden && !document.querySelector('dialog[open]') &&
+            window.getSelection()?.isCollapsed !== false) onSettle();
+      }, 180);
+    }
+    const passive = {passive:true};
+    window.addEventListener('wheel', gesture, passive);
+    window.addEventListener('touchstart', () => {finger=true; window.clearTimeout(timer)}, passive);
+    window.addEventListener('touchmove', gesture, passive);
+    for (const event of ['touchend','touchcancel']) window.addEventListener(event, e => {
+      finger = !!e.touches.length;
+      settle();
+    }, passive);
+    window.addEventListener('keydown', e => {
+      if (['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key)) gesture(e);
+    });
+    window.addEventListener('scroll', () => {
+      if (Date.now() > deadline) return;
+      moved = true;
+      deadline = Date.now() + 700;
+      settle();
+    }, passive);
+    for (const type of ['play','seeking','pagehide','visibilitychange']) window.addEventListener(type, stop, true);
+  }
+  return {needsTurn, land, watchReturn};
 })();
 // END shared narration pager
   return narrationPaging;
@@ -774,6 +834,8 @@ function mountBookPaging(d,audio,api){
       api?dock.getBoundingClientRect().top-4:w.readingBottom());
     return {top:top+4,bottom};
   }
+  const visible=word=>word?.isConnected&&word.getClientRects().length&&
+    !d.documentElement.hasAttribute('data-ab-reading')&&!pager.needsTurn(word,viewport());
   if(api){
     // Older single-file readers expose the scrolling functions directly.
     if(api.setNarrationPager){
@@ -791,22 +853,63 @@ function mountBookPaging(d,audio,api){
       w.outsideReadingViewport=word=>pager.needsTurn(word,viewport());
       w.pageToNarration=w.scrollToNarration;
     }
+    pager.watchReturn(()=>{
+      if(api.isUserDetached()&&visible(api.currentNarrationWord()))api.setUserDetached(false);
+    });
+    d.addEventListener('ab:return',()=>{
+      api.setUserDetached(false);
+      api.syncNarration(false);
+      const word=api.currentNarrationWord();
+      if(word)api.scrollToNarration(word,'instant');
+    });
     return;
   }
   const previous=w.scrollToNode,arrow=d.getElementById('return-audio');
   const clock=w.bookTime||w.playbackPosition;
   const following=()=>d.getElementById('follow')?.getAttribute('aria-pressed')==='true';
+  let landingY=null;
   const land=(word,force)=>{
     if(!word||d.hidden||!following())return;
     const view=viewport();
-    if(force||pager.needsTurn(word,view))pager.land(word,view);
+    if(!force&&!pager.needsTurn(word,view))return;
+    const before=w.scrollY;
+    pager.land(word,view);
+    if(w.scrollY!==before)landingY=w.scrollY;
   };
   // Packet players also call scrollToNode for search results and text bookmarks.
   // Only the ordinary active-word calls are narration page turns or returns.
+  let rejoining=false;
   w.scrollToNode=(node,behavior)=>{
+    if(rejoining)return;
     if(behavior!==undefined||!node?.classList.contains('timed'))return previous(node,behavior);
     land(node,!arrow.hidden);
   };
+  function rejoin(){
+    // Packet adapters own the follow flag. Reuse their action, but don't
+    // reposition the page, hide chrome, or clear a shared quote on scroll.
+    rejoining=true;
+    arrow.dataset.reattach='';
+    try{arrow.click()}finally{delete arrow.dataset.reattach;rejoining=false}
+  }
+  // Packet editions remember manual scroll intent for 600ms. Don't
+  // mistake our own instant landing after a swipe for another swipe.
+  w.addEventListener('scroll',()=>{
+    const y=landingY;landingY=null;
+    if(y!==null&&Math.abs(w.scrollY-y)<1&&following())rejoin();
+  },{passive:true});
+  pager.watchReturn(()=>{
+    if(following()&&visible(w.findWord(clock())))rejoin();
+  });
+  d.addEventListener('ab:return',async()=>{
+    const part=w.sliceAt?.(clock());
+    if(part&&!part.rows){
+      try{await w.mount(part)}catch(e){w.displayError(e);return}
+      if(part!==w.sliceAt(clock()))return;
+    }
+    w.updatePlayback();
+    rejoin();
+    land(w.findWord(clock()),true);
+  });
   let resume=false;
   function onResume(){
     if(!resume||d.hidden||audio.paused||!following())return;
@@ -817,7 +920,7 @@ function mountBookPaging(d,audio,api){
   }
   audio.addEventListener('play',()=>{resume=true;onResume()});
   audio.addEventListener('timeupdate',onResume);
-  for(const event of ['wheel','touchmove'])w.addEventListener(event,()=>{resume=false},{passive:true});
+  for(const event of ['wheel','touchmove'])w.addEventListener(event,()=>{resume=false;landingY=null},{passive:true});
 }
 
 const backButton='#back,.skip-button[data-direction="-1"]';
@@ -1082,9 +1185,7 @@ function mountRateControl(d,audio,api){
   control.addEventListener('pointermove',e=>{
     e.stopImmediatePropagation();
     if(drag?.id!==e.pointerId)return;
-    const dy=drag.y-e.clientY;
-    if(Math.hypot(dy,e.clientX-drag.x)>4)drag.moved=true;
-    set(drag.start+Math.round(dy/12)/10);
+    set(drag.start+readerDragSteps(drag,e,12)/10);
   },true);
   control.addEventListener('pointerup',e=>{
     e.stopImmediatePropagation();
@@ -1552,7 +1653,10 @@ function mountChapterBar(d,rows,keys,panel){
   const center=d.createElement('div');center.className='ab-track';
   const range=d.createElement('input');
   range.type='range';range.min=0;range.step='any';range.id='ab-chapter-seek';
-  const elapsed=d.createElement('span'),title=d.createElement('span');
+  const elapsed=d.createElement('button'),title=d.createElement('span');
+  elapsed.type='button';elapsed.className='ab-elapsed';
+  elapsed.title='Return to narration';
+  elapsed.onclick=()=>d.dispatchEvent(new w.Event('ab:return'));
   const total=d.createElement(nativeTime?'button':'span');
   title.className='ab-chapter-title';
   center.append(range,elapsed,title,total);bar.append(before,center,after);
@@ -1598,7 +1702,10 @@ function mountChapterBar(d,rows,keys,panel){
     range.value=value;
     range.style.setProperty('--played',100*value/length+'%');
     const remaining=nativeTime?.textContent.startsWith('−');
-    elapsed.textContent=format(value);
+    if(elapsed.textContent!==format(value)){
+      elapsed.textContent=format(value);
+      elapsed.setAttribute('aria-label',elapsed.textContent+' · '+elapsed.title);
+    }
     total.textContent=remaining?'−'+format((length-value)/audio.playbackRate):format(length);
     if(nativeTime){
       const scope=whole?'book':'chapter';
@@ -1767,17 +1874,18 @@ function displayControls(d,slug,panel){
   if(!select&&themes.length&&!d.documentElement.hasAttribute('data-theme'))
     themes.find(b=>b.classList.contains('active')&&b.dataset.themeChoice!=='auto')?.click();
   sync();w.requestAnimationFrame(sync);
-  let size=d.getElementById('font-size');
+  let size=d.getElementById('font-size'),setSize;
   if(size){
     size.closest('.setting,label').hidden=true;
     size.setAttribute('aria-label','Text size');
+    if(size.matches('button')&&w.setFont)setSize=w.setFont;
   }else{
     // The two original single-page readers have no native size control.
     const key='audiobooks:size:v1:'+slug,reader=d.getElementById('reader');
     size=d.createElement('button');size.type='button';size.id='font-size';
     size.setAttribute('role','spinbutton');size.setAttribute('aria-label','Text size');
     size.setAttribute('aria-valuemin','14');size.setAttribute('aria-valuemax','28');
-    let value=parseInt(w.getComputedStyle(reader).fontSize)||18,drag;
+    let value=parseInt(w.getComputedStyle(reader).fontSize)||18;
     try{value=Number(w.localStorage.getItem(key))||value}catch{}
     function change(n,save=true){
       value=Math.min(28,Math.max(14,n));
@@ -1788,18 +1896,49 @@ function displayControls(d,slug,panel){
       w.dispatchEvent(new w.Event('reader:layout'));
     }
     change(value,false);
-    size.onpointerdown=e=>{
-      if(!e.isPrimary||e.button!==0)return;
-      drag={id:e.pointerId,y:e.clientY,value};size.setPointerCapture(e.pointerId);
-    };
-    size.onpointermove=e=>{
-      if(drag?.id===e.pointerId)change(drag.value+Math.round((drag.y-e.clientY)/8));
-    };
-    size.onlostpointercapture=()=>{drag=null};
+    setSize=change;
     size.onkeydown=e=>{
       const n={ArrowUp:value+1,ArrowDown:value-1,ArrowLeft:value-1,ArrowRight:value+1,Home:14,End:28}[e.key];
       if(n){e.preventDefault();change(n)}
     };
+  }
+  if(setSize){
+    let drag;
+    const value=()=>Number(size.getAttribute('aria-valuenow'));
+    const set=n=>{if(n!==value())setSize(n)};
+    function cancel(){
+      if(!drag)return;
+      const {id,start}=drag;drag=null;
+      if(size.hasPointerCapture(id))size.releasePointerCapture(id);
+      set(start);
+    }
+    size.addEventListener('pointerdown',e=>{
+      e.stopImmediatePropagation();
+      if(!e.isPrimary||e.button!==0||drag)return;
+      e.preventDefault();
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:value()};
+      size.setPointerCapture(e.pointerId);
+    },true);
+    size.addEventListener('pointermove',e=>{
+      e.stopImmediatePropagation();
+      if(drag?.id===e.pointerId)set(drag.start+readerDragSteps(drag,e,8));
+    },true);
+    size.addEventListener('pointerup',e=>{
+      e.stopImmediatePropagation();
+      if(drag?.id!==e.pointerId)return;
+      const tap=!drag.moved&&Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<=4;
+      drag=null;
+      if(tap)set(value()+1);
+    },true);
+    for(const event of ['pointercancel','lostpointercapture'])size.addEventListener(event,e=>{
+      e.stopImmediatePropagation();if(e.pointerId===drag?.id)cancel();
+    },true);
+    size.addEventListener('click',e=>{
+      e.stopImmediatePropagation();
+      if(e.detail===0)set(value()+1);
+    },true);
+    w.addEventListener('blur',cancel);
+    d.addEventListener('visibilitychange',()=>{if(d.hidden)cancel()});
   }
   row.lastChild.append(size);
   return row;
@@ -2527,7 +2666,7 @@ function decorate(d,slug,rows){
   chapterCompanion.mount(d,slug,panel);
 }
 let dockRules='';
-const dockReady=fetch('./dock.css?v=d32d759148c6',{priority:'high'})
+const dockReady=fetch('./dock.css?v=7906b77ee91e',{priority:'high'})
   .then(r=>r.ok?r.text():'').catch(()=>'');
 function openingError(message){
   fallback.classList.toggle('over-reader',!!active);
@@ -2582,6 +2721,7 @@ async function switchBook(slug,spot=null,fromShelf=false){
   if(activeSlug===slug&&!spot){fallback.hidden=true;if(fromShelf)shelf.close();return}
   const rows=chapters?.[slug]||[];
   const {title,text}=books.get(slug);
+  const prior=fromShelf?null:bookSpots.remember(slug,spot,text,activeSlug===slug?active?.contentWindow:null);
   const label=title+(spot?.ch?' \u00b7 Ch. '+spot.ch:'');
   let edition;
   const route=(books.get(slug).podcast?'/audiobooks/':personalId.test(slug)?privateBase:'/')+slug+'/';
@@ -2669,7 +2809,7 @@ async function switchBook(slug,spot=null,fromShelf=false){
       bookSpots.mount(d,slug,mountedRows,spot,books.get(slug),()=>{
         openingError('The selected text changed. Opened the chapter instead.');
         setTimeout(()=>{if(epoch===seq)fallback.hidden=true},5000);
-      });
+      },prior);
       if(active){
         const old=active.contentDocument;
         old.dispatchEvent(new active.contentWindow.Event('ab:unmount'));

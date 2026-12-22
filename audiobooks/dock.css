@@ -246,6 +246,20 @@ dialog,#drawer,.drawer-panel,#chapter-list,#search-results{overscroll-behavior-y
   min-width:0;min-height:0;height:18px;background:none;padding:0;margin:0;
   border:none;font:inherit;font-variant-numeric:inherit;color:inherit;cursor:pointer;
 }
+.ab-track>.ab-elapsed{position:relative;min-width:44px;text-align:start}
+.ab-elapsed::after{content:"";position:absolute;inset:-3px 0 -6px}
+.ab-elapsed:hover{color:var(--accent,currentColor)}
+.ab-return-place{
+  position:fixed;left:max(14px,env(safe-area-inset-left));z-index:30;
+  display:flex;align-items:center;color:var(--paper,Canvas);background:var(--ink,CanvasText);
+  box-shadow:0 2px 8px #0002;border-radius:24px;overflow:hidden;
+}
+.ab-return-place>button{
+  min-height:42px;padding:0 6px 0 15px;border:0;background:none;color:inherit;
+  cursor:pointer;font:600 14px/1.2 system-ui,sans-serif;
+}
+.ab-return-place>button:last-child{font-size:20px;min-width:42px;padding:0 4px 0 0}
+.ab-return-place>button:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
 #ab-chapter-seek{
   --ab-fill:var(--accent,currentColor);
   --ab-rail:color-mix(in srgb,currentColor 26%,transparent);

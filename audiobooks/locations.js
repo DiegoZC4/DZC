@@ -225,7 +225,34 @@ const bookSpots=(()=>{
     watch.observe(reader);
     align();
   }
-  function mount(d,slug,rows,spot,book,failQuote){
+  // A linked chapter can replace the adapter's saved clock during boot.
+  // Snapshot first, and keep this detour in the current history entry only.
+  function remember(slug,spot,text,active){
+    if(history.state?.returnTo?.slug===slug)return history.state.returnTo;
+    if(!spot)return null;
+    if(text){
+      const pos=oldPlace('audiobooks:text:v1:'+slug);
+      return pos?.word>0?{slug,word:pos.word,y:pos.y}:null;
+    }
+    const metro=slug==='metropolitan-man';
+    const saved=oldPlace(metro?'readalong-metropolitan-man-seven-v1':
+      slug==='unsong'?'tachylexics-unsong-ten-v1':slug+'-web-reader-v1');
+    const packet=metro?(active?.document.querySelector('audio')?.dataset.week||saved?.lastWeek):null;
+    if(textMode(slug)){
+      const place=oldPlace(placeKey(slug));
+      if(place?.block)return {slug,packet,place};
+      return null;
+    }
+    let time=active?.readerApi?.globalCurrentTime()??active?.bookTime?.()??
+      active?.playbackPosition?.()??saved?.weeks?.[packet||'book']?.time;
+    if(time==null&&['antimemetics','three-worlds-collide'].includes(slug)){
+      const key=(slug==='antimemetics'?'antimemetics.w01.v1':'threeWorlds.audio.v1')+'-position';
+      const writer=oldPlace(key+'-writer');
+      time=(writer?.id?oldPlace(key+'-writer.'+writer.id)??writer.t:null)??oldPlace(key);
+    }
+    return Number.isFinite(time)&&time>0?{slug,packet,time}:null;
+  }
+  function mount(d,slug,rows,spot,book,failQuote,prior){
     const win=d.defaultView,api=win.readerApi,reader=d.getElementById('reader'),audio=d.querySelector('audio');
     const here=()=>win.frameElement?.isConnected;
     const reading=()=>d.documentElement.hasAttribute('data-ab-reading');
@@ -314,9 +341,7 @@ const bookSpots=(()=>{
       };
       try{localStorage.setItem(placeKey(slug),JSON.stringify(pos))}catch{}
     }
-    async function restorePlace(){
-      let pos;
-      try{pos=JSON.parse(localStorage.getItem(placeKey(slug)))}catch{}
+    async function restorePlace(pos=oldPlace(placeKey(slug))){
       if(!pos)return;
       restoring=true;
       const stop=()=>{restoring=false};
@@ -337,6 +362,7 @@ const bookSpots=(()=>{
         const top=Math.min(win.innerHeight*.45,Math.max(-node.offsetHeight+1,pos.top||0));
         land(win,reader,()=>node,null,top);
         show(atNode(node)||visible()||ch);
+        return true;
       }catch{/* Keep the last good checkpoint if its packet is offline. */}
       finally{scope.abort();restoring=false}
     }
@@ -385,7 +411,7 @@ const bookSpots=(()=>{
     // Focusing the address bar to copy the link must not clear the selection.
     d.addEventListener('click',e=>{
       if(!quote)return;
-      if(e.target.closest('.ab-primary,#seek,.ab-timeline,#chapter-list,#schedule-dialog,#return-audio,#narration-return'))show(atAudio()||ch);
+      if(e.target.closest('.ab-primary,#seek,.ab-timeline,#chapter-list,#schedule-dialog,#return-audio:not([data-reattach]),#narration-return'))show(atAudio()||ch);
       else if(win.getSelection()?.isCollapsed&&e.target.closest('#reader'))show(visible()||ch);
     });
     function spokenAt(t){
@@ -417,7 +443,7 @@ const bookSpots=(()=>{
         // A chapter landing isn't a listening position. If the narration is
         // off screen, share the passage being browsed rather than the playhead.
         if((offset>=.1||!audio.paused)&&r?.height&&y>=0&&y<bottom&&atNode(word)===n){
-          const elapsed=d.querySelector('.ab-track>span')?.textContent||stamp(offset);
+          const elapsed=d.querySelector('.ab-elapsed')?.textContent||stamp(offset);
           return target('Timestamp',elapsed+' in '+row[0],n,null,offset);
         }
       }
@@ -427,6 +453,65 @@ const bookSpots=(()=>{
       return target('Book',book.title);
     }
     bindShare(d,book,selection,destination);
+    function installReturn(){
+      if(history.state?.returnTo!==prior&&(prior||history.state?.returnTo))
+        history.replaceState({...history.state,returnTo:prior},'',location.href);
+      if(!prior)return;
+      const bar=d.createElement('div'),back=d.createElement('button'),close=d.createElement('button');
+      bar.className='ab-return-place';
+      back.type=close.type='button';back.textContent='Back to my place';
+      close.textContent='\u00d7';close.setAttribute('aria-label','Dismiss return to my place');
+      bar.append(back,close);d.body.append(bar);
+      const dock=d.querySelector('.transport,.player-dock');
+      const size=()=>bar.style.bottom=(12+(dock?.offsetHeight||0))+'px';
+      const observer=new win.ResizeObserver(size);
+      if(dock)observer.observe(dock);
+      size();
+      function remove(){observer.disconnect();bar.remove()}
+      function dismiss(){
+        if(!here())return;
+        history.replaceState({...history.state,returnTo:null},'',location.href);
+        remove();
+      }
+      d.addEventListener('ab:unmount',remove,{once:true});
+      close.onclick=dismiss;
+      back.onclick=async()=>{
+        back.disabled=close.disabled=true;
+        try{
+          if(prior.word!=null){
+            const word=reader.querySelector('[data-w="'+CSS.escape(String(prior.word))+'"]');
+            if(!word)throw Error('Word not found');
+            show(atNode(word)||1);
+            land(win,reader,()=>word,null,prior.y||0);
+          }else{
+            if(reading()!==!!prior.place)d.querySelector('.ab-reading-mode')?.click();
+            if(prior.packet&&prior.packet!==audio.dataset.week){
+              await win.loadWeek(prior.packet,prior.time||0,{autoplay:false});
+              if(!here())return;
+            }
+            if(prior.place){
+              if(!await restorePlace(prior.place))throw Error('Reading position not available');
+              storePlace();
+            }else{
+              const part=win.sliceAt?.(prior.time);
+              if(part&&!part.rows)await win.mount(part);
+              if(!here())return;
+              if(api)api.seekAudioTo(prior.time,false,false);
+              else win.seek(prior.time);
+              show(atAudio()||ch);
+              d.dispatchEvent(new win.Event('ab:return'));
+              if(!(api?api.currentNarrationWord():win.findWord(prior.time)))
+                heading(ch)?.scrollIntoView({behavior:'instant'});
+            }
+          }
+          dismiss();
+        }catch{
+          back.disabled=close.disabled=false;
+          back.textContent='Retry return to my place';
+        }
+      };
+    }
+    installReturn();
     if(!spot){show(ch);if(reading())restorePlace();return}
     const target=heading(ch);
     const [,start,packet,span]=rows[ch-1],next=rows[ch];
@@ -452,5 +537,5 @@ const bookSpots=(()=>{
       land(win,reader,()=>word||target,range);
     }));
   }
-  return {read,frameHash,mount,textMode,setTextMode};
+  return {read,frameHash,mount,textMode,setTextMode,remember};
 })();

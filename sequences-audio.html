@@ -4496,7 +4496,7 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
       const middle = (bounds.top + bounds.bottom) / 2;
       if (!bounds.height || middle < view.top || middle >= view.bottom) return;
       const id = audio.closest('.track').id;
-      return {id, url: weekUrl(id, seconds), type: 'Timestamp'};
+      return {id, url: weekUrl(id, seconds), type: 'Timestamp', label: formatPlayerTime(seconds)};
     }
 
     function shareTarget(selection) {
@@ -4512,20 +4512,54 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
         document.querySelector('.current-week');
       const id = week.querySelector('.track').id;
       const url = weekUrl(id);
-      if (!body) return {id, url, type: 'Week'};
+      if (!body) return {id, url, type: 'Week', label: week.querySelector('.week-head h2').textContent.trim()};
       const post = readingLinks(week).find(item => item.body === body);
       url.searchParams.set('post', post.slug);
       const quote = selection && quoteUrl(url, body, selection.range);
-      return {id, post, url: quote || url, type: quote ? 'Quote' : 'Post'};
+      if (!quote) return {id, post, url, type: 'Post', label: post.title};
+      const chars = Array.from(selection.text.trim().replace(/\s+/g, ' '));
+      const excerpt = chars.slice(0, 52).join('').trimEnd() + (chars.length > 52 ? '\u2026' : '');
+      return {id, post, url: quote, type: 'Quote', label: '\u201c' + excerpt + '\u201d'};
     }
+
+    function usesShareSheet(event) {
+      return !!navigator.share && (event?.pointerType === 'touch' || matchMedia('(pointer: coarse)').matches);
+    }
+
+    function updateShareHint(event) {
+      const {type, label} = shareTarget(selectedReading());
+      const native = usesShareSheet(event);
+      const action = (native ? 'Share link to ' : 'Copy link to ') + label;
+      const hint = type === 'Quote' && !native ? '\nShift-click to copy Markdown' : '';
+      if (shareButton.title !== action + hint) {
+        shareButton.title = action + hint;
+        shareButton.setAttribute('aria-label', action);
+      }
+    }
+
+    // Recheck on entry and focus, then follow the moving playhead only while
+    // someone is inspecting the button. A click always resolves a fresh URL.
+    shareButton.addEventListener('pointerenter', updateShareHint);
+    shareButton.addEventListener('focus', updateShareHint);
+    let hintFrame = 0;
+    function refreshShareHint() {
+      if (hintFrame || document.hidden || !shareButton.matches(':hover, :focus')) return;
+      hintFrame = requestAnimationFrame(() => {
+        hintFrame = 0;
+        updateShareHint();
+      });
+    }
+    document.addEventListener('timeupdate', refreshShareHint, true);
+    document.addEventListener('toggle', refreshShareHint, true);
+    window.addEventListener('scroll', refreshShareHint, {passive:true});
+    window.addEventListener('resize', refreshShareHint);
+    window.addEventListener('pageshow', updateShareHint);
 
     // Touch selection can collapse before the click, particularly on mobile.
     let pressedSelection;
     document.addEventListener('selectionchange', () => {
-      const hasQuote = !!selectedReading();
-      shareButton.classList.toggle('has-quote', hasQuote);
-      shareButton.title = hasQuote ? 'Share selected text (Shift-click to copy Markdown)' : 'Share reading';
-      shareButton.setAttribute('aria-label', hasQuote ? 'Share selected text' : 'Share reading');
+      shareButton.classList.toggle('has-quote', !!selectedReading());
+      refreshShareHint();
     });
     shareButton.addEventListener('pointerdown', event => {
       pressedSelection = selectedReading();
@@ -4537,8 +4571,7 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
       pressedSelection = null;
       const {id, post, url, type} = shareTarget(selection);
       const markdown = event.shiftKey && type === 'Quote' && quoteMarkdown(post, selection.text);
-      const touch = event.pointerType === 'touch' || matchMedia('(pointer: coarse)').matches;
-      if (!markdown && touch && navigator.share) {
+      if (!markdown && usesShareSheet(event)) {
         try {
           await navigator.share({ url: url.href });
           recordUsage('share', { w: id });

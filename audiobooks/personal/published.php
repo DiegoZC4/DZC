@@ -91,7 +91,7 @@ function publishedEdition(string $root, string $vault, string $uri): void {
     if (($name==='' || str_starts_with($name,'part-')) && is_file($clock)) {
         if ($name==='') {
             header('Content-Type: text/html; charset=utf-8');
-            echo strtr(file_get_contents($file),[
+            $html=strtr(file_get_contents($file),[
                 '45 min ahead'=>'60 min ahead','15 min behind'=>'30 min behind',
                 '/book-player/window-c19a0075426c4546.js'=>'/book-player/window-652ee7f87700fb91.js',
                 '/book-player/window-ccf452dc640031ce.js'=>'/book-player/window-652ee7f87700fb91.js',
@@ -101,6 +101,10 @@ function publishedEdition(string $root, string $vault, string $uri): void {
                 '/book-player/continuous-77567036cc072e6a.js'=>'/book-player/continuous-67c638648441be72.js',
                 '/book-player/window-0ab3750cf10de8d4.js'=>'/book-player/window-652ee7f87700fb91.js'
             ]);
+            if ($slug==='lib-fe0fb605f3cb' && ($index['book.json'][1]??null)==='6f531951d688f25c0ddef205af7867664d354b1737bdc6c1c6a8a5f6adce6113') {
+                $html=str_replace('</body>', '  <script src="/book-player/reader-notes-735090941660a0e3.js" defer></script>'."\n</body>", $html);
+            }
+            echo $html;
             exit;
         }
         require_once $clock;

@@ -4,6 +4,31 @@
 body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,serif}
 #reader-host,iframe{position:absolute;inset:0;border:0;width:100%;height:100%}
 iframe.pending{visibility:hidden;pointer-events:none}
+/* Companions never cover the controls or consume the main text's scroll. */
+iframe[data-companion]{width:50%}
+iframe[data-companion=left],.ab-parallel[data-side=right]{left:50%}
+.ab-parallel{position:absolute;inset:0 auto 0 0;width:50%;display:flex;flex-direction:column;
+  border-inline-end:1px solid var(--edge);background:var(--paper);color:var(--ink);color-scheme:light}
+.ab-parallel[data-side=right]{border-inline-start:1px solid var(--edge);border-inline-end:0}
+.ab-parallel[data-mode=day]{--paper:#fbfaf6;--ink:#202821;--muted:#536657;--edge:#d6dad1;--accent:#246241}
+.ab-parallel[data-mode=night]{--paper:#1a1e1b;--ink:#e7ebe5;--muted:#a9bfad;--edge:#39473d;--accent:#98d6b3;color-scheme:dark}
+.ab-parallel header{display:flex;align-items:center;flex:none;border-bottom:1px solid var(--edge);
+  padding:env(safe-area-inset-top,0px) .4rem 0 .85rem;font:600 15px/1.35 "Avenir Next",sans-serif}
+.ab-parallel :is(select,button){min-height:44px;background:transparent;border:none;color:inherit;font:inherit;cursor:pointer}
+.ab-parallel select{flex:1;min-width:0;text-overflow:ellipsis}
+.ab-parallel option{color:var(--ink);background:var(--paper)}
+.ab-parallel button{color:var(--accent);min-width:44px}
+.ab-parallel header button:last-child{font:24px/1 sans-serif;color:var(--muted)}
+.ab-parallel section{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;
+  padding:1em clamp(1rem,3vw,3rem) 3em;overflow-wrap:anywhere;line-height:1.55}
+.ab-parallel p{max-width:34em;margin:0 auto .95em;white-space:pre-line}
+.ab-parallel footer{margin:1rem auto;max-width:48em;font:14px/1.55 "Avenir Next",sans-serif;color:var(--muted)}
+.ab-parallel a{color:var(--accent)}
+@media(max-width:880px) and (orientation:portrait){
+  iframe[data-companion]{width:100%;height:65%;inset:35% 0 0}
+  .ab-parallel[data-side]{inset:0 0 auto;width:100%;height:35%;border:0;border-bottom:1px solid var(--edge)}
+  .ab-parallel section{padding-block:.55em 1em}
+}
 button{font:inherit;color:inherit;cursor:pointer}
 #close{border:1px solid var(--edge);border-radius:.45rem;background:var(--paper);min-height:44px;min-width:44px}
 dialog{

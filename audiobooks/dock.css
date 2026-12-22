@@ -45,7 +45,47 @@ dialog#settings-dialog.ab-settings{
 .ab-settings button.ab-theme:is(:hover,:active){background:var(--ab-edge)}
 .ab-settings .ab-layer-status{flex-basis:100%;font-size:12px;line-height:1.5;color:var(--muted,currentColor)}
 .ab-settings .ab-layer-status:empty{display:none}
+.ab-settings .ab-listening{
+  border-bottom:1px solid var(--ab-edge);padding:3px 0;
+  font:500 14px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+}
+.ab-session-buttons,.ab-log-actions,.ab-presets{display:grid;grid-template-columns:1.1fr 1fr;gap:5px}
+.ab-log-actions{margin-top:5px}
+.ab-presets{grid-template-columns:repeat(5,minmax(0,1fr));margin:6px 0}
+.ab-presets :last-child{grid-column:span 3}
+.ab-settings .ab-listening button{
+  min-width:0;min-height:44px;background:none;border-radius:7px;padding:3px 4px;
+  border:1px solid var(--ab-edge);font:inherit;color:inherit;margin:0;cursor:pointer;
+}
+.ab-settings .ab-listening button:is([aria-pressed=true],[aria-expanded=true]){
+  border-color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent);
+}
+.ab-settings .ab-listening button:disabled{cursor:default;opacity:.55}
+.ab-listening small{font:400 12px/1.4 system-ui,sans-serif;color:var(--muted,currentColor)}
+.ab-listening #ab-timer>small,.ab-listening #ab-log>small{display:block;margin:6px 0}
+.ab-settings .ab-sessions details{border-top:1px solid var(--ab-edge);margin:0;padding:0}
+.ab-settings .ab-sessions summary{display:grid;grid-template-columns:auto 1fr auto;align-items:center;cursor:pointer;
+  padding:6px 3px;min-height:44px;box-sizing:border-box;column-gap:5px}
+.ab-sessions summary::before{content:"";width:6px;height:6px;transform:rotate(-45deg);
+  border-right:1px solid currentColor;border-bottom:1px solid currentColor}
+.ab-sessions details[open] summary::before{transform:rotate(45deg)}
+.ab-sessions summary small{grid-column:2/-1}
+.ab-sessions details div{font-size:13px;padding:3px 0 7px 12px}
+.ab-settings .ab-listening .ab-clear{width:100%;border:0;color:var(--muted,currentColor)}
+.ab-settings .ab-listening .ab-clear[data-confirm]{color:inherit;border:1px solid currentColor}
+:root:is(.text-only,[data-audio-controls=off],[data-ab-reading]) .ab-listening{display:none}
 .ab-settings .ab-layer-status a{color:inherit;text-underline-offset:.18em}
+.ab-settings .ab-companion{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:3px 0;
+  font:500 14px/1.25 system-ui,sans-serif;border-bottom:1px solid var(--ab-edge)
+}
+.ab-settings .ab-companion button{
+  margin:0;padding:0 12px;border:1px solid var(--ab-edge);border-radius:8px;background:none;
+  min-height:44px;font:inherit;color:inherit;cursor:pointer
+}
+.ab-settings .ab-companion [aria-pressed=true]{
+  border-color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent)
+}
 .ab-settings .ab-reserve{margin:0;padding:0 0 5px;border:0;border-bottom:1px solid var(--ab-edge)}
 #settings-dialog.ab-settings .ab-reserve .setting{border:0;padding:2px 0}
 .ab-settings :is(.ab-reserve p,#codec-detail,#offline-detail){margin:0;font-size:12px;line-height:1.4}

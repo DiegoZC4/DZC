@@ -156,6 +156,7 @@ const bookSpots=(()=>{
     const show=(n,q=null,resume=true)=>{
       if(!here())return;
       ch=n;quote=q;
+      if(n)d.dispatchEvent(new win.CustomEvent('ab:chapter',{detail:n}));
       if(!quote)paint?.delete('shared-quote');
       write(slug,ch,quote,resume);
     };

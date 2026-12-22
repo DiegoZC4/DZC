@@ -967,7 +967,7 @@ function mountBookTransport(d){
       // A second seek can clear pendingTime between HAVE_METADATA and
       // delivery of this event. Older adapters then apply zero. Capture
       // the real target before their handler and restore only that reset.
-      if(awaiting&&continuous&&!w.podcastStream){
+      if(continuous&&!w.podcastStream){
         const requested=w.mediaTime(position()),src=audio.src;
         if(requested>0)audio.addEventListener('loadedmetadata',()=>{
           if(audio.src===src&&audio.currentTime===0)audio.currentTime=requested;

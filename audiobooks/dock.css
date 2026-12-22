@@ -50,12 +50,18 @@ dialog#settings-dialog.ab-settings{
 .ab-settings .ab-reserve{margin:0;padding:0 0 5px;border:0;border-bottom:1px solid var(--ab-edge)}
 #settings-dialog.ab-settings .ab-reserve .setting{border:0;padding:2px 0}
 .ab-settings :is(.ab-reserve p,#codec-detail,#offline-detail){margin:0;font-size:12px;line-height:1.4}
-.ab-settings button.ab-offline{
+.ab-settings button:is(.ab-offline,#ab-skip-credits){
   min-height:44px;min-width:64px;margin:0;text-decoration:none;padding:0 12px;
   border:1px solid var(--ab-edge);border-radius:22px;color:inherit;font-size:14px;
   background:none;cursor:pointer;
 }
-.ab-settings .ab-offline[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 20%,transparent)}
+.ab-settings :is(.ab-offline,#ab-skip-credits)[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 20%,transparent)}
+.ab-settings #ab-skip-credits{padding:0 8px;font-size:13px}
+.ab-settings #ab-skip-credits+span{margin-left:auto}
+@media(max-width:410px){
+  .ab-settings #ab-skip-credits+span{display:none}
+  .ab-settings #ab-skip-credits~.ab-playbar-mode{width:min(160px,100% - 118px)}
+}
 .ab-settings .ab-reserve.setting{display:flex;align-items:center;justify-content:space-between}
 .ab-settings .ab-download #download{margin:0;padding:0;display:inline-flex;align-items:center;min-height:44px}
 .ab-settings>details{margin:0;padding:0;font-size:14px}

@@ -1028,6 +1028,11 @@ function mountBookTransport(d){
   mountSeekRepeat(d,atBoundary);
   mountRateControl(d,audio,api);
   mountBookPaging(d,audio,api);
+  // Only a deliberate skip can bypass the truncated-stream EOF guard.
+  return end=>{
+    wanted=false;stopTimers();allowEnd=true;
+    audio.pause();w.seek(end);
+  };
 }
 
 function mountRateControl(d,audio,api){
@@ -1228,6 +1233,260 @@ function mountNarration(d){
   new win.ResizeObserver(refresh).observe(reader);
   refresh();
 }
+// Seconds on the original book clock, never on a trimmed copy. Each entry
+// is [duration, [start, end), ...] keyed by the recording fingerprint.
+// Reviewed metadata + transcript boundaries only: some chapters called
+// "Opening Credits" contain the story, or even the entire first part.
+const creditRegions={
+  '07e74e25ee368216': [106144.972, [0,8.55], [106050.5,106144.972]], // Unsong
+  'ec4dbc2448093a36': [593026.729, [0,12.73]], // Project Lawful
+  '5fed42003246d5c7': [25572.901, [0,12.55]], // Galapagos
+  '3f8cbb69f8846d7a': [18712.516, [0,7.58], [18704.84,18712.516]], // Slaughterhouse-Five
+  // Metropolitan Man changes files at session boundaries (Opus and MP3).
+  'ef0c763381785a7f': [3291, [0,20.05]],
+  '72004ecf79a97db5': [3291, [0,20.05]],
+  'a6a2541a1584c08a': [3078.85059, [2994,3078.85059]],
+  '407594d11dca90ef': [3078.85059, [2994,3078.85059]],
+  '41cf7fff50a45819': [13742.488, [0,18.013], [13719.598,13742.488]], // $100M Offers
+  'abd261d24d39a5a1': [56442.593, [0,17.987], [56407.08,56442.593]], // 12 Rules for Life
+  'c4ff694feaf0aac6': [77989.153, [0,42.7], [77927.5,77989.153]], // A Fire Upon the Deep
+  '3c82701f11cf1518': [29870.136, [0,28.48], [29832.28,29870.136]], // A Hunter-Gatherer's Guide to the 21st Century
+  '36c7938db0110a02': [29862.583, [0,24.653], [29817.44,29862.583]], // A Portrait of the Artist as a Young Man
+  '842b7c4366c1c848': [72865.696, [0,10.2], [72839.7,72865.696]], // Adults in the Room
+  'f1d40ca7fae69bea': [7667.341, [0,15.093], [7622.587,7667.341]], // Agent 355
+  'b86fc8f9616b4ff3': [95433.754, [0,20.93], [95323.8,95433.754]], // American Prometheus
+  '876a006f9f16db92': [12321.688, [0,29.05], [12316.2,12321.688]], // Animal Farm
+  '43e37dbeb24219ac': [128130.816, [0,18.6], [128072.816,128130.816]], // Anna Karenina
+  '741498eaa83a4414': [44146.134, [0,29.013], [44109.307,44146.134]], // Arguing with Zombies
+  '90a5d206e387d75e': [226595.133, [0,10.1], [226551.133,226595.133]], // Atlas Shrugged
+  '112df1b7206311d0': [42449.373, [0,43.613], [42424.44,42449.373]], // Blindsight
+  '34849ac9d182dbbd': [68197.406, [0,43.55], [68155.406,68197.406]], // Bowling Alone: Revised and Updated
+  'de586806e1fa6822': [19930.201, [0,41.12], [19910.901,19930.201]], // Bronze Age Mindset
+  '15655da80478fd0d': [176237.606, [0,40.627], [176201.56,176237.606]], // Capital and Ideology
+  '2de0cfe237cca704': [155093.496, [0,15.52], [155071.28,155093.496]], // Capital: Volume 1
+  'e91ea63fccaed1ae': [8528.644, [0,31.6], [8442.644,8528.644]], // Carmilla
+  '12914513b030bbdf': [39190.726, [0,13.893], [39157.507,39190.726]], // Chaos
+  '643600181b8b6f76': [91251.468, [0,15.95], [91208.648,91251.468]], // Conversación en La Catedral
+  '6fa9b2e807b82bab': [90114.346, [0,28.8], [90092.133,90114.346]], // Crime and Punishment (Recorded Books Edition)
+  '3dcb95dd38ce4437': [42172.723, [0,15.227], [42145.933,42172.723]], // Dear Reader
+  '6d93169e6082805e': [64135.413, [0,31.027], [64114.613,64135.413]], // Debt - Updated and Expanded
+  'f15d3fe0eb85d53a': [27884.051, [0,24.3], [27773.751,27884.051]], // Deep Work
+  '12def3d9564e99f8': [22719.233, [0,48.013], [22682.233,22719.233]], // Designing Your Life
+  '587b43aabe8160c1': [52642.108, [0,22.027], [52606.067,52642.108]], // Dissolving Illusions
+  '2dcb987b8e1d2d79': [33143.736, [0,36], [33102.736,33143.736]], // Dollars and Sense
+  'c0068f5040e7eb63': [19479.406, [0,10.6], [19467.856,19479.406]], // Don Quijote de la Mancha
+  '78236aff013a0f58': [26568.081, [0,61.05], [26502.08,26568.081]], // Dubliners
+  '32a7a237dc3a510f': [45530.221, [0,16.4], [45491.221,45530.221]], // Echopraxia
+  '958bda8c7ca8650b': [121883.569, [0,16.7], [121844.569,121883.569]], // El Espía del Inca
+  '681550e1ba217ba4': [10101.636, [0,8.3], [10091.036,10101.636]], // El Llamado de la Selva
+  '3dad32d76d90e1b6': [53113.691, [0,8.147], [53109.891,53113.691]], // Emma
+  'ba3a0ed4f1a22864': [30074.526, [0,31], [29917.3,30074.526]], // Emma (Audio drama)
+  '6563c0a729f77bca': [58973.484, [0,16.5], [58927.36,58973.484]], // Eragon
+  '34ff2d5c46f6ce0d': [4601.614, [0,22], [4597.314,4601.614]], // Focusing
+  'd976e282b8844f00': [58997.408, [58897.208,58997.408]], // For Whom the Bell Tolls
+  '882622f9f8a8c4fa': [28272.706, [0,49.627], [28238.08,28272.706]], // Freakonomics
+  '0e24cd45cd03b787': [24230.789, [0,13.27], [24226.609,24230.789]], // Gym Launch Secrets
+  'd6edb75beeea63d3': [329058.471, [0,12.55], [329038.6,329058.471]], // Harry Potter and the Methods of Rationality
+  'c9aa6c40ab52c42a': [52393.883, [0,16.413], [52263.947,52393.883]], // How Not to Kill Yourself
+  '9b3e8c3a29d465e6': [51150.344, [0,34.75], [51142.084,51150.344]], // Human Smoke
+  'b9bd002c67f59780': [22743.864, [0,35.8], [22632.613,22743.864]], // If Anyone Builds It, Everyone Dies
+  '7f77cda95d4064ac': [231119.958, [0,50.987], [231041.08,231119.958]], // Infinite Jest
+  '465b9b3a58c697d2': [69061.134, [0,18.72], [69007.16,69061.134]], // Jane Eyre
+  '09fa8d8d68c64a5b': [68916.651, [0,13.55], [68880.951,68916.651]], // Kafka on the Shore
+  'fbf60f68468f81ab': [44349.624, [0,15.45], [44285.084,44349.624]], // La amiga estupenda
+  '3aa9a4faa5e423e3': [41219.373, [0,8.84], [41189.373,41219.373]], // Lolita
+  'be5cd8c47f1887e7': [38302.205, [0,56.55], [38288.6,38302.205]], // Lord of Light
+  'b06139267427f552': [48026.986, [0,17.28], [47985.387,48026.986]], // Maelstrom
+  'd36ee0d91333b86f': [69934.326, [0,17.387], [69884.64,69934.326]], // Manias, Panics, and Crashes (Seventh Edition)
+  '6e526d3b53688ba3': [53128.641, [0,6.547], [53115.947,53128.641]], // Mansfield Park
+  '03a1dd59796af975': [111156.136, [0,24.95], [111117.136,111156.136]], // Maps of Meaning
+  'ac3f98ab2fd2bd23': [61420.443, [0,16.28], [61386.043,61420.443]], // Master Assassins
+  '85b46e1e8442509f': [71117.024, [0,80.3], [23063,23578.5], [45301.25,45726.6], [70801.024,71117.024]], // Mistborn: The Final Empire
+  '1ad9bed8ba010f68': [85954.926, [0,35.7], [85890.526,85954.926]], // Moby Dick
+  '9e1605ed540f18db': [47786.918, [0,52.82], [47511.693,47786.918]], // My Own Words
+  '527866f5c67a93d5': [34608.321, [0,16], [34559.821,34608.321]], // Más allá del invierno
+  'df3ee47ca455ff34': [37881.484, [0,10.68], [37855.3,37881.484]], // Neuromancer
+  '863d6f676bfbb923': [10066.781, [0,15.32], [10048.107,10066.781]], // On Having No Head
+  '6bd270f811b19139': [61689.019, [0,32.547], [61650.027,61689.019]], // Outlive
+  'c9cfb454ee5f3dc4': [126659.772, [0,16], [126629.772,126659.772]], // Perhaps the Stars
+  '0817ec3a9802c31f': [46702.276, [0,11.22], [46675.036,46702.276]], // Permutation City
+  'fd5dda378d3fd9a1': [29623.383, [0,7.413], [29616.173,29623.383]], // Persuasion
+  '24867950881591bc': [11850.304, [0,8.1], [11727.304,11850.304]], // Peter Pan (Audio drama)
+  '23791c687e27cd29': [41731.418, [0,26.96], [41684.318,41731.418]], // Pride and Prejudice
+  '816918897966db7b': [186670.499, [0,16.87]], // Rationality: From AI to Zombies
+  '1d46bfa415add9d1': [55100.219, [0,15.453], [55068.173,55100.219]], // Sapiens
+  '68b9962ec56f7081': [41123.671, [0,19.587], [41065.187,41123.671]], // Sense and Sensibility
+  'e8862a63de80b6e8': [63028.437, [0,18.66], [62997.377,63028.437]], // Seven Surrenders
+  '8d7a133556992849': [60895.691, [0,39], [27987.7,28333.2], [60599.571,60895.691]], // Seven Surrenders (GraphicAudio)
+  'd2fc78b214cc4c91': [114909.504, [0,25.44], [114838.504,114909.504]], // Seveneves
+  'f304753c82c75095': [126924.246, [0,21], [126884.946,126924.246]], // Sexual Personae
+  '522c4832440d8a6a': [92397.723, [0,17.933], [92362.507,92397.723]], // Sidewinders
+  '3069c5cb34d86c8a': [6851.376, [0,18.35]], // Significant Digits (Chapters 1-3)
+  '06166d035a668e33': [22688.746, [0,18.707], [22646.173,22688.746]], // Slow Productivity
+  'ffb1a07128bdfe11': [61446.673, [0,2.48], [61407.4,61446.673]], // Snow Crash
+  'd223f6bd0342456f': [43039.993, [0,15.533], [43004.973,43039.993]], // Starfish
+  '8ed13727db43cee1': [58992.733, [0,16.96], [58969.693,58992.733]], // Starting Strength
+  '05c8b7607a7aa757': [37405.898, [0,15.91], [37357.027,37405.898]], // Stories of Your Life and Others
+  '9c62507873c4a45f': [53827.086, [0,40.55], [53793.486,53827.086]], // Sugar in the Blood
+  '519ba99a91a7478a': [35119.389, [0,30.507], [35083,35119.389]], // Superforecasting
+  '448e5c982603c560': [41521.524, [0,13.853], [41432.3,41521.524]], // Surely You're Joking, Mr. Feynman!
+  '82263ff9ecfbb023': [73400.073, [0,26.693], [73304.25,73400.073]], // Surface Detail
+  'e3597d77d5f22b87': [32088.976, [0,23.69], [32038.8,32088.976]], // The Bhagavad Gita
+  '925298f420eb7873': [56919.009, [0,16.3], [56881.013,56919.009]], // The Black Swan, Second Edition: The Impact of the Highl
+  '8e2eec48478b1165': [75209.138, [0,33.04], [75149.638,75209.138]], // The Brethren
+  'c4c92e59f91b06e6': [6485.823, [0,11.92], [6444.573,6485.823]], // The Burnout Generation
+  '7cc6371fea77bff1': [5079.164, [0,25.08], [1246.7,1263.86], [3258.8,3276.2], [5062.5,5079.164]], // The Call of Cthulhu
+  '00abb19dbc835450': [18780.434, [0,13.3], [18747.434,18780.434]], // The Common Good
+  '6faf0e17857af7d6': [39142.829, [0,25.68], [39043.093,39142.829]], // The Deficit Myth
+  'e7768d1b4402f542': [52722.089, [0,14.6], [52694.2,52722.089]], // The Divine Comedy
+  '6cc252cc7e7b905f': [60306.313, [0,20.64], [60252.213,60306.313]], // The End of the World Is Just the Beginning
+  '2d04bb165949ae4a': [41181.051, [0,19.6], [41106.533,41181.051]], // The Extended Mind
+  '3bc7bb89377d52b7': [115550.901, [0,9.52], [115496.44,115550.901]], // The Fountainhead
+  'c5eca108a8c93dfd': [957975.401, [0,58.6], [957920.36,957975.401]], // The Fyodor Dostoyevsky Complete Collection
+  'f15cbcfecb76e2a7': [39678.689, [0,29.453], [39610,39678.689]], // The Handmaid's Tale
+  'cdb0a4df612b4c6e': [37510.779, [0,19.92], [37461.2,37510.779]], // The Hobbit
+  '3a83e2a4fff7acea': [298407.224, [0,21], [298369.36,298407.224]], // The Holy Bible: King James Version
+  '34841900a96a3404': [8458.491, [0,16.02], [8442.751,8458.491]], // The Hugging Face Incident
+  'b5f5230ba2d69e5c': [33028.744, [0,8.95], [32982.744,33028.744]], // The Machiavellians
+  '83e7ccb23ae40a26': [134858.103, [0,11.25], [134833.503,134858.103]], // The Magic Mountain
+  '2e73ee83b432d018': [6900.104, [0,13.253], [6868.427,6900.104]], // The Minuteman
+  '6116ccbca1d5c8bc': [59465.084, [0,40.1], [59425.6,59465.084]], // The Moral Animal
+  '0e8603c27e8b7dac': [27043.708, [0,17.267], [27000.013,27043.708]], // The Murder of Roger Ackroyd
+  '8d3d59a539f41b69': [20383.028, [0,16.893], [20349.65,20383.028]], // The Myth of Sisyphus
+  '39d7091050b7c18a': [108454.809, [0,32.32], [108430.159,108454.809]], // The Night of the Swarm
+  '21d511595f3566f9': [8921.341, [0,42.893], [8856.667,8921.341]], // The Old Man and the Sea
+  '63f66ec5a8af6f80': [34917.276, [0,33.6], [34890.276,34917.276]], // The Physics of Wall Street
+  '1a5909b705fad78d': [69332.198, [0,15.893], [69292.893,69332.198]], // The Qur'an
+  '5b31fc2dcfb30df0': [98459.553, [0,17.32], [98432.707,98459.553]], // The Real Anthony Fauci
+  '6b38b12bc54aeac8': [69222.938, [0,32.44], [69211.978,69222.938]], // The Red Wolf Conspiracy
+  'aa7559adaf9d0345': [85641.246, [0,33.53], [85632.236,85641.246]], // The River of Shadows
+  'd3cebe84d4b55ffa': [42712.311, [0,17.56], [42670.907,42712.311]], // The Romance of American Communism
+  '0726d6bd0924fa2f': [98609.078, [0,34.15], [98598.278,98609.078]], // The Ruling Sea
+  'c6801194f1d912d7': [39733.999, [0,3.16], [38835.16,39733.999]], // The Sandman
+  'fd110b3bbbe6d4a4': [57753.493, [0,28], [57670.5,57753.493]], // The Science of Enlightenment
+  'a129f09513f13203': [58331.584, [0,40], [58271.684,58331.584]], // The Selfish Gene
+  'fa00f8cfb01a0569': [49075.731, [0,15.88], [49031.6,49075.731]], // The Spirit Catches You and You Fall Down
+  '8f976204b57ed369': [48373.273, [0,43.6], [48307.3,48373.273]], // The Three-Body Problem
+  '0e56a2b0b75fd7a9': [28985.674, [0,7.91]], // The Trial
+  'd1d090ec809147d1': [61691.5, [0,14.16], [61665.39,61691.5]], // The Will to Battle
+  'c2dbff43f2f7e06d': [56428.445, [0,29.53], [28507.7,29107.1], [55947.445,56428.445]], // The Will to Battle (GraphicAudio)
+  '0349952d217511b4': [72131.459, [0,16.85], [72093.459,72131.459]], // Thinking, Fast and Slow
+  'ac6736874ea5cb99': [46621.908, [0,20.25], [46611.608,46621.908]], // Thus Spoke Zarathustra
+  '15146a8c0ac76640': [73057.61, [0,16.86], [73028.67,73057.61]], // Too Like the Lightning
+  'f6756bba63a1a0b7': [98220.996, [0,18], [98216.996,98220.996]], // Ulysses
+  '796a8a2f18016275': [21217.234, [0,33.7], [21138.234,21217.234]], // Waking Up
+  'a894cc0c33a92ca2': [41084.444, [0,20.35], [41075.374,41084.444]], // Welcome to the Monkey House
+  '7eb29deead0ed1dc': [34321.079, [0,21.46], [34309,34321.079]], // What Doesn't Kill Us
+  'b01b7b94f9e47565': [15036.224, [0,15.6], [14997.824,15036.224]], // What Kind of Creatures Are We?
+  'dbd23a7bb93783fa': [49929.023, [0,36.3], [49865.2,49929.023]], // Why We Sleep
+  '0d9f7d6ad24e8379': [62225.424, [0,70.56], [62196,62225.424]], // Why Zebras Don't Get Ulcers
+  '336f8b43784b46f3': [45132.436, [0,10.133], [45105.947,45132.436]], // Wuthering Heights
+  'af7a94961cf791d4': [10098.939, [0,2.6], [9990.939,10098.939]], // You Ought to Know Adam Wade
+};
+
+function recordingCredits(hash,rows){
+  if(hash!=='527b047346f0dc9c')return creditRegions[hash];
+  // The same bumper and promo are present in each of these 145 tracks.
+  // Keep the spoken chapter number; cross both sides of a join in one seek.
+  if(rows.length!==145||rows[0][1]!==0||rows[144][1]!==472610.349)return;
+  const duration=478058.421;
+  return [duration,...rows.map(([,t],i)=>[i?t-41:0,t+5.72]),[duration-41,duration]];
+}
+
+function mountCredits(d,panel,rows,finish){
+  const w=d.defaultView,audio=d.querySelector('audio'),seek=d.getElementById('seek');
+  if(w.volumeClock)return; // Collection-level credits are outside each work.
+  // The decoder may be playing a blob, but Download retains the edition URL.
+  const file=d.getElementById('download');
+  const packets=typeof w.expectedAudioDuration==='function';
+  const clock=packets?w.playbackPosition:w.bookTime;
+  if(!clock||!w.seek||!seek)return;
+  const hash=file?.pathname?.match(/-([a-f0-9]{16})\.webm$/)?.[1];
+  const single=recordingCredits(hash,rows);
+  if(!packets&&!single)return;
+  let entry=single,source;
+  function refresh(){
+    if(packets){
+      source=audio.src;
+      const mc=source&&new w.URL(source).searchParams.get('mc');
+      entry=mc&&creditRegions[mc.slice(0,16)];
+    }else if(!file.pathname.endsWith('-'+hash+'.webm'))entry=null;
+    else entry=single;
+  }
+  refresh();
+  audio.addEventListener('loadstart',refresh);
+  const key='audiobooks:skip-credits:v1';
+  const button=d.createElement('button');
+  button.type='button';button.id='ab-skip-credits';
+  button.setAttribute('aria-label','Skip credits');
+  let enabled=true;
+  function set(on){
+    enabled=on;
+    button.setAttribute('aria-pressed',String(on));
+    button.textContent=(on?'\u2713 ':'')+'Skip credits';
+  }
+  try{enabled=w.localStorage.getItem(key)!=='off'}catch{}
+  set(enabled);
+  button.onclick=()=>{
+    set(!enabled);
+    try{w.localStorage.setItem(key,enabled?'on':'off')}catch{}
+  };
+  w.addEventListener('storage',e=>{
+    if(e.key===key||e.key===null)set(e.newValue!=='off');
+  });
+  const setting=panel.querySelector('.ab-playbar-setting');
+  if(setting){
+    const caption=d.createElement('span');
+    caption.textContent='Playbar';
+    setting.firstChild.replaceWith(button,caption);
+    setting.lastElementChild.title='Playbar scale';
+  }
+  else panel.append(button);
+
+  // Use the reader's own seek so cached windows, text, and resume all move
+  // together. Do not rewrite a saved position just because a book opened.
+  let boundaryTimer;
+  function cancelBoundary(){
+    if(boundaryTimer!=null)w.clearTimeout(boundaryTimer);
+    boundaryTimer=null;
+  }
+  function skip(preplay){
+    cancelBoundary();
+    if(!enabled||audio.error||(!preplay&&audio.paused))return;
+    if(packets&&source!==audio.src)refresh();
+    if(!entry||Math.round(Number(seek.max)*1000)!==Math.round(entry[0]*1000))return;
+    const t=clock();
+    if(!Number.isFinite(t))return;
+    // Firefox can report just below a seek target. Don't loop at that edge.
+    for(let i=1;i<entry.length;i++){
+      const [start,end]=entry[i];
+      if(t<start){
+        // At 3x an entire word can play between timeupdates. Wake only near
+        // the boundary and recheck the media clock in case playback stalled.
+        const delay=(start-t)*1000/audio.playbackRate;
+        if(!preplay&&!audio.seeking&&audio.readyState>=2&&delay>0&&delay<=1000){
+          boundaryTimer=w.setTimeout(()=>{if(clock()>t)skip()},Math.max(25,delay));
+        }
+        return;
+      }
+      if(t>=end-.025)continue;
+      if(end===entry[0]){
+        // Don't launch the decoder into the credits on a paused resume.
+        preplay?.stopImmediatePropagation();
+        finish(Number(seek.max));
+      }else w.seek(end);
+      return;
+    }
+  }
+  d.getElementById('play').addEventListener('click',e=>{
+    if(audio.paused&&!audio.ended)skip(e);
+  },true);
+  for(const event of ['pause','seeking','loadstart','waiting','ended'])audio.addEventListener(event,cancelBoundary);
+  for(const event of ['play','playing','seeked','timeupdate','ratechange']){
+    audio.addEventListener(event,()=>skip(),true);
+  }
+}
+
 // A replacement recording can move every subsequent chapter without changing
 // the searchable table of contents. Read the mounted edition, even offline.
 function editionRows(w,rows){
@@ -1890,13 +2149,14 @@ function decorate(d,slug,rows){
     bookGloss.mount(d,slug,panel);
     const language=panel.querySelector('.ab-spelling');
     if(language)panel.querySelector('.ab-display').after(language);
-    mountBookTransport(d);
+    const finish=mountBookTransport(d);
     mountChapterBar(d,rows,keys,panel);
+    mountCredits(d,panel,rows,finish);
     mountNarration(d);
   }
 }
 let dockRules='';
-const dockReady=fetch('./dock.css?v=684876960a0a',{priority:'high'})
+const dockReady=fetch('./dock.css?v=4a5b662b3bca',{priority:'high'})
   .then(r=>r.ok?r.text():'').catch(()=>'');
 function openingError(message){
   fallback.classList.toggle('over-reader',!!active);

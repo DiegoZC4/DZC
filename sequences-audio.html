@@ -842,6 +842,97 @@ details.week:not([open]) > .week-head .text-only-search { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .play-toggle[aria-busy="true"]::after { animation: none; }
 }
+/* The search row and expanded post heading stay with the text, not the player. */
+:root { --bottom-player-height: 104px; scroll-padding-bottom: var(--bottom-player-height); }
+:root[data-audio-controls="off"] { --bottom-player-height: 0px; }
+body { padding-bottom: var(--bottom-player-height); }
+.narration-return { bottom: calc(var(--bottom-player-height) + 12px); }
+.reading-progress { bottom: var(--bottom-player-height); }
+.player-dock { margin: 0; padding: 0; z-index: 25; }
+.player-dock:has(.is-docked) { z-index: 50; }
+.track-main { padding-top: 0; }
+.track-main .chapters { border-top: 0; margin-top: 0; }
+.player-dock > .week-search:not(dialog):not([hidden]) { margin: 0; padding-block: 5px; }
+:root:not([data-audio-controls="off"]) .current-week > .week-head { padding-right: 2px; }
+.custom-player:not(.is-docked) { display: none; }
+.custom-player.is-docked {
+  position: fixed;
+  inset: auto 0 0 var(--find-rail, 0px);
+  z-index: 50;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  grid-template-areas: 'prev seek next' 'prev times next' 'keys keys keys';
+  align-items: center;
+  padding: 0 max(4px, env(safe-area-inset-right)) max(9px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+@media (any-pointer: coarse) {
+  .custom-player.is-docked { padding-bottom: max(32px, calc(env(safe-area-inset-bottom) + 12px)); }
+}
+.is-docked .chapter-seek { grid-area: seek; height: 26px; }
+.is-docked .seek-segments { inset-block: 10px; }
+.is-docked .seek-slider { height: 100%; }
+.is-docked .player-times {
+  grid-area: times;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  margin-top: -3px;
+  font-variant-numeric: tabular-nums;
+}
+.is-docked .duration-time { justify-self: end; }
+.step-reading, .dock-position {
+  padding: 0; border: 0; background: transparent; color: var(--muted);
+  touch-action: manipulation; cursor: pointer;
+}
+.dock-position { min-height: 22px; padding-inline: 5px; }
+.step-reading { display: grid; place-items: center; width: 44px; min-height: 44px; }
+.step-reading svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.prev-reading { grid-area: prev; }
+.next-reading { grid-area: next; }
+.step-reading:disabled { cursor: default; opacity: .32; }
+.step-reading:not(:disabled):hover, .dock-position:hover { color: var(--link); background: var(--soft); }
+.step-reading:focus-visible, .dock-position:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+.is-docked .playback-controls {
+  grid-area: keys;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 44px;
+  padding: 2px 0 0 44px;
+  gap: 0;
+}
+.playback-controls > .subscribe { position: relative; inset: auto; grid-area: 1 / 4; }
+.playback-controls .subscribe-menu {
+  top: auto; bottom: calc(100% + 6px);
+  max-height: calc(100vh - 110px);
+  max-height: calc(100dvh - 110px - env(safe-area-inset-bottom));
+  text-align: left;
+}
+.is-docked .transport { gap: 6px; }
+.is-docked .transport > button, .is-docked .player-actions > button {
+  min-width: 44px; min-height: 44px; padding-inline: 0;
+}
+.is-docked .drag-number-value { width: 54px; background: transparent; border-color: transparent; }
+.is-docked .skip-button { width: 46px; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.is-docked .skip-icon { width: min(100%, 42px); height: 42px; }
+.is-docked .play-toggle { width: 46px; height: 46px; }
+.is-docked .player-icon { width: 23px; height: 23px; }
+@container readalong-dock (max-width: 40rem) {
+  .is-docked .playback-controls {
+    --key-width: clamp(28px, calc((100cqi - 14px) / 8), 48px);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+    gap: 2px; padding-left: 0;
+  }
+  .is-docked .playback-controls:has(.offline-copy[hidden]) { --key-width: min(calc((100cqi - 12px) / 7), 48px); }
+  .is-docked .transport, .is-docked .player-actions { display: contents; }
+  .is-docked .offline-copy { order: -1; }
+  .is-docked .transport > button, .is-docked .player-actions > button,
+  .is-docked .subscribe-more > summary.button {
+    width: var(--key-width); min-width: 0; min-height: 44px;
+  }
+  .is-docked .play-toggle { height: min(46px, var(--key-width)); }
+  .is-docked .player-context { order: -2; flex: 0 0 100%; }
+}
+
   </style>
 </head>
 <body>
@@ -3831,6 +3922,7 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
       const week = target?.closest('.week');
       if (!week) return;
       if (week.matches('details')) week.open = true;
+      if (!playingWeek(dockedAudio)) selectPlaybackWeek(week.querySelector('audio'));
       if (scroll && seconds === null) requestAnimationFrame(() => week.scrollIntoView({ block: 'start' }));
     }
 
@@ -3865,6 +3957,152 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
 
     function audioControlsEnabled() {
       return document.documentElement.dataset.audioControls !== 'off';
+    }
+
+    // Weeks keep their own media and position. Only the selected transport is fixed.
+    const readerSettings = document.querySelector('.subscribe');
+    let dockedAudio = null;
+    let bottomPlayerHeight = 0;
+    function measurePlayer() {
+      const height = dockedAudio?._player.offsetHeight || 0;
+      if (height === bottomPlayerHeight) return;
+      bottomPlayerHeight = height;
+      document.documentElement.style.setProperty('--bottom-player-height', height + 'px');
+      scheduleReadingProgressUpdate();
+    }
+    const playerSizer = new ResizeObserver(measurePlayer);
+
+    function placePlayer() {
+      if (!dockedAudio) return;
+      const player = dockedAudio._player;
+      // A closed <details> hides even fixed descendants. Move the controls, never
+      // the audio element: reparenting media can interrupt background playback.
+      if (dockedAudio.closest('details.week:not([open])')) {
+        if (player.parentElement !== document.body) document.body.append(player);
+      } else if (player.parentElement !== dockedAudio.parentElement) {
+        dockedAudio.after(player);
+      }
+      const mount = audioControlsEnabled() ? player.querySelector('.playback-controls')
+        : document.querySelector('.shell');
+      if (readerSettings.parentElement !== mount) {
+        if (audioControlsEnabled()) mount.append(readerSettings);
+        else mount.prepend(readerSettings);
+      }
+      measurePlayer();
+    }
+
+    function selectPlaybackWeek(audio) {
+      if (!audio) return;
+      activeAudio = audio;
+      if (dockedAudio === audio) return;
+      const previous = dockedAudio;
+      if (previous) {
+        if (playingWeek(previous)) pauseAudio(previous);
+        hideNarrationReturn();
+        playerSizer.unobserve(previous._player);
+        previous._player.classList.remove('is-docked');
+        if (previous._player.parentElement !== previous.parentElement) previous.after(previous._player);
+      }
+      dockedAudio = audio;
+      audio._player.classList.add('is-docked');
+      placePlayer();
+      playerSizer.observe(audio._player);
+    }
+
+    function playingWeek(audio) {
+      return audio && !audio.ended && (!audio.paused || audio._playRequested || audio._retryShouldPlay);
+    }
+
+    function setupBottomPlayer(audio, player) {
+      audio._player = player;
+      const chapters = [...player.querySelectorAll('.seek-segment')];
+      const date = new Date(audio.dataset.date + 'T12:00:00').toLocaleDateString('en-US',
+        {month: 'short', day: 'numeric'});
+      function chapterButton(direction, label, path) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'step-reading ' + (direction < 0 ? 'prev-reading' : 'next-reading');
+        button.setAttribute('aria-label', label);
+        button.title = label;
+        button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+        button.addEventListener('click', () => jumpChapter(audio, direction));
+        return button;
+      }
+      const prev = chapterButton(-1, 'Previous reading', 'M5 5v14M19 5 9 12l10 7z');
+      const next = chapterButton(1, 'Next reading', 'M19 5v14M5 5l10 7-10 7z');
+      player.prepend(prev);
+      player.querySelector('.chapter-seek').after(next);
+      const position = document.createElement('button');
+      position.type = 'button';
+      position.className = 'dock-position player-time';
+      position.addEventListener('click', () => openCurrentNarration(audio));
+      player.querySelector('.current-time').after(position);
+      let lastIndex = -1;
+      player._showChapter = () => {
+        const found = chapters.findIndex(segment => segment.classList.contains('is-current'));
+        const index = found < 0 ? chapters.length - 1 : found;
+        if (lastIndex === index) return;
+        lastIndex = index;
+        prev.disabled = index === 0;
+        next.disabled = index === chapters.length - 1;
+        position.textContent = date + ' · ' + (index + 1) + ' / ' + chapters.length;
+        position.title = 'Return to ' + chapters[index].dataset.title;
+        position.setAttribute('aria-label', date + ': ' + position.title);
+      };
+      const week = audio.closest('details.week');
+      if (!week) return;
+      let manual = false;
+      week.querySelector('.week-head').addEventListener('click', event => {
+        manual = !event.defaultPrevented && !event.target.closest('button,a');
+      });
+      week.addEventListener('toggle', () => {
+        // Browsing the backlog must not pause or retarget an active session.
+        if (manual && !playingWeek(dockedAudio)) {
+          if (week.open) selectPlaybackWeek(audio);
+          else if (dockedAudio === audio) selectPlaybackWeek(document.querySelector('.current-week audio'));
+        }
+        manual = false;
+        if (dockedAudio === audio) placePlayer();
+      });
+    }
+    window.addEventListener('audiocontrolschange', placePlayer);
+
+    function enableSkipRepeat(button) {
+      const audio = document.getElementById(button.dataset.audio);
+      const direction = Number(button.dataset.direction);
+      let repeated = false;
+      let timer;
+      function stop() {
+        clearTimeout(timer);
+        window.removeEventListener('blur', stop);
+        document.removeEventListener('visibilitychange', stop);
+        window.removeEventListener('pointerdown', stop, true);
+      }
+      function repeat() {
+        if (audio !== dockedAudio || !audioControlsEnabled()) return stop();
+        repeated = true;
+        skipAudio(audio, direction);
+        const time = audio._pendingPosition ?? audio.currentTime;
+        const end = Number.isFinite(audio.duration) ? audio.duration : Number(audio._player.dataset.duration);
+        if (direction < 0 ? time <= 0 : time >= end) return stop();
+        timer = setTimeout(repeat, 200);
+      }
+      button.addEventListener('pointerdown', event => {
+        if (event.button || !event.isPrimary) return;
+        repeated = false;
+        window.addEventListener('blur', stop);
+        document.addEventListener('visibilitychange', stop);
+        window.addEventListener('pointerdown', stop, true);
+        timer = setTimeout(repeat, 400);
+      });
+      for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) {
+        button.addEventListener(type, stop);
+      }
+      button.addEventListener('contextmenu', event => event.preventDefault());
+      button.addEventListener('click', event => {
+        if (!repeated || !event.detail) skipAudio(audio, direction);
+        repeated = false;
+      });
     }
 
     function normalizedPlaybackRate(value) {
@@ -3967,7 +4205,7 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
     }
 
     function setPlayerStatus(audio, state = '', message = '') {
-      const player = audio.closest('.player-dock').querySelector('.custom-player');
+      const player = audio._player || audio.closest('.player-dock').querySelector('.custom-player');
       const status = player.querySelector('.player-status');
       const retry = player.querySelector('.retry-audio');
       status.classList.toggle('is-loading', state === 'loading');
@@ -3981,6 +4219,7 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
 
     function requestAudioPlay(audio) {
       if (!audio || !audioControlsEnabled()) return;
+      selectPlaybackWeek(audio);
       audio._playRequested = true;
       const request = audio._playRequestId = (audio._playRequestId || 0) + 1;
       updateCustomPlayer(audio);
@@ -4627,7 +4866,7 @@ document.querySelector('#copy-playback-diagnostics')?.addEventListener('click', 
     }
 
     function updatePlaybackTools(audio) {
-      const dock = audio.closest('.player-dock');
+      const dock = audio._player || audio.closest('.player-dock');
       const seconds = scaledSkipSeconds(audio);
       const secondsLabel = formatSkipSeconds(seconds);
       const rate = dock.querySelector('.rate-drag');
@@ -4660,7 +4899,7 @@ document.querySelector('#copy-playback-diagnostics')?.addEventListener('click', 
     }
 
     function updateBufferedSegments(audio) {
-      const player = audio.closest('.player-dock').querySelector('.custom-player');
+      const player = audio._player || audio.closest('.player-dock').querySelector('.custom-player');
       player.querySelectorAll('.seek-segment').forEach((segment) => {
         const buffer = segment.querySelector('.seek-segment-buffer');
         const start = Number(segment.dataset.start);
@@ -4728,7 +4967,7 @@ document.querySelector('#copy-playback-diagnostics')?.addEventListener('click', 
     }
 
     function updateCustomPlayer(audio, requestedCurrent = null) {
-      const player = audio.closest('.player-dock').querySelector('.custom-player');
+      const player = audio._player || audio.closest('.player-dock').querySelector('.custom-player');
       const seek = player.querySelector('.seek-slider');
       const fallbackDuration = Number(player.dataset.duration);
       const duration = Number.isFinite(audio.duration) ? audio.duration : fallbackDuration;
@@ -4756,6 +4995,7 @@ document.querySelector('#copy-playback-diagnostics')?.addEventListener('click', 
       seek.max = String(duration);
       seek.value = String(current);
       const activeTitle = updateSeekSegments(player, current);
+      player._showChapter?.();
       updateBufferedSegments(audio);
       seek.setAttribute(
         'aria-valuetext',
@@ -4777,7 +5017,7 @@ document.querySelector('#copy-playback-diagnostics')?.addEventListener('click', 
 
     function seekAudioTo(audio, target, forceSave = true) {
       if (!audioControlsEnabled()) return;
-      const player = audio.closest('.player-dock').querySelector('.custom-player');
+      const player = audio._player || audio.closest('.player-dock').querySelector('.custom-player');
       const fallbackDuration = Number(player.dataset.duration);
       const maximum = Number.isFinite(audio.duration) ? audio.duration : fallbackDuration;
       const nextTime = Math.max(0, Math.min(maximum, Number(target) || 0));
@@ -4883,7 +5123,7 @@ document.querySelector('#copy-playback-diagnostics')?.addEventListener('click', 
         d: direction < 0 ? 'back' : 'forward',
         s: Math.floor(scaledSeconds)
       });
-      seekAudioTo(audio, audio.currentTime + direction * scaledSeconds);
+      seekAudioTo(audio, (audio._pendingPosition ?? audio.currentTime) + direction * scaledSeconds);
     }
 
     function recordPlaybackProgress(audio) {
@@ -4901,7 +5141,7 @@ document.querySelector('#copy-playback-diagnostics')?.addEventListener('click', 
         );
       }
       const fallbackDuration = Number(
-        audio.closest('.player-dock').querySelector('.custom-player').dataset.duration
+        audio._player.dataset.duration
       );
       const duration = Number.isFinite(audio.duration) ? audio.duration : fallbackDuration;
       if (!duration) return;
@@ -5339,7 +5579,7 @@ function waitForSearchText(search, rerun) {
     }
 
     function progressReader() {
-      const viewportHeight = window.innerHeight;
+      const viewportHeight = window.innerHeight - bottomPlayerHeight;
       const readers = [...document.querySelectorAll('.reader:not([hidden])')].filter((reader) => {
         const week = reader.closest('details.week');
         return !week || week.open;
@@ -5375,7 +5615,7 @@ function waitForSearchText(search, rerun) {
 
       const bounds = reader.querySelector('.reader-body').getBoundingClientRect();
       const contentHeight = Math.max(1, bounds.height);
-      const railHeight = Math.max(1, window.innerHeight);
+      const railHeight = Math.max(1, window.innerHeight - bottomPlayerHeight);
       const clamp = (value) => Math.min(1, Math.max(0, value));
       const visibleStart = clamp(-bounds.top / contentHeight);
       const visibleEnd = clamp((railHeight - bounds.top) / contentHeight);
@@ -5804,7 +6044,8 @@ const narrationPaging = (() => {
         ? chapter.querySelector('.chapter-summary') : null;
       const visual = window.visualViewport;
       const start = visual?.offsetTop || 0;
-      const bottom = Math.max(start + 1, start + (visual?.height || window.innerHeight) - bottomInset);
+      const bottom = Math.max(start + 1, Math.min(start + (visual?.height || window.innerHeight),
+        window.innerHeight - bottomPlayerHeight) - bottomInset);
       const sticky = (dock?.offsetHeight || 0) + (summary?.offsetHeight || 0);
       return { top: Math.max(start, Math.min(bottom - 1, sticky)), bottom };
     }
@@ -5924,7 +6165,7 @@ const narrationPaging = (() => {
       ));
     }
 
-    function chapterElementAtTime(audio, currentTime = audio.currentTime) {
+    function chapterElementAtTime(audio, currentTime = audio._pendingPosition ?? audio.currentTime) {
       const chapters = [...audio.closest('.track').querySelectorAll('.chapter')];
       return chapters.find((chapter) => (
         chapterContainsTime(chapter, currentTime)
@@ -5940,7 +6181,7 @@ const narrationPaging = (() => {
       if (currentIndex < 0 || targetIndex < 0 || targetIndex >= chapters.length) return false;
       const target = chapters[targetIndex];
       const position = Number(target.dataset.start);
-      activeAudio = audio;
+      selectPlaybackWeek(audio);
       audio._followScrollBlocked = false;
       seekAudioTo(audio, position, true);
       openReaderAtPosition(audio, position, true);
@@ -5949,12 +6190,12 @@ const narrationPaging = (() => {
 
     function openCurrentNarration(audio) {
       if (!audio) return;
-      activeAudio = audio;
+      selectPlaybackWeek(audio);
       audio._followScrollBlocked = false;
       const chapter = chapterElementAtTime(audio);
       const reader = chapter?.querySelector('.reader');
       if (reader) {
-        openReaderAtPosition(audio, audio.currentTime, true);
+        openReaderAtPosition(audio, audio._pendingPosition ?? audio.currentTime, true);
         return;
       }
       const heading = chapter?.querySelector('.chapter-summary');
@@ -5970,6 +6211,8 @@ const narrationPaging = (() => {
     }
 
     function openReaderAtPosition(audio, position, scrollToCurrent = false) {
+      const week = audio.closest('details.week');
+      if (week && !week.open) week.open = true;
       const readers = [...audio.closest('.track').querySelectorAll('.reader')];
       const reader = chapterAtTime(readers, position);
       if (!reader) return;
@@ -5998,10 +6241,10 @@ const narrationPaging = (() => {
       const track = document.getElementById(id);
       const audio = track?.querySelector('audio');
       if (!audio) return false;
-      const player = audio.closest('.player-dock').querySelector('.custom-player');
+      const player = audio._player || audio.closest('.player-dock').querySelector('.custom-player');
       const duration = Number(player.dataset.duration);
       const position = Math.min(duration, Math.max(0, seconds));
-      activeAudio = audio;
+      selectPlaybackWeek(audio);
       if (audioControlsEnabled() && audio.readyState > 0) {
         seekAudioTo(audio, position, true);
       } else {
@@ -6017,7 +6260,7 @@ const narrationPaging = (() => {
     function restorePlaybackPosition(audio) {
       const stored = savedPlaybackPosition(audio);
       if (stored === null || stored < 1) return;
-      const player = audio.closest('.player-dock').querySelector('.custom-player');
+      const player = audio._player || audio.closest('.player-dock').querySelector('.custom-player');
       const fallbackDuration = Number(player.dataset.duration);
       const position = Math.min(stored, fallbackDuration);
       updateCustomPlayer(audio, position);
@@ -6118,7 +6361,7 @@ const narrationPaging = (() => {
           loadReader(reader).catch(console.error);
           return;
         }
-        activeAudio = audio;
+        selectPlaybackWeek(audio);
         const start = Number(reader.dataset.start);
         const current = Number(audio._pendingPosition ?? audio.currentTime);
         const position = chapterContainsTime(reader, current) ? current : start;
@@ -6270,7 +6513,7 @@ const narrationPaging = (() => {
       const key = event.key.toLowerCase();
       if (key === '<' || key === '>') {
         event.preventDefault();
-        stepPlaybackRate(audio.closest('.player-dock').querySelector('.rate-drag'), key === '>' ? 1 : -1);
+        stepPlaybackRate(audio._player.querySelector('.rate-drag'), key === '>' ? 1 : -1);
         return;
       }
       if (event.key === ' ' || key === 'k') {
@@ -6302,7 +6545,8 @@ const narrationPaging = (() => {
       audio._retryShouldPlay = false;
       audio._reloading = false;
       audio.defaultPlaybackRate = audio.playbackRate = savedPlaybackRate();
-      const player = audio.closest('.player-dock').querySelector('.custom-player');
+      const player = audio._player || audio.closest('.player-dock').querySelector('.custom-player');
+      setupBottomPlayer(audio, player);
       const volumeControl = player.querySelector('.volume-drag');
       volumeControl.hidden = !supportsProgrammableVolume(audio);
       setPlayerStatus(audio);
@@ -6376,7 +6620,7 @@ const narrationPaging = (() => {
         document.querySelectorAll('audio').forEach((otherAudio) => {
           if (otherAudio !== audio && (!otherAudio.paused || otherAudio._retryShouldPlay)) pauseAudio(otherAudio);
         });
-        activeAudio = audio;
+        selectPlaybackWeek(audio);
         recordUsage('play', { w: usageWeek(audio) }, `play:${usageWeek(audio)}`);
         audio._playRequested = true;
         setMediaPlaybackState('playing');
@@ -6402,7 +6646,6 @@ const narrationPaging = (() => {
         cancelPlaybackRecovery(audio);
         clearInterval(syncTimers.get(audio));
         audio._playRequested = false;
-        if (activeAudio === audio) activeAudio = null;
         setMediaPlaybackState('none');
         clearPlaybackPosition(audio);
         updateCustomPlayer(audio);
@@ -6630,6 +6873,7 @@ applyAudioControlsPreference();
     }
 
     setupReaderView();
+    selectPlaybackWeek(activeAudio || document.querySelector('.current-week audio'));
 
     document.querySelectorAll('details.week').forEach((week) => {
       week.addEventListener('toggle', () => {
@@ -6653,14 +6897,7 @@ applyAudioControlsPreference();
     document.querySelectorAll('.rate-drag').forEach(enablePlaybackRateDrag);
     document.querySelectorAll('.volume-drag:not([hidden])').forEach(enableVolumeDrag);
 
-    document.querySelectorAll('.skip-button').forEach((skip) => {
-      skip.addEventListener('click', () => {
-        const audio = document.getElementById(skip.dataset.audio);
-        if (!audio) return;
-        activeAudio = audio;
-        skipAudio(audio, Number(skip.dataset.direction));
-      });
-    });
+    document.querySelectorAll('.skip-button').forEach(enableSkipRepeat);
 
     window.addEventListener('offline', () => {
       logPlayback(activeAudio, 'offline');

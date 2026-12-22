@@ -368,12 +368,14 @@ function menu(from){
   opener=from;
   requestArtwork();
   loadPersonal();
-  filter.value='';search();
   for(const b of titles.children)b.setAttribute('aria-current',String(b.dataset.book===activeSlug));
+  const keyboard=matchMedia('(pointer:fine)').matches;
+  const dismiss=shelf.querySelector('#close');
+  dismiss.autofocus=!keyboard;
   if(!shelf.open)shelf.showModal();
-  const selected=titles.querySelector('[aria-current=true]')||titles.firstChild;
-  (matchMedia('(pointer:fine)').matches?filter:selected).focus();
-  selected.scrollIntoView({block:'nearest'});
+  const selected=matches.hidden&&(titles.querySelector('[aria-current=true]')||titles.firstChild);
+  (keyboard?filter:selected||dismiss).focus({preventScroll:true});
+  if(selected)selected.scrollIntoView({block:'nearest'});
 }
 const searchText=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,' ');
 const fold=s=>searchText(s).replace(/ +/g,' ').trim();
@@ -432,6 +434,12 @@ function indexChapters(){
     chapters?.[slug]?.forEach(([label],i)=>{
       libraryIndex.push({slug,book,label,chapter:fold(label),ch:i+1});
     });
+  }
+  // A catalogue may finish loading while the picker is closed.
+  if(filter.value){
+    const top=matches.scrollTop;
+    search();
+    matches.scrollTop=top;
   }
 }
 function search(){
@@ -641,11 +649,7 @@ function loadPersonal(){
     }
     indexChapters();
     if(shelf.open){
-      const scroller=matches.hidden?shelf:matches;
-      const scroll=scroller.scrollTop;
-      search();
       for(const b of titles.children)b.setAttribute('aria-current',String(b.dataset.book===activeSlug));
-      scroller.scrollTop=scroll;
     }
   });
   return catalogueLoad;

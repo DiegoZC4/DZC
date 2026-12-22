@@ -1,0 +1,28 @@
+{
+  "id": "/2026-solstice-singalong/",
+  "scope": "/2026-solstice-singalong/",
+  "start_url": "/2026-solstice-singalong/",
+  "name": "Solstice Hymnal",
+  "short_name": "Solstice",
+  "display": "browser",
+  "icons": [
+    {
+      "src": "/assets/launchers/v1/solstice-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/launchers/v1/solstice-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/launchers/v1/solstice-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "/lsrg/",
+  "scope": "/lsrg/",
+  "start_url": "/lsrg/",
+  "name": "Lighthaven Sequences Reading Group",
+  "short_name": "LSRG",
+  "display": "browser",
+  "icons": [
+    {
+      "src": "/assets/launchers/v1/lsrg-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/launchers/v1/lsrg-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/launchers/v1/lsrg-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

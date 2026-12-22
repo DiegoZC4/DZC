@@ -1,0 +1,28 @@
+{
+  "id": "/transcripts/",
+  "scope": "/transcripts/",
+  "start_url": "/transcripts/",
+  "name": "Transcripts",
+  "short_name": "Transcripts",
+  "display": "browser",
+  "icons": [
+    {
+      "src": "/assets/launchers/v1/transcripts-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/launchers/v1/transcripts-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/launchers/v1/transcripts-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

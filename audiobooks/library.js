@@ -2074,7 +2074,7 @@ function mountSettings(d,slug,panel){
   if(panel.querySelector('#edition-controls')){
     const actions=panel.querySelector('.book-actions');
     actions.querySelector('[download]').lastChild.textContent=' Download';
-    actions.querySelector('#book-share').lastChild.textContent=' Copy position';
+    actions.querySelector('#book-share').hidden=true;
     const history=panel.querySelector('#history-list').closest('.setting');
     history.classList.add('ab-history');
     history.firstElementChild.textContent='History';
@@ -2457,6 +2457,12 @@ function decorate(d,slug,rows){
   const library=toolButton(d.createElement('button'),'Library','M12 7v14M3 3v18M7 3v18M16 3l4 18');
   library.setAttribute('aria-haspopup','dialog');library.onclick=()=>menu(library);
   toolsRow.append(library);
+  // The standalone position links target the iframe, not the shared shelf.
+  // Keep their native nodes for the edition's own event bindings only.
+  const share=toolButton(d.createElement('button'),'Share',
+    'M21 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M9 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M21 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M8.6 10.5l6.8-4 M8.6 13.5l6.8 4');
+  share.id='ab-share';
+  d.body.append(share);
   const icons={Contents:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',Search:'M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
     Settings:'M4 4v5m0 5v6m8-16v10m0 4v2m8-16v2m0 5v9M1 10h6m2 5h6m2-7h6'};
   for(const [text,node] of [['Contents',contents],['Search',search],['Settings',settings]]){
@@ -2472,8 +2478,9 @@ function decorate(d,slug,rows){
       if(contents.parentElement===(hidden?toolsRow:keys))return;
       if(hidden){
         settings.before(contents,search);
+        d.body.append(share);
       }else{
-        keys.prepend(contents);keys.append(search);
+        keys.prepend(contents);keys.append(share,search);
       }
     };
     placeTools();
@@ -2520,7 +2527,7 @@ function decorate(d,slug,rows){
   chapterCompanion.mount(d,slug,panel);
 }
 let dockRules='';
-const dockReady=fetch('./dock.css?v=13241225fc11',{priority:'high'})
+const dockReady=fetch('./dock.css?v=d32d759148c6',{priority:'high'})
   .then(r=>r.ok?r.text():'').catch(()=>'');
 function openingError(message){
   fallback.classList.toggle('over-reader',!!active);
@@ -2659,7 +2666,7 @@ async function switchBook(slug,spot=null,fromShelf=false){
       const mountedRows=editionRows(f.contentWindow,rows);
       decorate(d,slug,mountedRows);
       if(text)bookText.prepare(d,slug,edition,spot);
-      bookSpots.mount(d,slug,mountedRows,spot,()=>{
+      bookSpots.mount(d,slug,mountedRows,spot,books.get(slug),()=>{
         openingError('The selected text changed. Opened the chapter instead.');
         setTimeout(()=>{if(epoch===seq)fallback.hidden=true},5000);
       });

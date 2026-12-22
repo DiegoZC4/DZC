@@ -290,6 +290,22 @@ body>.ab-top{z-index:9}
 .ab-timeline .ab-tool svg{width:18px;height:18px}
 .ab-timeline .ab-tool:disabled{opacity:.25;cursor:default}
 .ab-keys .ab-tool{color:var(--muted,currentColor)}
+.ab-keys #share,.ab-keys .transport-buttons:has(>#share:only-child),.ab-settings #book-share{display:none!important}
+#ab-share{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body>#ab-share{
+  position:fixed;z-index:10;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));
+  display:grid;place-items:center;width:44px;height:44px;padding:0;cursor:pointer;
+  background:var(--paper,var(--bg,Canvas));color:var(--ink,var(--text,CanvasText));
+  border:1px solid var(--line,#8886);border-radius:50%;
+}
+#ab-share:is(.has-quote,[aria-describedby]){color:var(--link,var(--accent,currentColor));background:color-mix(in srgb,currentColor 12%,var(--paper,var(--bg,Canvas)))}
+.ab-share-hint{
+  position:fixed;z-index:100;pointer-events:none;box-sizing:border-box;
+  max-width:min(22rem,calc(100vw - 24px));padding:9px 13px;border-radius:9px;
+  background:var(--paper,var(--bg,Canvas));color:var(--ink,var(--text,CanvasText));
+  border:1px solid var(--line,#8886);box-shadow:0 3px 14px #0003;
+  font:600 .875rem/1.4 "Avenir Next",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+}
 .ab-top nav{gap:3px}
 @media(hover:hover){
   :is(.ab-top nav,.ab-keys,.ab-timeline) .ab-tool:enabled:hover{background:color-mix(in srgb,currentColor 9%,transparent)}

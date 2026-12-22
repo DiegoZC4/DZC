@@ -1,6 +1,6 @@
 'use strict';
-// Share chapter-relative text positions, never the selected prose, playback
-// checkpoint, annotation, or a device's offline preferences.
+// Share chapter-relative positions, never the selected prose, annotations,
+// device preferences or an unrelated background playback checkpoint.
 const bookSpots=(()=>{
   const modeKey=slug=>'audiobooks:text-only:v1:'+slug;
   const placeKey=slug=>'audiobooks:reading-place:v1:'+slug;
@@ -10,6 +10,14 @@ const bookSpots=(()=>{
   function setTextMode(slug,on){
     try{localStorage.setItem(modeKey(slug),on?'1':'0')}catch{}
   }
+  function stamp(seconds){
+    const s=Math.floor(seconds+1e-6),m=Math.floor(s/60),pad=n=>String(n).padStart(2,'0');
+    return (m>=60?Math.floor(m/60)+':'+pad(m%60):m)+':'+pad(s%60);
+  }
+  function timestamp(offset){
+    const tenths=Math.floor(offset*10+1e-5);
+    return stamp(tenths/10)+(tenths%10?'.'+tenths%10:'');
+  }
   function read(rows){
     const hash=new URLSearchParams(location.hash.slice(1));
     const ch=Number(hash.get('ch')),quote=hash.get('q');
@@ -17,12 +25,18 @@ const bookSpots=(()=>{
     // A copied URL starts at its chapter. A reload of our own moving chapter
     // indicator must let the edition restore its more precise checkpoint.
     if(!quote&&history.state?.resumeHere===location.href)return null;
+    const t=hash.get('t');
+    if(!quote&&/^(?:\d{1,4}:)?[0-5]?\d:[0-5]\d(?:\.\d{1,3})?$/.test(t)&&Number.isFinite(rows[ch-1][1]))
+      return {ch,offset:t.split(':').reduce((v,n)=>v*60+Number(n),0)};
     return {ch,quote};
   }
-  function write(slug,ch,quote,resume){
+  function fragment(ch,quote,offset){
+    return ch?'ch='+ch+(quote?'&q='+quote:offset!=null?'&t='+timestamp(offset):''):'';
+  }
+  function write(slug,ch,quote,resume,offset){
     const url=new URL(location.href);
     url.searchParams.set('book',slug);
-    url.hash=ch?'ch='+ch+(quote?'&q='+quote:''):'';
+    url.hash=fragment(ch,quote,offset);
     const resumeHere=resume&&!quote?url.href:null;
     if(url.href!==location.href||history.state?.resumeHere!==resumeHere)
       history.replaceState({...history.state,resumeHere},'',url);
@@ -62,6 +76,111 @@ const bookSpots=(()=>{
       }
       pos=next;
     }
+  }
+  // Keep the gesture inside the book's document. The share and clipboard
+  // APIs belong to the shelf, never to an edition's standalone URL.
+  function bindShare(d,book,selection,destination){
+    const w=d.defaultView,button=d.getElementById('ab-share');
+    const native=type=>!!navigator.share&&(type==='touch'||w.matchMedia('(pointer:coarse)').matches);
+    let hold,pressed,preview,ignoreClick=false,frame,noticeTimer;
+    function bubble(role){
+      const el=d.createElement('div');
+      el.className='ab-share-hint';
+      el.setAttribute('role',role);
+      const r=button.getBoundingClientRect();
+      const top=button.closest('.transport,.player-dock')?.getBoundingClientRect().top??r.top;
+      el.style.bottom=w.innerHeight-Math.min(top,r.top)+12+'px';
+      el.style.right=Math.max(12,w.innerWidth-r.right)+'px';
+      d.body.append(el);
+      return el;
+    }
+    function hint(event){
+      const {kind,label}=destination(pressed||selection());
+      const sheet=native(hold?.pointerType||event?.pointerType);
+      const action=(sheet?'Share':'Copy')+' link to '+label;
+      const title=action+(!sheet&&kind==='Quote'?'\nShift-click to copy Markdown':'');
+      if(button.title!==title){
+        button.title=title;
+        button.setAttribute('aria-label',action);
+      }
+      if(preview&&preview.textContent!==action)preview.textContent=action;
+    }
+    function refresh(){
+      if(frame||d.hidden||(!preview&&!button.matches(':hover,:focus')))return;
+      frame=w.requestAnimationFrame(()=>{frame=0;hint()});
+    }
+    button.addEventListener('pointerenter',hint);
+    button.addEventListener('focus',hint);
+    d.addEventListener('selectionchange',refresh);
+    d.addEventListener('timeupdate',refresh,true);
+    w.addEventListener('scroll',refresh,{passive:true});
+    w.addEventListener('pageshow',hint);
+    function showPreview(){
+      if(!hold||preview)return;
+      preview=bubble('tooltip');
+      preview.id='ab-share-preview';
+      button.setAttribute('aria-describedby',preview.id);
+      hint();
+    }
+    function stop(e){
+      if(!hold)return;
+      w.clearTimeout(hold.timer);
+      hold.abort.abort();
+      // Some touch browsers synthesize a click after pointerup, others don't.
+      // Only a new press (or an independent keyboard action) can share now.
+      ignoreClick=e.type!=='pointerup'||!!preview||e.timeStamp-hold.start>=600;
+      if(ignoreClick)pressed=null;
+      hold=null;
+      preview?.remove();preview=null;
+      button.removeAttribute('aria-describedby');
+    }
+    button.addEventListener('pointerdown',e=>{
+      if(!e.isPrimary||e.button!==0)return;
+      ignoreClick=false;
+      pressed=selection();
+      if(pressed)e.preventDefault();
+      if(!['touch','pen'].includes(e.pointerType))return;
+      const abort=new w.AbortController(),options={capture:true,signal:abort.signal};
+      const {pointerId,pointerType,clientX,clientY}=e;
+      hold={pointerType,abort,start:e.timeStamp,timer:w.setTimeout(showPreview,600)};
+      w.addEventListener('pointermove',ev=>{
+        if(ev.pointerId===pointerId&&Math.hypot(ev.clientX-clientX,ev.clientY-clientY)>8)stop(ev);
+      },options);
+      for(const type of ['pointerup','pointercancel','lostpointercapture'])
+        w.addEventListener(type,ev=>{if(ev.pointerId===pointerId)stop(ev)},options);
+      w.addEventListener('pointerdown',stop,options);
+      for(const type of ['blur','resize','pagehide'])w.addEventListener(type,stop,{signal:abort.signal});
+      d.addEventListener('visibilitychange',stop,options);
+    });
+    button.addEventListener('contextmenu',e=>{
+      if(hold){e.preventDefault();showPreview()}
+    });
+    button.addEventListener('keydown',e=>{
+      if(e.key==='Enter'||e.key===' ')e.stopPropagation();
+    });
+    button.addEventListener('click',async e=>{
+      if(ignoreClick&&(e.detail||e.pointerType)){e.preventDefault();return}
+      const selected=e.detail&&pressed||selection();
+      pressed=null;
+      const {href,kind}=destination(selected);
+      if(e.detail)button.blur();
+      const markdown=e.shiftKey&&selected;
+      if(!markdown&&native(e.pointerType)){
+        try{await navigator.share({url:href});return}
+        catch(error){if(error.name==='AbortError')return}
+      }
+      const escape=s=>s.replace(/[\\\[\]\x60*_<>~|]/g,'\\$&');
+      const text=markdown?escape(selected.text).replace(/^/gm,'> ')+'\n\n['+
+        escape(book.title)+']('+href+') by '+escape(book.author||''):href;
+      try{await navigator.clipboard.writeText(text)}
+      catch{w.prompt(markdown?'Copy Markdown':'Copy link',text);return}
+      w.clearTimeout(noticeTimer);
+      d.querySelector('.ab-share-hint[role=status]')?.remove();
+      const notice=bubble('status');
+      notice.textContent=markdown?'Markdown copied':kind+' link copied';
+      noticeTimer=w.setTimeout(()=>notice.remove(),2000);
+    });
+    w.requestAnimationFrame(hint);
   }
   // Continuous readers reserve estimated heights for unloaded chapters.
   // Correct the initial jump as neighboring sections replace their estimates,
@@ -106,7 +225,7 @@ const bookSpots=(()=>{
     watch.observe(reader);
     align();
   }
-  function mount(d,slug,rows,spot,failQuote){
+  function mount(d,slug,rows,spot,book,failQuote){
     const win=d.defaultView,api=win.readerApi,reader=d.getElementById('reader'),audio=d.querySelector('audio');
     const here=()=>win.frameElement?.isConnected;
     const reading=()=>d.documentElement.hasAttribute('data-ab-reading');
@@ -153,12 +272,12 @@ const bookSpots=(()=>{
     }
     let ch=spot?.ch||atAudio()||visible(),quote=spot?.quote,scrollTimer,selectionFrame,lastIntent=-Infinity;
     const paint=win.CSS?.highlights;
-    const show=(n,q=null,resume=true)=>{
+    const show=(n,q=null,resume=true,offset=null)=>{
       if(!here())return;
       ch=n;quote=q;
       if(n)d.dispatchEvent(new win.CustomEvent('ab:chapter',{detail:n}));
       if(!quote)paint?.delete('shared-quote');
-      write(slug,ch,quote,resume);
+      write(slug,ch,quote,resume,offset);
     };
     function follow(){
       if(reading())return;
@@ -242,16 +361,25 @@ const bookSpots=(()=>{
         if(n&&n!==ch)show(n);
       },180);
     },{passive:true});
+    function selection(){
+      const s=win.getSelection();
+      if(!s?.rangeCount||s.isCollapsed)return;
+      const range=s.getRangeAt(0);
+      if(!reader.contains(range.commonAncestorContainer))return;
+      // A selection at a word boundary can start on its parent paragraph,
+      // which may also contain an earlier inline chapter marker.
+      const first=range.startContainer.childNodes[range.startOffset]||range.startContainer;
+      const n=atNode(first);if(!n)return;
+      const key=encode(d,heading(n),range);
+      if(key)return {n,key,text:s.toString().trim()};
+    }
     d.addEventListener('selectionchange',()=>{
       win.cancelAnimationFrame(selectionFrame);
       selectionFrame=win.requestAnimationFrame(()=>{
-        const s=win.getSelection();
-        if(!here()||!s?.rangeCount||s.isCollapsed)return;
-        const range=s.getRangeAt(0);
-        if(!reader.contains(range.commonAncestorContainer))return;
-        const n=atNode(range.startContainer);if(!n)return;
-        const key=encode(d,heading(n),range);
-        if(key){paint?.delete('shared-quote');show(n,key)}
+        if(!here())return;
+        const selected=selection();
+        d.getElementById('ab-share').classList.toggle('has-quote',!!selected);
+        if(selected){paint?.delete('shared-quote');show(selected.n,selected.key)}
       });
     });
     // Focusing the address bar to copy the link must not clear the selection.
@@ -260,10 +388,54 @@ const bookSpots=(()=>{
       if(e.target.closest('.ab-primary,#seek,.ab-timeline,#chapter-list,#schedule-dialog,#return-audio,#narration-return'))show(atAudio()||ch);
       else if(win.getSelection()?.isCollapsed&&e.target.closest('#reader'))show(visible()||ch);
     });
+    function spokenAt(t){
+      if(!api)return win.findWord?.(t);
+      // The legacy API's initial timedEntries array can predate lazy chapter
+      // loading. Use the mounted chapter, even in independent text mode.
+      return Array.from(heading(spot.ch).querySelectorAll('.synced-word[data-t]'))
+        .findLast(word=>Number(word.dataset.t)<=t);
+    }
+    function destination(selected){
+      const url=new URL(location.pathname,location.origin);
+      url.searchParams.set('book',slug);
+      const target=(kind,label,n,key,offset)=>{
+        url.hash=fragment(n,key,offset);
+        return {kind,label,href:url.href};
+      };
+      if(selected){
+        const chars=Array.from(selected.text.replace(/\s+/g,' '));
+        const sample=chars.slice(0,52).join('').trimEnd()+(chars.length>52?'\u2026':'');
+        return target('Quote','\u201c'+sample+'\u201d',selected.n,selected.key);
+      }
+      const n=atAudio(),row=rows[n-1],t=time();
+      if(audio&&!reading()&&row&&Number.isFinite(t)&&!audio.ended){
+        const offset=Math.max(0,t-row[1]);
+        const word=api?api.currentNarrationWord():win.findWord?.(t);
+        const r=word?.getBoundingClientRect();
+        const bottom=d.querySelector('.transport,.player-dock')?.getBoundingClientRect().top??win.innerHeight;
+        const y=r&&(r.top+r.bottom)/2;
+        // A chapter landing isn't a listening position. If the narration is
+        // off screen, share the passage being browsed rather than the playhead.
+        if((offset>=.1||!audio.paused)&&r?.height&&y>=0&&y<bottom&&atNode(word)===n){
+          const elapsed=d.querySelector('.ab-track>span')?.textContent||stamp(offset);
+          return target('Timestamp',elapsed+' in '+row[0],n,null,offset);
+        }
+      }
+      const chapter=visible();
+      if(chapter&&(chapter!==1||win.scrollY>2||spot?.ch===1))
+        return target('Chapter',rows[chapter-1][0],chapter);
+      return target('Book',book.title);
+    }
+    bindShare(d,book,selection,destination);
     if(!spot){show(ch);if(reading())restorePlace();return}
     const target=heading(ch);
-    if(api&&!quote&&!reading())api.seekAudioTo(rows[ch-1][1],false,false);
-    show(ch,quote,false);
+    const [,start,packet,span]=rows[ch-1],next=rows[ch];
+    const end=next&&next[2]===packet?next[1]:span||Number(d.getElementById('seek')?.max);
+    const moment=start+spot.offset;
+    const timed=audio&&!quote&&Number.isFinite(moment)&&moment<end;
+    if(api&&!quote&&!reading())api.seekAudioTo(timed?moment:start,false,false);
+    else if(timed&&!reading())win.seek(moment);
+    show(ch,quote,false,timed?spot.offset:null);
     // Defer to the next paint after the native reader restores its scroll.
     win.requestAnimationFrame(()=>win.requestAnimationFrame(()=>{
       if(!here()||ch!==spot.ch)return;
@@ -276,7 +448,8 @@ const bookSpots=(()=>{
         }
         api?.setUserDetached(true);
       }
-      land(win,reader,()=>target,range);
+      const word=timed&&spokenAt(moment);
+      land(win,reader,()=>word||target,range);
     }));
   }
   return {read,frameHash,mount,textMode,setTextMode};

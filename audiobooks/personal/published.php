@@ -77,7 +77,9 @@ function publishedEdition(string $root, string $vault, string $uri): void {
                 DOSTOYEVSKY_COLLECTION=>$volume[0],
                 'The Fyodor Dostoyevsky Complete Collection'=>htmlspecialchars($book['title'],ENT_QUOTES),
                 'Fyodor Dostoyevsky'=>$book['authors'],
-                '/book-player/window-0ab3750cf10de8d4.js'=>'/book-player/window-8e944ea236ddc6b6.js',
+                '45 min ahead'=>'60 min ahead','15 min behind'=>'30 min behind',
+                '/book-player/window-8e944ea236ddc6b6.js'=>'/book-player/window-ffc9a811427eb197.js',
+                '/book-player/window-0ab3750cf10de8d4.js'=>'/book-player/window-ffc9a811427eb197.js',
                 '/book-player/continuous-77567036cc072e6a.js'=>'/book-player/continuous-2a7b830b3f90b393.js'
             ]);
         }
@@ -90,12 +92,14 @@ function publishedEdition(string $root, string $vault, string $uri): void {
         if ($name==='') {
             header('Content-Type: text/html; charset=utf-8');
             echo strtr(file_get_contents($file),[
-                '/book-player/window-ccf452dc640031ce.js'=>'/book-player/window-c19a0075426c4546.js',
+                '45 min ahead'=>'60 min ahead','15 min behind'=>'30 min behind',
+                '/book-player/window-c19a0075426c4546.js'=>'/book-player/window-652ee7f87700fb91.js',
+                '/book-player/window-ccf452dc640031ce.js'=>'/book-player/window-652ee7f87700fb91.js',
                 '/book-player/continuous-333f0c8eae9bb763.js'=>'/book-player/continuous-67c638648441be72.js',
                 '/book-player/continuous-61e2f9fb20845d70.js'=>'/book-player/continuous-67c638648441be72.js',
-                '/book-player/window-49f31b5cf0a00211.js'=>'/book-player/window-c19a0075426c4546.js',
+                '/book-player/window-49f31b5cf0a00211.js'=>'/book-player/window-652ee7f87700fb91.js',
                 '/book-player/continuous-77567036cc072e6a.js'=>'/book-player/continuous-67c638648441be72.js',
-                '/book-player/window-0ab3750cf10de8d4.js'=>'/book-player/window-c19a0075426c4546.js'
+                '/book-player/window-0ab3750cf10de8d4.js'=>'/book-player/window-652ee7f87700fb91.js'
             ]);
             exit;
         }

@@ -1,7 +1,7 @@
 /* Only the small bookshelf shell. Each edition owns its own audio and consent. */
 'use strict';
 const base=new URL('./',self.location.href), name='audiobooks:library-shell:v1';
-const urls=['','index.html','library.css?v=cbe62f0442dd','locations.js?v=efb67ff85e06','book-icons.js?v=3becf56f8e27','phonetic.js?v=7e718cc42e57','gloss.js?v=62e20177f697','library.js?v=6e607245c31e','dock.css?v=684876960a0a','chapters.json?v=fa181e0a88ef'].map(p=>new URL(p,base).href);
+const urls=['','index.html','library.css?v=cbe62f0442dd','locations.js?v=efb67ff85e06','book-icons.js?v=3becf56f8e27','phonetic.js?v=7e718cc42e57','gloss.js?v=62e20177f697','library.js?v=3d939569c1ab','dock.css?v=684876960a0a','chapters.json?v=fa181e0a88ef'].map(p=>new URL(p,base).href);
 const english=new URL('phonetic-english.js?v=544448c90d3a',base).href;
 const covers=new URL('covers.json',base).href;
 const catalogue=new URL('personal/published.json?v=0e571aa7e627',base).href;
@@ -52,7 +52,7 @@ self.addEventListener('fetch',e=>{
       return r;
     }
     if(u.href===covers)return await c.match(covers)||refreshCovers(c);
-    if(u.searchParams.has('v')){
+    if(e.request.mode==='navigate'||u.searchParams.has('v')){
       const hit=await c.match(u.href);
       if(hit)return hit;
     }

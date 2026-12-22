@@ -1237,7 +1237,8 @@ function editionRows(w,rows){
     if(!previous||previous.start>=c.start)break;
     c=previous;
   }
-  return loaded.length?loaded.reverse():rows;
+  if(!loaded.length)return rows;
+  return loaded.reverse().concat(rows.slice(loaded.length).map(([label])=>[label,Infinity]));
 }
 function toolButton(node,label,path){
   node.type='button';node.classList.add('ab-tool');
@@ -1273,6 +1274,7 @@ function mountPlaybarSetting(d,panel,change){
   select(mode==='book');
 }
 function mountChapterBar(d,rows,keys,panel){
+  rows=rows.filter(row=>Number.isFinite(row[1]));
   const w=d.defaultView,api=w.readerApi,audio=d.querySelector('audio');
   const absolute=d.getElementById('seek'),nativeTime=d.getElementById('time');
   const clock=api?.globalCurrentTime||w.bookTime||w.playbackPosition;
@@ -1635,7 +1637,7 @@ function mountOffline(d,slug,panel){
     reserve.previousElementSibling?.replaceWith(label);
     reserve.before(toggle);reserve.hidden=true;
     const description=section.querySelector('p:not(#window-status)');
-    if(description)description.textContent='45 min ahead, 15 min behind at your speed';
+    if(description)description.textContent='60 min ahead, 30 min behind at your speed';
     toggle.setAttribute('aria-describedby','window-status');
   }else{
     const row=d.createElement('div');row.className='ab-reserve setting';
@@ -1902,7 +1904,20 @@ function backgroundAssets(){
   // the initial text, current recording or the first paint of the dock.
   loadPersonal();
   requestArtwork();
-  if('serviceWorker' in navigator)navigator.serviceWorker.register(shelfWorker,{updateViaCache:'none'}).catch(()=>{});
+  if('serviceWorker' in navigator)refreshShelf().catch(()=>{});
+}
+async function refreshShelf(){
+  // Never wait for the network to show the saved book. Install the next shelf
+  // (including its versioned catalogue) as a unit for the following visit.
+  let worker=shelfWorker;
+  if(navigator.serviceWorker.controller){
+    const page=await fetch('./?shelf-update=1',{cache:'no-store',priority:'low',signal:AbortSignal.timeout(8000)});
+    if(!page.ok||page.redirected)return;
+    const next=(await page.text()).match(/data-worker="((?:\.\/)?sw\.js\?v=[a-f0-9]+)"/)?.[1];
+    if(!next)return;
+    worker=next;
+  }
+  await navigator.serviceWorker.register(worker,{updateViaCache:'none'});
 }
 // Keep feedback in the sticky header, independent of search results being rebuilt.
 const pickerLoad=document.createElement('div');

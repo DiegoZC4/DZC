@@ -1,7 +1,6 @@
 // A visual layer over the reader's words, never a second transcript or cue map.
 'use strict';
 const bookSpelling=(()=>{
-  const modes=['Original','Phonetic','Interlinear'];
   const words='[data-w],.reader-word';
   const blocks='p,li,figcaption,td,h1,h2,h3,h4,h5,h6,[id^="block-"],.reader-paragraph,.reader-heading,.reader-epigraph';
   let english;
@@ -23,27 +22,87 @@ const bookSpelling=(()=>{
     if(!english)english=converter().catch(error=>{english=null;throw error});
     return english;
   }
+  // The edition defines the visual order. Selection order is never display
+  // order, and a lookup preference is not a substitute for a text layer.
+  function layers(d,reader,slug,settings,ids,defaults,prepare){
+    const key='audiobooks:text-layers:v1:'+slug;
+    const names={en:'English',phonetic:'CA phonetic',lookup:'Lookup',grc:'Greek',es:'Spanish',fr:'French'};
+    const group=d.createElement('div'),status=d.createElement('small');
+    group.className='ab-layers';
+    group.setAttribute('role','group');group.setAttribute('aria-label','Text layers');
+    status.className='ab-layer-status';status.setAttribute('role','status');
+    settings.append(group,status);
+    const source=reader.lang?.split('-')[0];
+    let version=0,applied=new Set([ids.includes(source)?source:'en']),selected=applied;
+    const readable=set=>ids.some(id=>id!=='lookup'&&set.has(id));
+    const buttons=ids.map(id=>{
+      const b=d.createElement('button');
+      b.type='button';b.dataset.layer=id;
+      b.textContent=names[id]||new Intl.DisplayNames(['en'],{type:'language'}).of(id);
+      b.onclick=()=>{
+        const next=new Set(selected);
+        if(next.has(id))next.delete(id);else next.add(id);
+        if(readable(next))select(next,true);
+      };
+      group.append(b);return b;
+    });
+    function paint(){
+      for(const button of buttons){
+        const id=button.dataset.layer,pressed=selected.has(id);
+        const last=pressed&&id!=='lookup'&&!ids.some(k=>k!=='lookup'&&k!==id&&selected.has(k));
+        button.setAttribute('aria-pressed',String(pressed));
+        button.setAttribute('aria-disabled',String(last));
+        button.title=last?'Keep at least one text layer visible':id==='phonetic'?'California phonetic spelling':
+          id==='lookup'?'Show word hints on hover or tap':
+          id==='en'&&ids.includes('lookup')?'English word glosses':button.textContent;
+      }
+    }
+    async function select(next,save){
+      const ticket=++version;
+      selected=next;paint();
+      status.textContent='';
+      try{
+        const commit=await prepare(next,status);
+        if(version!==ticket||!d.defaultView)return;
+        const ordered=ids.filter(id=>next.has(id));
+        status.textContent='';
+        commit();
+        applied=next;
+        reader.dataset.abLayers=ordered.join(' ');
+        if(save)try{localStorage.setItem(key,JSON.stringify(ordered))}catch{}
+      }catch(error){
+        if(version!==ticket)return;
+        selected=applied;paint();
+        if(!reader.hasAttribute('data-ab-layers')){
+          const fallback=await prepare(applied,status);
+          if(version!==ticket||!d.defaultView)return;
+          fallback();
+          reader.dataset.abLayers=Array.from(applied).join(' ');
+        }
+        status.textContent='Could not load that layer. Reconnect and try again.';
+        console.warn('Text layer unavailable',error);
+      }
+    }
+    let saved;
+    try{saved=JSON.parse(localStorage.getItem(key))}catch{}
+    const initial=new Set(ids.filter(id=>Array.isArray(saved)&&saved.includes(id)));
+    select(readable(initial)?initial:new Set(defaults),false);
+    d.defaultView.addEventListener('pagehide',e=>{if(!e.persisted)version++});
+  }
   function mount(d,slug,panel,example){
     const reader=d.getElementById('reader'),win=d.defaultView;
     if(!reader||!/^en(?:-|$)/i.test(reader.closest('[lang]')?.lang||'en'))return;
-    const key='audiobooks:spelling:v1:'+slug;
     const settings=d.createElement('div');
     settings.className='ab-spelling';
-    settings.innerHTML='<span>Spelling</span><div role="group" aria-label="English spelling" class="ab-choices"></div>'+
-      '<small class="ab-spelling-status" role="status"></small>';
-    const choices=settings.querySelector('.ab-choices'),status=settings.lastElementChild;
+    // e.g. a French original aligned to narrated English via data-ab-parallel
+    // on its canonical words. Never infer a translation from the book title.
+    const lang=reader.dataset.abParallelLang;
+    const parallel=/^[a-z]{2,3}$/.test(lang||'')&&lang!=='en'?lang:null;
     const originalTitle=example.textContent;
-    const buttons=modes.map((mode,i)=>{
-      const b=d.createElement('button');
-      b.type='button';b.textContent=mode;b.setAttribute('aria-pressed',String(!i));
-      b.onclick=()=>select(i);
-      choices.append(b);
-      return b;
-    });
     const footer=panel.querySelector(':scope > details,:scope > p:last-child');
     panel.insertBefore(settings,footer);
 
-    let current=0,request=0,spell;
+    let current={sound:false,english:true,parallel:false},spell;
     const memo=new Map();
     // Some readers keep the entire novel in the DOM, others replace individual
     // chapters. Watch paragraphs, not tens of thousands of separate words.
@@ -64,17 +123,21 @@ const bookSpelling=(()=>{
       let el=word;
       while(el.childNodes.length===1&&el.firstElementChild)el=el.firstElementChild;
       if(el.childNodes.length!==1||el.firstChild.nodeType!==3||
-        el.closest('[data-ab-sound],code,pre,kbd,math,svg,button,[contenteditable=true]'))return;
+        el.closest('.ab-original,code,pre,kbd,math,svg,button,[contenteditable=true]'))return;
       const lang=el.closest('[lang]')?.lang;
       if(lang&&!/^en(?:-|$)/i.test(lang))return;
       const text=el.textContent;
       if(!/\p{L}/u.test(text))return;
-      const variant=choice==null?text:text+'\0'+choice;
-      if(!memo.has(variant))memo.set(variant,spell(text,choice));
+      if(current.sound){
+        const variant=choice==null?text:text+'\0'+choice;
+        if(!memo.has(variant))memo.set(variant,spell(text,choice));
+        el.dataset.abSound=memo.get(variant);
+      }
+      if(current.parallel&&word.dataset.abParallel)el.dataset.abAbove=word.dataset.abParallel;
+      if(!el.dataset.abSound&&!el.dataset.abAbove)return;
       const original=d.createElement('span');
       original.className='ab-original';
       original.append(el.firstChild);
-      el.dataset.abSound=memo.get(variant);
       el.append(original);
       // Inline grids permit a break even before a period. Keep punctuation
       // next to its word, without adding it to the timed/clickable span.
@@ -104,7 +167,7 @@ const bookSpelling=(()=>{
           const list=[...root.querySelectorAll(words)];
           const tokens=list.map(word=>word.textContent.toLowerCase().replaceAll('’',"'")
             .replace(/^[^a-z]+|[^a-z]+$/g,''));
-          list.forEach((word,i)=>decorate(word,spell.choose(tokens,i,slug,Number(word.dataset.w))));
+          list.forEach((word,i)=>decorate(word,current.sound?spell.choose(tokens,i,slug,Number(word.dataset.w)):null));
         }
       });
     }
@@ -133,58 +196,51 @@ const bookSpelling=(()=>{
       for(const [range,a,i,b,j] of marks)if(a.isConnected&&b.isConnected){
         range.setStart(a,i);range.setEnd(b,j);
       }
-      if(current)observer.observe(reader,{childList:true,subtree:true});
+      if(nearby)observer.observe(reader,{childList:true,subtree:true});
       if(at)win.scrollBy({top:at.el.getBoundingClientRect().top-at.top,behavior:'instant'});
     }
     function render(next){
       reflow(()=>{
-        current=next;
-        if(!next){
+        if(current.sound!==next.sound||current.parallel!==next.parallel){
           nearby?.disconnect();nearby=null;
-          for(const el of reader.querySelectorAll('[data-ab-sound]')){
+          for(const el of reader.querySelectorAll('[data-ab-sound],[data-ab-above]')){
             const original=el.querySelector(':scope > .ab-original');
             if(original)original.replaceWith(...original.childNodes);
-            delete el.dataset.abSound;
+            delete el.dataset.abSound;delete el.dataset.abAbove;
           }
           for(const join of reader.querySelectorAll('.ab-join'))join.replaceWith(...join.childNodes);
-          delete reader.dataset.abSpelling;
           memo.clear();
-        }else{
-          reader.dataset.abSpelling=modes[next].toLowerCase();
-          if(!nearby){
-            nearby=new win.IntersectionObserver(paint,{rootMargin:Math.max(1200,2*win.innerHeight)+'px 0px'});
-            watch(reader);
-          }
+        }
+        current=next;
+        if(next.sound)reader.dataset.abSpelling=next.english?'interlinear':'phonetic';
+        else delete reader.dataset.abSpelling;
+        reader.toggleAttribute('data-ab-hide-english',!next.english);
+        if(!nearby&&(next.sound||next.parallel)){
+          nearby=new win.IntersectionObserver(paint,{rootMargin:Math.max(1200,2*win.innerHeight)+'px 0px'});
+          watch(reader);
         }
       });
       win.dispatchEvent(new win.Event('resize'));
     }
-    async function select(next){
-      const id=++request;
-      if(next&&!spell){
+    let prior;
+    try{prior=localStorage.getItem('audiobooks:spelling:v1:'+slug)}catch{}
+    const defaults=prior==='Interlinear'?['en','phonetic']:prior==='Phonetic'?['phonetic']:['en'];
+    layers(d,reader,slug,settings,[...(parallel?[parallel]:[]),'en','phonetic'],defaults,async(set,status)=>{
+      const next={sound:set.has('phonetic'),english:set.has('en'),parallel:set.has(parallel)};
+      if(next.sound&&!spell){
         status.textContent='Loading pronunciations…';
-        try{spell=await load()}
-        catch{
-          if(id===request)status.textContent='English spelling unavailable. Reconnect and try again.';
-          return;
+        spell=await load();
+      }
+      return ()=>{
+        if(current.sound||current.parallel||next.sound||next.parallel)render(next);
+        example.textContent=next.sound&&!next.english?spell(originalTitle):originalTitle;
+        if(next.sound&&next.english){
+          const hint=d.createElement('small');
+          hint.textContent=spell(originalTitle);example.append(hint);
         }
-      }
-      if(id!==request||!d.defaultView)return;
-      if(next!==current)render(next);
-      status.textContent='';
-      choices.style.setProperty('--choice',next);
-      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===next)));
-      example.textContent=next?spell(originalTitle):originalTitle;
-      if(next===2){
-        const source=d.createElement('small');
-        source.textContent=originalTitle;example.append(source);
-      }
-      try{if(next)localStorage.setItem(key,modes[next]);else localStorage.removeItem(key)}catch{}
-    }
-    let saved;
-    try{saved=modes.indexOf(localStorage.getItem(key))}catch{}
-    if(saved>0)select(saved);
-    win.addEventListener('pagehide',e=>{if(!e.persisted){request++;observer.disconnect();nearby?.disconnect()}});
+      };
+    });
+    win.addEventListener('pagehide',e=>{if(!e.persisted){observer.disconnect();nearby?.disconnect()}});
   }
-  return {mount};
+  return {mount,layers,load};
 })();

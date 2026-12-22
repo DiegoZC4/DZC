@@ -43,10 +43,9 @@ dialog#settings-dialog.ab-settings{
   background:transparent;cursor:pointer;
 }
 .ab-settings button.ab-theme:is(:hover,:active){background:var(--ab-edge)}
-.ab-settings .ab-spelling .ab-choices{flex:1;min-width:min(100%,235px)}
-.ab-settings .ab-spelling-status,.ab-settings .ab-gloss-status{flex-basis:100%}
-.ab-settings .ab-gloss-label{margin:0}
-.ab-settings :is(.ab-spelling-status,.ab-gloss-status):empty{display:none}
+.ab-settings .ab-layer-status{flex-basis:100%;font-size:12px;line-height:1.5;color:var(--muted,currentColor)}
+.ab-settings .ab-layer-status:empty{display:none}
+.ab-settings .ab-layer-status a{color:inherit;text-underline-offset:.18em}
 .ab-settings .ab-reserve{margin:0;padding:0 0 5px;border:0;border-bottom:1px solid var(--ab-edge)}
 #settings-dialog.ab-settings .ab-reserve .setting{border:0;padding:2px 0}
 .ab-settings :is(.ab-reserve p,#codec-detail,#offline-detail){margin:0;font-size:12px;line-height:1.4}
@@ -137,45 +136,50 @@ html[data-ab-reading] #reader.ab-narrated :is(.timed,.reader-word,.ab-spoken):no
 :is(.ab-playbar-mode,.ab-reading-mode)[aria-checked=false] span:first-child,
 :is(.ab-playbar-mode,.ab-reading-mode)[aria-checked=true] span:last-child{font-weight:700}
 @media(prefers-reduced-motion:no-preference){:is(.ab-playbar-mode,.ab-reading-mode):before{transition:transform .15s ease-out}}
-.ab-choices{
-  position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:3px;
-  border-radius:24px;background:color-mix(in srgb,currentColor 8%,transparent);
+.ab-layers{display:flex;flex-wrap:wrap;gap:5px;width:100%;align-items:stretch}
+.ab-settings .ab-layers button{
+  display:flex;align-items:center;justify-content:center;gap:5px;flex:1 0 auto;
+  min-height:44px;min-width:0;padding:0 6px;margin:0;border-radius:7px;
+  border:1px solid var(--ab-edge);background:transparent;color:inherit;
+  font:500 13px/1.2 system-ui,sans-serif;cursor:pointer;touch-action:manipulation;
 }
-.ab-choices:before{
-  content:"";position:absolute;top:3px;left:3px;bottom:3px;width:calc((100% - 6px)/3);
-  transform:translateX(calc(var(--choice,0)*100%));background:color-mix(in srgb,var(--accent,currentColor) 20%,transparent);
-  border-radius:22px;
+.ab-settings .ab-layers button::before{
+  content:"";box-sizing:border-box;width:10px;height:6px;transform:translateY(-1px) rotate(-45deg);
+  border-left:2px solid transparent;border-bottom:2px solid transparent;
 }
-@media(prefers-reduced-motion:no-preference){.ab-choices:before{transition:transform .15s ease-out}}
-.ab-settings .ab-choices button{
-  min-height:40px;min-width:0;padding:0;margin:0;border:none;border-radius:22px;
-  background:none;color:inherit;font:500 13px/1.2 system-ui,sans-serif;
-  position:relative;cursor:pointer;
+.ab-settings .ab-layers button[aria-pressed=true]{
+  background:color-mix(in srgb,var(--accent) 16%,transparent);
+  border-color:color-mix(in srgb,var(--accent) 56%,transparent);
 }
-.ab-settings .ab-choices button[aria-pressed=true]{font-weight:700}
+.ab-settings .ab-layers button[aria-pressed=true]::before{border-color:var(--accent)}
+.ab-settings .ab-layers button[aria-disabled=true]{cursor:default}
+.ab-settings .ab-layers button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+.ab-settings .ab-layers button[data-layer=lookup]{flex:0 0 auto}
+@media(max-width:419px){
+  .ab-gloss-setting .ab-layers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 /* Only the visual layer changes. The original remains selectable, searchable
    and the sole source of the reading's character offsets. */
-#reader[data-ab-spelling] [data-ab-sound]{
-  display:inline-grid;position:relative;vertical-align:baseline;max-width:100%;
-  text-align:center;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;
+#reader :is([data-ab-sound],[data-ab-above]){
+  display:inline-block;position:relative;vertical-align:top;max-width:100%;
+  text-align:center;line-height:1.35;overflow-wrap:anywhere;margin-block:.14em;
 }
-#reader[data-ab-spelling] [data-ab-sound]::before{
-  content:attr(data-ab-sound);text-transform:none;pointer-events:none;
+#reader [data-ab-above]::before{content:attr(data-ab-above);display:block;pointer-events:none}
+#reader [data-ab-sound]::after{
+  content:attr(data-ab-sound);text-transform:none;pointer-events:none;display:block;
 }
 #reader .ab-join{white-space:nowrap}
-#reader .ab-join [data-ab-sound]{white-space:normal}
-#reader[data-ab-spelling=phonetic] .ab-original{
+#reader .ab-join :is([data-ab-sound],[data-ab-above]){white-space:normal}
+#reader[data-ab-hide-english] .ab-original,#reader .ab-surface{
   position:absolute;inset:0;overflow:hidden;white-space:nowrap;
   -webkit-text-fill-color:transparent;color:transparent;
 }
-/* Keep the source inline: blockified grid children add a newline after
-   every word in native selections and clipboard text. */
-#reader[data-ab-spelling=interlinear] [data-ab-sound]{
-  display:inline-block;vertical-align:top;line-height:0;margin-block:.15em;
+#reader[data-ab-spelling=phonetic] [data-ab-sound]:not([data-ab-above]){
+  vertical-align:baseline;margin:0;line-height:inherit;
 }
-#reader[data-ab-spelling=interlinear] [data-ab-sound]::before{display:block;line-height:1.35}
-#reader[data-ab-spelling=interlinear] .ab-original{
-  font:normal .66em/1.4 system-ui,sans-serif;color:var(--muted,currentColor);
+#reader[data-ab-spelling=interlinear] [data-ab-sound]::after,
+#reader [data-ab-above][data-ab-sound]::after,#reader [data-ab-above] .ab-original{
+  font:normal max(13px,.72em)/1.4 system-ui,sans-serif;color:var(--muted,currentColor);
 }
 .ab-keys{display:flex!important;align-items:center;justify-content:center;gap:clamp(3px,1.1vw,9px);max-width:100%;min-width:0;margin-inline:auto}
 .ab-keys :is(.playback-options,.transport-buttons):not(:has(*)){display:none}
@@ -294,20 +298,20 @@ body>.ab-top{z-index:9}
 @media print{.ab-top{display:none}}
 /* Glosses are annotations on the source, not new text nodes: copying,
    offsets, selection links and the media player's word IDs stay canonical. */
-.ab-gloss-setting{border-top:0;margin-block:1em}
-.ab-gloss-label{margin-bottom:.5em}
-.ab-gloss-status{font-size:12px;line-height:1.6;color:var(--muted,currentColor)}
-.ab-gloss-status:not(:empty){margin-top:.45rem}
-.ab-gloss-status a{color:inherit;text-underline-offset:.18em}
 #reader[data-gloss-mode=interlinear] [data-gloss]{
-  display:inline-block;vertical-align:top;max-width:100%;overflow-wrap:anywhere;
+  display:inline-block;position:relative;vertical-align:top;max-width:100%;overflow-wrap:anywhere;
   text-align:center;line-height:1.4;margin:.1em .1em .3em;
 }
 #reader[data-gloss-mode=interlinear] [data-gloss]::after{
   content:attr(data-gloss);display:block;font:normal max(12px,.59em)/1.35 system-ui,sans-serif;
   letter-spacing:normal;text-transform:none;color:var(--muted,currentColor);
 }
-#reader:not([data-gloss-mode=hidden]) [data-gloss]:not(.timed){cursor:help}
+#reader[data-ab-gloss-sound] [data-gloss-sound]::after{content:attr(data-gloss-sound)}
+#reader[data-ab-gloss-sound][data-ab-gloss-english] [data-gloss-sound]::after{
+  content:attr(data-gloss) "\A" attr(data-gloss-sound);white-space:pre-line;
+}
+#reader[data-ab-hide-source] [data-gloss]::after{font:inherit;color:inherit}
+#reader[data-ab-lookup] [data-gloss]:not(.timed){cursor:help}
 #reader [data-gloss]:focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:2px}
 #reader [data-gloss].gloss-related{background-color:color-mix(in srgb,var(--accent,currentColor) 13%,transparent);border-radius:4px}
 #reader [data-gloss].gloss-current{box-shadow:inset 0 -2px var(--accent,currentColor)}
@@ -371,7 +375,6 @@ body.ab-text{
   font:inherit;text-align:left;cursor:pointer;min-height:44px;
   padding:.45rem 0;color:inherit;background:none;border:none;
 }
-.ab-text dialog :is(.ab-choices button){font-size:13px;text-align:center}
 .ab-text dialog [data-close]{color:var(--accent);font-size:14px;min-width:44px;text-align:right}
 .ab-text #settings-dialog label{
   display:flex;align-items:center;gap:1rem;font-size:15px;min-height:52px;

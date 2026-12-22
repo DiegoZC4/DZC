@@ -3,7 +3,6 @@
 // glosses are addressed by their source position, never by normalized spelling.
 const bookGloss=(()=>{
   const dictionaries={ficciones:'./ficciones-gloss.json?v=07c4d8d39c78'};
-  const modes=['Hidden','On demand','Interlinear'];
   async function resource(url){
     const key=new URL(url,location.href).href;
     const cache=await window.caches?.open('audiobooks:reading-data:v1').catch(()=>null);
@@ -19,22 +18,14 @@ const bookGloss=(()=>{
     const file=dictionaries[slug];
     if(!edition&&!file)return;
     const reader=d.getElementById('reader'),win=d.defaultView;
-    const key='audiobooks:gloss:v1:'+slug;
     const setting=d.createElement('div');
     setting.className='ab-spelling ab-gloss-setting';
-    setting.innerHTML='<div class="ab-gloss-label">English glosses</div>'+
-      '<div class="ab-choices" role="group" aria-label="English glosses"></div>'+
-      '<div class="ab-gloss-status" role="status"></div>';
-    const status=setting.lastElementChild,choices=setting.querySelector('.ab-choices');
-    const buttons=modes.map((name,i)=>{
-      const b=d.createElement('button');b.type='button';b.textContent=name;
-      b.onclick=()=>setMode(i);choices.append(b);return b;
-    });
+    const language=reader.lang;
     const insert=panel.querySelector('#gloss-slot,:scope > .offline-settings,:scope > details');
     panel.insertBefore(setting,insert);
     const tip=d.createElement('aside');tip.className='ab-gloss-tip';tip.id='ab-gloss-tip';
     tip.setAttribute('role','tooltip');tip.lang='en';tip.hidden=true;d.body.append(tip);
-    let mode=0,serial=0,active,lit=[],lexicon,focusable;
+    let mode=0,active,lit=[],lexicon,focusable,spell,lookupOn=false;
     const nodes=()=>reader.querySelectorAll('[data-w]');
     const canonical=t=>t.normalize('NFC').toLowerCase().replace(/^([^\p{L}]+)|([^\p{L}]+)$/gu,'');
     function lookup(word){
@@ -52,7 +43,7 @@ const bookGloss=(()=>{
       tip.hidden=true;active=null;lit=[];
     }
     function show(word){
-      if(!mode||word===active)return;
+      if(!lookupOn||word===active)return;
       dismiss();
       if(!word?.dataset.gloss||!win.getSelection()?.isCollapsed)return;
       const [brief,detail]=lookup(word);
@@ -86,7 +77,7 @@ const bookGloss=(()=>{
     reader.addEventListener('focusin',e=>{if(target(e))show(target(e))});
     reader.addEventListener('focusout',dismiss);
     reader.addEventListener('keydown',e=>{
-      if(!mode||!target(e))return;
+      if(!lookupOn||!target(e))return;
       if(['Enter',' '].includes(e.key)){e.preventDefault();show(target(e));return}
       if(!['ArrowRight','ArrowLeft'].includes(e.key))return;
       e.preventDefault();
@@ -101,7 +92,7 @@ const bookGloss=(()=>{
     },{capture:true});
     d.addEventListener('click',e=>{
       const word=target(e);
-      if(!mode||!word||e.target.closest('a,button')||!win.getSelection()?.isCollapsed){dismiss();return}
+      if(!lookupOn||!word||e.target.closest('a,button')||!win.getSelection()?.isCollapsed){dismiss();return}
       if(pressed==='mouse'&&word.classList.contains('timed'))return;
       if(!edition&&word.classList.contains('timed')&&prior===word){dismiss();return}
       if(!edition&&mode===2&&word.classList.contains('timed'))return;
@@ -115,11 +106,19 @@ const bookGloss=(()=>{
     function annotate(root){
       const list=root.matches('[data-w]')?[root]:root.querySelectorAll('[data-w]');
       for(const w of list){
-        if(w.closest('a,button,code,pre')||w.dataset.gloss)continue;
-        const entry=lookup(w);
-        if(Array.isArray(entry)&&entry[0])w.dataset.gloss=entry[0];
+        if(w.closest('a,button,code,pre'))continue;
+        if(!w.dataset.gloss){
+          const entry=lookup(w);
+          if(Array.isArray(entry)&&entry[0])w.dataset.gloss=entry[0];
+        }
+        if(!w.dataset.gloss)continue;
+        if(spell&&!w.dataset.glossSound)w.dataset.glossSound=spell(w.dataset.gloss);
+        if(reader.hasAttribute('data-ab-hide-source')&&!w.querySelector('.ab-surface')){
+          const source=d.createElement('span');source.className='ab-surface';
+          source.append(...w.childNodes);w.append(source);
+        }
       }
-      if(!focusable?.isConnected)rove(reader.querySelector('[data-gloss]'));
+      if(lookupOn&&!focusable?.isConnected)rove(reader.querySelector('[data-gloss]'));
     }
     const observer=new win.MutationObserver(records=>{
       for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1)annotate(n);
@@ -137,9 +136,7 @@ const bookGloss=(()=>{
       const at=anchor();fn();
       if(at)win.scrollBy({top:at.el.getBoundingClientRect().top-at.y,behavior:'instant'});
     }
-    function paint(){
-      choices.style.setProperty('--choice',mode);
-      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
+    function paint(status){
       status.replaceChildren();
       if(!edition&&mode){
         const link=d.createElement('a');link.href=lexicon.source;link.target='_blank';link.rel='noopener';
@@ -150,36 +147,44 @@ const bookGloss=(()=>{
           status.append(d.createElement('br'),'Tap once to look up, twice to play.');
       }
     }
-    async function setMode(next,remember=true){
-      const id=++serial;
+    let legacy;
+    try{legacy=localStorage.getItem('audiobooks:gloss:v1:'+slug)}catch{}
+    const defaults=[language];
+    if(legacy==='Interlinear'||(!legacy&&edition))defaults.push('en','lookup');
+    else if(legacy==='On demand')defaults.push('lookup');
+    bookSpelling.layers(d,reader,slug,setting,[language,'en','phonetic','lookup'],defaults,async(set,status)=>{
+      const next=set.has('en')||set.has('phonetic')?2:set.has('lookup')?1:0;
       if(next&&!edition&&!lexicon){
         status.textContent='Loading dictionary…';
-        try{
-          const data=await resource(file);
-          if(data.format!=='reading-lexicon/1'||data.slug!==slug||data.language!==reader.lang)throw Error();
-          lexicon=data;
-        }catch{
-          if(id===serial)status.textContent='Dictionary unavailable. Reconnect to try again.';
-          return;
-        }
+        const data=await resource(file);
+        if(data.format!=='reading-lexicon/1'||data.slug!==slug||data.language!==language)throw Error('Wrong dictionary');
+        lexicon=data;
       }
-      if(id!==serial||!d.defaultView)return;
-      dismiss();
-      reflow(()=>{
-        mode=next;reader.dataset.glossMode=['hidden','lookup','interlinear'][mode];
-        observer.disconnect();
-        if(mode){
-          if(!edition){annotate(reader);observer.observe(reader,{childList:true,subtree:true})}
-          rove(reader.querySelector('[data-gloss]'));
-        }else{focusable?.removeAttribute('tabindex');focusable=null}
-      });
-      paint();
-      if(remember)try{localStorage.setItem(key,modes[mode])}catch{}
-    }
-    let saved=-1;
-    try{saved=modes.indexOf(localStorage.getItem(key))}catch{}
-    paint();setMode(saved>=0?saved:edition?2:0,false);
-    win.addEventListener('pagehide',e=>{if(!e.persisted){serial++;observer.disconnect()}});
+      const sound=set.has('phonetic')?await bookSpelling.load():null;
+      return ()=>{
+        dismiss();
+        reflow(()=>{
+          observer.disconnect();
+          lookupOn=set.has('lookup');spell=sound;
+          mode=next;reader.dataset.glossMode=['hidden','lookup','interlinear'][mode];
+          reader.toggleAttribute('data-ab-hide-source',!set.has(language));
+          reader.toggleAttribute('data-ab-gloss-sound',!!sound);
+          reader.toggleAttribute('data-ab-gloss-english',set.has('en'));
+          reader.toggleAttribute('data-ab-lookup',lookupOn);
+          if(set.has(language)){
+            for(const span of reader.querySelectorAll('.ab-surface'))span.replaceWith(...span.childNodes);
+          }
+          if(!lookupOn){focusable?.removeAttribute('tabindex');focusable=null}
+          if(mode){
+            annotate(reader);
+            if(!edition)observer.observe(reader,{childList:true,subtree:true});
+          }
+        });
+        paint(status);
+        win.dispatchEvent(new win.Event('resize'));
+      };
+    });
+    win.addEventListener('pagehide',e=>{if(!e.persisted)observer.disconnect()});
     return {anchor,reflow};
   }
   return {resource,mount};

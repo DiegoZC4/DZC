@@ -685,7 +685,7 @@ function floatTools(d,bar){
   audio?.addEventListener('pause',()=>quiet(false));
   bar.addEventListener('focusin',()=>quiet(false));
   d.addEventListener('click',e=>{
-    if(!e.target.closest('main')||e.target.closest('a,button,.timed,.synced-word,input,summary,#reader:not([data-gloss-mode=hidden]) [data-gloss]')||!win.getSelection()?.isCollapsed)return;
+    if(!e.target.closest('main')||e.target.closest('a,button,.timed,.synced-word,input,summary,#reader[data-ab-lookup] [data-gloss]')||!win.getSelection()?.isCollapsed)return;
     quiet(!bar.classList.contains('ab-quiet'));
   });
 }
@@ -2156,7 +2156,7 @@ function decorate(d,slug,rows){
   }
 }
 let dockRules='';
-const dockReady=fetch('./dock.css?v=4a5b662b3bca',{priority:'high'})
+const dockReady=fetch('./dock.css?v=31a4b36181a5',{priority:'high'})
   .then(r=>r.ok?r.text():'').catch(()=>'');
 function openingError(message){
   fallback.classList.toggle('over-reader',!!active);

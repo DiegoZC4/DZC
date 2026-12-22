@@ -277,8 +277,20 @@ const bookSpots=(()=>{
     function atAudio(){
       if(!audio)return 0;
       const t=time();
-      const n=rows.findLastIndex(([,at,packet],i)=>at<=t+.01&&(!packet||heading(i+1)));
+      // A seek can finish before its chapter HTML arrives. The active
+      // recording and clock, not which headings have mounted, identify it.
+      const n=rows.findLastIndex(([,at,packet])=>at<=t+.01&&(!packet||packet===audio.dataset.week));
       return n+1;
+    }
+    if(win.showSection&&rows.some(row=>row[2])){
+      // A delayed section load lands after the timeline click. Give that
+      // heading the same top alignment as an already mounted chapter.
+      const scroll=win.scrollToNode;
+      win.scrollToNode=(node,behavior)=>{
+        if(behavior==='instant'&&node&&node===heading(atAudio())&&!reading())
+          return node.scrollIntoView({block:'start',behavior:'instant'});
+        return scroll(node,behavior);
+      };
     }
     function atNode(node){
       for(let i=rows.length;i>0;i--){
@@ -495,6 +507,7 @@ const bookSpots=(()=>{
             }else{
               const part=win.sliceAt?.(prior.time);
               if(part&&!part.rows)await win.mount(part);
+              if(prior.packet&&win.showSection)await win.showSection(win.currentChapter(prior.time));
               if(!here())return;
               if(api)api.seekAudioTo(prior.time,false,false);
               else win.seek(prior.time);

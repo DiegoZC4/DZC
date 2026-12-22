@@ -16,7 +16,23 @@
   history.replaceState(history.state, '', url.href);
 })();
 </script>
-  <script>// Apply before first paint. Only reading text scales; the playback dock does not.
+  <script>// Shared with the Audiobooks shelf. Pick a touch axis once, so moving
+// sideways to see a vertical drag never changes its meaning.
+function readerDragSteps(drag, event, pixels) {
+  const x = event.clientX - drag.x, up = drag.y - event.clientY;
+  const distance = Math.hypot(x, up);
+  if (distance > 4) drag.moved = true;
+  if (event.pointerType === 'touch' && !drag.axis) {
+    if (distance <= Math.max(4, pixels / 2)) return 0;
+    const large = Math.max(Math.abs(x), Math.abs(up));
+    // Wait in the two 30-degree wedges where the directions disagree.
+    if (x * up < 0 && large < Math.sqrt(3) * Math.min(Math.abs(x), Math.abs(up))) return 0;
+    drag.axis = Math.abs(x) > Math.abs(up) ? 'x' : 'y';
+  }
+  return Math.round((drag.axis === 'x' ? x : up) / pixels);
+}
+
+// Apply before first paint. Only reading text scales; the playback dock does not.
 (() => {
   const key = 'sequencesAudio.textSize';
   const normalize = value => {
@@ -48,8 +64,8 @@
     };
     let drag = null;
     control.addEventListener('pointerdown', event => {
-      if (event.button !== 0) return;
-      drag = { id: event.pointerId, y: event.clientY, value };
+      if (drag || event.button !== 0 || !event.isPrimary) return;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, value };
       control.setPointerCapture(event.pointerId);
       control.classList.add('is-dragging');
       event.preventDefault();
@@ -57,17 +73,20 @@
     });
     control.addEventListener('pointermove', event => {
       if (!drag || event.pointerId !== drag.id) return;
-      update(drag.value + Math.round((drag.y - event.clientY) / 12) * 5);
+      update(drag.value + readerDragSteps(drag, event, 12) * 5);
     });
-    const finish = () => {
-      if (!drag) return;
-      const { id } = drag;
+    const finish = event => {
+      if (!drag || (event.pointerId != null && drag.id !== event.pointerId)) return;
+      const { id, moved, value: start } = drag;
       drag = null;
+      if (event.type !== 'pointerup') update(start);
+      else if (!moved) update(start + 5);
       control.classList.remove('is-dragging');
       if (control.hasPointerCapture(id)) control.releasePointerCapture(id);
     };
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) control.addEventListener(name, finish);
     window.addEventListener('blur', finish);
+    control.addEventListener('click', event => { if (!drag && !event.detail) update(value + 5); });
     control.addEventListener('dblclick', () => update(100));
     control.addEventListener('keydown', event => {
       const changes = { ArrowUp: value + 5, ArrowRight: value + 5, ArrowDown: value - 5,
@@ -808,6 +827,13 @@
 }
 .reader-settings label, .audio-controls-setting { justify-content: space-between; }
 .reader-settings .drag-number-value { font-weight: 700; }
+html[data-audio-controls="off"] .reader-settings .sleep-setting { display: none; }
+#sleep-timer {
+  min-height: 44px; min-width: 0; max-width: 58%; padding: 0 6px;
+  font: inherit; font-size: 16px; color: var(--ink); background: var(--soft);
+  border: 1px solid var(--line); border-radius: 6px;
+}
+#sleep-left { display: block; color: var(--muted); font-variant-numeric: tabular-nums; }
 #auto-download-audio { width: 18px; height: 18px; margin: 0; accent-color: var(--link); }
 #remove-offline-audio:disabled { display: none; }
 .rss-options { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
@@ -1156,6 +1182,15 @@ body:has(.reader-notice, .subscribe-more[open]) .reading-return {
             <div class="reader-settings" role="group" aria-label="Reading settings">
               <div class="audio-controls-setting"><span id="audio-controls-label">Audio controls</span><div id="audio-controls-pill" role="tablist" aria-labelledby="audio-controls-label"><span class="pill-thumb" aria-hidden="true"></span><button type="button" role="tab" data-value="on" aria-selected="true">On</button><button type="button" role="tab" data-value="off" aria-selected="false" tabindex="-1">Off</button></div></div>
               <label for="reader-text-size">Text size<button id="reader-text-size" type="button" class="drag-number-value" role="spinbutton" data-value="100" aria-label="Reading text size" aria-valuemin="80" aria-valuemax="200" aria-valuenow="100" aria-valuetext="100%" title="Drag up or down to resize text; double-click to reset">100%</button></label>
+              <label class="sleep-setting" for="sleep-timer"><span>Sleep timer<small id="sleep-left" aria-hidden="true"></small></span>
+                <select id="sleep-timer" aria-describedby="sleep-left">
+                  <option value="off">Off</option>
+                  <option value="post">End of this post</option>
+                  <option value="optional">Before optional</option>
+                  <option value="5">5 minutes</option><option value="15">15 minutes</option>
+                  <option value="30">30 minutes</option><option value="60">60 minutes</option>
+                </select>
+              </label>
               <label title="Keeps only this week. Skips connections marked cellular or Data Saver."><span>Auto-download current week</span><input type="checkbox" id="auto-download-audio"></label>
               <button id="remove-offline-audio" type="button" disabled>Remove downloaded audio<span class="download-size"></span></button>
             </div>
@@ -4190,6 +4225,7 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
         if (previous._player.parentElement !== previous.parentElement) previous.after(previous._player);
       }
       dockedAudio = audio;
+      readerSettings.dispatchEvent(new Event('weekchange'));
       audio._player.classList.add('is-docked');
       placePlayer();
       playerSizer.observe(audio._player);
@@ -5815,9 +5851,7 @@ document.querySelector('#copy-playback-diagnostics')?.addEventListener('click', 
       });
       control.addEventListener('pointermove', event => {
         if (event.pointerId !== drag?.id) return;
-        const dy = drag.y - event.clientY;
-        if (Math.hypot(event.clientX - drag.x, dy) > 4) drag.moved = true;
-        stepPlaybackRate(control, Math.round(dy / pixelsPerStep), drag.start);
+        stepPlaybackRate(control, readerDragSteps(drag, event, pixelsPerStep), drag.start);
       });
       function finish(event) {
         const { id, start, moved, x, y } = drag;
@@ -5868,6 +5902,76 @@ document.querySelector('#copy-playback-diagnostics')?.addEventListener('click', 
       });
     }
 
+    // One timer for the selected week. Never persist it or start loading
+    // audio just to find a boundary: the player already has the cue sheet.
+    function setupSleepTimer() {
+      const picker = document.getElementById('sleep-timer');
+      const menu = picker.closest('details');
+      const optional = picker.querySelector('[value=optional]');
+      const elapsed = document.getElementById('sleep-left');
+      let timer, alarm;
+      const position = audio => audio._pendingPosition ?? audio.currentTime;
+      function optionalStart(audio) {
+        const now = position(audio);
+        const chapter = [...audio.closest('.track').querySelectorAll('.chapter.optional')]
+          .find(item => Number(item.dataset.start) > now + .001);
+        return Number(chapter?.dataset.start);
+      }
+      function clear() {
+        window.clearTimeout(alarm);
+        timer = null;
+        picker.value = 'off';
+        elapsed.textContent = '';
+      }
+      function check() {
+        const audio = dockedAudio;
+        if (!audio || !audioControlsEnabled()) return clear();
+        if (menu.open) optional.disabled = !Number.isFinite(optionalStart(audio));
+        if (!timer) return;
+        if (timer.audio !== audio || audio.ended) return clear();
+        window.clearTimeout(alarm);
+        const { until, end } = timer;
+        const remaining = until ? until - Date.now() : (end - position(audio)) * 1000 / audio.playbackRate;
+        if (remaining <= 0) {
+          clear();
+          pauseAudio(audio);
+          // A delayed background event can arrive inside the next post.
+          // Restore the boundary, but don't undo a deliberate manual skip.
+          if (!until && !audio.seeking && audio.currentTime > end) seekAudioTo(audio, end);
+          return;
+        }
+        if (until && menu.open) elapsed.textContent = formatPlayerTime(Math.ceil(remaining / 1000));
+        if (until || (!audio.paused && !audio.seeking && audio.readyState >= 2)) {
+          const delay = until && menu.open && !document.hidden ? Math.min(1000, remaining) : remaining;
+          alarm = window.setTimeout(check, Math.max(25, delay));
+        }
+      }
+      picker.addEventListener('change', () => {
+        const audio = dockedAudio, choice = picker.value;
+        clear();
+        if (!audio || choice === 'off') return;
+        const end = choice === 'post' ? Number(chapterElementAtTime(audio)?.dataset.end)
+          : choice === 'optional' ? optionalStart(audio) : NaN;
+        const until = Date.now() + Number(choice) * 60000;
+        if (!Number.isFinite(until) && !Number.isFinite(end)) return;
+        picker.value = choice;
+        timer = { audio, until, end };
+        check();
+      });
+      for (const name of ['timeupdate', 'seeking', 'seeked', 'pause', 'play', 'playing', 'ratechange', 'ended']) {
+        document.addEventListener(name, event => {
+          if (event.target === dockedAudio && (timer || menu.open)) check();
+        }, true);
+      }
+      menu.addEventListener('toggle', check);
+      document.addEventListener('visibilitychange', check);
+      window.addEventListener('pageshow', check);
+      new MutationObserver(check).observe(document.documentElement, {
+        attributes: true, attributeFilter: ['data-audio-controls']
+      });
+      readerSettings.addEventListener('weekchange', check);
+    }
+
     function normalizedVolumePercent(value) {
       const numeric = Number(value);
       if (!Number.isFinite(numeric)) return 100;
@@ -5899,46 +6003,45 @@ document.querySelector('#copy-playback-diagnostics')?.addEventListener('click', 
     }
 
     function enableVolumeDrag(control) {
-      let startY = 0;
-      let startValue = 100;
-      let dragging = false;
-      let moved = false;
+      const audio = document.getElementById(control.dataset.audio);
+      let drag = null;
       let lastSteps = 0;
       const pixelsPerStep = 16;
 
       control.addEventListener('pointerdown', (event) => {
-        if (event.button !== 0) return;
-        dragging = true;
-        moved = false;
+        if (drag || !event.isPrimary || event.button !== 0) return;
         lastSteps = 0;
-        startY = event.clientY;
-        startValue = Number(control.dataset.value);
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: Number(control.dataset.value) };
         control.classList.add('is-dragging');
         control.setPointerCapture(event.pointerId);
         event.preventDefault();
       });
       control.addEventListener('pointermove', (event) => {
-        if (!dragging) return;
-        const steps = Math.round((startY - event.clientY) / pixelsPerStep);
+        if (event.pointerId !== drag?.id) return;
+        const steps = readerDragSteps(drag, event, pixelsPerStep);
         if (steps === lastSteps) return;
         lastSteps = steps;
-        moved = true;
-        const audio = document.getElementById(control.dataset.audio);
-        if (audio) setVolumePercent(audio, startValue + steps * 5);
+        setVolumePercent(audio, drag.start + steps * 5);
       });
       const finishDrag = (event) => {
-        if (!dragging) return;
-        dragging = false;
+        if (!drag || (event.pointerId != null && drag.id !== event.pointerId)) return;
+        const { id, moved, start } = drag;
+        drag = null;
         control.classList.remove('is-dragging');
-        if (control.hasPointerCapture(event.pointerId)) control.releasePointerCapture(event.pointerId);
-        if (moved) {
-          const audio = document.getElementById(control.dataset.audio);
+        if (control.hasPointerCapture(id)) control.releasePointerCapture(id);
+        if (event.type !== 'pointerup') return setVolumePercent(audio, start);
+        if (!moved) setVolumePercent(audio, start + 5);
+        if (Number(control.dataset.value) !== start) {
           recordUsage('volume', { w: usageWeek(audio), n: control.dataset.value });
         }
-        if (!moved) control.focus();
       };
       control.addEventListener('pointerup', finishDrag);
       control.addEventListener('pointercancel', finishDrag);
+      control.addEventListener('lostpointercapture', finishDrag);
+      window.addEventListener('blur', finishDrag);
+      control.addEventListener('click', e => {
+        if (!drag && !e.detail) setVolumePercent(audio, Number(control.dataset.value) + 5);
+      });
       control.addEventListener('keydown', (event) => {
         const current = Number(control.dataset.value);
         let next = null;
@@ -6658,7 +6761,48 @@ const narrationPaging = (() => {
     const smooth = behavior === 'smooth' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.scrollTo({top, behavior:smooth ? 'smooth' : 'instant'});
   }
-  return {needsTurn, land};
+  // A line passing through the viewport during a fling isn't a return.
+  // Only reconsider following after a real reading gesture has settled.
+  function watchReturn(onSettle) {
+    let finger = false, moved = false, deadline = 0, timer;
+    function stop() {
+      window.clearTimeout(timer);
+      moved = false;
+      deadline = 0;
+    }
+    function gesture(event) {
+      if (event.target?.closest?.('dialog, input, select, button, [contenteditable=true]')) return;
+      deadline = Date.now() + 700;
+    }
+    function settle() {
+      window.clearTimeout(timer);
+      if (!moved || finger) return;
+      timer = window.setTimeout(() => {
+        stop();
+        if (!document.hidden && !document.querySelector('dialog[open]') &&
+            window.getSelection()?.isCollapsed !== false) onSettle();
+      }, 180);
+    }
+    const passive = {passive:true};
+    window.addEventListener('wheel', gesture, passive);
+    window.addEventListener('touchstart', () => {finger=true; window.clearTimeout(timer)}, passive);
+    window.addEventListener('touchmove', gesture, passive);
+    for (const event of ['touchend','touchcancel']) window.addEventListener(event, e => {
+      finger = !!e.touches.length;
+      settle();
+    }, passive);
+    window.addEventListener('keydown', e => {
+      if (['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key)) gesture(e);
+    });
+    window.addEventListener('scroll', () => {
+      if (Date.now() > deadline) return;
+      moved = true;
+      deadline = Date.now() + 700;
+      settle();
+    }, passive);
+    for (const type of ['play','seeking','pagehide','visibilitychange']) window.addEventListener(type, stop, true);
+  }
+  return {needsTurn, land, watchReturn};
 })();
 
     function readingViewport(element, bottomInset = 0) {
@@ -6690,11 +6834,7 @@ const narrationPaging = (() => {
     }
 
     function outsideManualFollowBand(element) {
-      if (!element) return false;
-      const bounds = element.getBoundingClientRect();
-      const viewport = readingViewport(element, 20);
-      const height = viewport.bottom - viewport.top;
-      return bounds.top < viewport.top + height * .15 || bounds.bottom > viewport.top + height * .75;
+      return element && narrationPaging.needsTurn(element, readingViewport(element));
     }
 
     function hideNarrationReturn() {
@@ -7033,10 +7173,19 @@ const narrationPaging = (() => {
           hideNarrationReturn();
           return;
         }
-        if (readerIsOpen(reader)) reader._userDetached = outsideManualFollowBand(narrationTarget(reader));
+        if (readerIsOpen(reader) && outsideManualFollowBand(narrationTarget(reader))) reader._userDetached = true;
         updateNarrationReturn(reader);
       });
     }, { passive: true });
+
+    narrationPaging.watchReturn(() => {
+      const reader = activeSyncedReader();
+      const word = reader?._currentWord;
+      if (!word || !readerIsOpen(reader) || !reader._userDetached ||
+          narrationPaging.needsTurn(word, readingViewport(word), reader._rowHighlight)) return;
+      reader._userDetached = false;
+      updateNarrationReturn(reader);
+    });
 
     narrationReturnButton.addEventListener('click', () => {
       const reader = activeReturnReader;
@@ -7627,6 +7776,7 @@ applyAudioControlsPreference();
 
     setupAudioSession();
     setupMediaSession();
+    setupSleepTimer();
     document.querySelectorAll('.rate-drag').forEach(enablePlaybackRateDrag);
     document.querySelectorAll('.volume-drag:not([hidden])').forEach(enableVolumeDrag);
 

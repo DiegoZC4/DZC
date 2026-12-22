@@ -2312,14 +2312,15 @@ const listeningLog=(()=>{
 // BEGIN shared companions
 // Companion text never participates in audio, quote or search offsets.
 const chapterCompanion=(()=>{
-  const books={"lib-fe0fb605f3cb":{"lang":"fr","role":"Original","file":"lib-fe0fb605f3cb-a7c0b81f7a348ef0.json","sha256":"a7c0b81f7a348ef00674d044bc0792d180cdfc5828de868dac1166de899f5d62","sections":17},"ficciones":{"lang":"en","role":"Translation","file":"ficciones-c825e2bc7ca4ff75.json","sha256":"c825e2bc7ca4ff75175b980ec7438d3eab6005add8fcd08ce5567c8ea125b0be","sections":16},"cave":{"lang":"en","role":"Translation","file":"cave-89cb507dc57e6313.json","sha256":"89cb507dc57e631365fdfb03953f888ba7b612d55590274d8058a9186ec9e999","sections":25},"lib-f9fb03767549":{"lang":"de","role":"Original","file":"lib-f9fb03767549-660784732b23be71.json","sha256":"660784732b23be71d75196b4497d76737c5a891568506716ad9c602b75cc28ae","sections":8},"lib-169d199fe40a":{"lang":"de","role":"Original","file":"lib-169d199fe40a-13081ccba63ae65f.json","sha256":"13081ccba63ae65f63b69adc1e69458a374824d27d9c15f9915a32002cb091ca","sections":10},"lib-fe4bac8825c1":{"lang":"it","role":"Original","file":"lib-fe4bac8825c1-15b88dfbe553940e.json","sha256":"15b88dfbe553940e5d135d3a63e57da97ea0598433055fac3e66efbb427698e3","sections":100},"lib-88e63126c3b8":{"lang":"en","role":"Original","file":"lib-88e63126c3b8-01159df2216884c6.json","sha256":"01159df2216884c60e434735c1954de57b0f6e6ea3de82bd4a56122253712396","sections":3},"lib-ed19a47223fe":{"lang":"de","role":"Original","file":"lib-ed19a47223fe-74c1f5cdc3a5cbaf.json","sha256":"74c1f5cdc3a5cbaf434b24d13c9cba161276faf76c1441c91575e20dca3e4a6c","sections":4}};
+  const books={"lib-fe0fb605f3cb":{"lang":"fr","role":"Original","file":"lib-fe0fb605f3cb-a7c0b81f7a348ef0.json","sections":17},"ficciones":{"lang":"en","role":"Translation","file":"ficciones-c825e2bc7ca4ff75.json","sections":16},"cave":{"lang":"en","role":"Translation","file":"cave-89cb507dc57e6313.json","sections":25},"lib-f9fb03767549":{"lang":"de","role":"Original","file":"lib-f9fb03767549-660784732b23be71.json","sections":8},"lib-169d199fe40a":{"lang":"de","role":"Original","file":"lib-169d199fe40a-13081ccba63ae65f.json","sections":10},"lib-fe4bac8825c1":{"lang":"it","role":"Original","file":"lib-fe4bac8825c1-15b88dfbe553940e.json","sections":100},"lib-88e63126c3b8":{"lang":"en","role":"Original","file":"lib-88e63126c3b8-01159df2216884c6.json","sections":3},"lib-ed19a47223fe":{"lang":"de","role":"Original","file":"lib-ed19a47223fe-74c1f5cdc3a5cbaf.json","sections":4},"lib-c171ef067658":{"lang":"sa","role":"Original","file":"lib-c171ef067658-79e1ef59b39bd990.json","sections":18},"lib-693f1fd6ff06":{"lang":"ar","role":"Original","file":"lib-693f1fd6ff06-140e831e96fe55d2.json","sections":114},"lib-9f25e4bbf702":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf702-165f9476ca66b648.json","sections":1},"lib-9f25e4bbf616":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf616-606ec263dba6d356.json","sections":6},"lib-9f25e4bbf704":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf704-ce4b2bb2893a2cd5.json","sections":5},"lib-9f25e4bbf232":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf232-310f77f3233e32a0.json","sections":3},"lib-9f25e4bbf723":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf723-c0dde24e54e9707c.json","sections":1},"lib-9f25e4bbf002":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf002-1f692e3ca57fc2ae.json","sections":97},"lib-9f25e4bbf339":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf339-d9c4976b2788c0e0.json","sections":17},"lib-9f25e4bbf676":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf676-523acc5e9ef4e91e.json","sections":1},"lib-9f25e4bbf603":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf603-ad3b28bfb9d9945f.json","sections":13},"lib-9f25e4bbf578":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf578-8670983c426516e8.json","sections":15},"lib-9f25e4bbf467":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf467-184aa351dee3c387.json","sections":21},"lib-9f25e4bbf407":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf407-c38aa49707ca610c.json","sections":17},"lib-9f25e4bbf357":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf357-7c63d5f93b8cdfee.json","sections":50},"lib-9f25e4bbf728":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf728-ace2238116a92506.json","sections":10},"lib-9f25e4bbf718":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf718-f49ff06e1227a9e7.json","sections":4},"lib-9f25e4bbf710":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf710-0f554af08cdfc330.json","sections":1},"lib-9f25e4bbf726":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf726-e222cba8d1b5ccba.json","sections":1},"lib-9f25e4bbf593":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf593-3a34be480820b6d9.json","sections":7},"lib-9f25e4bbf100":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf100-b57dc059a92c6a98.json","sections":128},"lib-9f25e4bbf713":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf713-a533dfb2af6e16b5.json","sections":1},"lib-9f25e4bbf684":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf684-8e1d232224837137.json","sections":9},"lib-9f25e4bbf559":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf559-87f44d693c87b5d1.json","sections":18},"lib-9f25e4bbf714":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf714-4e660d204d1910d3.json","sections":1},"lib-9f25e4bbf697":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf697-c2c2552b23bd2ac6.json","sections":1},"lib-9f25e4bbf739":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf739-c0565b6407d27505.json","sections":5},"lib-9f25e4bbf512":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf512-4275c29d9bfb971f.json","sections":46},"lib-9f25e4bbf669":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf669-c0200b09c9865a0a.json","sections":6},"lib-9f25e4bbf700":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf700-09acabbffdf601d1.json","sections":1},"lib-9f25e4bbf694":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf694-34bf73b30a9455ca.json","sections":2},"lib-db89eb292200":{"lang":"ru","role":"Original","file":"lib-db89eb292200-2233eb8bd1e763fe.json","sections":239},"lib-9f25e4bbf724":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf724-a67d973082aef234.json","sections":1},"lib-9f25e4bbf846":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf846-760edbd91f88a046.json","sections":1},"lib-9f25e4bbf679":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf679-20ca1d4712626282.json","sections":1},"lib-961cd104d841":{"lang":"ru","role":"Original","file":"lib-961cd104d841-51bbafa06615e034.json","sections":41},"lib-9f25e4bbf425":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf425-244ae342bbbebbc1.json","sections":41},"lib-9f25e4bbf489":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf489-5c07b734f8a56339.json","sections":22},"lib-9f25e4bbf746":{"lang":"ru","role":"Original","file":"lib-9f25e4bbf746-19e0155277fd4bfd.json","sections":8}};
   function mount(d,slug,panel){
     const spec=books[slug];
     if(!spec)return;
     const w=d.defaultView,frame=w.frameElement,host=frame.parentElement;
     const key='audiobooks:companion:v1:'+slug;
     const row=d.createElement('div'),toggle=d.createElement('button');
-    const languages={en:'English',de:'German',it:'Italian',fr:'French',ru:'Russian',es:'Spanish'};
+    const languages={en:'English',de:'German',it:'Italian',fr:'French',ru:'Russian',es:'Spanish',
+      sa:'Sanskrit',ar:'Arabic'};
     const name=languages[spec.lang]+' '+spec.role.toLowerCase();
     row.className='ab-companion';
     toggle.type='button';toggle.textContent=name;toggle.setAttribute('aria-pressed','false');
@@ -2334,6 +2335,7 @@ const chapterCompanion=(()=>{
     const [follow,close]=aside.querySelectorAll('button');
     select.setAttribute('aria-label',name+' section');
     select.lang=body.lang=spec.lang;
+    if(spec.lang==='ar')body.dir='rtl';
     follow.title='Return to current chapter';
     let chapter=1,current=-2,edition,pending,open=false,disposed=false;
     function syncStyle(){
@@ -2351,17 +2353,27 @@ const chapterCompanion=(()=>{
         body.append(note);return;
       }
       const fragment=document.createDocumentFragment();
-      for(const paragraph of p.paragraphs){
+      const verses=spec.lang==='ar';
+      const paragraphs=verses?edition.lines.slice(...p.range).map(line=>line.split('|')[2]):p.paragraphs;
+      for(const paragraph of paragraphs){
         const item=document.createElement('p');item.textContent=paragraph;fragment.append(item);
       }
       const credit=document.createElement('footer');
+      credit.lang='en';credit.dir='ltr';
       credit.textContent=edition.edition;
       edition.links.forEach((href,index)=>{
         if(!href.startsWith('https://'))return;
         const a=document.createElement('a');a.href=href;a.rel='noopener noreferrer';a.target='_blank';
-        a.textContent=edition.links.length===1?'Source':'Source '+(index+1);
+        a.textContent=verses?['Tanzil Project','License'][index]:
+          href.startsWith('https://creativecommons.org/')?'License':
+          edition.links.length===1?'Source':'Source '+(index+1);
         credit.append(' · ',a);
       });
+      if(verses){
+        const info=document.createElement('details'),label=document.createElement('summary');
+        label.textContent='Copyright and source';info.style.whiteSpace='pre-line';
+        info.append(label,edition.document.slice(edition.document.indexOf('# PLEASE')));credit.append(info);
+      }
       fragment.append(credit);body.append(fragment);
     }
     function sync(){
@@ -2385,6 +2397,10 @@ const chapterCompanion=(()=>{
       pending=bookGloss.resource('./parallel/'+spec.file).then(data=>{
         if(data.format!==1||data.slug!==slug||data.language!==spec.lang||data.parts.length!==spec.sections)
           throw Error('Unexpected companion');
+        if(spec.lang==='ar'){
+          data.lines=data.document.split('\n');
+          if(!data.lines[6235].startsWith('114|6|'))throw Error('Incomplete Arabic text');
+        }
         edition=data;render();
       }).catch(()=>{
         if(disposed)return;

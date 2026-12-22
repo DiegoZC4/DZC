@@ -2724,7 +2724,16 @@ async function boot(){
     if(personalId.test(selected||last))loadPersonal();
     const before=epoch;
     chapters??=(await chapterList)||{};indexChapters();
-    if(before===epoch)await navigate();
+    if(before===epoch&&!selected&&new URLSearchParams(location.search).get('start')==='library'){
+      // A pinned shelf must not acquire the last book's URL, title or favicon.
+      shelf.addEventListener('close',()=>{
+        const url=new URL(location.href);
+        url.searchParams.delete('start');
+        history.replaceState(history.state,'',url);
+        if(!active)navigate();
+      },{once:true});
+      menu(document.querySelector('#shelf'));
+    }else if(before===epoch)await navigate();
     window.addEventListener('hashchange',navigate);
   }catch{openingError('The player could not load. Reopen online to save it.')}
 }

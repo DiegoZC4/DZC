@@ -26,9 +26,10 @@
     },
     {
       "startTime": 1406.15,
-      "endTime": 3763.18,
+      "endTime": 3602.76,
       "title": "(Optional) The Unreasonable Effectiveness of Mathematics in the Natural Sciences",
-      "url": "https://math.dartmouth.edu/~matc/MathDrama/reading/Wigner.html"
+      "url": "https://math.dartmouth.edu/~matc/MathDrama/reading/Wigner.html",
+      "description": "Substantive notes are read inline. References are available in the text."
     }
   ]
 }

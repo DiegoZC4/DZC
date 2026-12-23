@@ -46,6 +46,7 @@ https://www.lesswrong.com/s/oFePMp9rKftEeZDDr/p/LaM5aTcXvXzwQSC2Q
 23:26 - (Optional) The Unreasonable Effectiveness of Mathematics in the Natural Sciences by Eugene P. Wigner
 https://math.dartmouth.edu/~matc/MathDrama/reading/Wigner.html
 Assigned excerpt: by Eugene Wigner
+Substantive notes are read inline. References are available in the text.
 
 Read along: https://diegozc.com/lsrg/#lsrg-112
 
@@ -59,10 +60,10 @@ https://aistudio.google.com/docs/models/gemini-3.8-flash-tts
       <itunes:author>Eliezer Yudkowsky and Eugene P. Wigner</itunes:author>
       <itunes:episode>112</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
-      <itunes:duration>3763</itunes:duration>
+      <itunes:duration>3603</itunes:duration>
       <itunes:explicit>false</itunes:explicit>
       <podcast:chapters url="https://diegozc.com/audio/lsrg-112-weekly-chapters.json" type="application/json+chapters" />
-      <enclosure url="https://diegozc.com/sequences-audio-download.php?file=lsrg-112-weekly.m4a" length="23637343" type="audio/mp4" />
+      <enclosure url="https://diegozc.com/sequences-audio-download.php?file=lsrg-112-weekly.m4a" length="22628309" type="audio/mp4" />
     </item>
     <item>
       <title>#110 - Words Gone Wrong</title>

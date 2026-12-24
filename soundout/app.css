@@ -120,6 +120,7 @@ h2 {font-size:18px}
 #content p {font-size:15px;line-height:1.55;margin:0 0 12px}
 h3 {font-size:14px;font-weight:650;color:var(--muted);margin:22px 0 10px}
 .chart {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.chart.combinations {grid-template-columns:repeat(6,minmax(0,1fr))}
 .chart.morse {grid-template-columns:repeat(auto-fill,minmax(85px,1fr))}
 .entry {padding:7px 1px;display:flex;flex-direction:column;align-items:center;background:var(--soft);border-radius:6px;text-align:center}
 .entry.good {background:var(--mint)}
@@ -132,7 +133,7 @@ h3 {font-size:14px;font-weight:650;color:var(--muted);margin:22px 0 10px}
 .sample.playing,.sample:focus-visible {background:var(--mint)}
 .entry.sample {justify-content:flex-start}
 .entry.sample.playing {box-shadow:inset 0 0 0 2px var(--accent)}
-.sample .ipa {display:inline-flex;align-items:center;gap:3px;white-space:nowrap;color:var(--accent);font:500 14px/1.55 system-ui,sans-serif}
+.sample .ipa {display:inline-flex;align-items:center;gap:3px;white-space:nowrap;color:var(--accent);font:500 14px/1.55 Arial,"Noto Sans","DejaVu Sans",sans-serif}
 .sample .ipa svg {width:16px;height:16px}
 .sample .example {font-size:12px;line-height:1.5;color:var(--muted);white-space:nowrap}
 .example mark {background:none;color:var(--accent);font-weight:700}
@@ -173,9 +174,15 @@ footer {margin-top:24px;border-top:1px solid var(--line);padding-top:12px;color:
   #content {padding:18px 16px}
   .dialogTitle {padding-left:16px}
   .entry small {font-size:11px}
+  .chart.combinations {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:445px) {
+  .chart:is(.ja,.hi,.ko):not(.combinations) .entry {padding-block:5px}
+  .chart:is(.ja,.hi,.ko):not(.combinations) .entry b {line-height:1.45}
+  .chart:is(.ja,.hi,.ko):not(.combinations) .ipa {flex-direction:column;gap:1px;font-size:13px}
 }
 @media(max-width:390px) {
-  .chart.ko,.chart.he {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .chart.he {grid-template-columns:repeat(4,minmax(0,1fr))}
   .bar,main {width:calc(100% - 24px)}
   #modes button {padding-inline:9px}
   .select select {padding-left:2px;padding-right:20px}
@@ -185,6 +192,7 @@ footer {margin-top:24px;border-top:1px solid var(--line);padding-top:12px;color:
   .settings {gap:6px}
 }
 @media(max-width:348px) {
+  #content {padding-inline:12px}
   #modes button {padding-inline:7px;font-size:12px}
   .bar .tool {width:37px}
   #streak {width:auto;padding-inline:3px}

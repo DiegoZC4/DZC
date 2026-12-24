@@ -40,7 +40,14 @@
   const label=s=>s==="-"?"silent":s;
   const sample=$("sample"),speaker=$("play");
   const keepKeyboard=e=>{if(document.activeElement===field) e.preventDefault();};
-  const soundPart=b=>morse()?b.parts[0]:b.parts.find(p=>pronunciation(state.script,p));
+  function soundPart(block){
+    if(morse()) return block.parts[0];
+    // A vowel mark changes the Hindi consonant's inherent "a". Favor that mark
+    // and keep the vowel shortcut for composed Hangul syllables.
+    const vowel=block.parts.find(p=>p.group==="Vowel signs"||
+      (state.script==="ko"&&p.group?.endsWith("owels")));
+    return vowel||block.parts.find(p=>pronunciation(state.script,p));
+  }
   let playingButton,blockedPart;
 
   // JoeDeRose's recorded E and T include a one-unit trailing gap. Schedule the
@@ -238,7 +245,8 @@
     }
     button.onclick=()=>playClip(part,button);
     if(compact) return button;
-    button.title="Hear "+part.sound+" ["+ref.symbol+"]"+(ref.example?" in "+ref.example:"");
+    const position=part.group==="Finals"?"final ":part.group==="Initials"?"initial ":"";
+    button.title="Hear "+position+label(part.sound)+" ["+ref.symbol+"]"+(ref.example?" in "+ref.example:"");
     button.setAttribute("aria-label",(part.glyph||"")+" "+button.title);
     const phonetic=el("span","["+ref.symbol+"]","ipa");
     phonetic.append(icon("volume-2"));
@@ -321,7 +329,7 @@
         }
         signal.setAttribute("aria-label","Play "+title(q));
       }
-    } else if(state.script==="he"||state.script==="ko"){
+    } else {
       for(const b of q.blocks){
         const part=soundPart(b);
         if(!part){glyph.append(b.glyph);continue;}
@@ -330,7 +338,7 @@
         button.dir=glyph.dir;
         glyph.append(button);
       }
-    } else glyph.textContent=q.text;
+    }
     const single=l.mode==="symbols"&&soundPart(q.blocks[0]);
     $("audio").hidden=!morse()&&!single;
     $("ear").hidden=!morse();
@@ -407,6 +415,7 @@
     for(const p of set.symbols){
       if(!groups.has(p.group)){
         const chart=el("div",null,"chart "+state.script);
+        if(p.group==="Combinations") chart.classList.add("combinations");
         content.append(el("h3",p.group),chart);
         groups.set(p.group,chart);
       }

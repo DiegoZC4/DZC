@@ -1,5 +1,7 @@
 import { TAU, clamp, innerShape, lit } from './geometry.js';
 import { folds } from './paper.js';
+import { view, drawFloor, drawWalls } from './camera.js';
+export { fitView } from './camera.js';
 
 function surface(w, h) {
   const el = document.createElement('canvas');
@@ -97,9 +99,12 @@ export function bitmap(source) {
   return { width, height, luma, alpha, invert, canvas };
 }
 
-function fitCanvas(canvas) {
-  const rect = canvas.getBoundingClientRect(),
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+function fitCanvas(canvas, smooth = false) {
+  const rect = canvas.getBoundingClientRect();
+  // Supersample ray hits on low-density displays without adding more work
+  // on large or already high-density canvases.
+  const samples = smooth ? Math.sqrt(2400000 / (rect.width * rect.height)) : 1;
+  const dpr = Math.min(2, Math.max(samples, window.devicePixelRatio || 1));
   const w = Math.max(1, Math.round(rect.width * dpr)),
     h = Math.max(1, Math.round(rect.height * dpr));
   if (canvas.width !== w || canvas.height !== h) {
@@ -239,35 +244,22 @@ function orderedFaces(points) {
   return result;
 }
 
+function palette(outer, slope) {
+  const shade = outer ? Math.round(36 + 13 * slope) : Math.round(125 + 41 * slope);
+  return outer
+    ? [[shade + 21, shade + 13, shade + 4], [shade + 8, shade + 2, shade - 2], [20, 19, 19]]
+    : [[255, 197, 119], [shade + 69, shade, 46], [101, 48, 13]];
+}
+
 export function drawStage(canvas, art, camera) {
   if (!art) return;
-  const { ctx, w, h, dpr } = fitCanvas(canvas);
+  const { ctx, w, h, dpr } = fitCanvas(canvas, !camera.top && camera.projection === 'perspective');
   const { shape, mask, inner, extent, floor, openings } = art;
-  const elevation = camera.top ? Math.PI / 2 : camera.elevation;
-  const yaw = camera.top ? 0 : camera.yaw;
-  const cos = Math.cos(yaw),
-    sin = Math.sin(yaw),
-    tilt = Math.sin(elevation);
-  const z = mask.height * Math.cos(elevation);
-  // A rotated rectangular image can extend beyond the initial view.
-  // Its occupied row endpoints suffice to bound every camera angle.
-  let horizontal = extent,
-    vertical = extent;
-  if (!camera.top)
-    for (const p of floor.bounds) {
-      horizontal = Math.max(horizontal, Math.abs(cos * p.x - sin * p.y) * 1.03);
-      vertical = Math.max(vertical, Math.abs(sin * p.x + cos * p.y) * 1.03);
-    }
-  const halfH = Math.max(vertical * tilt, shape.maxR * tilt + z);
-  const scale =
-    camera.zoom * Math.min((w - 24 * dpr) / (2 * horizontal), (h - 66 * dpr) / (vertical * tilt + halfH));
-  const cx = w / 2,
-    cy = h / 2 + ((halfH - vertical * tilt) * scale) / 2 + 6 * dpr,
-    rise = z * scale;
-  const toScreen = ({ x, y }) => ({
-    x: cx + scale * (cos * x - sin * y),
-    y: cy - scale * tilt * (sin * x + cos * y),
-  });
+  const scale = camera.scale * camera.zoom * dpr;
+  const cx = w / 2, cy = h / 2 + 6 * dpr;
+  const lens = view(camera, scale, cx, cy);
+  const { cos, sin, tilt, depth, project, perspective } = lens;
+  const rise = mask.height * depth * scale;
   ctx.fillStyle = '#101115';
   ctx.fillRect(0, 0, w, h);
   halo(ctx, cx, cy, w * 0.66, [
@@ -277,36 +269,42 @@ export function drawStage(canvas, art, camera) {
     [1, '#101115'],
   ]);
   ctx.save();
-  ctx.translate(cx, cy);
-  ctx.transform(cos, -sin * tilt, sin, cos * tilt, 0, 0);
-  const side = extent * scale;
   ctx.globalCompositeOperation = 'lighter';
-  ctx.drawImage(floor.glow, -side, -side, side * 2, side * 2);
+  if (perspective) {
+    drawFloor(ctx, art, lens);
+  } else {
+    ctx.translate(cx, cy);
+    ctx.transform(cos, -sin * tilt, sin, cos * tilt, 0, 0);
+    const side = extent * scale;
+    ctx.drawImage(floor.glow, -side, -side, side * 2, side * 2);
+  }
   ctx.restore();
   const n = shape.radius ? 144 : shape.edges.length;
   const outline = (boundary) =>
     boundary.radius
       ? Array.from({ length: n }, (_, i) => boundary.at((boundary.perimeter * i) / n))
       : boundary.points;
-  const points = outline(shape).map(toScreen);
-  const top = points.map((p) => ({ x: p.x, y: p.y - rise }));
-  const inside = inner
-    ? outline(inner)
-        .map(toScreen)
-        .map((p) => ({ x: p.x, y: p.y - rise }))
-    : top;
-  path(ctx, points);
-  ctx.fillStyle = '#241711';
-  ctx.fill();
-  ctx.save();
-  ctx.clip();
-  halo(ctx, cx, cy, shape.maxR * scale, [
-    [0, '#ffb443'],
-    [0.45, '#a55a1c'],
-    [1, '#301c12'],
-  ]);
-  ctx.restore();
-  if (!camera.top && rise > 0.01) {
+  const edge = outline(shape);
+  const points = edge.map(p => project(p));
+  const top = edge.map(p => project(p, mask.height));
+  const base = lens.visible(points);
+  if (base.length) {
+    path(ctx, base);
+    ctx.fillStyle = '#241711';
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    halo(ctx, cx, cy, shape.maxR * scale, [
+      [0, '#ffb443'],
+      [0.45, '#a55a1c'],
+      [1, '#301c12'],
+    ]);
+    ctx.restore();
+  }
+  if (perspective) {
+    drawWalls(ctx, art, lens, points, top, palette);
+    if (lens.distance * tilt <= mask.height) return;
+  } else if (!camera.top && rise > 0.01) {
     for (const { a, b, i } of orderedFaces(points)) {
       const dx = b.x - a.x,
         dy = b.y - a.y;
@@ -315,21 +313,13 @@ export function drawStage(canvas, art, camera) {
       const span = shape.radius ? 1 / n : shape.edges[i].size / shape.perimeter;
       const f = dy / Math.hypot(dx, dy);
       const outer = dx > 0;
-      const shade = outer ? Math.round(36 + 13 * f) : Math.round(125 + 41 * f);
+      const [rim, mid, base] = palette(outer, f);
       ctx.save();
       ctx.transform(dx, dy, 0, rise, a.x, a.y - rise);
       const grad = ctx.createLinearGradient(0, 0, 0, 1);
-      grad.addColorStop(
-        0,
-        outer ? 'rgb(' + (shade + 21) + ',' + (shade + 13) + ',' + (shade + 4) + ')' : '#ffc577',
-      );
-      grad.addColorStop(
-        0.12,
-        outer
-          ? 'rgb(' + (shade + 8) + ',' + (shade + 2) + ',' + (shade - 2) + ')'
-          : 'rgb(' + (shade + 69) + ',' + shade + ',46)',
-      );
-      grad.addColorStop(1, outer ? '#141313' : '#65300d');
+      grad.addColorStop(0, 'rgb(' + rim + ')');
+      grad.addColorStop(0.12, 'rgb(' + mid + ')');
+      grad.addColorStop(1, 'rgb(' + base + ')');
       ctx.fillStyle = grad;
       const bleed = shape.radius ? Math.min(0.4, (0.6 * dpr) / Math.abs(dx)) : 0.001;
       ctx.fillRect(-bleed, 0, 1 + 2 * bleed, 1);
@@ -346,8 +336,10 @@ export function drawStage(canvas, art, camera) {
       }
     }
   }
+  const inside = inner ? outline(inner).map(p => project(p, mask.height)) : top;
   ctx.beginPath();
-  for (const loop of [top, inside]) {
+  for (const loop of [lens.visible(top), lens.visible(inside)]) {
+    if (!loop.length) continue;
     ctx.moveTo(loop[0].x, loop[0].y);
     loop.slice(1).forEach((p) => ctx.lineTo(p.x, p.y));
     ctx.closePath();
@@ -357,7 +349,7 @@ export function drawStage(canvas, art, camera) {
   ctx.strokeStyle = '#ffdb91';
   ctx.lineWidth = 0.65 * dpr;
   ctx.stroke();
-  const sourceY = cy - rise;
+  const sourceY = project({ x: 0, y: 0 }, mask.height).y;
   const lightR = Math.max(5 * dpr, Math.min(scale * shape.maxR * 0.85, 67 * dpr));
   halo(ctx, cx, sourceY, lightR, [
     [0, '#fffeef'],
@@ -370,7 +362,6 @@ export function drawStage(canvas, art, camera) {
   ctx.beginPath();
   ctx.arc(cx, sourceY, 3 * dpr, 0, TAU);
   ctx.fill();
-  return scale / dpr;
 }
 
 export function drawStrip(canvas, art) {

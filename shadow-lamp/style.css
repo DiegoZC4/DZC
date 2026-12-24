@@ -236,19 +236,26 @@ canvas {
   outline-offset: -4px;
 }
 #view,
+#projection,
 #resetView,
 .gesture {
   position: absolute;
   z-index: 1;
 }
-#view {
+#view,
+#projection {
   top: 17px;
-  left: 17px;
   --well: #0c0d10ab;
   --surface: #454442;
   --soft: #c2beba;
   --line: #ffffff25;
   --ink: #fff;
+}
+#view {
+  left: 17px;
+}
+#projection {
+  right: 17px;
 }
 #resetView {
   bottom: 14px;
@@ -777,6 +784,10 @@ dialog textarea {
     top: 12px;
     left: 12px;
   }
+  #projection {
+    top: 12px;
+    right: 12px;
+  }
   .gesture {
     left: 14px;
     bottom: 15px;
@@ -817,6 +828,10 @@ dialog textarea {
   }
   .pill button {
     padding: 0 10px;
+  }
+  .stage .pill button {
+    flex: none;
+    padding: 0 clamp(5px, 4vw - 7px, 13px);
   }
   #bridges:not(:empty) {
     width: 100%;

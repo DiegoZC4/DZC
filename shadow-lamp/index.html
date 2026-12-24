@@ -8,8 +8,8 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#18191b" />
     <title>Shadow Lamp · Diego</title>
     <link rel="icon" href="./sun.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./style.css" />
-    <script type="module" src="./app.js"></script>
+    <link rel="stylesheet" href="./style.css?v=2" />
+    <script type="module" src="./app.js?v=2"></script>
   </head>
   <body>
     <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
@@ -67,14 +67,18 @@
           <canvas
             id="scene"
             tabindex="0"
-            aria-label="Lamp projection. Drag to orbit, scroll to zoom. Use arrow keys to orbit, plus and minus to zoom."
+            aria-label="Lamp projection. Drag or use arrow keys to orbit, scroll or use plus and minus to zoom. Press 0 to reset and fit."
           ></canvas>
           <div id="view" class="pill" role="group" aria-label="Projection view">
             <button aria-pressed="true" data-value="angle">3D view</button>
             <button aria-pressed="false" data-value="top">Top view</button>
           </div>
+          <div id="projection" class="pill" role="group" aria-label="Camera projection">
+            <button aria-pressed="true" data-value="ortho" title="Orthographic projection">Ortho</button>
+            <button aria-pressed="false" data-value="perspective">Perspective</button>
+          </div>
           <span class="gesture" id="gesture">Drag to orbit · Scroll to zoom</span>
-          <button id="resetView" class="icon-button" aria-label="Reset view" title="Reset view">
+          <button id="resetView" class="icon-button" aria-label="Reset view and fit design" title="Reset view and fit design (0)">
             <svg><use href="#rotate" /></svg>
           </button>
           <div id="drop" hidden>Drop your image here</div>

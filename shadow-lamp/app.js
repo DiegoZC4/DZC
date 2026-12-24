@@ -1,5 +1,5 @@
 import { clamp, makeMask, makeShape, preset, resize, innerShape } from './geometry.js';
-import { example, bitmap, prepare, drawEditor, drawStage, drawStrip } from './preview.js';
+import { example, bitmap, prepare, drawEditor, fitView, drawStage, drawStrip } from './preview.js?v=2';
 import { folds, svgTemplate, pdfTemplate } from './paper.js';
 import { stl } from './model.js';
 
@@ -20,7 +20,7 @@ const settings = {
   invert: false,
 };
 const initialCamera = { top: false, yaw: -0.18, elevation: 0.87, zoom: 1 };
-const camera = { ...initialCamera };
+const camera = { ...initialCamera, projection: 'ortho' };
 const backup = [];
 let outline = preset('hexagon', settings.width),
   kind = 'hexagon',
@@ -206,6 +206,7 @@ function refresh(fine = true) {
   if (!valid) return;
   const mask = makeMask(shape, image, settings);
   art = prepare(shape, mask, settings, image, fine ? 1280 : 520);
+  if (!camera.scale) fitView(scene, art, camera);
   setText(
     'previewMessage',
     mask.count
@@ -481,8 +482,13 @@ byId('applyPoints').onclick = () => {
   }
 };
 
+pill('projection', (value) => {
+  camera.projection = value;
+  drawStage(scene, art, camera);
+});
 const switchView = pill('view', (value) => {
   camera.top = value === 'top';
+  byId('projection').hidden = camera.top;
   byId('gesture').textContent = camera.top
     ? 'Drag to position image'
     : narrow.matches
@@ -492,10 +498,21 @@ const switchView = pill('view', (value) => {
 });
 byId('resetView').onclick = () => {
   Object.assign(camera, initialCamera);
+  fitView(scene, art, camera);
   switchView('angle');
 };
 const fingers = new Map();
-let pinch, dragScale;
+let pinch, cameraFrame;
+function scheduleCamera() {
+  if (cameraFrame) return;
+  cameraFrame = requestAnimationFrame(() => {
+    cameraFrame = 0;
+    drawStage(scene, art, camera);
+  });
+}
+function setZoom(zoom) {
+  camera.zoom = clamp(zoom, 0.01, 50);
+}
 function gap() {
   const [a, b] = [...fingers.values()];
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -504,19 +521,22 @@ scene.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   scene.setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (camera.top && art) dragScale = drawStage(scene, art, camera);
   if (fingers.size === 2) pinch = { gap: gap(), zoom: camera.zoom };
 });
-scene.addEventListener('lostpointercapture', (e) => fingers.delete(e.pointerId));
+scene.addEventListener('lostpointercapture', (e) => {
+  fingers.delete(e.pointerId);
+  if (fingers.size === 2) pinch = { gap: gap(), zoom: camera.zoom };
+});
 scene.addEventListener('pointermove', (e) => {
   const p = fingers.get(e.pointerId);
   if (!p || !art) return;
   const dx = e.clientX - p.x,
     dy = e.clientY - p.y;
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (fingers.size === 2) camera.zoom = clamp((pinch.zoom * gap()) / Math.max(1, pinch.gap), 0.35, 6);
+  if (fingers.size > 2) return;
+  if (fingers.size === 2) setZoom((pinch.zoom * gap()) / Math.max(1, pinch.gap));
   else if (camera.top) {
-    const pixels = dragScale || drawStage(scene, art, camera);
+    const pixels = camera.scale * camera.zoom;
     settings.x = clamp(settings.x + dx / pixels, -5000, 5000);
     settings.y = clamp(settings.y - dy / pixels, -5000, 5000);
     fields.x();
@@ -527,32 +547,34 @@ scene.addEventListener('pointermove', (e) => {
     camera.yaw -= dx * 0.009;
     camera.elevation = clamp(camera.elevation + dy * 0.007, 0.16, 1.55);
   }
-  drawStage(scene, art, camera);
+  scheduleCamera();
 });
 scene.addEventListener(
   'wheel',
   (e) => {
     if (e.ctrlKey || e.metaKey) return;
     e.preventDefault();
-    camera.zoom = clamp(camera.zoom * Math.exp(-e.deltaY * (e.deltaMode ? 0.045 : 0.0018)), 0.35, 6);
-    drawStage(scene, art, camera);
+    const unit = e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? scene.clientHeight : 1;
+    setZoom(camera.zoom * Math.exp(-e.deltaY * unit * 0.0018));
+    scheduleCamera();
   },
   { passive: false },
 );
 scene.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '=', '-', '0'].includes(e.key)) return;
   e.preventDefault();
   if (e.key === '0') return byId('resetView').click();
   if (e.key.startsWith('Arrow')) {
-    switchView('angle');
     camera.yaw += (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0) * 0.08;
     camera.elevation = clamp(
       camera.elevation + (e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0) * 0.07,
       0.16,
       1.55,
     );
-  } else camera.zoom = clamp(camera.zoom * (e.key === '-' ? 0.9 : 1.1), 0.35, 6);
-  drawStage(scene, art, camera);
+    if (camera.top) return switchView('angle');
+  } else setZoom(camera.zoom * (e.key === '-' ? 1 / 1.1 : 1.1));
+  scheduleCamera();
 });
 function showSettings(open, save = false) {
   byId('settings').hidden = !open;

@@ -88,7 +88,9 @@ option {background:var(--surface);color:var(--ink)}
 #feedback .last svg {color:var(--accent);width:17px}
 #feedback .last b {font-size:21px;font-weight:500}
 .breakdown {display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap}
-.breakdown span {display:grid;min-width:27px;justify-items:center}
+.breakdown .pair {display:grid;min-width:27px;justify-items:center}
+.breakdown a.pair {min-width:44px}
+.breakdown a.pair small {color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .breakdown b {font-size:22px;font-weight:500;line-height:1.6}
 .breakdown small {font-size:15px;color:var(--ink);font-weight:650}
 .breakdown .missed * {color:var(--error)}
@@ -120,6 +122,16 @@ h3 {font-size:14px;font-weight:650;color:var(--muted);margin:22px 0 10px}
 .entry b[lang=en]{font-size:21px;line-height:2}
 .entry small {display:block;color:var(--muted);font-size:12px}
 .entry strong {font-size:15px}
+.wiki {text-decoration:none;color:var(--ink);touch-action:manipulation}
+.wiki:hover,.wiki:focus-visible {background:var(--mint)}
+.wiki .ipa {display:inline-flex;align-items:center;gap:3px;white-space:nowrap;color:var(--accent);font:500 14px/1.55 system-ui,sans-serif}
+.wiki .ipa svg {width:13px;height:13px}
+.wiki .example {font-size:12px;line-height:1.5;color:var(--muted);white-space:nowrap}
+.example mark {background:none;color:var(--accent);font-weight:700}
+#feedback>.wiki {display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:6px;padding:0 6px}
+#feedback>.wiki .ipa {font-size:16px}
+.entry.wiki .ipa {padding-top:3px}
+.entry.wiki .example {margin-bottom:auto}
 .summary {display:grid;grid-template-columns:repeat(3,1fr);gap:12px;font-size:13px;color:var(--muted)}
 .summary strong {display:block;color:var(--ink);font-size:21px;font-variant-numeric:tabular-nums}
 .week {display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:0 0 18px}
@@ -153,6 +165,7 @@ footer {margin-top:24px;border-top:1px solid var(--line);padding-top:12px;color:
   .entry small {font-size:11px}
 }
 @media(max-width:390px) {
+  .chart.ko,.chart.he {grid-template-columns:repeat(4,minmax(0,1fr))}
   .bar,main {width:calc(100% - 24px)}
   #modes button {padding-inline:9px}
   .select select {padding-left:2px;padding-right:20px}

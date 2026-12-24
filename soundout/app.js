@@ -120,7 +120,7 @@
     slide();
     window.requestAnimationFrame(()=>$("modes").classList.add("ready"));
     showQuestion();
-    if(!touch.matches) focus();
+    if(!touch.matches&&!panel.open) focus();
   }
   $("scripts").onclick=e=>{
     const id=e.target.closest("button")?.dataset.id;
@@ -163,6 +163,47 @@
     $("rate").textContent=percent(s.hits,s.tries);
     $("today").title=set.name+" today: "+(s.hits||0)+" of "+(s.tries||0)+" unassisted first tries";
   }
+  function wikiLink(part,compact=false){
+    const ref=pronunciation(state.script,part);
+    if(!ref) return null;
+    const link=el("a",null,"wiki");
+    link.href=ref.url;
+    link.referrerPolicy="no-referrer";
+    link.dir="ltr";
+    const sample=ref.example?" in "+ref.example:"";
+    link.title="Hear "+part.sound+" ["+ref.symbol+"]"+sample+" on "+ref.site;
+    link.setAttribute("aria-label",(part.glyph||"")+" "+link.title);
+    if(compact) return link;
+    const phonetic=el("span","["+ref.symbol+"]","ipa");
+    phonetic.append(icon("external-link"));
+    link.append(phonetic);
+    if(ref.example){
+      const word=el("small",null,"example");
+      word.lang="ko";
+      const index=part.sound==="we"?2:0;
+      word.append(ref.example.slice(0,index),el("mark",ref.example[index]),ref.example.slice(index+1));
+      link.append(word);
+    }
+    return link;
+  }
+  // Stay in one tab. A history entry also survives a Back navigation where
+  // Firefox has evicted the document instead of keeping the dialog alive.
+  panel.addEventListener("click",e=>{
+    const link=e.target.closest("a.wiki");
+    if(!link||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey) return;
+    const soundKey={script:state.script,top:panel.scrollTop,id:link.dataset.id};
+    history.replaceState({...history.state,soundKey},"");
+  });
+  window.addEventListener("pageshow",()=>{
+    if(!history.state?.soundKey) return;
+    const {soundKey,...rest}=history.state;
+    history.replaceState(rest,"");
+    if(soundKey.script!==state.script) return;
+    if(!panel.open) showPanel("guide");
+    const link=[...panel.querySelectorAll("a.wiki")].find(n=>n.dataset.id===soundKey.id);
+    link?.focus({preventScroll:true});
+    panel.scrollTop=soundKey.top;
+  });
   function feedback(){
     const f=$("feedback");
     const {status,q,marks}=active;
@@ -180,13 +221,19 @@
     f.append(el("span",({new:"First look",miss:"Try again",shown:"Reading"})[status],"badge"));
     if(q.blocks.length===1){
       f.append(el("strong",label(D.answer(q))));
+      for(const part of q.blocks[0].parts){
+        const link=wikiLink(part);
+        if(link) f.append(link);
+      }
     } else {
       const row=el("div",null,"breakdown");
       row.dir=state.script==="he"?"rtl":"ltr";
       let index=0;
       for(const b of q.blocks){
-        const pair=el("span");
-        if(marks?.slice(index,index+b.parts.length).includes(false)) pair.className="missed";
+        const part=b.parts.find(p=>pronunciation(state.script,p));
+        const pair=part?wikiLink(part,true):el("span");
+        pair.classList.add("pair");
+        if(marks?.slice(index,index+b.parts.length).includes(false)) pair.classList.add("missed");
         index+=b.parts.length;
         const g=el("b",morse()?asDots(b.glyph):b.glyph);
         g.lang=set.lang;
@@ -299,17 +346,21 @@
         groups.set(p.group,chart);
       }
       const {tries,hits}=D.stat(l,p.id);
-      const cell=el("div",null,"entry");
+      const link=progress?null:wikiLink(p);
+      const cell=link||el("div");
+      cell.classList.add("entry");
       const glyph=el("b",morse()?asDots(p.glyph):p.glyph);
       glyph.lang=set.lang;
-      cell.append(glyph);
+      cell.prepend(glyph);
       if(progress){
         cell.append(el("strong",percent(hits,tries)),el("small",hits+" / "+tries));
         if(tries) cell.classList.add(hits/tries<.8?"bad":"good");
       } else {
-        cell.append(el("strong",label(p.sound)));
+        const reading=el("strong",label(p.sound));
+        glyph.after(reading);
         const more=p.alts.filter(a=>a!==label(p.sound));
-        if(more.length) cell.append(el("small",more.join(" / ")));
+        if(more.length) reading.after(el("small",more.join(" / ")));
+        if(link) link.dataset.id=p.id;
       }
       groups.get(p.group).append(cell);
     }

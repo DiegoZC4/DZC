@@ -9,7 +9,7 @@
   <title>Soundout</title>
   <link rel="icon" type="image/png" sizes="192x192" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="app.css?v=sounds1">
+  <link rel="stylesheet" href="app.css?v=clips1">
 </head>
 <body>
   <header>
@@ -49,6 +49,7 @@
         </div>
         <span id="position" hidden></span>
         <div id="audio" hidden>
+          <audio id="sample" preload="none" hidden></audio>
           <button id="ear" class="tool" aria-label="Listen only" title="Listen only"><i data-icon="headphones"></i></button>
           <button id="play" class="tool" aria-label="Play Morse" title="Play Morse"><i data-icon="volume-2"></i></button>
         </div>
@@ -76,6 +77,7 @@
   </dialog>
   <template id="credits">
     <footer>
+      <a href="clips/credits.html">Wikimedia pronunciation credits</a>.
       Hebrew data: <a href="https://kaikki.org/dictionary/Hebrew/">Wiktionary via Kaikki</a>,
       filtered and normalized under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
       Morse recordings: JoeDeRose, public domain
@@ -84,12 +86,12 @@
       <a href="lucide-license.txt">Lucide icons</a>.
     </footer>
   </template>
-  <script src="icons.js?v=sounds1"></script>
+  <script src="icons.js?v=clips1"></script>
   <script src="words.js"></script>
   <script src="read.js"></script>
   <script src="scripts.js"></script>
-  <script src="engine.js"></script>
-  <script src="phonemes.js"></script>
-  <script src="app.js?v=sounds1"></script>
+  <script src="engine.js?v=clips1"></script>
+  <script src="phonemes.js?v=clips1"></script>
+  <script src="app.js?v=clips1"></script>
 </body>
 </html>

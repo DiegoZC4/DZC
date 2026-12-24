@@ -120,9 +120,9 @@ const Drill = ((sets)=>{
     const right=value!==null && matches(a.q,value);
     const stats=l.daily[date]??={done:0,tries:0,hits:0};
     if(a.status==="open"){
-      a.status=value===null?"shown":right?"hit":"miss";
-      if(value!==null){
-        a.marks=right?parts(a.q).map(()=>true):align(a.q,value);
+      a.status=value===null?"shown":!right?"miss":a.assisted?"assisted":"hit";
+      if(value!==null) a.marks=right?parts(a.q).map(()=>true):align(a.q,value);
+      if(value!==null&&!a.assisted){
         stats.tries++;
         if(right) stats.hits++;
         parts(a.q).forEach((p,i)=>{

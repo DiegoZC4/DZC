@@ -38,22 +38,73 @@
   const asDots=s=>s.replaceAll(".","·").replaceAll("-","−");
   const title=q=>morse()?q.blocks.map(b=>asDots(b.glyph)).join("  "):q.text;
   const label=s=>s==="-"?"silent":s;
+  const sample=$("sample"),speaker=$("play");
+  const keepKeyboard=e=>{if(document.activeElement===field) e.preventDefault();};
+  const soundPart=b=>morse()?b.parts[0]:b.parts.find(p=>pronunciation(state.script,p));
+  let playingButton,blockedPart;
 
   // JoeDeRose's recorded E and T include a one-unit trailing gap. Schedule the
   // clips on one clock to preserve spacing even when the page is busy.
   let audio,buffers,queue=[],generation=0;
   function stop() {
     generation++;
+    blockedPart=null;
+    sample.onended=null;
+    sample.pause();
+    playingButton?.classList.remove("playing");
+    playingButton=null;
     for(const src of queue) src.stop();
     queue=[];
-    $("play").classList.remove("playing");
+    speaker.classList.remove("playing","blocked");
   }
-  async function play(){
+  function started(button,part){
+    playingButton=button;
+    button.classList.add("playing");
+    speaker.classList.remove("blocked");
+    if(!panel.open) speaker.classList.add("playing");
+    // Only actual playback counts. A blocked attempt must not consume a first look.
+    if(!D.parts(active.q).some(p=>p.id===part.id && p.sound===part.sound)) return;
+    if(active.status==="new") (l.heard??={})[part.id]=true;
+    else if(isQuiz()&&!morse()) active.assisted=true;
+    else return;
+    save();
+  }
+  async function playClip(part,button=speaker){
+    const ref=pronunciation(state.script,part);
+    stop();
+    const tag=generation;
+    const errorText="Recording unavailable. Tap to retry.";
+    if($("notice").textContent===errorText) $("notice").textContent="";
+    try {
+      if(sample.getAttribute("src")!==ref.src||sample.error) sample.src=ref.src;
+      else sample.currentTime=0;
+      await sample.play();
+    } catch(error) {
+      if(tag!==generation) return;
+      if(error.name==="NotAllowedError"&&!panel.open){
+        blockedPart=part;
+        speaker.classList.add("blocked");
+      } else $("notice").textContent=errorText;
+      return;
+    }
+    if(tag!==generation) return;
+    started(button,part);
+    sample.onended=()=>{if(tag===generation) stop();};
+  }
+  function retryBlocked(){
+    if(blockedPart) playClip(blockedPart);
+    else if(morse()&&speaker.classList.contains("blocked")) playMorse();
+  }
+  field.addEventListener("click",retryBlocked);
+  field.addEventListener("keydown",retryBlocked);
+  async function playMorse(blocks=active.q.blocks,button=speaker){
     stop();
     const tag=generation;
     try {
       audio??=new AudioContext();
+      if(audio.state==="suspended") speaker.classList.add("blocked");
       await audio.resume();
+      if(tag!==generation) return;
       buffers??=Promise.all(["dit","dah"].map(async stem=>{
         const response=await fetch(stem+".ogg");
         if(!response.ok) throw Error("Morse recording unavailable");
@@ -61,9 +112,8 @@
       }));
       const [dit,dah]=await buffers;
       if(tag!==generation||!morse()||document.hidden) return;
-      $("play").classList.add("playing");
       let time=audio.currentTime+.03;
-      for(const b of active.q.blocks){
+      for(const b of blocks){
         for(const mark of b.glyph){
           const src=audio.createBufferSource();
           src.buffer=mark==="."?dit:dah;
@@ -74,23 +124,30 @@
         }
         time+=.2;
       }
-      queue.at(-1).onended=()=>{
-        if(tag===generation){queue=[];$("play").classList.remove("playing");}
-      };
+      started(button,blocks[0].parts[0]);
+      queue.at(-1).onended=()=>{if(tag===generation) stop();};
     }catch{
-      buffers=null;
       if(tag===generation) {
+        stop();
+        buffers=null;
         $("notice").textContent="Audio unavailable. Visual Morse is still available.";
         l.hear=false;
         showQuestion();
       }
     }
   }
-  $("play").onclick=play;
+  function cue(advanced=false){
+    if(document.hidden||panel.open) return;
+    const part=soundPart(active.q.blocks[0]);
+    const intro=part&&active.status==="new"&&!l.heard?.[part.id]&&!D.stat(l,part.id).seen;
+    if(morse()){
+      if(intro||advanced&&l.hear) playMorse();
+    } else if(intro) playClip(part);
+  }
   $("ear").onclick=()=>{
     l.hear=!l.hear;
     showQuestion();
-    if(l.hear) play(); else stop();
+    if(l.hear) playMorse(); else stop();
   };
   function scope(){
     const basics=({ja:["Basic 46"],ko:["Basic 24"]})[state.script]||[];
@@ -120,6 +177,7 @@
     slide();
     window.requestAnimationFrame(()=>$("modes").classList.add("ready"));
     showQuestion();
+    cue();
     if(!touch.matches&&!panel.open) focus();
   }
   $("scripts").onclick=e=>{
@@ -140,7 +198,7 @@
     const node=$("glyph");
     const box=$("sheet");
     const height=box.clientHeight;
-    const maxWidth=box.clientWidth-12-(morse()&&height<144?128:0);
+    const maxWidth=box.clientWidth-12-($("audio").hidden||height>=144?0:morse()?128:80);
     const size=morse()?88:Math.min(174,height*.69);
     node.style.fontSize=size+"px";
     const scale=Math.min(1,maxWidth/Math.max(1,node.offsetWidth),(height-5)/Math.max(1,node.offsetHeight));
@@ -163,47 +221,37 @@
     $("rate").textContent=percent(s.hits,s.tries);
     $("today").title=set.name+" today: "+(s.hits||0)+" of "+(s.tries||0)+" unassisted first tries";
   }
-  function wikiLink(part,compact=false){
+  function sampleButton(part,compact=false){
     const ref=pronunciation(state.script,part);
-    if(!ref) return null;
-    const link=el("a",null,"wiki");
-    link.href=ref.url;
-    link.referrerPolicy="no-referrer";
-    link.dir="ltr";
-    const sample=ref.example?" in "+ref.example:"";
-    link.title="Hear "+part.sound+" ["+ref.symbol+"]"+sample+" on "+ref.site;
-    link.setAttribute("aria-label",(part.glyph||"")+" "+link.title);
-    if(compact) return link;
+    if(!ref&&!morse()) return null;
+    const button=el("button",null,"sample");
+    button.type="button";
+    button.dir="ltr";
+    button.title="Play pronunciation";
+    button.setAttribute("aria-label","Play "+(part.glyph||"pronunciation"));
+    button.onpointerdown=keepKeyboard;
+    if(morse()){
+      button.title="Play Morse";
+      button.onclick=()=>playMorse([set.single(part)],button);
+      if(!compact) button.append(icon("volume-2"));
+      return button;
+    }
+    button.onclick=()=>playClip(part,button);
+    if(compact) return button;
+    button.title="Hear "+part.sound+" ["+ref.symbol+"]"+(ref.example?" in "+ref.example:"");
+    button.setAttribute("aria-label",(part.glyph||"")+" "+button.title);
     const phonetic=el("span","["+ref.symbol+"]","ipa");
-    phonetic.append(icon("external-link"));
-    link.append(phonetic);
+    phonetic.append(icon("volume-2"));
+    button.append(phonetic);
     if(ref.example){
       const word=el("small",null,"example");
       word.lang="ko";
-      const index=part.sound==="we"?2:0;
-      word.append(ref.example.slice(0,index),el("mark",ref.example[index]),ref.example.slice(index+1));
-      link.append(word);
+      const {highlight:i,example}=ref;
+      word.append(example.slice(0,i),el("mark",example[i]),example.slice(i+1));
+      button.append(word);
     }
-    return link;
+    return button;
   }
-  // Stay in one tab. A history entry also survives a Back navigation where
-  // Firefox has evicted the document instead of keeping the dialog alive.
-  panel.addEventListener("click",e=>{
-    const link=e.target.closest("a.wiki");
-    if(!link||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey) return;
-    const soundKey={script:state.script,top:panel.scrollTop,id:link.dataset.id};
-    history.replaceState({...history.state,soundKey},"");
-  });
-  window.addEventListener("pageshow",()=>{
-    if(!history.state?.soundKey) return;
-    const {soundKey,...rest}=history.state;
-    history.replaceState(rest,"");
-    if(soundKey.script!==state.script) return;
-    if(!panel.open) showPanel("guide");
-    const link=[...panel.querySelectorAll("a.wiki")].find(n=>n.dataset.id===soundKey.id);
-    link?.focus({preventScroll:true});
-    panel.scrollTop=soundKey.top;
-  });
   function feedback(){
     const f=$("feedback");
     const {status,q,marks}=active;
@@ -222,16 +270,16 @@
     if(q.blocks.length===1){
       f.append(el("strong",label(D.answer(q))));
       for(const part of q.blocks[0].parts){
-        const link=wikiLink(part);
-        if(link) f.append(link);
+        const button=sampleButton(part);
+        if(button) f.append(button);
       }
     } else {
       const row=el("div",null,"breakdown");
       row.dir=state.script==="he"?"rtl":"ltr";
       let index=0;
       for(const b of q.blocks){
-        const part=b.parts.find(p=>pronunciation(state.script,p));
-        const pair=part?wikiLink(part,true):el("span");
+        const part=soundPart(b);
+        const pair=part?sampleButton(part,true):el("span");
         pair.classList.add("pair");
         if(marks?.slice(index,index+b.parts.length).includes(false)) pair.classList.add("missed");
         index+=b.parts.length;
@@ -255,22 +303,41 @@
     glyph.lang=set.lang;
     glyph.dir=state.script==="he"?"rtl":"ltr";
     glyph.replaceChildren();
-    glyph.removeAttribute("aria-label");
     if(morse()){
+      const signal=el("button",null,"signal");
+      signal.type="button";
+      signal.onpointerdown=keepKeyboard;
+      signal.onclick=()=>playMorse(q.blocks,signal);
+      signal.title="Play Morse";
+      glyph.append(signal);
       if(l.hear&&isQuiz()){
-        glyph.append(icon("audio-lines"));
-        glyph.setAttribute("aria-label","Morse audio");
+        signal.append(icon("audio-lines"));
+        signal.setAttribute("aria-label","Play Morse");
       } else {
         for(const b of q.blocks){
           const group=el("span",null,"code");
           for(const m of b.glyph) group.append(el("b",null,m==="-"?"dash":"dot"));
-          glyph.append(group);
+          signal.append(group);
         }
-        glyph.setAttribute("aria-label",title(q));
+        signal.setAttribute("aria-label","Play "+title(q));
+      }
+    } else if(state.script==="he"||state.script==="ko"){
+      for(const b of q.blocks){
+        const part=soundPart(b);
+        if(!part){glyph.append(b.glyph);continue;}
+        const button=sampleButton(part,true);
+        button.textContent=b.glyph;
+        button.dir=glyph.dir;
+        glyph.append(button);
       }
     } else glyph.textContent=q.text;
-    $("audio").hidden=!morse();
+    const single=l.mode==="symbols"&&soundPart(q.blocks[0]);
+    $("audio").hidden=!morse()&&!single;
+    $("ear").hidden=!morse();
     $("ear").setAttribute("aria-pressed",!!l.hear);
+    speaker.title=morse()?"Play Morse":"Play pronunciation";
+    speaker.setAttribute("aria-label",speaker.title);
+    speaker.onclick=morse()?()=>playMorse():single?()=>playClip(single):null;
     $("reveal").disabled=!isQuiz();
     field.placeholder=morse()?"Decode":"Type the sound";
     field.value=active.typed;
@@ -290,7 +357,7 @@
     }
     showQuestion();
     focus();
-    if(done&&morse()&&l.hear) play();
+    if(done) cue(true);
   }
   field.oninput=e=>{
     if(e.isComposing) return;
@@ -305,9 +372,7 @@
   };
   $("reveal").onclick=()=>respond(null);
   // Keep the on-screen keyboard open between trials and after a hint.
-  for(const button of [$("check"),$("reveal"),$("play"),$("ear")]){
-    button.onpointerdown=e=>{if(document.activeElement===field) e.preventDefault();};
-  }
+  for(const button of [$("check"),$("reveal"),speaker,$("ear")]) button.onpointerdown=keepKeyboard;
   function showPanel(kind){
     stop();
     const progress=kind==="progress";
@@ -334,7 +399,7 @@
         entry.append(el("b",count,count?"done":""));
         week.append(entry);
       }
-      content.append(summary,el("h3","Last seven days"),week,el("p","First tries only. First looks, reveals and corrections are unscored. Progress stays in this browser."));
+      content.append(summary,el("h3","Last seven days"),week,el("p","First tries only. First looks, pronunciation hints, reveals and corrections are unscored. Progress stays in this browser."));
     } else {
       for(const para of set.guide) content.append(el("p",para));
     }
@@ -346,8 +411,8 @@
         groups.set(p.group,chart);
       }
       const {tries,hits}=D.stat(l,p.id);
-      const link=progress?null:wikiLink(p);
-      const cell=link||el("div");
+      const cell=sampleButton(p,progress)||el("div");
+      cell.dataset.symbol=p.id;
       cell.classList.add("entry");
       const glyph=el("b",morse()?asDots(p.glyph):p.glyph);
       glyph.lang=set.lang;
@@ -360,7 +425,6 @@
         glyph.after(reading);
         const more=p.alts.filter(a=>a!==label(p.sound));
         if(more.length) reading.after(el("small",more.join(" / ")));
-        if(link) link.dataset.id=p.id;
       }
       groups.get(p.group).append(cell);
     }
@@ -375,7 +439,7 @@
     const r=panel.getBoundingClientRect();
     if(e.target===panel&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)) panel.close();
   };
-  panel.onclose=()=>{if(!touch.matches)focus();};
+  panel.onclose=()=>{stop();if(!touch.matches)focus();};
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden) stop();
     else {restore();switchTo();}

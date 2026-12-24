@@ -658,7 +658,10 @@ function indexChapters(){
     const book=fold(title+' '+author+' '+aliases);
     libraryIndex.push({slug,book});
     chapters?.[slug]?.forEach(([label],i)=>{
-      libraryIndex.push({slug,book,label,chapter:fold(label),ch:i+1});
+      const chapter=fold(label);
+      // A numbering prefix isn't part of the chapter's name.
+      const heading=chapter.replace(/^(?:chapter|part|book|section|canto|episode) (?:\d+|[ivxlcdm]+) /,'');
+      libraryIndex.push({slug,book,label,chapter,heading,ch:i+1});
     });
   }
   // A catalogue may finish loading while the picker is closed.
@@ -678,7 +681,8 @@ function search(){
     const rest=tokens.filter(w=>!has(row.book,w));
     return row.ch?rest.length>0&&rest.every(t=>has(row.chapter,t)):!rest.length;
   });
-  const score=r=>!r.ch?0:r.chapter===q?1:r.chapter.startsWith(q+' ')?2:3;
+  const score=r=>!r.ch?0:r.chapter===q||r.heading===q?1:
+    r.chapter.startsWith(q+' ')||r.heading.startsWith(q+' ')?2:3;
   result.sort((a,b)=>score(a)-score(b));
   const list=document.createDocumentFragment();
   for(const r of result){

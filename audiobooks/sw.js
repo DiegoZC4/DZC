@@ -1,7 +1,7 @@
 /* Only the small bookshelf shell. Each edition owns its own audio and consent. */
 'use strict';
 const base=new URL('./',self.location.href), name='audiobooks:library-shell:v1';
-const urls=['','index.html','library.css?v=791cbabb5802','locations.js?v=7d2915d2585b','book-icons.js?v=3becf56f8e27','phonetic.js?v=dbfcea26ed0b','gloss.js?v=a73503ce6f41','library.js?v=29cd4f7aa61f','dock.css?v=7906b77ee91e','chapters.json?v=fa181e0a88ef'].map(p=>new URL(p,base).href);
+const urls=['','index.html','library.css?v=791cbabb5802','locations.js?v=7d2915d2585b','book-icons.js?v=3becf56f8e27','phonetic.js?v=dbfcea26ed0b','gloss.js?v=a73503ce6f41','library.js?v=9e8c112a6937','dock.css?v=7906b77ee91e','chapters.json?v=fa181e0a88ef'].map(p=>new URL(p,base).href);
 const english=new URL('phonetic-english.js?v=544448c90d3a',base).href;
 const covers=new URL('covers.json',base).href;
 const catalogue=new URL('personal/published.json?v=7babc3d04073',base).href;

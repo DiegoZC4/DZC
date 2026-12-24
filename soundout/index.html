@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" media="(prefers-color-scheme:light)" content="#fafbf9">
+  <meta name="theme-color" media="(prefers-color-scheme:dark)" content="#121816">
+  <title>Soundout</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <h1><img src="icon.png" width="34" height="34" alt="">Soundout</h1>
+      <button id="streak" title="Daily streak across all scripts" aria-label="Daily streak across all scripts" class="tool">
+        <i data-icon="flame"></i><span id="days"></span>
+      </button>
+      <button id="guide" class="tool" title="Sound key" aria-label="Sound key"><i data-icon="book-open"></i></button>
+      <button id="progress" class="tool" title="Progress" aria-label="Progress"><i data-icon="chart-no-axes-column"></i></button>
+    </div>
+  </header>
+  <main>
+    <nav id="scripts" aria-label="Writing system">
+      <button data-id="ja"><span lang="ja">あ</span>Hiragana</button>
+      <button data-id="ko"><span lang="ko">한</span>Hangul</button>
+      <button data-id="he"><span lang="he">א</span>Hebrew</button>
+      <button data-id="hi"><span lang="hi">क</span>Hindi</button>
+      <button data-id="morse"><span class="mini-morse" aria-hidden="true">·−</span>Morse</button>
+    </nav>
+    <section id="practice" aria-label="Reading practice">
+      <div class="settings">
+        <div id="modes" role="group" aria-label="Practice mode">
+          <span id="thumb"></span>
+          <button data-mode="symbols">Symbols</button>
+          <button data-mode="blends">Blends</button>
+          <button data-mode="words">Words</button>
+        </div>
+        <label class="select">
+          <select id="scope" aria-label="Practice set"></select>
+          <i data-icon="chevron-down"></i>
+        </label>
+      </div>
+      <div id="question">
+        <div id="sheet" aria-live="polite">
+          <div id="glyph"></div>
+        </div>
+        <span id="position" hidden></span>
+        <div id="audio" hidden>
+          <button id="ear" class="tool" aria-label="Listen only" title="Listen only"><i data-icon="headphones"></i></button>
+          <button id="play" class="tool" aria-label="Play Morse" title="Play Morse"><i data-icon="volume-2"></i></button>
+        </div>
+      </div>
+      <div id="feedback" role="status"></div>
+      <form id="drill" autocomplete="off">
+        <input id="answer" type="text" lang="en" dir="ltr" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="48" placeholder="Type the sound" aria-label="Reading in Latin letters">
+        <button id="reveal" class="tool" type="button" title="Reveal reading" aria-label="Reveal reading"><i data-icon="eye"></i></button>
+        <button id="check" type="submit" title="Check reading" aria-label="Check reading"><i data-icon="arrow-right"></i></button>
+      </form>
+      <button id="today" title="Today's progress">
+        <span>Today <strong id="count"></strong></span>
+        <span id="track"><span id="fill"></span></span>
+        <span>First try <strong id="rate"></strong></span>
+      </button>
+      <p id="notice" role="alert"></p>
+    </section>
+  </main>
+  <dialog aria-labelledby="panelTitle" id="panel">
+    <div class="dialogTitle">
+      <h2 id="panelTitle"></h2>
+      <button id="close" class="tool" aria-label="Close" title="Close"><i data-icon="x"></i></button>
+    </div>
+    <div id="content"></div>
+  </dialog>
+  <template id="credits">
+    <footer>
+      Hebrew data: <a href="https://kaikki.org/dictionary/Hebrew/">Wiktionary via Kaikki</a>,
+      filtered and normalized under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+      Morse recordings: JoeDeRose, public domain
+      (<a href="https://commons.wikimedia.org/wiki/File:E_morse_code.ogg">E</a>,
+      <a href="https://commons.wikimedia.org/wiki/File:T_morse_code.ogg">T</a>).
+      <a href="lucide-license.txt">Lucide icons</a>.
+    </footer>
+  </template>
+  <script src="icons.js"></script>
+  <script src="words.js"></script>
+  <script src="read.js"></script>
+  <script src="scripts.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

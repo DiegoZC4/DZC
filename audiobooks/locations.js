@@ -491,6 +491,7 @@ const bookSpots=(()=>{
         back.disabled=close.disabled=true;
         try{
           if(prior.word!=null){
+            reader.dispatchEvent(new win.CustomEvent('reading-restore',{detail:prior.word}));
             const word=reader.querySelector('[data-w="'+CSS.escape(String(prior.word))+'"]');
             if(!word)throw Error('Word not found');
             show(atNode(word)||1);

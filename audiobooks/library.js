@@ -48,6 +48,159 @@ const bookText=(()=>{
       if(at)win.scrollBy({top:at.el.getBoundingClientRect().top-at.y,behavior:'instant'});
     }};
   }
+  // Search all caption rows, but mount just one episode's word spans. The
+  // stable word numbers also let a quote detour return to another episode.
+  function dialogue(d,edition,spot,saved,tokens,node,jump,refresh){
+    const $=id=>d.getElementById(id),reader=$('reader'),query=$('search-query');
+    const {lexicon,speakers}=edition;
+    const rules=node('style','',d.head);
+    rules.textContent=
+      '.ab-text #reader[lang=ja]{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;line-height:1.65}'+
+      '.ab-dialogue h2{padding-block:1.4rem .7rem;font-size:1.4rem}'+
+      '.ab-dialogue .cue{margin:.62em 0;scroll-margin-top:68px;display:grid;grid-template-columns:3.3rem minmax(0,1fr)}'+
+      '.ab-dialogue .cue time,.ab-dialogue .who{color:var(--muted);font:500 .78rem/1.55 system-ui,sans-serif}'+
+      '.ab-dialogue .cue time{font-variant-numeric:tabular-nums;padding-top:.47em}'+
+      '.ab-dialogue .who{display:block;color:var(--accent);margin-top:.25em}'+
+      '.ab-dialogue .manga .cue{display:block;border-left:2px solid var(--line);padding-left:.7em}'+
+      '.ab-dialogue .note{display:block;color:var(--muted);font:400 .94rem/1.5 system-ui,sans-serif;margin:.3em 0 1em}'+
+      '.ab-dialogue .forward{display:flex;justify-content:space-between;gap:.75rem;margin-top:2rem}'+
+      '.ab-dialogue .forward button,.ab-feature{border:0;background:none;padding:0;min-height:44px;color:var(--accent);font:600 .94rem/1.4 system-ui;cursor:pointer}'+
+      '.ab-text #search-dialog{overflow-y:auto}.ab-text .ab-dialogue a{color:var(--accent)}'+
+      '.ab-text #search-scope{width:100%;margin-top:.5rem}'+
+      '.ab-text .ab-genre{margin-top:1rem;font:600 .8rem system-ui;color:var(--muted)}'+
+      '.ab-text #chapter-list .ab-genre~button small{min-width:5.2rem}'+
+      '.ab-text #chapter-list button[aria-current]{font-weight:700;color:var(--accent)}'+
+      '.ab-text #search-results span[lang=ja]{display:block;font-family:inherit;font-size:1.05rem}';
+    // Folding NFD marks as in Greek would make e.g. が indistinguishable from か.
+    const norm=s=>s.normalize('NFKC').toLowerCase().replace(/\s+/g,'')
+      .replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+    const clock=ms=>ms==null?'':Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
+    const heading=part=>part.id+' · '+part.label;
+    const groups={anime:'Anime · Season 1',manga:'Manga · excerpts'};
+    const scope=d.createElement('select');scope.id='search-scope';scope.setAttribute('aria-label','Search within');
+    $('search-status').before(scope);
+    node('option','All episodes and excerpts',scope).value='';
+    for(const [kind,title] of Object.entries(groups))node('option',title,scope).value=kind;
+    query.placeholder='Japanese, speaker or English gloss';
+    let active,buttons=[],opt,feature,serial=0;
+    const parts=edition.sections.map((part,i)=>{
+      if(edition.sections[i-1]?.kind!==part.kind){
+        opt=node('optgroup','',scope);opt.label=groups[part.kind];
+        node('div',opt.label,$('chapter-list')).className='ab-genre';
+      }
+      node('option',heading(part),opt).value=String(i+1);
+      const b=node('button','',$('chapter-list'));buttons.push(b);
+      node('small',part.id,b);b.append(part.label);
+      b.onclick=()=>{$('schedule-dialog').close();open(i)};
+      const start=serial++;
+      const rows=part.lines.map(([ms,name,ids,note],index)=>{
+        const first=serial;serial+=ids.length;
+        const line={first,name,ms,ids,note,index};
+        if(note&&!feature)feature={i,line};
+        return line;
+      });
+      return {...part,i,rows,start};
+    });
+    if(feature){
+      const {i,line}=feature;
+      const link=node('button',parts[i].id+' · '+(speakers[line.name]||line.name)+' · '+clock(line.ms),d.querySelector('.ab-front'));
+      link.className='ab-feature';link.onclick=()=>open(i,line);
+    }
+    const sectionFor=word=>Math.max(0,parts.findLastIndex(p=>p.start<=word));
+    function render(i){
+      const part=parts[i];
+      if(!part||active===part)return;
+      if(active)buttons[active.i].removeAttribute('aria-current');
+      active=part;buttons[i].setAttribute('aria-current','true');
+      tokens.length=0;
+      const wrap=d.createElement('div');wrap.className='ab-dialogue';
+      const body=node('section','',wrap);body.className=part.kind;
+      const title=node('h2',heading(part),body);title.id='section-'+(i+1);
+      title.dataset.w=part.start;tokens[part.start]=title;
+      const credit=node('div','',body);credit.className='note';credit.lang='en';
+      const source=node('a',part.kind==='anime'?'Japanese captions':'Fan transcription',credit);
+      source.href=part.source;source.rel='noopener noreferrer';source.target='_blank';
+      credit.append(part.kind==='anime'?' · Times in this caption edition':' · Selected dialogue, not full OCR.');
+      for(const row of part.rows){
+        const p=node('div','',body);p.className='cue';
+        if(row.ms!=null)node('time',clock(row.ms),p).dateTime='PT'+row.ms/1000+'S';
+        const col=node('div','',p);
+        if(row.name)node('span',row.name,col).className='who';
+        const sentence=node('span','',col);sentence.className='utterance';
+        for(const [k,id] of row.ids.entries()){
+          const [word,hint,kana]=lexicon[id],w=node('span',word,sentence);
+          tokens[row.first+k]=w;w.dataset.w=row.first+k;
+          if(hint)w.dataset.gloss=hint;
+          if(kana)w.dataset.kana=kana;
+        }
+        if(row.note){
+          const meaning=node('span',row.note,col);meaning.className='note';meaning.lang='en';
+        }
+      }
+      const nav=node('nav','',wrap);nav.className='forward';
+      for(const next of [i-1,i+1])if(parts[next]){
+        const label=heading(parts[next]);
+        node('button',next<i?'← '+label:label+' →',nav).onclick=()=>open(next);
+      }
+      reader.replaceChildren(wrap);refresh();
+    }
+    function open(i,row){
+      render(i);
+      const el=tokens[row?.first??parts[i].start];
+      jump(row?el.closest('.cue'):el,!!row);
+    }
+    reader.addEventListener('reading-restore',e=>render(sectionFor(e.detail)));
+    render(spot?spot.ch-1:sectionFor(saved.word||0));
+    function buildIndex(row){
+      const entries=row.ids.map(k=>lexicon[k]);
+      row.text=entries.map(w=>w[0]).join('');
+      row.original=norm(row.text);
+      row.kana=norm(entries.map(w=>w[2]||w[0]).join(''));
+      row.who=norm(row.name+' '+(speakers[row.name]||''));
+      row.hints=entries.map(w=>w[1].toLowerCase());
+    }
+    function search(){
+      $('search-dialog').scrollTop=0;
+      const q=query.value.trim(),term=norm(q),lower=q.toLowerCase();
+      const matches=[];
+      for(const part of parts){
+        if(!term)break;
+        if(scope.value&&scope.value!==part.kind&&+scope.value!==part.i+1)continue;
+        for(const row of part.rows){
+          if(!row.original)buildIndex(row);
+          const direct=row.original.includes(term),speaker=row.who.includes(term);
+          const k=direct||speaker?-1:row.hints.findIndex(s=>s.includes(lower));
+          if(!direct&&!speaker&&k<0&&!row.kana.includes(term)&&!row.note?.toLowerCase().includes(lower))continue;
+          matches.push({part,row,k});
+        }
+      }
+      let count=0;
+      function more(){
+        const chunk=matches.slice(count,count+100);
+        for(const {part,row,k} of chunk){
+          const b=node('button','',$('search-results'));
+          const info=[heading(part),clock(row.ms),row.name,speakers[row.name],k<0?'':row.hints[k]].filter(Boolean);
+          node('small',info.join(' · '),b);
+          const clip=node('span','',b);clip.lang='ja';
+          const at=row.text.indexOf(q);
+          if(at>=0){
+            clip.append(row.text.slice(0,at));node('mark',q,clip);clip.append(row.text.slice(at+q.length));
+          }else if(k>=0){
+            row.ids.forEach((id,i)=>i===k?node('mark',lexicon[id][0],clip):clip.append(lexicon[id][0]));
+          }else clip.textContent=row.text;
+          b.onclick=()=>open(part.i,row);
+        }
+        count+=chunk.length;
+        if(count<matches.length){
+          const next=node('button','More results ('+(matches.length-count)+')',$('search-results'));
+          next.onclick=()=>{next.remove();more()};
+        }
+      }
+      more();
+      $('search-status').textContent=term?matches.length+' match'+(matches.length===1?'':'es'):'';
+    }
+    return {scope,search};
+  }
   function prepare(d,slug,edition,spot){
     const win=d.defaultView,$=id=>d.getElementById(id),reader=$('reader');
     const key='audiobooks:text:v1:'+slug;
@@ -70,8 +223,16 @@ const bookText=(()=>{
       rules.textContent='.ab-text #reader img{max-width:100%;height:auto}.ab-text #reader h3{font-size:1.55em;line-height:1.15;margin:2.8em 0 1em}.ab-text #reader h2{font:inherit;font-style:italic;margin-top:3em}.ab-text #reader h4{margin-bottom:.3em}.ab-text #reader h4+h4{margin-top:0}.ab-text #reader div+div{margin-top:.5em}.ab-text #reader table{width:100%;table-layout:fixed}';
       d.head.append(rules);
     }
-    let p;
-    for(const [idx,part] of edition.sections.entries()){
+    let p,gloss;
+    const scenes=edition.layout==='dialogue'?dialogue(d,edition,spot,saved,tokens,node,(el,found)=>{
+      clear();
+      if(found){
+        if(search.open&&!desktop.matches)search.close();
+        hits=[el];el.classList.add('ab-found');
+      }
+      go(el);
+    },()=>gloss?.refresh()):null;
+    if(!scenes)for(const [idx,part] of edition.sections.entries()){
       const label=part.id+' · '+part.label;
       const b=node('button','',$('chapter-list'));
       node('small',part.id,b);b.append(part.label);
@@ -113,7 +274,8 @@ const bookText=(()=>{
     size.value=Number(saved.size)||23;theme.value=saved.theme||'system';
     function style(){d.documentElement.dataset.theme=theme.value;reader.style.fontSize=size.value+'px'}
     style();
-    const panel=$('settings-dialog'),gloss=prose?paragraphPosition(win,tokens):bookGloss.mount(d,slug,panel,edition);
+    const panel=$('settings-dialog');
+    gloss=prose?paragraphPosition(win,tokens):bookGloss.mount(d,slug,panel,edition);
     for(const input of [size,theme])input.oninput=()=>{
       gloss.reflow(style);saved.size=Number(size.value);saved.theme=theme.value;store();
     };
@@ -134,6 +296,7 @@ const bookText=(()=>{
     });
     function find(){
       clear();results.replaceChildren();
+      if(scenes)return scenes.search();
       const term=fold(query.value);
       let n=0;
       if(term)for(const part of index){
@@ -190,6 +353,7 @@ const bookText=(()=>{
       $('search-status').textContent=prose&&n>100?'First 100 matching passages':term?n+' match'+(n===1?'':'es'):'';
     }
     query.oninput=find;
+    if(scenes)scenes.scope.onchange=find;
     query.onkeydown=e=>{
       if(e.key==='Enter'&&!e.isComposing)results.firstChild?.click();
       if(e.key==='ArrowDown'&&results.firstChild){e.preventDefault();results.firstChild.focus()}
@@ -214,7 +378,7 @@ const bookText=(()=>{
     let timer,manual=false;
     function save(){
       const at=gloss.anchor();
-      saved.word=at?Number(at.el.dataset.w):0;
+      saved.word=at?Number(at.el.dataset.w):scenes?Number(reader.querySelector('h2').dataset.w):0;
       saved.y=at?.y||0;store();
     }
     for(const type of ['wheel','touchmove','keydown'])win.addEventListener(type,()=>{manual=true},{passive:true});
@@ -260,6 +424,15 @@ const featured=new Map([
 books.set('pokemon',{
   title:'Pokémon: The Origin of Species',author:'Daystar Eld',aliases:'DaystarEld PTOOS Askwho',
   podcast:true,art:'/audiobooks/pokemon/cover.jpg'
+});
+const animeTitles='新生 対決 取引 追跡 駆引 綻び 曇天 目線 接触 疑惑 突入 恋心 告白 友達 賭け 決断 執行 仲間 松田 姑息 活躍 誘導 狂騒 復活 沈黙 再生 誘拐 焦燥 父親 正義 移譲 選択 嘲笑 虎視 殺意 1.28 新世界'.split(' ');
+const mangaTitles='通告 自分 削除 偶然 当選 日本 明日 会話 同心 予告 停止 夜 決定 外 納得 一方 色々 全員 二人 対面 誘導 我慢 宣言 答 殺意 幕 完'.split(' ');
+books.set('death-note',{
+  title:'Death Note',author:'Tsugumi Ohba & Takeshi Obata',aliases:'デスノート DeathNote Ryuk リューク',
+  text:'./death-note-61a5249ae5f407bc.json',
+  titleCard:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="310"><path fill="#151518" d="M0 0h200v310H0z"/><path d="M16 0v310M32 35h152" stroke="#787475"/><g fill="#eeeae2" font-family="Georgia,serif" font-size="40"><text x="30" y="81">DEATH</text><text x="30" y="121">NOTE</text><text x="32" y="275" font-size="16" letter-spacing="4">デスノート</text></g></svg>'),
+  stories:[...animeTitles.map((t,i)=>'Season 1 · Episode '+(i+1)+' · '+t),
+    ...mangaTitles.map((t,i)=>'Manga excerpts · Chapter '+(i<24?81+i:82+i)+' · '+t)]
 });
 books.set('sherlock-holmes',{
   title:'The Complete Sherlock Holmes',author:'Arthur Conan Doyle',
@@ -357,6 +530,10 @@ function jacket(doc,id){
     return img;
   }
   artwork.then(pack=>{
+    // A built-in title card alone must not force the grid into cover mode.
+    if(books.get(id)?.titleCard&&Object.keys(pack).length){
+      img.onload=()=>{img.hidden=false};img.src=books.get(id).titleCard;return;
+    }
     const url=books.get(id)?.cover||pack[id];
     if(!url?.startsWith('data:image/webp;base64,'))return;
     img.onload=()=>{img.hidden=false};

@@ -33,6 +33,7 @@ const bookGloss=(()=>{
         const key=canonical(word.textContent),row=lexicon?.context?.[word.dataset.w];
         return row&&row[0]===key?row.slice(1):lexicon?.entries[key];
       }
+      if(word.dataset.kana)return [word.dataset.gloss,word.dataset.kana];
       const i=word.dataset.syntax;
       return [word.dataset.gloss,i==null?'':edition.notes[i][1]];
     }
@@ -150,7 +151,8 @@ const bookGloss=(()=>{
     let legacy;
     try{legacy=localStorage.getItem('audiobooks:gloss:v1:'+slug)}catch{}
     const defaults=[language];
-    if(legacy==='Interlinear'||(!legacy&&edition))defaults.push('en','lookup');
+    if(!legacy&&edition?.layout==='dialogue')defaults.push('lookup');
+    else if(legacy==='Interlinear'||(!legacy&&edition))defaults.push('en','lookup');
     else if(legacy==='On demand')defaults.push('lookup');
     bookSpelling.layers(d,reader,slug,setting,[language,'en','phonetic','lookup'],defaults,async(set,status)=>{
       const next=set.has('en')||set.has('phonetic')?2:set.has('lookup')?1:0;
@@ -185,7 +187,7 @@ const bookGloss=(()=>{
       };
     });
     win.addEventListener('pagehide',e=>{if(!e.persisted)observer.disconnect()});
-    return {anchor,reflow};
+    return {anchor,reflow,refresh(){dismiss();if(mode)annotate(reader)}};
   }
   return {resource,mount};
 })();

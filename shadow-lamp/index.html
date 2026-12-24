@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f3ef" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#18191b" />
+    <title>Shadow Lamp · Diego</title>
+    <link rel="icon" href="./sun.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+      <symbol id="upload" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+      </symbol>
+      <symbol id="sliders" viewBox="0 0 24 24">
+        <path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></symbol>
+      <symbol id="rotate" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5" />
+      </symbol>
+      <symbol id="contrast" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 2a10 10 0 0 1 0 20Z" fill="currentColor" />
+      </symbol>
+    </svg>
+    <header>
+      <div class="brand">
+        <img src="./sun.svg" width="34" height="34" alt="" />
+        <h1>Shadow Lamp</h1>
+      </div>
+      <div class="actions">
+        <button
+          class="icon-button"
+          id="settingsButton"
+          aria-controls="settings"
+          aria-expanded="true"
+          aria-label="Design settings"
+          title="Design settings"
+        >
+          <svg><use href="#sliders" /></svg>
+        </button>
+        <button id="uploadButton" aria-label="Import image" title="Import image">
+          <svg><use href="#upload" /></svg><span>Import image</span>
+        </button>
+        <input
+          type="file"
+          hidden
+          id="file"
+          accept="image/png,image/jpeg,image/webp,image/bmp,image/gif,image/avif,.bmp"
+        />
+        <button class="primary" id="exportButton">
+          <svg><use href="#download" /></svg>Export
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="workspace" aria-label="Lamp preview">
+        <div class="stage">
+          <canvas
+            id="scene"
+            tabindex="0"
+            aria-label="Lamp projection. Drag to orbit, scroll to zoom. Use arrow keys to orbit, plus and minus to zoom."
+          ></canvas>
+          <div id="view" class="pill" role="group" aria-label="Projection view">
+            <button aria-pressed="true" data-value="angle">3D view</button>
+            <button aria-pressed="false" data-value="top">Top view</button>
+          </div>
+          <span class="gesture" id="gesture">Drag to orbit · Scroll to zoom</span>
+          <button id="resetView" class="icon-button" aria-label="Reset view" title="Reset view">
+            <svg><use href="#rotate" /></svg>
+          </button>
+          <div id="drop" hidden>Drop your image here</div>
+          <div id="previewMessage" role="status" hidden></div>
+        </div>
+        <section class="strip">
+          <div class="line">
+            <h2>Unwrapped shade</h2>
+            <output id="dimensions"></output>
+          </div>
+          <canvas
+            id="template"
+            aria-label="Cutting pattern viewed from outside the lamp, with the light at the top edge."
+          ></canvas>
+          <div class="key">
+            <span><i></i>Cut out</span>
+            <span id="outward"><i></i>Fold out</span>
+            <span id="inward"><i></i>Fold in</span>
+            <span id="bridges"></span>
+          </div>
+        </section>
+      </section>
+      <button id="scrim" aria-label="Close settings" hidden></button>
+      <aside id="settings" aria-label="Design settings">
+        <section>
+          <div class="line">
+            <h2>Shade outline</h2>
+            <button id="edit" class="link">Edit points</button>
+            <button id="closeSettings" class="icon-button" aria-label="Close settings">
+              <svg><use href="#close" /></svg>
+            </button>
+          </div>
+          <div class="shapes" role="group" aria-label="Shade presets">
+            <button data-kind="circle" aria-pressed="false">
+              <svg><circle cx="12" cy="12" r="9" /></svg>Circle
+            </button>
+            <button data-kind="square" aria-pressed="false">
+              <svg><rect x="4" y="4" width="16" height="16" /></svg>Square
+            </button>
+            <button data-kind="hexagon" aria-pressed="true">
+              <svg><path d="M7 3.34h10L22 12l-5 8.66H7L2 12z" /></svg>Hexagon
+            </button>
+            <button data-kind="star" aria-pressed="false">
+              <svg>
+                <path d="M12 1.5 15.2 8 22.4 9 17.2 14 18.4 21.4 12 18 5.6 21.4 6.8 14 1.6 9 8.8 8Z" /></svg
+              >Star
+            </button>
+          </div>
+          <div class="editor">
+            <canvas
+              id="plan"
+              tabindex="0"
+              aria-label="Top view. Drag the orange light or a corner. Click an edge to add a corner or press Delete to remove one. The square marks the seam. Use Edit points for exact coordinates."
+            ></canvas>
+            <button
+              id="undo"
+              class="icon-button"
+              aria-label="Undo outline change"
+              title="Undo outline change"
+              disabled
+            >
+              <svg><use href="#rotate" /></svg>
+            </button>
+          </div>
+          <div class="edit-note">
+            <span id="hint">Drag a corner or tap an edge to add one.</span
+            ><button class="link" id="remove" hidden>Remove</button>
+          </div>
+          <div id="validation" role="alert" hidden></div>
+          <div id="shadeControls" class="fields"></div>
+        </section>
+        <section>
+          <div class="line">
+            <h2>Target image</h2>
+            <button id="sample" class="link" hidden>Use example</button>
+          </div>
+          <div class="file-row">
+            <button id="imageButton" title="Choose another image">
+              <canvas id="thumb" width="96" height="96"></canvas>
+              <span id="filename">Sunburst</span>
+            </button>
+            <button id="invert" aria-pressed="false" title="Switch the bright and dark areas">
+              <svg><use href="#contrast" /></svg>Invert
+            </button>
+          </div>
+          <div id="imageControls" class="fields"></div>
+          <details id="placement">
+            <summary>Position &amp; rotation</summary>
+            <div id="positionControls" class="fields"></div>
+            <button class="link" id="center">Reset position</button>
+          </details>
+        </section>
+      </aside>
+    </main>
+    <dialog id="pointsDialog" aria-labelledby="pointsHeading">
+      <div class="line">
+        <h2 id="pointsHeading">Edit outline</h2>
+        <button class="icon-button" data-close aria-label="Close outline editor">
+          <svg><use href="#close" /></svg>
+        </button>
+      </div>
+      <label for="coordinates">Corners in mm, one x, y pair per line</label>
+      <p>
+        The light is at (0, 0). Positive y points up. Start at the seam and list the corners in order around
+        the light.
+      </p>
+      <textarea id="coordinates" rows="8" spellcheck="false"></textarea>
+      <p id="pointError" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button data-close>Cancel</button><button id="applyPoints" class="primary">Apply outline</button>
+      </div>
+    </dialog>
+    <dialog id="exportDialog" aria-labelledby="exportHeading">
+      <div class="line">
+        <h2 id="exportHeading">Export shade</h2>
+        <button class="icon-button" data-close aria-label="Close export">
+          <svg><use href="#close" /></svg>
+        </button>
+      </div>
+      <div id="formats" class="pill" role="group" aria-label="Export format">
+        <button data-value="pdf" aria-pressed="true">Print PDF</button>
+        <button data-value="svg" aria-pressed="false">Cut SVG</button>
+        <button data-value="stl" aria-pressed="false">3D STL</button>
+      </div>
+      <div data-format="pdf">
+        <div class="line">
+          <span>Paper</span>
+          <div class="pill" id="papers" role="group" aria-label="Paper size">
+            <button data-value="letter" aria-pressed="true">US Letter</button
+            ><button data-value="a4" aria-pressed="false">A4</button>
+          </div>
+        </div>
+        <p>
+          Print at actual size. Check the 50 mm scale, cut out the dark areas and tape the ends together.
+          Place a point light above the cross at the height of the shade.
+        </p>
+      </div>
+      <div data-format="svg" hidden>
+        <p>
+          Full-size exterior template in millimetres. Cut the dark areas and the border. The dashed lines
+          are fold guides in a separate group.
+        </p>
+      </div>
+      <div data-format="stl" hidden>
+        <div id="modelControls" class="fields"></div>
+        <p>
+          Open shade only. The openings taper toward the light. Check fine details and overhangs in your
+          slicer.
+        </p>
+      </div>
+      <p class="export-size" id="exportSize"></p>
+      <p id="exportError" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button data-close>Cancel</button
+        ><button class="primary" id="save">
+          <svg><use href="#download" /></svg><span>Download PDF</span>
+        </button>
+      </div>
+    </dialog>
+    <div id="notice" role="alert" hidden></div>
+  </body>
+</html>

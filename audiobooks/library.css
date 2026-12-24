@@ -56,6 +56,26 @@ h1{font-size:1.55rem;letter-spacing:-.035em;font-weight:normal;margin:0}
   display:flex;flex-direction:column;overflow:hidden;height:min(46rem,92dvh);
 }
 #library header{flex:none}
+#shelf-order{
+  --choice:0;position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(3,1fr);
+  flex:none;padding:3px;border-radius:99px;background:color-mix(in srgb,var(--muted) 11%,transparent);
+  font:600 .84rem/1.2 "Avenir Next",sans-serif;color:var(--muted);
+}
+#shelf-order::before{
+  content:"";position:absolute;z-index:-1;inset:3px auto 3px 3px;width:calc((100% - 6px)/3);
+  background:var(--paper);border-radius:99px;box-shadow:0 1px 4px #0002;
+  transform:translateX(calc(100% * var(--choice)));
+}
+@media(prefers-reduced-motion:no-preference){#shelf-order::before{transition:transform .17s ease-out}}
+#shelf-order button{border:0;background:none;min-height:38px;padding:0 .72rem;border-radius:99px}
+#shelf-order [aria-pressed=true]{color:var(--accent)}
+@media(forced-colors:active){#shelf-order [aria-pressed=true]{outline:2px solid Highlight}}
+@media(max-width:46rem){
+  #library header{flex-wrap:wrap;row-gap:.2rem}
+  #shelf-order{order:1;width:100%}
+  #library{scroll-padding-top:calc(7rem + env(safe-area-inset-top))}
+  #library .picker-load{order:2}
+}
 /* Picker feedback */
 #library header:has(.picker-load:not([hidden])){flex-wrap:wrap;row-gap:.25rem}
 #library:has(.picker-load:not([hidden])){scroll-padding-block-start:8rem}

@@ -68,12 +68,12 @@
     @media(max-width:370px){#fallback[data-metro]{--button:42px;--gap:0px}#fallback[data-metro] .row .icon{min-width:34px}}
     @media(any-pointer:coarse){#fallback footer{padding-bottom:max(32px,calc(env(safe-area-inset-bottom) + 12px))}}
   </style>
-  <link rel="stylesheet" href="./library.css?v=12071df5e507" media="print" onload="this.media='all'" fetchpriority="high">
+  <link rel="stylesheet" href="./library.css?v=791cbabb5802" media="print" onload="this.media='all'" fetchpriority="high">
   <script src="./locations.js?v=7d2915d2585b" defer></script>
   <script src="./book-icons.js?v=3becf56f8e27" defer></script>
   <script src="./phonetic.js?v=dbfcea26ed0b" defer></script>
   <script src="./gloss.js?v=a73503ce6f41" defer></script>
-  <script src="./library.js?v=0adb1c9532c6" data-worker="./sw.js?v=e8a20d3cdcf6" defer></script>
+  <script src="./library.js?v=29cd4f7aa61f" data-worker="./sw.js?v=ac64f2e56586" defer></script>
 </head><body>
   <main id="reader-host" aria-label="Audiobook reader"></main>
   <div id="fallback">
@@ -137,6 +137,11 @@
   <dialog id="library" aria-labelledby="heading">
     <header>
       <h1 id="heading">Audiobooks</h1>
+      <div id="shelf-order" role="group" aria-label="Sort library">
+        <button type="button" data-order="recent" aria-pressed="true" title="Last played on this device">Recent</button>
+        <button type="button" data-order="title" aria-pressed="false" title="Alphabetical by title">Title</button>
+        <button type="button" data-order="author" aria-pressed="false" title="Alphabetical by first author's surname">Author</button>
+      </div>
       <label class="filter">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
         <input id="filter" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Books, authors, chapters" aria-label="Search books, authors and chapters" aria-controls="matches">

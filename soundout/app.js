@@ -367,13 +367,16 @@
     focus();
     if(done) cue(true);
   }
-  field.oninput=e=>{
-    if(e.isComposing) return;
-    active.typed=field.value;
-    if(D.matches(active.q,field.value)) respond(field.value);
+  // Phone keyboards can keep a whole reading in composition until Space or Enter.
+  function checkReading(){
+    const value=field.value;
+    if(value===active.typed) return;
+    active.typed=value;
+    if(D.matches(active.q,value)) respond(value);
     else save();
-  };
-  field.oncompositionend=()=>field.oninput({});
+  }
+  field.oninput=checkReading;
+  field.oncompositionend=checkReading;
   $("drill").onsubmit=e=>{
     e.preventDefault();
     if(field.value.trim()) respond(field.value); else focus();

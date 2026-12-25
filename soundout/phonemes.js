@@ -12,7 +12,7 @@ const pronunciation = (() => {
     b:clip("b","he-b.ogg"),
     v:clip("v","he-v.ogg"),
     k:clip("k","he-k.ogg"),
-    kh:clip("χ","he-kh.ogg"),
+    x:clip("χ","he-kh.ogg"),
     p:clip("p","he-p.ogg"),
     f:clip("f","he-f.ogg"),
     sh:clip("ʃ","he-sh.ogg"),
@@ -27,7 +27,7 @@ const pronunciation = (() => {
     l:clip("l","he-l.ogg"),
     m:clip("m","he-m.ogg"),
     n:clip("n","he-n.ogg"),
-    ts:clip("t͡s","he-ts.ogg"),
+    c:clip("t͡s","he-ts.ogg"),
     r:clip("ʁ","he-r.ogg"),
     a:clip("ä","he-a.ogg"),
     o:clip("o̞","he-o.ogg")

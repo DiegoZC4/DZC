@@ -20,10 +20,26 @@
   const percent=(hits,n)=>n?Math.round(100*hits/n)+"%":"–";
   const storageWarning=()=>{$("notice").textContent="Browser storage unavailable. Progress is temporary.";};
   let state=D.fresh();
+  // Saved runs contain copies of the old spellings, including pending retries.
+  function refreshHebrew(lesson){
+    for(const [mode,run] of Object.entries(lesson?.runs||{})){
+      for(const item of [run.active,...run.retries]){
+        if(!item) continue;
+        if(mode.startsWith("words.")){
+          item.q=Scripts.he.words.find(w=>w.text===item.q.text)??item.q;
+        } else {
+          for(const b of item.q.blocks) b.parts=b.parts.map(p=>Scripts.he.get(p.id));
+        }
+      }
+    }
+  }
   function restore(){
     try {
       const saved=JSON.parse(localStorage.getItem(D.key));
-      if(saved && Object.hasOwn(Scripts,saved.script) && saved.lessons) state=saved;
+      if(saved && Object.hasOwn(Scripts,saved.script) && saved.lessons){
+        refreshHebrew(saved.lessons.he);
+        state=saved;
+      }
     } catch {storageWarning();}
   }
   function save(){
@@ -311,6 +327,15 @@
     }
     $("feedback").append(row);
   }
+  const blockReading=b=>b.reading??b.parts.map(p=>p.sound).join("");
+  function transcription(q){
+    const line=el("span",null,"transcription");
+    line.dir="ltr";
+    line.append(el("span",label(q.blocks.map(blockReading).join("")),"roman"));
+    const ipa=q.ipa||"/"+D.parts(q).map(p=>pronunciation("he",p).symbol).join("")+"/";
+    line.append(el("span",ipa,"word-ipa"));
+    return line;
+  }
   function feedback(){
     const f=$("feedback");
     const {status,q,marks}=active;
@@ -320,12 +345,13 @@
       if(previous){
         const last=el("span",null,"last");
         const text=el("b",title(previous.q));text.lang=set.lang;
-        last.append(icon("check"),text,el("span",label(D.answer(previous.q))));
+        last.append(icon("check"),text,state.script==="he"?transcription(previous.q):el("span",label(D.answer(previous.q))));
         f.append(last);
       }
       return;
     }
     f.append(el("span",({new:"First look",miss:"Try again",shown:"Reading"})[status],"badge"));
+    if(state.script==="he"&&q.blocks.length>1) f.append(transcription(q));
     if(q.blocks.length===1){
       f.append(el("strong",label(D.answer(q))));
       for(const part of q.blocks[0].parts){
@@ -345,7 +371,7 @@
         index+=b.parts.length;
         const g=el("b",morse()?asDots(b.glyph):b.glyph);
         g.lang=set.lang;
-        const reading=el("small",b.parts.map(p=>p.sound).join("")||"–");
+        const reading=el("small",blockReading(b)||"–");
         reading.dir="ltr";
         pair.append(g,reading);
         row.append(pair);
@@ -489,7 +515,7 @@
       } else {
         const reading=el("strong",label(p.sound));
         glyph.after(reading);
-        const more=p.alts.filter(a=>a!==label(p.sound));
+        const more=state.script==="he"&&["x","c"].includes(p.sound)?[]:p.alts.filter(a=>a!==label(p.sound));
         if(more.length) reading.after(el("small",more.join(" / ")));
       }
       groups.get(p.group).append(cell);

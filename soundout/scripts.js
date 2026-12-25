@@ -125,8 +125,9 @@ const Scripts = ((H) => {
   }
 
   const he=script("Hebrew","he",[
-    "Read from right to left, then type from left to right. Use a, e, i, o, u as in Spanish. שׁ is sh, שׂ is s, ח is kh (ch or x also work) and צ is ts or tz.",
-    "A dot changes ב כ פ from v kh f to b k p. Alef and ayin can be silent or a glottal stop: use ' or silent in isolation. Vav and yod can help spell a vowel.",
+    "Read from right to left, then type from left to right. Use a, e, i, o, u as in Spanish. ח כ ך share x, צ ץ share c, שׁ is sh and שׂ is s.",
+    "A dot changes ב כ פ from v x f to b k p. Alef and ayin can be silent or a glottal stop: use ' or silent in isolation. Vav and yod can help spell a vowel.",
+    "An accent marks the stressed vowel: שָׁלוֹם is shalóm. Accents and glottal stops are optional when typing words.",
     "Words have vowel points and a Modern Israeli dictionary reading. A sheva can be silent or e, a qamats can be a or o. Silent letters in words are not graded separately."
   ]);
   for (const [group,str] of [
@@ -134,7 +135,7 @@ const Scripts = ((H) => {
     ["Final forms","ך ם ן ף ץ"],["Other forms","גּ דּ תּ ךּ ףּ"]
   ]) for (const g of list(str)) {
     const s=H.consonant(g);
-    he.add(group,g,({"'":"'/silent","kh":"kh/ch/x","ts":"ts/tz"})[s]||s);
+    he.add(group,g,({"'":"'/silent",kh:"x/kh/ch",ts:"c/ts/tz"})[s]||s);
   }
   const points=list("ַ ָ ֶ ֵ ִ ֹ ֻ וֹ וּ");
   points.forEach((m,i)=>he.add("Vowels",m.length===1?"◌"+m:m,"aaeeiouou"[i],m));
@@ -157,11 +158,53 @@ const Scripts = ((H) => {
     const c=he.get(pick(onsets)),v=he.get(pick(points));
     return block((c.glyph+v.id).normalize("NFC"),c,v);
   };
-  for(const [word,reading] of H.dictionary.values()){
+  // Fill gaps in the source IPA and resolve stress conflicts for these pointed
+  // forms. The source dictionary and its alignment spellings stay untouched.
+  const ipaCorrections={
+    "אוֹרֵז":"oˈʁez", "בְּמוֹ":"beˈmo", "בָּתַר":"baˈtaʁ", "בּוֹרֵא":"boˈʁe",
+    "בִּשְׁגָגָה":"biʃɡaˈɡa", "גְּלִידָה":"ɡliˈda", "הִתְלַקֵּחַ":"hit.laˈke.aχ",
+    "הֶלְחֵם":"helˈχem", "הַשֵּׁם":"haˈʃem", "זָחַל":"zaˈχal", "זָכַר":"zaˈχaʁ",
+    "כָּחַל":"kaˈχal", "לִבִּי":"liˈbi", "לִשְׁמֹר":"liʃˈmoʁ", "מָחַק":"maˈχak",
+    "סִילַבּוּס":"ˈsilabus", "פְּרָטִי":"pʁaˈti", "קְשִׁישָׁה":"kʃiˈʃa"
+  };
+  function annotateHebrew(q,source){
+    let ipa=(ipaCorrections[q.text]||source.slice(1,-1)).replaceAll("r","ʁ").replaceAll("x","χ").replaceAll("y","j");
+    if(/[צץ]/u.test(q.text)) ipa=ipa.replaceAll("ts","t͡s");
+    q.ipa="/"+ipa+"/";
+    // Vowels correspond in order even when sh spans two keys, a letter
+    // is silent, or a final vowel is pronounced before its consonant.
+    const vowels=[...ipa.matchAll(/[aeiou]/g)];
+    const stress=ipa.indexOf("ˈ");
+    const stressed=stress<0?null:vowels.find(v=>v.index>stress);
+    if(!stressed&&vowels.length>1) throw Error("Missing Hebrew stress: "+q.text);
+    let index=0;
+    for(const b of q.blocks){
+      b.reading=sound(b).replace(/[aeiou]/g,v=>{
+        const match=vowels[index++];
+        if(match?.[0]!==v) throw Error("Hebrew vowel mismatch: "+q.text);
+        const stop=ipa[match.index-1]==="ʔ"?"'":"";
+        return stop+(vowels.length>1&&match===stressed?(v+"\u0301").normalize("NFC"):v);
+      });
+    }
+    // Internal apostrophes are optional separators in the drill engine.
+    // Accept an initial one too, without changing the shared vowel symbol.
+    if(ipa.startsWith("ʔ")){
+      const parts=q.blocks.find(b=>b.parts.length).parts;
+      const first=parts[0];
+      parts[0]={...first,alts:[...first.alts,"'"+first.sound]};
+    }
+  }
+  for(const [word,reading,ipa] of H.dictionary.values()){
     const trace=H.align(H.parts(word),reading);
     if(!trace) continue;
-    const question=card(trace.map(([g,s])=>hebrew(g,s)));
-    if(question.blocks.map(sound).join("")!==reading) throw Error("Hebrew reading: "+word);
+    // Convert only within a single Hebrew letter: ת followed by שׂ is t+s, not צ.
+    const question=card(trace.map(([g,s])=>{
+      const latin=s.replace("kh","x").replace("ts","c");
+      const b=hebrew(g,latin);
+      if(sound(b)!==latin) throw Error("Hebrew reading: "+word);
+      return b;
+    }));
+    annotateHebrew(question,ipa);
     he.words.push(question);
   }
 

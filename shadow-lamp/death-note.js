@@ -16,10 +16,18 @@ export function notebook() {
 }
 
 async function load(url) {
-  const img = new Image();
-  img.src = url;
-  await img.decode();
-  return img;
+  // The CDN's automatic WebP conversion changes pixels across the cut threshold.
+  const response = await fetch(url + '?source=1', { headers: { Accept: 'image/png' } });
+  if (!response.ok) throw Error('Artwork unavailable: ' + response.status);
+  const src = URL.createObjectURL(await response.blob());
+  try {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    return img;
+  } finally {
+    URL.revokeObjectURL(src);
+  }
 }
 
 export async function artwork() {

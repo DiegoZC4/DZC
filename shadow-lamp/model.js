@@ -1,4 +1,4 @@
-import { innerShape, clamp } from './geometry.js';
+import { innerShape, clamp } from './geometry.js?v=3';
 
 // Cut the inner and outer surface along the same rays. The resulting
 // openings are beveled toward the LED, even at a concave fold.

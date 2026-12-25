@@ -1,10 +1,10 @@
 import { clamp, makeMask, makeShape, preset, resize, innerShape } from './geometry.js?v=3';
 import { alignment } from './alignment.js?v=3';
-import { artwork, note, notebook } from './death-note.js?v=3';
+import { artwork, note, notebook } from './death-note.js?v=4';
 import { view } from './camera.js?v=3';
 import { example, bitmap, prepare, drawEditor, fitView, drawStage, drawStrip } from './preview.js?v=3';
 import { folds, svgTemplate, pdfTemplate, floorTemplate } from './paper.js?v=3';
-import { stl } from './model.js';
+import { stl } from './model.js?v=3';
 
 const byId = (id) => document.getElementById(id);
 const scene = byId('scene'),

@@ -93,6 +93,16 @@ option {background:var(--surface);color:var(--ink)}
 #feedback .last {display:flex;align-items:center;gap:8px;color:var(--muted);font-size:16px}
 #feedback .last svg {color:var(--accent);width:17px}
 #feedback .last b {font-size:21px;font-weight:500}
+.same-sound {display:flex;align-items:center;justify-content:center;gap:5px;font-size:14px}
+.same-sound button {min-width:44px;border-radius:6px;background:var(--soft);font-size:26px;font-weight:500;line-height:1.35}
+.same-sound button:first-child {margin-left:4px}
+@media(min-width:481px) {
+  .same-sound {border-left:1px solid var(--line);padding-left:16px}
+}
+@media(max-width:480px) {
+  #feedback:has(.same-sound) {row-gap:0;padding:0}
+  .same-sound {flex-basis:100%}
+}
 .breakdown {display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap}
 .breakdown .pair {display:grid;min-width:27px;justify-items:center}
 .breakdown button.pair {min-width:44px;border-radius:6px}

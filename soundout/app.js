@@ -260,6 +260,23 @@
     }
     return button;
   }
+  function showSameSound(part){
+    const ref=pronunciation(state.script,part);
+    if(!ref) return;
+    // Match the taught IPA, not a shared keyboard spelling or recording file.
+    const others=set.symbols.filter(p=>p.glyph!==part.glyph &&
+      pronunciation(state.script,p)?.symbol===ref.symbol);
+    if(!others.length) return;
+    const row=el("div","Same sound","same-sound");
+    for(const p of others){
+      const button=sampleButton(p,true);
+      button.lang=set.lang;
+      button.dir="auto";
+      button.textContent=p.glyph;
+      row.append(button);
+    }
+    $("feedback").append(row);
+  }
   function feedback(){
     const f=$("feedback");
     const {status,q,marks}=active;
@@ -281,6 +298,7 @@
         const button=sampleButton(part);
         if(button) f.append(button);
       }
+      if(status==="new") showSameSound(q.blocks[0].parts[0]);
     } else {
       const row=el("div",null,"breakdown");
       row.dir=state.script==="he"?"rtl":"ltr";

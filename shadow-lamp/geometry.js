@@ -126,6 +126,7 @@ export function makeShape(outline) {
     hit(x, y, out) {
       const e = edges[findInterval(angles, relative(Math.atan2(y, x), startAngle))];
       const den = x * e.d.y - y * e.d.x;
+      out.edge = e;
       out.t = e.area / den;
       out.s = e.start + e.size * clamp((e.a.x * y - e.a.y * x) / den, 0, 1);
       return out;
@@ -178,7 +179,7 @@ export function makeMask(shape, image, settings, draft = false) {
   const pixelsPerMM = image.width / targetWidth;
   const offsetX = image.width / 2 - (cos * x + sin * y) * pixelsPerMM;
   const offsetY = image.height / 2 - (sin * x - cos * y) * pixelsPerMM;
-  const rim = settings.film ? 1 : Math.max(1, Math.ceil((1.2 * rows) / height));
+  const rim = settings.film ? (settings.raised ? 0 : 1) : Math.max(1, Math.ceil((1.2 * rows) / height));
   const cutoff = Math.round((threshold * 255) / 100);
   const project = new Float64Array(rows);
   for (let row = 0; row < rows; row++) project[row] = (pixelsPerMM * rows) / (row + 0.5);
@@ -189,7 +190,10 @@ export function makeMask(shape, image, settings, draft = false) {
     for (let row = rim; row < rows - rim; row++) {
       const ix = Math.floor(dx * project[row] + offsetX);
       const iy = Math.floor(dy * project[row] + offsetY);
-      if (ix < 0 || ix >= image.width || iy < 0 || iy >= image.height) continue;
+      if (ix < 0 || ix >= image.width || iy < 0 || iy >= image.height) {
+        if (settings.raised && settings.film) cuts[row * w + col] = 1;
+        continue;
+      }
       const i = ix + iy * image.width;
       if (image.alpha[i] >= 128 && (invert ? image.luma[i] >= cutoff : image.luma[i] < cutoff)) {
         cuts[row * w + col] = 1;

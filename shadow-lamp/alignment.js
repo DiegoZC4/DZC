@@ -5,8 +5,9 @@ const axes = [
   { label: 'S', name: 'scale', min: 5, max: 1000, step: 0.5, click: 5, unit: '%' },
 ];
 
-function draggable(axis, name) {
+export function draggable(axis, name) {
   const { label, min, max, step, click, unit } = axis;
+  const precision = axis.precision ?? 10;
   const b = document.createElement('button');
   b.type = 'button';
   b.innerHTML = '<b>' + label + '</b><span></span>';
@@ -18,14 +19,14 @@ function draggable(axis, name) {
   let drag, wheel = 0, lastWheel = 0;
   const read = () => Number(b.dataset.value);
   function show(value) {
-    const text = String(Math.round(value * 10) / 10);
+    const text = String(Math.round(value * precision) / precision);
     b.dataset.value = text;
     b.lastElementChild.textContent = text + (unit === '%' ? '%' : '');
     b.setAttribute('aria-valuenow', text);
     b.setAttribute('aria-valuetext', text + ' ' + unit);
   }
   function set(value) {
-    const next = Math.min(max, Math.max(min, Math.round(value * 10) / 10));
+    const next = Math.min(max, Math.max(min, Math.round(value * precision) / precision));
     if (next === read()) return;
     show(next);
     b.dispatchEvent(new Event('input', { bubbles: true }));
@@ -40,7 +41,7 @@ function draggable(axis, name) {
     if (drag?.id !== e.pointerId) return;
     const delta = drag.y - e.clientY;
     if (Math.abs(delta) >= 2 || Math.abs(e.clientX - drag.x) > 4) drag.moved = true;
-    if (drag.moved) set(drag.start + Math.round(delta / 2) * step);
+    if (drag.moved) set(drag.start + Math.round(delta / (axis.travel ?? 2)) * step);
   };
   b.onpointerup = (e) => {
     if (drag?.id !== e.pointerId) return;
@@ -88,13 +89,13 @@ export function alignment(host, name, layer, settings, keys, defaults, change) {
   pill.setAttribute('aria-label', name + ' alignment');
   const controls = axes.map((axis, i) => {
     const { b, show } = draggable(axis, name);
-    const key = keys[i], factor = i === 2 ? defaults[key] / 100 : 1;
+    const key = keys[i], factor = () => i === 2 ? defaults[key] / 100 : 1;
     b.addEventListener('input', () => {
-      settings[key] = Number(b.dataset.value) * factor;
+      settings[key] = Number(b.dataset.value) * factor();
       change();
     });
     pill.append(b);
-    return () => show(settings[key] / factor);
+    return () => show(settings[key] / factor());
   });
   const reset = document.createElement('button');
   reset.className = 'icon-button';

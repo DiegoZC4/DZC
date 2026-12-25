@@ -1,8 +1,8 @@
-import { clamp, makeMask, makeShape, preset, resize, innerShape } from './geometry.js?v=3';
-import { alignment } from './alignment.js?v=3';
-import { artwork, note, notebook } from './death-note.js?v=4';
+import { clamp, makeMask, makeShape, preset, resize, innerShape } from './geometry.js?v=5';
+import { alignment, draggable } from './alignment.js?v=5';
+import { artwork, note, raised, notebook } from './death-note.js?v=5';
 import { view } from './camera.js?v=3';
-import { example, bitmap, prepare, drawEditor, fitView, drawStage, drawStrip } from './preview.js?v=3';
+import { example, bitmap, prepare, projectLight, drawDetail, lightAt, drawEditor, fitView, drawStage, drawStrip } from './preview.js?v=5';
 import { folds, svgTemplate, pdfTemplate, floorTemplate } from './paper.js?v=3';
 import { stl } from './model.js?v=3';
 
@@ -12,6 +12,7 @@ const scene = byId('scene'),
   template = byId('template');
 const narrow = matchMedia('(max-width:850px),(pointer:coarse)');
 const defaults = {
+  emitter: .96, round: false, falloff: false, raised: false,
   height: 65,
   width: 80,
   thickness: 1.6,
@@ -148,13 +149,121 @@ function field(container, key, title, unit, min, max, step, travel = max) {
   show();
 }
 field('shadeControls', 'width', 'Shade width', 'mm', 10, 1000, 0.1, 200);
-field('shadeControls', 'height', 'Light height', 'mm', 5, 1000, 0.1, 200);
+field('lampHeight', 'height', 'Light height', 'mm', 5, 1000, 0.1, 200);
 field('imageControls', 'targetWidth', 'Image width', 'mm', 5, 5000, 1, 1000);
 field('imageControls', 'threshold', 'Threshold', '%', 0, 100, 1);
 field('positionControls', 'x', 'Right', 'mm', -5000, 5000, 1, 500);
 field('positionControls', 'y', 'Up', 'mm', -5000, 5000, 1, 500);
 field('positionControls', 'rotation', 'Rotation', '°', -180, 180, 1);
 field('modelControls', 'thickness', 'Wall thickness', 'mm', 0.2, 20, 0.1, 5);
+
+// Only reproject changes to the LED. Moving the slider must never change the
+// print bitmap, camera framing or the geometry of a paper bridge.
+let focusPoint, lightFrame, lightTimer;
+const range = byId('emitterRange');
+const die = draggable({label:'mm', name:'size', min:0, max:6, step:.01,
+  precision:100, click:.1, travel:.5, unit:'mm'}, 'Emitter');
+die.b.id = 'emitterNumber';
+die.b.className = 'measure';
+byId('emitterField').append(die.b);
+const shapeControl = pill('dieShape', value => {
+  settings.round = value === 'round';
+  changeLight(settings.emitter);
+});
+const exposure = pill('exposure', value => {
+  settings.falloff = value === 'falloff';
+  changeLight(settings.emitter);
+});
+function showLight() {
+  const size = settings.emitter;
+  die.show(size);
+  range.value = size;
+  range.style.setProperty('--fill', 100 * size / 6 + '%');
+  range.setAttribute('aria-valuetext', size + ' mm');
+  byId('emitterLabel').textContent = settings.round ? 'Emitter diameter' : 'Emitter width';
+  shapeControl(settings.round ? 'round' : 'square', false);
+  exposure(settings.falloff ? 'falloff' : 'even', false);
+  for (const b of byId('examples').children)
+    b.setAttribute('aria-pressed', size === Number(b.dataset.mm) && !(size === .96 && settings.round));
+}
+showLight();
+function inspect(fast = false) {
+  if (!art) return;
+  const { shape, light, mask, extent } = art;
+  const eyes = image.eyes;
+  let center = focusPoint;
+  if (!center && eyes) {
+    const scale = settings.targetWidth / image.width;
+    center = {
+      x: settings.x + ((eyes[0][0] + eyes[1][0]) / 2 - image.width / 2) * scale,
+      y: settings.y + (image.height / 2 - (eyes[0][1] + eyes[1][1]) / 2) * scale,
+    };
+  }
+  if (!center) {
+    const p = art.floor.bounds;
+    center = p[Math.floor(p.length * .18) & ~1] || { x:0, y:extent / 2 };
+  }
+  const span = eyes ? settings.targetWidth * .159 : extent * .45;
+  const blur = drawDetail(byId('detail'), art, {...center,span}, fast);
+  const target = byId('detailTarget');
+  target.disabled = !focusPoint;
+  target.textContent = focusPoint ? (eyes ? 'Back to eyes' : 'Reset detail') : (eyes ? 'Ryuk’s eyes' : 'Detail');
+  const visible = shape.hit(center.x,center.y,{}).t < 1;
+  byId('edgeWidth').textContent = visible ? blur.toFixed(2) + ' mm edge spread' : 'Inside shade';
+  const lx = lightAt(mask.height, center.x ** 2 + center.y ** 2);
+  setText('lightEstimate', settings.falloff && visible ?
+    '≈ ' + Number(lx.toPrecision(2)) + ' lx before the mask · 121 cd LED' : '');
+  byId('pickHint').hidden = !!focusPoint;
+  setText('emitterLimit', light.width < settings.emitter ?
+    'Preview limited to ' + number(light.width) + ' mm to keep the whole source inside the outline.' : '');
+}
+function reproject(fast) {
+  if (!art || !valid || redrawId) return;
+  projectLight(art, settings, fast ? 464 : 1280, fast);
+  drawStage(scene, art, camera);
+  inspect(fast);
+}
+function changeLight(value) {
+  settings.emitter = value;
+  showLight();
+  if (!lightFrame) lightFrame = requestAnimationFrame(() => { lightFrame = 0; reproject(true); });
+  clearTimeout(lightTimer);
+  lightTimer = setTimeout(() => {
+    cancelAnimationFrame(lightFrame);
+    lightFrame = lightTimer = 0;
+    if (!refineTimer) reproject(false);
+  }, 125);
+}
+range.oninput = () => changeLight(range.valueAsNumber);
+die.b.oninput = () => changeLight(Number(die.b.dataset.value));
+for (const button of byId('examples').children) button.onclick = () => {
+  const size = Number(button.dataset.mm);
+  if (size === .96) settings.round = false;
+  changeLight(size);
+};
+byId('detailTarget').onclick = () => { focusPoint = null; inspect(); };
+byId('detail').title = 'Tap a shadow in the main view to inspect it here. Spread is measured along either table axis.';
+let tap;
+scene.addEventListener('pointerdown', e => {
+  tap = e.isPrimary && e.button === 0 ? { x:e.clientX, y:e.clientY, id:e.pointerId } : null;
+});
+scene.addEventListener('pointermove', e => {
+  if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 3) tap = null;
+});
+scene.addEventListener('pointerup', e => {
+  if (!art || !tap || tap.id !== e.pointerId) return;
+  tap = null;
+  const box = scene.getBoundingClientRect();
+  const lens = view(camera, camera.scale * camera.zoom, box.width/2, box.height/2 + 6);
+  const p = lens.ground(e.clientX-box.left, e.clientY-box.top);
+  if (!p || !(art.shape.hit(p.x,p.y,{}).t < 1) ||
+      Math.max(Math.abs(p.x), Math.abs(p.y)) > art.extent) return;
+  focusPoint = p;
+  inspect();
+  if (narrow.matches && byId('settings').hidden) showSettings(true);
+  byId('settings').scrollTop = 0;
+});
+
 
 function thumbnail() {
   const c = byId('thumb'),
@@ -212,6 +321,7 @@ function refresh(fine = true) {
   const mask = makeMask(shape, image, settings, !fine);
   art = prepare(shape, mask, settings, image, fine ? 1280 : 520);
   positionInsert();
+  inspect(!fine);
   byId('cutLabel').textContent = mask.film ? 'Clear film' : 'Cut out';
   if (!camera.scale) fitView(scene, art, camera);
   setText(
@@ -268,18 +378,19 @@ const medium = pill('medium', value => {
 function positionInsert() {
   art.inlay = insert && { floor: insert, x: settings.floorX, y: settings.floorY, extent: settings.floorWidth / 2 };
 }
-const updateRyuk = alignment(byId('alignment'), 'Ryuk', 'ryuk', settings, ['x', 'y', 'targetWidth'], note, () => {
+const defaultAlignment = {...note};
+const updateRyuk = alignment(byId('alignment'), 'Ryuk', 'ryuk', settings, ['x', 'y', 'targetWidth'], defaultAlignment, () => {
   updateRyuk();
   schedule();
 });
-const updateLight = alignment(byId('alignment'), 'Light', 'light', settings, ['floorX', 'floorY', 'floorWidth'], note, () => {
+const updateLight = alignment(byId('alignment'), 'Light', 'light', settings, ['floorX', 'floorY', 'floorWidth'], defaultAlignment, () => {
   updateLight();
   positionInsert();
   scheduleCamera();
 });
 
 function displayPreset(value) {
-  const active = value === 'death-note';
+  const active = value === 'death-note' || value === 'raised';
   byId('preset').value = value;
   const url = new URL(location.href);
   if (active) url.searchParams.set('preset', value);
@@ -287,8 +398,6 @@ function displayPreset(value) {
   if (url.href !== location.href) history.replaceState(history.state, '', url);
   for (const id of ['tool', 'alignment', 'noteOptions', 'saveFloor']) byId(id).hidden = !active;
   byId('gesture').hidden = byId('targetSection').hidden = active;
-  const heading = active ? byId('noteOptions').querySelector('.line') : byId('outlineHeading');
-  heading.append(byId('closeSettings'));
   (active ? byId('noteControls') : byId('imageControls')).append(byId('threshold').closest('.field'));
   if (active) {
     updateLight();
@@ -303,9 +412,13 @@ function applyPreset(data) {
   clearTimeout(refineTimer);
   cancelAnimationFrame(redrawId);
   redrawId = refineTimer = 0;
-  Object.assign(settings, defaults, data ? note : {});
+  focusPoint = null;
+  const config = data?.high ? raised : note;
+  Object.assign(defaultAlignment, config);
+  Object.assign(settings, defaults, data ? config : {});
+  showLight();
   insert = data?.floor || null;
-  image = data ? { ...bitmap(data.ryuk), filters: data.filters } : bitmap(example());
+  image = data ? { ...bitmap(data.ryuk), filters: data.filters, eyes: data.eyes } : bitmap(example());
   name = data ? 'Ryuk' : 'Sunburst';
   outline = data ? notebook() : preset('hexagon', settings.width);
   kind = data ? 'custom' : 'hexagon';
@@ -316,7 +429,7 @@ function applyPreset(data) {
   for (const show of Object.values(fields)) show();
   thumbnail();
   Object.assign(camera, data ? noteCamera : initialCamera, { scale: 0 });
-  displayPreset(data ? 'death-note' : 'sunburst');
+  displayPreset(data?.high ? 'raised' : data ? 'death-note' : 'sunburst');
   byId('projection').hidden = false;
   switchView('angle', false);
   byId('gesture').textContent = orbitHint();
@@ -324,19 +437,19 @@ function applyPreset(data) {
 }
 async function loadPreset(value) {
   const request = ++imageRequest;
-  if (value !== 'death-note') {
+  if (value !== 'death-note' && value !== 'raised') {
     scene.removeAttribute('aria-busy');
     return applyPreset(null);
   }
   scene.setAttribute('aria-busy', 'true');
   try {
-    const data = await artwork();
+    const data = await artwork(value === 'raised');
     if (request !== imageRequest) return;
     applyPreset(data);
   } catch (err) {
     if (request !== imageRequest) return;
     if (!art) applyPreset(null);
-    else byId('preset').value = insert ? 'death-note' : byId('sample').hidden ? 'sunburst' : 'custom';
+    else byId('preset').value = insert ? (settings.raised ? 'raised' : 'death-note') : byId('sample').hidden ? 'sunburst' : 'custom';
     console.error(err);
     message('The Death Note artwork could not load. Try again.');
   } finally {
@@ -344,7 +457,7 @@ async function loadPreset(value) {
   }
 }
 byId('preset').onchange = e => loadPreset(e.target.value);
-byId('resetPreset').onclick = () => loadPreset('death-note');
+byId('resetPreset').onclick = () => loadPreset(byId('preset').value);
 
 function resetPosition() {
   for (const key of ['x', 'y', 'rotation']) {
@@ -355,7 +468,8 @@ function resetPosition() {
 }
 function useImage(source, filename, isExample) {
   insert = null;
-  Object.assign(settings, { white: false, film: false, red: false });
+  focusPoint = null;
+  Object.assign(settings, { white: false, film: false, red: false, raised: false });
   displayPreset(isExample ? 'sunburst' : 'custom');
   fields.targetWidth();
   image = bitmap(source);
@@ -387,7 +501,7 @@ async function openImage(file) {
   } catch {
     if (request === imageRequest) {
       if (!art) applyPreset(null);
-      else displayPreset(insert ? 'death-note' : byId('sample').hidden ? 'sunburst' : 'custom');
+      else displayPreset(insert ? (settings.raised ? 'raised' : 'death-note') : byId('sample').hidden ? 'sunburst' : 'custom');
       message('This image could not be opened. Try a PNG or JPEG.');
     }
   } finally {
@@ -860,9 +974,10 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => {
   redraw();
 });
 panelPreference();
-if (new URLSearchParams(location.search).get('preset') === 'death-note') {
-  byId('preset').value = 'death-note';
-  loadPreset('death-note');
+const initialPreset = new URLSearchParams(location.search).get('preset');
+if (initialPreset === 'death-note' || initialPreset === 'raised') {
+  byId('preset').value = initialPreset;
+  loadPreset(initialPreset);
 } else {
   thumbnail();
   refresh();

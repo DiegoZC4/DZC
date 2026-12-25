@@ -8,6 +8,12 @@ export const note = {
   rotation: 0, threshold: 38, invert: true, white: true, film: true, red: false,
 };
 
+// Same physical placement and threshold as the raised-pose film test.
+export const raised = {
+  ...note, raised: true, falloff: true, targetWidth: 1254 * .8, x: .4, y: -17.2,
+  threshold: 50, red: true,
+};
+
 export function notebook() {
   return { vertices: [
     { x: -72.5, y: -102.5 }, { x: 72.5, y: -102.5 },
@@ -30,18 +36,21 @@ async function load(url) {
   }
 }
 
-export async function artwork() {
-  const [ryuk, light] = await Promise.all([load('./ryuk.png'), load('./light.png')]);
+export async function artwork(high = false) {
+  const [ryuk, light] = await Promise.all([load(high ? './ryuk-raised.png' : './ryuk.png'), load(high ? './light-mono.png' : './light.png')]);
   const canvas = document.createElement('canvas');
   canvas.width = light.naturalWidth;
   canvas.height = light.naturalHeight;
   canvas.getContext('2d').drawImage(light, 0, 0);
   // Eye filters are tagged in source pixels, so they follow every wall remap.
   const filters = new Uint8Array(ryuk.naturalWidth * ryuk.naturalHeight);
-  for (const [x, y] of [[585, 258], [647, 259]]) {
-    for (let v = -11; v <= 11; v++) for (let u = -11; u <= 11; u++) {
-      if (u * u + v * v <= 118) filters[(y + v) * ryuk.naturalWidth + x + u] = 1;
+  const eyes = high ? [[582, 311], [670, 311]] : [[585, 258], [647, 259]];
+  for (const [x, y] of eyes) {
+    const rx = high ? 17 : 11;
+    for (let v = -rx; v <= rx; v++) for (let u = -rx; u <= rx; u++) {
+      if (high ? u*u + v*v <= 289 : u*u + v*v <= 118)
+        filters[(y + v) * ryuk.naturalWidth + x + u] = 1;
     }
   }
-  return { ryuk, filters, floor: { glow: canvas } };
+  return { high, eyes, ryuk, filters, floor: { glow: canvas } };
 }

@@ -1,4 +1,5 @@
-import { TAU, clamp, innerShape, lit } from './geometry.js?v=3';
+import { TAU, clamp, innerShape } from './geometry.js?v=5';
+import { maxWidth, makeTracer, spread } from './emitter.js?v=5';
 import { folds } from './paper.js?v=3';
 import { view, drawFloor, drawWalls } from './camera.js?v=3';
 export { fitView } from './camera.js?v=3';
@@ -140,48 +141,104 @@ function maskCanvas(mask, color, filters = false) {
   return canvas;
 }
 
-// Render what the perforated strip actually casts, including its rims,
-// bridges and missing detail. Sampling the original file here would hide them.
-function project(shape, mask, extent, n) {
-  const canvas = surface(n, n),
-    ctx = canvas.getContext('2d');
-  const pixels = ctx.createImageData(n, n),
-    data = pixels.data;
-  const hit = {},
-    bounds = [];
-  for (let j = 0; j < n; j++) {
-    const y = extent * (1 - (2 * j + 1) / n);
-    let left = n,
-      right = -1;
-    for (let i = 0; i < n; i++) {
-      const x = extent * ((2 * i + 1) / n - 1);
-      if (!lit(mask, shape, x, y, hit)) continue;
-      left = Math.min(left, i);
+// Trace the emitter through the actual film or paper. The insert and walls
+// are separate surfaces, so only the projection receives a penumbra.
+export function lightAt(height, r2) {
+  // Downward Lambertian source, typical axial intensity of 121 cd at 1 A.
+  // One cosine from the LED and another from the receiving surface.
+  return 121e6 * height ** 2 / (height ** 2 + r2) ** 2;
+}
+
+function paint(ctx, trace, mask, light, mx, my, pitch, bounds) {
+  const { width: w, height: h } = ctx.canvas;
+  const pixels = ctx.createImageData(w, h), data = pixels.data;
+  const extent = pitch * w / 2;
+  for (let j = 0; j < h; j++) {
+    const y = my + (h / 2 - j - .5) * pitch;
+    let left = w, right = -1;
+    for (let i = 0, k = j * w * 4; i < w; i++, k += 4) {
+      const x = mx + (i + .5 - w / 2) * pitch;
+      const { open, red } = trace(x, y);
+      if (light.backdrop) {
+        data[k] = data[k+1] = 8;
+        data[k+2] = 10;
+        data[k+3] = 255;
+      }
+      if (!open) continue;
+      if (i < left) left = i;
       right = i;
-      const k = (j * n + i) * 4,
-        fraction = Math.sqrt(x * x + y * y) / extent;
-      data[k] = 255;
-      data[k + 1] = hit.red ? 15 : mask.white ? 253 : Math.round(236 - 60 * fraction);
-      data[k + 2] = hit.red ? 24 : mask.white ? 249 : Math.round(157 - 92 * fraction);
-      data[k + 3] = 255;
+      const r2 = x * x + y * y;
+      const white = open - red;
+      const power = light.falloff ? lightAt(mask.height, r2) / 60 : 1;
+      const brightness = Math.sqrt(light.falloff ? -Math.expm1(-open * power) : open);
+      const neutral = !red ? brightness :
+        Math.sqrt(light.falloff ? -Math.expm1(-white * power) : white);
+      const fraction = mask.white ? 0 : Math.min(1.4, Math.sqrt(r2) / light.extent);
+      data[k] += 255 * brightness;
+      data[k+1] += (mask.white ? 253 : 236 - 60 * fraction) * neutral + 15 * (brightness - neutral);
+      data[k+2] += (mask.white ? 249 : 157 - 92 * fraction) * neutral + 24 * (brightness - neutral);
+      data[k+3] = 255;
     }
-    if (right >= 0)
-      bounds.push({ x: extent * ((2 * left) / n - 1), y }, { x: extent * ((2 * (right + 1)) / n - 1), y });
+    if (bounds && right >= 0)
+      bounds.push({ x: left * pitch - extent, y }, { x: (right + 1) * pitch - extent, y });
   }
   ctx.putImageData(pixels, 0, 0);
-  const glow = surface(n, n),
-    g = glow.getContext('2d');
-  g.globalAlpha = mask.white ? 0.12 : 0.57;
-  g.filter = 'blur(' + Math.max(2, n / 48) + 'px)';
+}
+
+export function projectLight(art, settings, resolution, fast = false) {
+  const { shape, mask, extent } = art;
+  const round = settings.round;
+  const width = Math.min(settings.emitter, Math.floor(maxWidth(shape, round) * 99.999) / 100);
+  const light = art.light = { width, round, extent, falloff: settings.falloff, backdrop: settings.raised && mask.film && settings.falloff };
+  // The raised mask has a transparent surround. Complete the light pool
+  // beyond the bitmap instead of ending it at the square texture boundary.
+  art.spill = null;
+  if (light.backdrop) {
+    const n = 512, outer = 4 * extent, canvas = surface(n,n);
+    const ctx = canvas.getContext('2d'), img = ctx.createImageData(n,n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = (i + .5 - n / 2) * (2 * outer / n);
+      const y = (j + .5 - n / 2) * (2 * outer / n);
+      if (Math.max(Math.abs(x), Math.abs(y)) < extent * .94) continue;
+      const level = Math.sqrt(-Math.expm1(-lightAt(mask.height, x*x+y*y) / 60));
+      const k = 4 * (j * n + i);
+      img.data[k] = 255 * level;
+      img.data[k+1] = 253 * level;
+      img.data[k+2] = 249 * level;
+      img.data[k+3] = 255;
+    }
+    ctx.putImageData(img,0,0);
+    art.spill = {floor:{glow:canvas},extent:outer};
+  }
+  const trace = makeTracer(shape, mask, width, round, fast ? 6 : 32);
+  const canvas = surface(resolution, resolution), bounds = [];
+  paint(canvas.getContext('2d'), trace, mask, light, 0, 0, 2 * extent / resolution, bounds);
+  // The old glow is decorative. Keep it for the sunburst, but leave the film
+  // and photometric views clear so comparison of small sources is meaningful.
+  if (mask.white || light.falloff) return art.floor = { glow: canvas, bounds };
+  const glow = surface(resolution, resolution), g = glow.getContext('2d');
+  g.globalAlpha = .57;
+  g.filter = 'blur(' + Math.max(2, resolution / 48) + 'px)';
   g.drawImage(canvas, 0, 0);
-  g.globalAlpha = mask.white ? 0.22 : 0.7;
-  g.filter = 'blur(' + Math.max(1, n / 260) + 'px)';
+  g.globalAlpha = .7;
+  g.filter = 'blur(' + Math.max(1, resolution / 260) + 'px)';
   g.drawImage(canvas, 0, 0);
   g.filter = 'none';
   g.globalAlpha = 1;
   g.drawImage(canvas, 0, 0);
-  return { glow, bounds };
+  return art.floor = { glow, bounds };
 }
+
+export function drawDetail(canvas, art, center, fast) {
+  const { shape, mask, light } = art;
+  const { x, y, span } = center;
+  const trace = makeTracer(shape, mask, light.width, light.round, fast ? 8 : 64);
+  const w = fast ? 270 : 540;
+  if (canvas.width !== w || canvas.height !== w * .4) { canvas.width = w; canvas.height = w * .4; }
+  paint(canvas.getContext('2d'), trace, mask, light, x, y, span / w);
+  return spread(shape, x, y, light.width);
+}
+
 
 export function prepare(shape, mask, settings, image, resolution = 1080) {
   const halfW = settings.targetWidth / 2,
@@ -196,15 +253,16 @@ export function prepare(shape, mask, settings, image, resolution = 1080) {
   } catch {
     inner = null;
   }
-  return {
+  const art = {
     shape,
     mask,
     inner,
     extent,
-    floor: project(shape, mask, extent, resolution),
     openings: maskCanvas(mask, mask.white ? [247, 248, 255] : [255, 218, 130], true),
     paper: maskCanvas(mask, mask.film ? [255, 255, 255] : [33, 34, 34], true),
   };
+  projectLight(art, settings, resolution, resolution < 700);
+  return art;
 }
 
 function path(ctx, points) {
@@ -292,6 +350,10 @@ export function drawStage(canvas, art, camera) {
   ]);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
+  if (art.spill) {
+    drawPlane(ctx, art.spill, lens);
+    ctx.globalCompositeOperation = 'source-over';
+  }
   drawPlane(ctx, art, lens);
   ctx.restore();
   const n = shape.radius ? 144 : shape.edges.length;

@@ -588,6 +588,7 @@ function menu(from){
   opener=from;
   requestArtwork();
   loadPersonal();
+  if('serviceWorker' in navigator&&!active)refreshShelf().catch(()=>{});
   if(shelfOrder==='recent'&&orderTiles()){
     const top=matches.scrollTop;
     indexChapters();matches.scrollTop=top;
@@ -675,7 +676,7 @@ function search(){
   const q=fold(filter.value),tokens=[...new Set(q.split(' '))];
   titles.hidden=!!q;matches.hidden=!q;
   resultRows.replaceChildren();count.textContent='';shelf.scrollTop=matches.scrollTop=0;
-  if(!q)return;
+  if(!q){offlineLibrary.find('');return}
   const has=(text,token)=>matchAt(text,token)>=0;
   const result=libraryIndex.filter(row=>{
     const rest=tokens.filter(w=>!has(row.book,w));
@@ -708,6 +709,7 @@ function search(){
   }
   resultRows.append(list);
   if(!result.length)count.textContent=chapters?'No matches':'Chapter index unavailable';
+  offlineLibrary.find(q);
 }
 filter.addEventListener('input',search);
 shelf.addEventListener('keydown',e=>{
@@ -715,12 +717,12 @@ shelf.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&filter.value){
     e.preventDefault();filter.value='';search();filter.focus();return;
   }
-  const row=e.target.closest('#matches tbody tr');
-  const first=resultRows.querySelector('button');
+  const row=e.target.closest('#matches button');
+  const first=matches.querySelector('button');
   if(e.key==='Enter'&&e.target===filter&&first){e.preventDefault();first.click()}
   if(e.key==='ArrowDown'&&(row||e.target===filter)){
-    e.preventDefault();(row?row.nextElementSibling?.querySelector('button'):first)?.focus();
-  }else if(e.key==='ArrowUp'&&row){e.preventDefault();(row.previousElementSibling?.querySelector('button')||filter).focus()}
+    e.preventDefault();const items=[...matches.querySelectorAll('button')];items[items.indexOf(row)+1]?.focus();
+  }else if(e.key==='ArrowUp'&&row){e.preventDefault();const items=[...matches.querySelectorAll('button')];(items[items.indexOf(row)-1]||filter).focus()}
 });
 function noAudio(){
   const icon=document.createElement('span');
@@ -2401,8 +2403,8 @@ function mountOffline(d,slug,panel){
   render();
 }
 
-function mountSettings(d,slug,panel){
-  const {title,author,text}=books.get(slug);
+function mountSettings(d,slug,panel,offline){
+  const {title,author}=books.get(slug),text=offline||books.get(slug).text;
   panel.classList.add('ab-settings');
   // Legacy players bind Space to playback even with a settings button focused.
   d.defaultView.addEventListener('keydown',e=>{
@@ -2449,6 +2451,7 @@ function mountSettings(d,slug,panel){
     history.firstElementChild.textContent='History';
     panel.querySelector('#history-back').textContent='Back';
   }
+  offlineLibrary.settings(d,panel,slug,offline);
   return example;
 }
 // BEGIN shared listening
@@ -2841,11 +2844,11 @@ const chapterCompanion=(()=>{
   return {mount};
 })();
 // END shared companions
-function decorate(d,slug,rows){
+function decorate(d,slug,rows,offline){
   const keys=d.querySelector('.playback-controls'), tools=d.querySelector('.topbar,.float-left');
   const controls=['#speed,#rate-drag',backButton,'#play,#play-toggle',forwardButton].map(s=>keys?.querySelector(s));
   if(!tools)throw Error('Reader tools not available');
-  if(!books.get(slug).text){
+  if(!offline&&!books.get(slug).text){
     if(!keys||controls.some(c=>!c)||!d.querySelector('audio'))throw Error('Reader controls not available');
     // Move the connected controls rather than proxy clicks: gestures, focus, media keys and book-specific state remain native.
     const row=d.createElement('div');row.className='ab-primary';keys.classList.add('ab-keys');keys.prepend(row);
@@ -2913,8 +2916,8 @@ function decorate(d,slug,rows){
   floatTools(d,bar);
   // Inline the already loaded shared stylesheet so each edition's offline shell and dependency list stay unchanged.
   const style=d.createElement('style');style.textContent=dockRules;d.head.append(style);
-  const example=mountSettings(d,slug,panel);
-  if(!books.get(slug).text){
+  const example=mountSettings(d,slug,panel,offline);
+  if(!offline&&!books.get(slug).text){
     if(!books.get(slug).podcast||d.querySelector('#reader[data-readalong]'))bookSpelling.mount(d,slug,panel,example);
     bookGloss.mount(d,slug,panel);
     const language=panel.querySelector('.ab-spelling');
@@ -2925,7 +2928,7 @@ function decorate(d,slug,rows){
     listeningLog.mount(d,slug,books.get(slug).title,panel,rows,()=>d.dispatchEvent(new d.defaultView.Event('ab:sleep')));
     mountNarration(d);
   }
-  chapterCompanion.mount(d,slug,panel);
+  if(!offline)chapterCompanion.mount(d,slug,panel);
 }
 let dockRules='';
 const dockReady=fetch('./dock.css?v=7906b77ee91e',{priority:'high'})
@@ -2980,13 +2983,27 @@ async function switchBook(slug,spot=null,fromShelf=false){
   if(volumes.has(slug))inheritPlace(volumes.get(slug));
   clearPickerLoad();
   const seq=++epoch;if(pending){pending.remove();pending=null}
-  if(activeSlug===slug&&!spot){fallback.hidden=true;if(fromShelf)shelf.close();return}
+  if(activeSlug===slug&&!spot&&(!active.contentDocument.body.dataset.saved||!navigator.onLine)){
+    fallback.hidden=true;if(fromShelf)shelf.close();return;
+  }
   const rows=chapters?.[slug]||[];
-  const {title,text}=books.get(slug);
-  const prior=fromShelf?null:bookSpots.remember(slug,spot,text,activeSlug===slug?active?.contentWindow:null);
+  const {title}=books.get(slug);
+  const route=(books.get(slug).podcast?'/audiobooks/':personalId.test(slug)?privateBase:'/')+slug+'/';
+  const force=spot?.player;
+  if(force)spot=null;
+  let offline=!!spot?.saved;
+  if(!force&&!offline&&!navigator.onLine){
+    await offlineLibrary.ready;
+    if(offlineLibrary.volume(slug)){
+      const cached=await caches.has('book-window-shell-v1:'+route).catch(()=>false);
+      offline=!cached;
+    }
+    if(seq!==epoch||fromShelf&&!shelf.open)return;
+  }
+  const text=offline||books.get(slug).text;
+  const prior=fromShelf||offline?null:bookSpots.remember(slug,spot,text,activeSlug===slug?active?.contentWindow:null);
   const label=title+(spot?.ch?' \u00b7 Ch. '+spot.ch:'');
   let edition;
-  const route=(books.get(slug).podcast?'/audiobooks/':personalId.test(slug)?privateBase:'/')+slug+'/';
   const f=document.createElement('iframe');pending=f;f.className='pending';f.title=title;f.allow='autoplay; fullscreen';
   // Pass the requested chapter before the iframe boots, without overwriting
   // the audio checkpoint for a shared quote or an independent text bookmark.
@@ -3006,6 +3023,10 @@ async function switchBook(slug,spot=null,fromShelf=false){
   const fail=()=>{
     if(!current())return;
     discard();
+    if(!offline&&!force&&offlineLibrary.volume(slug)){
+      cancelPick=null;
+      return switchBook(slug,{saved:true,ch:spot?.ch},fromShelf);
+    }
     if(fromShelf){
       cancelPick=null;
       showPickerLoad(label,true,()=>switchBook(slug,spot,true));
@@ -3066,9 +3087,11 @@ async function switchBook(slug,spot=null,fromShelf=false){
       if(!current())return;
       if(!dockRules)throw Error('Missing reader styles');
       const mountedRows=editionRows(f.contentWindow,rows);
-      decorate(d,slug,mountedRows);
-      if(text)bookText.prepare(d,slug,edition,spot);
-      bookSpots.mount(d,slug,mountedRows,spot,books.get(slug),()=>{
+      decorate(d,slug,mountedRows,offline);
+      if(offline)offlineLibrary.mount(d,slug,edition,spot);
+      else if(text)bookText.prepare(d,slug,edition,spot);
+      if(!offline&&history.state?.savedText)history.replaceState({...history.state,savedText:null},'');
+      if(!offline)bookSpots.mount(d,slug,mountedRows,spot,books.get(slug),()=>{
         openingError('The selected text changed. Opened the chapter instead.');
         setTimeout(()=>{if(epoch===seq)fallback.hidden=true},5000);
       },prior);
@@ -3084,7 +3107,7 @@ async function switchBook(slug,spot=null,fromShelf=false){
       bookIcon(slug,books.get(slug));
       try{localStorage.setItem(key,slug)}catch{}
       if(initial)requestAnimationFrame(()=>requestAnimationFrame(backgroundAssets));
-    }catch{fail()}
+    }catch(err){if(offline)console.error('Saved text unavailable',err);fail()}
   }
   f.onerror=fail;
   f.onload=()=>{if(!f.contentDocument)fail()};
@@ -3093,7 +3116,7 @@ async function switchBook(slug,spot=null,fromShelf=false){
   if(!active)openingLayout(slug);
   if(text){
     try{
-      edition=await bookGloss.resource(text);
+      edition=offline?await offlineLibrary.read(slug,spot):await bookGloss.resource(text);
       if(!current())return;
       if(!['reading-gloss/1','reading-prose/1'].includes(edition.format)||edition.title!==title||!edition.sections?.length)return fail();
       f.srcdoc=bookText.template;
@@ -3116,6 +3139,11 @@ async function navigate(){
     }
   }
   if(!books.has(slug))slug='antimemetics';
+  const saved=history.state?.savedText;
+  if(saved?.slug===slug&&history.state.resumeHere===location.href){
+    await offlineLibrary.ready;
+    if(offlineLibrary.volume(slug,saved.lang))return switchBook(slug,{...saved,saved:true});
+  }
   switchBook(slug,bookSpots.read(chapters?.[slug]||[]));
 }
 async function boot(){
@@ -3139,4 +3167,397 @@ async function boot(){
     window.addEventListener('hashchange',navigate);
   }catch{openingError('The player could not load. Reopen online to save it.')}
 }
+// The worker intersects block postings, then checks the exact folded phrase
+// within the original paragraph. No uncompressed corpus or user query is stored.
+function passageWorker(){
+  let database,manifest,dictionary,job=0,volume;
+  const decode=async blob=>new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const read=hash=>new Promise((resolve,reject)=>{
+    const req=database.transaction('files').objectStore('files').get(hash);
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+  const fold=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const utf=new TextDecoder();
+  async function initialize({name,info}){
+    manifest=info;
+    database=await new Promise((resolve,reject)=>{
+      const req=indexedDB.open(name);
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+    });
+    const data=await decode(await read(info.index));
+    const view=new DataView(data),n=view.getUint32(0,true),len=view.getUint32(4,true),pos=8+(n+1)*4;
+    const terms=utf.decode(new Uint8Array(data,pos,len)).split('\n');
+    if(terms.length!==n)throw Error('Dictionary mismatch');
+    const offsets=new Uint32Array(n+1);
+    for(let i=0;i<=n;i++)offsets[i]=view.getUint32(8+i*4,true);
+    return {terms,offsets,postings:new Uint8Array(data,pos+len)};
+  }
+  function candidates({terms,offsets,postings},q){
+    const last=manifest.editions.at(-1);
+    const size=last.first+last.parts.reduce((n,p)=>n+p[1].length,0);
+    const out=new Uint8Array(size).fill(1),words=q.split(' ');
+    for(const [i,word] of words.entries()){
+      const hits=new Uint8Array(size);
+      for(let j=0;j<terms.length;j++){
+        const t=terms[j];
+        if(!(words.length===1?t.includes(word):!i?t.endsWith(word):i===words.length-1?t.startsWith(word):t===word))continue;
+        let id=0;
+        for(let p=offsets[j];p<offsets[j+1];){
+          let next,delta=0,shift=0;
+          do{next=postings[p++];delta|=(next&127)<<shift;shift+=7}while(next&128);
+          id+=delta;hits[id]=1;
+        }
+      }
+      let any=false;
+      for(let j=0;j<size;j++)if(out[j]&=hits[j])any=true;
+      if(!any)break;
+    }
+    return out;
+  }
+  // Translate matches back to UTF-16 offsets, retaining original accents.
+  function offsets(text,at,end){
+    const raw=text.matchAll(/\P{M}\p{M}*/gu);
+    let space=false,n=0,start=0;
+    for(const m of raw){
+      const letters=m[0].normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
+      for(const c of letters){
+        if(!/[\p{L}\p{N}]/u.test(c)){space=n>0;continue}
+        if(space){n++;space=false}
+        if(n===at)start=m.index;
+        n+=c.length;
+        if(n>=end)return [start,m.index+m[0].length];
+      }
+    }
+    return [0,text.length];
+  }
+  async function* hits(dict,q,only,ticket){
+    const ids=candidates(dict,q);
+    for(const [v,e] of manifest.editions.entries()){
+      if(only!==undefined&&only!==v)continue;
+      let id=e.first;
+      for(const [ch,[,blocks]] of e.parts.entries()){
+        for(const [offset,length,first] of blocks){
+          if(ticket!==job)return;
+          if(!ids[id++])continue;
+          if(volume?.hash!==e.hash)volume={hash:e.hash,blob:await read(e.hash)};
+          if(ticket!==job)return;
+          const lines=JSON.parse(utf.decode(await decode(volume.blob.slice(offset,offset+length))));
+          for(const [idx,line] of lines.entries()){
+            const at=fold(line).indexOf(q);
+            if(at<0)continue;
+            const [a,b]=offsets(line,at,at+q.length);
+            yield {v,ch:ch+1,p:first+idx,a,b,before:(a>66?'\u2026':'')+line.slice(Math.max(0,a-66),a),
+              match:line.slice(a,b),after:line.slice(b,b+92)+(line.length>b+92?'\u2026':'')};
+          }
+        }
+      }
+    }
+  }
+  let iterator;
+  onmessage=async({data:m})=>{
+    if(m.info){dictionary=initialize(m);dictionary.catch(()=>{});return}
+    job=m.ticket;
+    try{
+      if(!m.more){
+        if(!m.q)return;
+        const dict=await dictionary;
+        if(job!==m.ticket)return;
+        iterator=hits(dict,m.q,m.only,job);
+      }
+      let batch=[];
+      for(let i=0;i<40;i++){
+        const {value,done}=await iterator.next();
+        if(job!==m.ticket)return;
+        if(done){postMessage({ticket:job,batch,done});return}
+        batch.push(value);
+        if(!i||batch.length===8){postMessage({ticket:job,batch});batch=[]}
+      }
+      postMessage({ticket:job,batch,more:true});
+    }catch{postMessage({ticket:m.ticket,error:true})}
+  };
+}
+const offlineLibrary=(()=>{
+  const name='audiobooks:offline-text:v1',version='0ff69ac1dcaeeb4fc8eeb8843e28c3a152b022af0a24ac6cffa31f03dc3b47ee';
+  const total=99909010,mb=n=>Math.round(n/1e6)+' MB';
+  const available=window.indexedDB&&window.caches&&window.DecompressionStream&&navigator.serviceWorker&&crypto.subtle;
+  let db,info,state={},download,error='',received=0,worker,redraw,serial=0,delay,receive;
+  const channel=available&&window.BroadcastChannel?new BroadcastChannel(name):null;
+  const decode=async blob=>new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  const get=(id,keys=false)=>new Promise((resolve,reject)=>{
+    const files=db.transaction('files').objectStore('files'),req=keys?files.getAllKeys():files.get(id);
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+  });
+  // Compare the opt-in generation and write the chunk in the SAME transaction.
+  // A paused/removed save cannot be resurrected by a late request or another tab.
+  const write=(generation,change)=>new Promise((resolve,reject)=>{
+    const tx=db.transaction('files','readwrite'),files=tx.objectStore('files'),req=files.get('state');
+    let next;
+    req.onsuccess=()=>{
+      next=req.result||{};
+      if(generation!==null&&next.generation!==generation){tx.abort();return}
+      change(files,next);files.put(next,'state');
+    };
+    tx.oncomplete=()=>resolve(next);tx.onabort=()=>reject(tx.error||Error('Save superseded'));
+  });
+  const volume=(slug,lang='')=>info?.editions.find(e=>e.slug===slug&&e.lang===lang);
+  const excerpts=document.createElement('section');
+  excerpts.className='passages';excerpts.hidden=true;matches.append(excerpts);
+  const original=filter.placeholder;
+  function update(){
+    redraw?.();
+    const hint=info?'Books, chapters, authors or text':original;
+    filter.placeholder=hint;
+    filter.setAttribute('aria-label','Search '+hint.toLowerCase());
+  }
+  function activate(manifest){
+    worker?.terminate();worker=null;info=manifest;
+    clearTimeout(delay);serial++;
+    update();
+    if(filter.value)search();
+    else excerpts.replaceChildren();
+  }
+  async function restore(){
+    download?.abort();download=null;error='';
+    const current=await get('state')||{};
+    const prior=state.active;
+    state=current;
+    if(current.active!==prior||(!info&&current.active)){
+      const bin=current.active&&await get(current.active);
+      activate(bin?await decode(bin):null);
+    }
+    update();
+    if(current.enabled&&!current.paused&&current.active!==version)start();
+  }
+  if(channel)channel.onmessage=()=>restore().catch(failed);
+  function failed(e){
+    error=e?.name==='QuotaExceededError'?'Not enough space':'Unable to save. Retry online.';
+    update();
+  }
+  const ready=available?new Promise((resolve,reject)=>{
+    const req=indexedDB.open(name,1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('files');
+    req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result);
+  }).then(conn=>{db=conn;return restore()}).catch(failed):Promise.resolve();
+  async function choose(action){
+    download?.abort();download=null;
+    const clear=action==='remove';
+    const generation=crypto.randomUUID();
+    state=await write(null,(files,s)=>{
+      if(clear){files.clear();delete s.active}
+      Object.assign(s,{enabled:!clear,paused:action==='pause',generation});
+    });
+    error='';
+    if(clear){received=0;activate(null)}
+    channel?.postMessage(action);
+    if(state.enabled&&!state.paused)start();
+    update();
+  }
+  async function save(generation,signal){
+    // The same service worker that serves a normal launch must also own a
+    // cached catalogue. Never advertise readiness from text bytes alone.
+    if(!navigator.serviceWorker.controller)await refreshShelf();
+    await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,25000))]);
+    const shell=await caches.open('audiobooks:library-shell:v1');
+    for(const url of ['./',privateBase+publishedIndex,'./chapters.json?v=fa181e0a88ef','./dock.css?v=7906b77ee91e']){
+      if(!await shell.match(url))await shell.add(new Request(url,{signal,cache:'reload'}));
+    }
+    const known=new Set(await get(null,true));
+    async function fetchOne(hash,size){
+      if(known.has(hash))return;
+      let bytes;
+      for(let attempt=0;attempt<3;attempt++){
+        signal.throwIfAborted();
+        try{
+          const timeout=new AbortController(),timer=setTimeout(()=>timeout.abort(),90000);
+          const stop=()=>timeout.abort();
+          signal.addEventListener('abort',stop,{once:true});
+          try{
+            const r=await fetch('./offline-text/'+hash+'.bin',{signal:timeout.signal,credentials:'omit',cache:'no-store',redirect:'error'});
+            if(r.status!==200)throw Error('Pack unavailable');
+            bytes=await r.arrayBuffer();
+          }finally{clearTimeout(timer);signal.removeEventListener('abort',stop)}
+          const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+          if(digest!==hash||(size&&bytes.byteLength!==size))throw Error('Pack mismatch');
+          break;
+        }catch(e){
+          if(attempt===2||!navigator.onLine||signal.aborted)throw e;
+          await new Promise(r=>setTimeout(r,800*(attempt+1)));
+        }
+      }
+      signal.throwIfAborted();
+      await write(generation,files=>files.put(new Blob([bytes]),hash));
+    }
+    await fetchOne(version);
+    const bin=await get(version),manifest=await decode(bin);
+    if(manifest.format!==1||!manifest.files[manifest.index])throw Error('Invalid library');
+    const queue=Object.entries(manifest.files);
+    received=bin.size+queue.reduce((n,[h,size])=>n+(known.has(h)?size:0),0);update();
+    const todo=queue.filter(([h])=>!known.has(h)).sort((a,b)=>a[1]-b[1]);
+    async function lane(){
+      while(todo.length){
+        const [hash,size]=todo.pop();
+        await fetchOne(hash,size);
+        signal.throwIfAborted();received+=size;update();
+      }
+    }
+    await Promise.all([lane(),lane(),lane()]);
+    signal.throwIfAborted();
+    state=await write(generation,(files,s)=>{
+      s.active=version;
+      for(const k of known)if(k!=='state'&&k!==version&&!manifest.files[k])files.delete(k);
+    });
+    activate(manifest);
+    channel?.postMessage('saved');
+  }
+  function start(){
+    if(download||!state.enabled||state.paused||state.active===version)return;
+    const task=download=new AbortController();
+    error='';update();
+    const run=async()=>{
+      if((await get('state'))?.active===version)return restore();
+      await save(state.generation,task.signal);
+    };
+    const work=navigator.locks?navigator.locks.request(name,{signal:task.signal},run):run();
+    work.catch(e=>{if(download===task){task.abort();failed(e)}})
+      .finally(()=>{if(download===task){download=null;update()}});
+  }
+  window.addEventListener('online',start);
+  window.addEventListener('pageshow',e=>{if(e.persisted&&db)restore().catch(failed)});
+  function settings(d,panel,slug,offline){
+    const group=d.createElement('div'),toggle=d.createElement('button'),status=d.createElement('span');
+    const remove=d.createElement('button'),open=d.createElement('button');
+    group.className='ab-library-save';toggle.id='save-library';status.setAttribute('role','status');
+    remove.textContent='Remove';remove.setAttribute('aria-label','Remove saved library text');
+    open.textContent=offline?'Open player':'Read saved text';
+    open.onclick=()=>switchBook(slug,offline?{player:true}:{saved:true});
+    remove.onclick=()=>choose('remove').catch(failed);
+    toggle.onclick=()=>choose(download?'pause':state.active===version?'remove':'save').catch(failed);
+    group.append(toggle,status,remove,open);
+    (panel.querySelector('.ab-reserve')||panel.querySelector('.ab-display')).after(group);
+    const style=d.createElement('style');
+    style.textContent='.ab-library-save{display:flex;align-items:center;gap:0 10px;flex-wrap:wrap;border-top:1px solid var(--ab-edge);font:14px/1.4 "Avenir Next",sans-serif}.ab-library-save button{border:0;background:none;color:inherit;padding:0;min-height:44px;font:inherit;cursor:pointer}.ab-library-save button[hidden]{display:none}.ab-library-save button:first-child{font-weight:600;margin-right:auto;display:flex;align-items:center;gap:.45em}.ab-library-save button:first-child:before{content:"";width:.95em;height:.95em;border-radius:4px;border:1px solid currentColor}.ab-library-save button[aria-pressed=true]:before{background:var(--accent,currentColor);box-shadow:inset 0 0 0 3px var(--bg,Canvas)}.ab-library-save span{opacity:.78;font-size:.9em}.ab-library-save button:not(:first-child){text-decoration:underline;text-underline-offset:3px}';
+    d.head.append(style);
+    function render(){
+      toggle.disabled=!db;
+      toggle.textContent=download?'Pause saving':state.enabled&&state.active!==version?'Resume saving':'Offline library';
+      toggle.setAttribute('aria-pressed',String(!!state.enabled&&!state.paused));
+      toggle.setAttribute('aria-label',toggle.textContent+' (all book text, no audio)');
+      status.textContent=!available?'Unavailable':error||(!state.enabled?'All text \u00b7 '+mb(total):
+        state.active===version?info?.editions.filter(e=>!e.lang).length+' books saved':
+        (state.paused?'Paused \u00b7 ':'')+Math.min(99,Math.floor(received*100/total))+'% of '+mb(total));
+      remove.hidden=!state.enabled||state.active===version;
+      open.hidden=offline?!!books.get(slug).text:!volume(slug);
+    }
+    redraw=render;render();
+  }
+  function find(q,container=excerpts,only){
+    const ticket=++serial,d=container.ownerDocument;
+    clearTimeout(delay);worker?.postMessage({ticket});
+    container.replaceChildren();
+    container.hidden=!info||!q;
+    if(container.hidden)return;
+    const inShelf=container===excerpts;
+    const status=d.createElement('div');
+    status.className='passage-status';status.setAttribute('role','status');
+    status.textContent='Searching saved text\u2026';container.append(status);
+    if(inShelf){
+      count.textContent='';
+      if(resultRows.children.length>3){
+        const jump=d.createElement('button');jump.textContent='Passages \u2193';
+        jump.onclick=()=>container.scrollIntoView({block:'start'});count.append(jump);
+      }
+    }
+    let n=0;
+    function failure(){status.textContent='Search unavailable. Reopen the library to retry.'}
+    receive=m=>{
+      if(m.ticket!==serial)return;
+      if(m.error){failure();return}
+      for(const hit of m.batch){
+        const ed=info.editions[hit.v],book=books.get(ed.slug);
+        if(!book)continue;
+        const button=d.createElement('button'),heading=d.createElement('span'),clip=d.createElement('span'),mark=d.createElement('mark');
+        heading.textContent=(inShelf?book.title+' \u00b7 ':'')+ed.parts[hit.ch-1][0]+(ed.lang?' \u00b7 '+ed.lang.toUpperCase():'');
+        mark.textContent=hit.match;
+        clip.dir='auto';clip.append(hit.before,mark,hit.after);
+        button.append(heading,clip);button.dataset.passage=ed.slug;
+        button.onclick=()=>switchBook(ed.slug,{saved:true,lang:ed.lang,ch:hit.ch,hit},inShelf);
+        container.append(button);n++;
+      }
+      status.textContent=n?'In saved text \u00b7 '+n+(m.done?'':'+'):'No matching passages';
+      if(m.more){
+        const more=d.createElement('button');more.textContent='More passages';
+        more.onclick=()=>{more.remove();worker.postMessage({ticket,more:true})};
+        container.append(more);
+      }
+    };
+    delay=setTimeout(()=>{
+      if(ticket!==serial||!info)return;
+      try{
+        if(!worker){
+          const url=URL.createObjectURL(new Blob(['('+passageWorker.toString()+')()'],{type:'text/javascript'}));
+          worker=new Worker(url);URL.revokeObjectURL(url);
+          worker.onmessage=e=>receive(e.data);
+          worker.onerror=()=>{worker.terminate();worker=null;receive({ticket:serial,error:true})};
+          worker.postMessage({name,info});
+        }
+        worker.postMessage({ticket,q,only});
+      }catch{failure()}
+    },125);
+  }
+  async function read(slug,spot){
+    const ed=volume(slug,spot?.lang),{title,author}=books.get(slug);
+    const key='audiobooks:offline-chapter:'+slug+':'+ed.lang;
+    const ch=Math.min(ed.parts.length,Math.max(1,Number(spot?.ch)||Number(oldPlace(key))||1));
+    const [label,blocks]=ed.parts[ch-1],file=await get(ed.hash),lines=[];
+    for(const [pos,size] of blocks)lines.push(...await decode(file.slice(pos,pos+size)));
+    if(!lines.length)throw Error('Empty chapter');
+    return {format:'reading-prose/1',title,author,work:'Saved text',language:ed.lang||'und',links:[],
+      attribution:'',key,ch,ed,sections:[{label,id:String(ch),blocks:lines.map((s,i)=>[i?'p':'h3',[s]])}]};
+  }
+  function mount(d,slug,entry,spot){
+    const {key,ch,ed}=entry;
+    bookText.prepare(d,slug+':offline:'+ed.lang+':'+ch,entry,spot?.ch?spot:null);
+    d.querySelector('#ab-share').remove();
+    d.body.dataset.saved=slug;
+    const list=d.querySelector('#chapter-list'),footer=d.querySelector('footer');
+    list.replaceChildren();footer.replaceChildren();
+    function button(root,title,to,lang=ed.lang){
+      const b=d.createElement('button');b.textContent=title;
+      b.onclick=()=>switchBook(slug,{saved:true,lang,ch:to});root.append(b);return b;
+    }
+    const twin=info.editions.find(e=>e.slug===slug&&e!==ed);
+    if(twin)button(list,twin.lang?'Companion text \u00b7 '+twin.lang.toUpperCase():'Main text',1,twin.lang);
+    ed.parts.forEach(([label],i)=>{
+      const b=button(list,label,i+1),number=d.createElement('small');number.textContent=String(i+1);b.prepend(number);
+      if(i+1===ch)b.setAttribute('aria-current','true');
+    });
+    d.querySelector('#schedule-open').addEventListener('click',()=>list.querySelector('[aria-current]')?.scrollIntoView({block:'center'}));
+    if(ch>1)button(footer,'\u2190 Previous chapter',ch-1);
+    if(ch<ed.parts.length)button(footer,'Next chapter \u2192',ch+1);
+    const css=d.createElement('style');
+    css.textContent='#chapter-list [aria-current]{color:var(--accent);font-weight:bold}#reader [data-w]{unicode-bidi:plaintext}#reader mark,#search-results mark{color:#191708;background:#ffdd78;border-radius:2px}footer{display:flex;justify-content:space-between;gap:1em}footer button{min-height:44px;font:inherit;color:var(--accent);border:none;background:none;cursor:pointer}#search-results button span{display:block}#search-results button span:first-child,.passage-status{font:13px/1.4 sans-serif;opacity:.8}';
+    d.head.append(css);
+    const input=d.querySelector('#search-query'),results=d.querySelector('#search-results');
+    input.oninput=()=>find(fold(input.value),results,info.editions.indexOf(ed));
+    input.onkeydown=e=>{
+      if(e.key==='Enter'&&!e.isComposing)results.querySelector('button')?.click();
+      if(e.key==='ArrowDown')results.querySelector('button')?.focus();
+    };
+    d.querySelector('#search-open').addEventListener('click',()=>{if(input.value)input.oninput()});
+    if(spot?.hit){
+      const {p,a,b,match}=spot.hit,el=d.querySelector('[data-w="'+p+'"]');
+      if(!el||el.textContent.slice(a,b)!==match)throw Error('Stale search result');
+      const mark=d.createElement('mark'),text=el.textContent;
+      mark.textContent=match;el.replaceChildren(text.slice(0,a),mark,text.slice(b));
+      d.defaultView.requestAnimationFrame(()=>mark.scrollIntoView({block:'center',behavior:'instant'}));
+    }
+    try{localStorage.setItem(key,JSON.stringify(ch))}catch{}
+    const url=new URL(location.href);url.searchParams.delete('start');url.searchParams.set('book',slug);
+    url.hash=ed.lang?'':'ch='+ch;
+    history.replaceState({...history.state,savedText:{slug,ch,lang:ed.lang},resumeHere:url.href},'',url);
+  }
+  return {ready,find,settings,volume,read,mount};
+})();
 boot();

@@ -33,7 +33,7 @@ a {color:var(--accent)}
 svg,i {display:block}
 svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 header {border-bottom:1px solid var(--line);background:var(--surface);padding-top:env(safe-area-inset-top)}
-.bar,main {width:min(100% - 48px,880px);margin:auto}
+.bar,.controls,main {width:min(100% - 48px,880px);margin:auto}
 .bar {height:72px;display:flex;align-items:center;gap:5px}
 h1 {display:flex;gap:11px;align-items:center;flex:1;font-size:21px;line-height:1;font-weight:750}
 .tool {width:44px;border-radius:8px;color:var(--muted)}
@@ -50,8 +50,9 @@ h1 {display:flex;gap:11px;align-items:center;flex:1;font-size:21px;line-height:1
 [lang=hi] {font-family:"Kohinoor Devanagari","Noto Sans Devanagari",sans-serif}
 [lang=ja] {font-family:"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif}
 [lang=ko] {font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
-#practice {width:min(100%,550px);margin:auto;padding-bottom:max(12px,env(safe-area-inset-bottom))}
-.settings {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:clamp(18px,calc((var(--height) - 510px) * .105),46px) 0 12px}
+#practice,.settings {width:min(100%,550px);margin:auto}
+#practice {padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.settings {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-block:clamp(18px,calc((var(--height) - 510px) * .105),46px) 12px}
 #modes {position:relative;display:flex;gap:1px;background:var(--soft);border-radius:40px;padding:4px}
 #modes button {font-size:14px;font-weight:600;min-height:36px;color:var(--muted);padding:0 19px;position:relative;border-radius:24px}
 #modes button[aria-pressed=true]{color:var(--ink)}
@@ -166,7 +167,7 @@ footer {margin-top:24px;border-top:1px solid var(--line);padding-top:12px;color:
   #check:hover {filter:brightness(1.1)}
 }
 @media(max-width:670px) {
-  .bar,main {width:calc(100% - 32px)}
+  .bar,.controls,main {width:calc(100% - 32px)}
   h1 {font-size:19px;gap:9px}
   h1 img {width:30px;height:30px}
   .bar {height:58px;gap:0}
@@ -193,7 +194,7 @@ footer {margin-top:24px;border-top:1px solid var(--line);padding-top:12px;color:
 }
 @media(max-width:390px) {
   .chart.he {grid-template-columns:repeat(4,minmax(0,1fr))}
-  .bar,main {width:calc(100% - 24px)}
+  .bar,.controls,main {width:calc(100% - 24px)}
   #modes button {padding-inline:9px}
   .select select {padding-left:2px;padding-right:20px}
   .select i {right:0}
@@ -212,7 +213,7 @@ footer {margin-top:24px;border-top:1px solid var(--line);padding-top:12px;color:
 @media(max-height:640px) {
   .bar {height:49px}
   #scripts button {min-height:54px}
-  .settings {margin:10px 0 4px}
+  .settings {margin-block:10px 4px}
   #question {height:clamp(96px,calc(var(--height) - 370px),175px)}
   #feedback {min-height:49px;margin:0 0 6px}
   #today {margin-top:6px}
@@ -220,10 +221,34 @@ footer {margin-top:24px;border-top:1px solid var(--line);padding-top:12px;color:
 :root.compact .bar {display:none}
 :root.compact #scripts button {min-height:44px}
 :root.compact #scripts button span {display:none}
-:root.compact .settings {margin:6px 0 0}
+:root.compact .settings {margin-block:6px 0}
 :root.compact #question {height:clamp(74px,calc(var(--height) - 292px),190px)}
 :root.compact #feedback {min-height:43px;margin:0 0 5px}
 :root.compact #today {margin-top:2px}
 :root.compact #audio {right:-4px;gap:0}
 :root.compact #answer,:root.compact #check {height:44px}
+#menu,#menu[aria-expanded=false] i:last-child,#menu[aria-expanded=true] i:first-child {display:none}
+:root.typing #menu {display:inline-flex;position:absolute;z-index:3;top:env(safe-area-inset-top);left:max(8px,50% - 279px);color:var(--accent)}
+:root.typing #menu[aria-expanded=false]+#pickers {display:none}
+:root.typing #pickers {position:absolute;inset:0 0 auto;z-index:2;height:var(--height);overflow:auto;overscroll-behavior:contain;background:#081c1b64}
+:root.typing header {position:sticky;top:0;z-index:1}
+:root.typing .bar {display:flex;max-width:550px;height:46px;padding-left:44px}
+:root.typing h1 {font-size:17px}
+:root.typing h1 img {display:none}
+:root.typing .controls {width:100%;padding:0 12px;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 5px 14px var(--shade)}
+:root.typing #scripts {max-width:550px;margin:auto}
+:root.typing #scripts button {min-height:52px}
+:root.typing #scripts button span {display:none}
+:root.typing .settings {margin-block:0;padding-block:10px 12px}
+:root.typing #modes button {min-height:44px}
+
+/* Give the prompt whatever the keyboard, answer and current feedback leave. */
+:root.typing #practice {height:var(--height);padding-block:env(safe-area-inset-top) max(4px,env(safe-area-inset-bottom));display:flex;flex-direction:column}
+:root.typing #question {flex:1;min-height:64px;height:auto}
+:root.typing #question:has(#audio[hidden],#ear:not([hidden])) {padding-top:44px}
+:root.typing #audio {right:-4px;gap:0}
+:root.typing #position {top:44px}
+:root.typing #feedback {min-height:0;margin:0 0 5px;padding:0;flex-shrink:0}
+:root.typing #feedback:empty {display:none}
+:root.typing #today {margin-top:0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

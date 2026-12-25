@@ -9,28 +9,31 @@
   <title>Soundout</title>
   <link rel="icon" type="image/png" sizes="192x192" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="app.css?v=sounds1">
+  <link rel="stylesheet" href="app.css?v=typing1">
 </head>
 <body>
-  <header>
-    <div class="bar">
-      <h1><img src="icon.png" width="34" height="34" alt="">Soundout</h1>
-      <button id="streak" title="Daily streak across all scripts" aria-label="Daily streak across all scripts" class="tool">
-        <i data-icon="flame"></i><span id="days"></span>
-      </button>
-      <button id="guide" class="tool" title="Sound key" aria-label="Sound key"><i data-icon="book-open"></i></button>
-      <button id="progress" class="tool" title="Progress" aria-label="Progress"><i data-icon="chart-no-axes-column"></i></button>
-    </div>
-  </header>
-  <main>
-    <nav id="scripts" aria-label="Writing system">
-      <button data-id="ja"><span lang="ja">あ</span>Hiragana</button>
-      <button data-id="ko"><span lang="ko">한</span>Hangul</button>
-      <button data-id="he"><span lang="he">א</span>Hebrew</button>
-      <button data-id="hi"><span lang="hi">क</span>Hindi</button>
-      <button data-id="morse"><span class="mini-morse" aria-hidden="true">·−</span>Morse</button>
-    </nav>
-    <section id="practice" aria-label="Reading practice">
+  <button id="menu" class="tool" aria-label="Language and practice mode" title="Language and practice mode" aria-controls="pickers" aria-expanded="false">
+    <i data-icon="menu"></i><i data-icon="x"></i>
+  </button>
+  <div id="pickers">
+    <header>
+      <div class="bar">
+        <h1><img src="icon.png" width="34" height="34" alt="">Soundout</h1>
+        <button id="streak" title="Daily streak across all scripts" aria-label="Daily streak across all scripts" class="tool">
+          <i data-icon="flame"></i><span id="days"></span>
+        </button>
+        <button id="guide" class="tool" title="Sound key" aria-label="Sound key"><i data-icon="book-open"></i></button>
+        <button id="progress" class="tool" title="Progress" aria-label="Progress"><i data-icon="chart-no-axes-column"></i></button>
+      </div>
+    </header>
+    <div class="controls">
+      <nav id="scripts" aria-label="Writing system">
+        <button data-id="ja"><span lang="ja">あ</span>Hiragana</button>
+        <button data-id="ko"><span lang="ko">한</span>Hangul</button>
+        <button data-id="he"><span lang="he">א</span>Hebrew</button>
+        <button data-id="hi"><span lang="hi">क</span>Hindi</button>
+        <button data-id="morse"><span class="mini-morse" aria-hidden="true">·−</span>Morse</button>
+      </nav>
       <div class="settings">
         <div id="modes" role="group" aria-label="Practice mode">
           <span id="thumb"></span>
@@ -43,6 +46,10 @@
           <i data-icon="chevron-down"></i>
         </label>
       </div>
+    </div>
+  </div>
+  <main>
+    <section id="practice" aria-label="Reading practice">
       <div id="question">
         <div id="sheet" aria-live="polite">
           <div id="glyph"></div>
@@ -86,12 +93,12 @@
       <a href="lucide-license.txt">Lucide icons</a>.
     </footer>
   </template>
-  <script src="icons.js?v=clips1"></script>
+  <script src="icons.js?v=typing1"></script>
   <script src="words.js"></script>
   <script src="read.js"></script>
   <script src="scripts.js"></script>
   <script src="engine.js?v=clips1"></script>
   <script src="phonemes.js?v=clips2"></script>
-  <script src="app.js?v=sounds1"></script>
+  <script src="app.js?v=typing1"></script>
 </body>
 </html>

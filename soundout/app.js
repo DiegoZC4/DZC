@@ -33,6 +33,9 @@
   let set,l,active,previous;
   const morse=()=>state.script==="morse";
   const touch=matchMedia("(pointer:coarse)");
+  const mobile=matchMedia("(pointer:coarse), (max-width:670px)");
+  const menu=$("menu"),pickers=$("pickers");
+  const menuOpen=()=>menu.getAttribute("aria-expanded")==="true";
   const focus=()=>field.focus({preventScroll:true});
   const isQuiz=()=>active.status==="open";
   const asDots=s=>s.replaceAll(".","·").replaceAll("-","−");
@@ -170,9 +173,33 @@
   }
   function slide(){
     const btn=$("modes").querySelector("[aria-pressed=true]");
+    if(!btn.offsetWidth) return;
     Object.assign($("thumb").style,{transform:"translate("+btn.offsetLeft+"px,"+btn.offsetTop+"px)",
       width:btn.offsetWidth+"px",height:btn.offsetHeight+"px"});
   }
+  function closeMenu(){
+    if(!menuOpen()) return;
+    menu.setAttribute("aria-expanded","false");
+    focus();
+  }
+  menu.onpointerdown=keepKeyboard;
+  menu.onclick=()=>{
+    if(menuOpen()) return closeMenu();
+    menu.setAttribute("aria-expanded","true");
+    slide();
+  };
+  pickers.onpointerdown=e=>{
+    if(menuOpen()&&!e.target.closest(".select")) keepKeyboard(e);
+  };
+  pickers.onclick=e=>{
+    if(e.target===pickers||e.target.closest("[data-id],[data-mode]")) closeMenu();
+  };
+  document.addEventListener("keydown",e=>{
+    if(e.key==="Escape"&&menuOpen()){
+      e.preventDefault();
+      closeMenu();
+    }
+  });
   function switchTo(){
     stop();
     previous=null;
@@ -185,7 +212,7 @@
     window.requestAnimationFrame(()=>$("modes").classList.add("ready"));
     showQuestion();
     cue();
-    if(!touch.matches&&!panel.open) focus();
+    if(!mobile.matches&&!panel.open) focus();
   }
   $("scripts").onclick=e=>{
     const id=e.target.closest("button")?.dataset.id;
@@ -200,19 +227,26 @@
     if(l.mode==="blends") l.size=Number(select.value);
     if(l.mode==="words") l.length=select.value;
     switchTo();
+    closeMenu();
   };
   function fit() {
     const node=$("glyph");
     const box=$("sheet");
     const height=box.clientHeight;
-    const maxWidth=box.clientWidth-12-($("audio").hidden||height>=144?0:morse()?128:80);
-    const size=morse()?88:Math.min(174,height*.69);
+    const typing=document.documentElement.classList.contains("typing");
+    // Single symbols sit between the menu and speaker. Longer prompts
+    // sit below the buttons and can use the full width.
+    const flanked=typing?!morse():height<144;
+    const maxWidth=box.clientWidth-12-($("audio").hidden||!flanked?0:morse()?128:80);
+    const size=morse()?88:Math.min(typing?220:174,height*.69);
     node.style.fontSize=size+"px";
     const scale=Math.min(1,maxWidth/Math.max(1,node.offsetWidth),(height-5)/Math.max(1,node.offsetHeight));
     node.style.fontSize=Math.max(10,size*scale)+"px";
   }
   function sizeScreen(){
     const height=Math.round(window.visualViewport?.height||innerHeight);
+    if(!mobile.matches) menu.setAttribute("aria-expanded","false");
+    document.documentElement.classList.toggle("typing",mobile.matches&&(document.activeElement===field||menuOpen()));
     document.documentElement.style.setProperty("--height",height+"px");
     document.documentElement.classList.toggle("compact",height<490||touch.matches&&height<545);
     slide();
@@ -387,6 +421,7 @@
   }
   // Phone keyboards can keep a whole reading in composition until Space or Enter.
   function checkReading(){
+    closeMenu();
     const value=field.value;
     if(value===active.typed) return;
     active.typed=value;
@@ -403,6 +438,7 @@
   // Keep the on-screen keyboard open between trials and after a hint.
   for(const button of [$("check"),$("reveal"),speaker,$("ear")]) button.onpointerdown=keepKeyboard;
   function showPanel(kind){
+    closeMenu();
     stop();
     const progress=kind==="progress";
     const content=$("content");
@@ -469,7 +505,7 @@
     const r=panel.getBoundingClientRect();
     if(e.target===panel&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)) panel.close();
   };
-  panel.onclose=()=>{stop();if(!touch.matches)focus();};
+  panel.onclose=()=>{stop();if(!mobile.matches)focus();};
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden) stop();
     else {restore();switchTo();}
@@ -477,6 +513,8 @@
   window.addEventListener("storage",e=>{if(e.key===D.key&&!document.hidden){restore();switchTo();}});
   switchTo();
   sizeScreen();
+  field.addEventListener("focus",sizeScreen);
+  field.addEventListener("blur",sizeScreen);
   window.addEventListener("resize",sizeScreen);
   window.visualViewport?.addEventListener("resize",sizeScreen);
   document.fonts.ready.then(sizeScreen);

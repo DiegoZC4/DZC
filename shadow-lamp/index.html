@@ -8,8 +8,8 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#18191b" />
     <title>Shadow Lamp · Diego</title>
     <link rel="icon" href="./sun.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./style.css?v=2" />
-    <script type="module" src="./app.js?v=2"></script>
+    <link rel="stylesheet" href="./style.css?v=3" />
+    <script type="module" src="./app.js?v=3"></script>
   </head>
   <body>
     <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
@@ -35,6 +35,11 @@
       <div class="brand">
         <img src="./sun.svg" width="34" height="34" alt="" />
         <h1>Shadow Lamp</h1>
+        <select id="preset" aria-label="Lamp preset" title="Load a lamp preset">
+          <option value="sunburst">Sunburst</option>
+          <option value="death-note">Death Note</option>
+          <option value="custom" hidden>Custom</option>
+        </select>
       </div>
       <div class="actions">
         <button
@@ -63,26 +68,34 @@
     </header>
     <main>
       <section class="workspace" aria-label="Lamp preview">
-        <div class="stage">
-          <canvas
-            id="scene"
-            tabindex="0"
-            aria-label="Lamp projection. Drag or use arrow keys to orbit, scroll or use plus and minus to zoom. Press 0 to reset and fit."
-          ></canvas>
-          <div id="view" class="pill" role="group" aria-label="Projection view">
-            <button aria-pressed="true" data-value="angle">3D view</button>
-            <button aria-pressed="false" data-value="top">Top view</button>
+        <div class="viewer">
+          <div class="stage">
+            <canvas
+              id="scene"
+              tabindex="0"
+              aria-label="Lamp projection. Drag or use arrow keys to orbit, scroll or use plus and minus to zoom. Press 0 to reset and fit."
+            ></canvas>
+            <div id="view" class="pill" role="group" aria-label="Projection view">
+              <button aria-pressed="true" data-value="angle">3D view</button>
+              <button aria-pressed="false" data-value="top">Top view</button>
+            </div>
+            <div id="projection" class="pill" role="group" aria-label="Camera projection">
+              <button aria-pressed="true" data-value="ortho" title="Orthographic projection">Ortho</button>
+              <button aria-pressed="false" data-value="perspective">Perspective</button>
+            </div>
+            <div id="tool" class="pill" role="group" aria-label="Drag action" hidden>
+              <button aria-pressed="true" data-value="orbit">Orbit</button>
+              <button aria-pressed="false" data-value="ryuk">Move Ryuk</button>
+              <button aria-pressed="false" data-value="light">Move Light</button>
+            </div>
+            <span class="gesture" id="gesture">Drag to orbit · Scroll to zoom</span>
+            <button id="resetView" class="icon-button" aria-label="Reset view and fit design" title="Reset view and fit design (0)">
+              <svg><use href="#rotate" /></svg>
+            </button>
+            <div id="drop" hidden>Drop your image here</div>
+            <div id="previewMessage" role="status" hidden></div>
           </div>
-          <div id="projection" class="pill" role="group" aria-label="Camera projection">
-            <button aria-pressed="true" data-value="ortho" title="Orthographic projection">Ortho</button>
-            <button aria-pressed="false" data-value="perspective">Perspective</button>
-          </div>
-          <span class="gesture" id="gesture">Drag to orbit · Scroll to zoom</span>
-          <button id="resetView" class="icon-button" aria-label="Reset view and fit design" title="Reset view and fit design (0)">
-            <svg><use href="#rotate" /></svg>
-          </button>
-          <div id="drop" hidden>Drop your image here</div>
-          <div id="previewMessage" role="status" hidden></div>
+          <section id="alignment" aria-label="Image alignment" hidden></section>
         </div>
         <section class="strip">
           <div class="line">
@@ -94,7 +107,7 @@
             aria-label="Cutting pattern viewed from outside the lamp, with the light at the top edge."
           ></canvas>
           <div class="key">
-            <span><i></i>Cut out</span>
+            <span><i></i><span id="cutLabel">Cut out</span></span>
             <span id="outward"><i></i>Fold out</span>
             <span id="inward"><i></i>Fold in</span>
             <span id="bridges"></span>
@@ -103,8 +116,29 @@
       </section>
       <button id="scrim" aria-label="Close settings" hidden></button>
       <aside id="settings" aria-label="Design settings">
-        <section>
+        <section id="noteOptions" hidden>
           <div class="line">
+            <h2>Death Note</h2>
+            <button class="link" id="resetPreset">Reset design</button>
+          </div>
+          <div class="line">
+            <span>Eyes</span>
+            <div id="eyes" class="pill" role="group" aria-label="Eye filter">
+              <button aria-pressed="true" data-value="white">White</button>
+              <button aria-pressed="false" data-value="red">Red film</button>
+            </div>
+          </div>
+          <div class="line">
+            <span>Walls</span>
+            <div id="medium" class="pill" role="group" aria-label="Shade material">
+              <button aria-pressed="true" data-value="film">Film</button>
+              <button aria-pressed="false" data-value="paper">Paper</button>
+            </div>
+          </div>
+          <div id="noteControls" class="fields"></div>
+        </section>
+        <section>
+          <div class="line" id="outlineHeading">
             <h2>Shade outline</h2>
             <button id="edit" class="link">Edit points</button>
             <button id="closeSettings" class="icon-button" aria-label="Close settings">
@@ -150,7 +184,7 @@
           <div id="validation" role="alert" hidden></div>
           <div id="shadeControls" class="fields"></div>
         </section>
-        <section>
+        <section id="targetSection">
           <div class="line">
             <h2>Target image</h2>
             <button id="sample" class="link" hidden>Use example</button>
@@ -211,25 +245,26 @@
             ><button data-value="a4" aria-pressed="false">A4</button>
           </div>
         </div>
-        <p>
+        <p id="pdfInfo">
           Print at actual size. Check the 50 mm scale, cut out the dark areas and tape the ends together.
           Place a point light above the cross at the height of the shade.
         </p>
       </div>
       <div data-format="svg" hidden>
-        <p>
+        <p id="svgInfo">
           Full-size exterior template in millimetres. Cut the dark areas and the border. The dashed lines
           are fold guides in a separate group.
         </p>
       </div>
       <div data-format="stl" hidden>
         <div id="modelControls" class="fields"></div>
-        <p>
+        <p id="stlInfo">
           Open shade only. The openings taper toward the light. Check fine details and overhangs in your
           slicer.
         </p>
       </div>
       <p class="export-size" id="exportSize"></p>
+      <button class="link" id="saveFloor" hidden>Download aligned floor (SVG)</button>
       <p id="exportError" role="alert" hidden></p>
       <div class="dialog-actions">
         <button data-close>Cancel</button

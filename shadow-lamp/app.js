@@ -1,6 +1,9 @@
-import { clamp, makeMask, makeShape, preset, resize, innerShape } from './geometry.js';
-import { example, bitmap, prepare, drawEditor, fitView, drawStage, drawStrip } from './preview.js?v=2';
-import { folds, svgTemplate, pdfTemplate } from './paper.js';
+import { clamp, makeMask, makeShape, preset, resize, innerShape } from './geometry.js?v=3';
+import { alignment } from './alignment.js?v=3';
+import { artwork, note, notebook } from './death-note.js?v=3';
+import { view } from './camera.js?v=3';
+import { example, bitmap, prepare, drawEditor, fitView, drawStage, drawStrip } from './preview.js?v=3';
+import { folds, svgTemplate, pdfTemplate, floorTemplate } from './paper.js?v=3';
 import { stl } from './model.js';
 
 const byId = (id) => document.getElementById(id);
@@ -8,7 +11,7 @@ const scene = byId('scene'),
   plan = byId('plan'),
   template = byId('template');
 const narrow = matchMedia('(max-width:850px),(pointer:coarse)');
-const settings = {
+const defaults = {
   height: 65,
   width: 80,
   thickness: 1.6,
@@ -18,7 +21,9 @@ const settings = {
   rotation: 0,
   threshold: 50,
   invert: false,
+  red: false, white: false, film: false,
 };
+const settings = { ...defaults };
 const initialCamera = { top: false, yaw: -0.18, elevation: 0.87, zoom: 1 };
 const camera = { ...initialCamera, projection: 'ortho' };
 const backup = [];
@@ -204,8 +209,10 @@ function refresh(fine = true) {
   }
   updateEditor();
   if (!valid) return;
-  const mask = makeMask(shape, image, settings);
+  const mask = makeMask(shape, image, settings, !fine);
   art = prepare(shape, mask, settings, image, fine ? 1280 : 520);
+  positionInsert();
+  byId('cutLabel').textContent = mask.film ? 'Clear film' : 'Cut out';
   if (!camera.scale) fitView(scene, art, camera);
   setText(
     'previewMessage',
@@ -231,8 +238,113 @@ function schedule() {
       refresh(false);
     });
   clearTimeout(refineTimer);
-  refineTimer = setTimeout(() => refresh(true), 160);
+  refineTimer = setTimeout(() => {
+    refineTimer = 0;
+    refresh(true);
+  }, 160);
 }
+
+const noteCamera = { ...initialCamera, yaw: 0.11, elevation: 1.425 };
+let insert = null, action = 'orbit';
+const selectTool = pill('tool', value => {
+  if (value === 'orbit' && camera.top) switchView('angle');
+  else setAction(value);
+});
+function setAction(value) {
+  action = value;
+  selectTool(action, false);
+  scene.classList.toggle('moving', action !== 'orbit');
+  for (const row of byId('alignment').children)
+    row.toggleAttribute('data-active', row.dataset.layer === action);
+}
+const eyes = pill('eyes', value => {
+  settings.red = value === 'red';
+  schedule();
+});
+const medium = pill('medium', value => {
+  settings.film = value === 'film';
+  schedule();
+});
+function positionInsert() {
+  art.inlay = insert && { floor: insert, x: settings.floorX, y: settings.floorY, extent: settings.floorWidth / 2 };
+}
+const updateRyuk = alignment(byId('alignment'), 'Ryuk', 'ryuk', settings, ['x', 'y', 'targetWidth'], note, () => {
+  updateRyuk();
+  schedule();
+});
+const updateLight = alignment(byId('alignment'), 'Light', 'light', settings, ['floorX', 'floorY', 'floorWidth'], note, () => {
+  updateLight();
+  positionInsert();
+  scheduleCamera();
+});
+
+function displayPreset(value) {
+  const active = value === 'death-note';
+  byId('preset').value = value;
+  const url = new URL(location.href);
+  if (active) url.searchParams.set('preset', value);
+  else url.searchParams.delete('preset');
+  if (url.href !== location.href) history.replaceState(history.state, '', url);
+  for (const id of ['tool', 'alignment', 'noteOptions', 'saveFloor']) byId(id).hidden = !active;
+  byId('gesture').hidden = byId('targetSection').hidden = active;
+  const heading = active ? byId('noteOptions').querySelector('.line') : byId('outlineHeading');
+  heading.append(byId('closeSettings'));
+  (active ? byId('noteControls') : byId('imageControls')).append(byId('threshold').closest('.field'));
+  if (active) {
+    updateLight();
+    updateRyuk();
+    eyes(settings.red ? 'red' : 'white', false);
+    medium(settings.film ? 'film' : 'paper', false);
+  }
+  setAction(camera.top ? 'ryuk' : 'orbit');
+}
+
+function applyPreset(data) {
+  clearTimeout(refineTimer);
+  cancelAnimationFrame(redrawId);
+  redrawId = refineTimer = 0;
+  Object.assign(settings, defaults, data ? note : {});
+  insert = data?.floor || null;
+  image = data ? { ...bitmap(data.ryuk), filters: data.filters } : bitmap(example());
+  name = data ? 'Ryuk' : 'Sunburst';
+  outline = data ? notebook() : preset('hexagon', settings.width);
+  kind = data ? 'custom' : 'hexagon';
+  selected = -1;
+  backup.length = 0;
+  byId('sample').hidden = true;
+  byId('settings').scrollTop = 0;
+  for (const show of Object.values(fields)) show();
+  thumbnail();
+  Object.assign(camera, data ? noteCamera : initialCamera, { scale: 0 });
+  displayPreset(data ? 'death-note' : 'sunburst');
+  byId('projection').hidden = false;
+  switchView('angle', false);
+  byId('gesture').textContent = orbitHint();
+  refresh();
+}
+async function loadPreset(value) {
+  const request = ++imageRequest;
+  if (value !== 'death-note') {
+    scene.removeAttribute('aria-busy');
+    return applyPreset(null);
+  }
+  scene.setAttribute('aria-busy', 'true');
+  try {
+    const data = await artwork();
+    if (request !== imageRequest) return;
+    applyPreset(data);
+  } catch (err) {
+    if (request !== imageRequest) return;
+    if (!art) applyPreset(null);
+    else byId('preset').value = insert ? 'death-note' : byId('sample').hidden ? 'sunburst' : 'custom';
+    console.error(err);
+    message('The Death Note artwork could not load. Try again.');
+  } finally {
+    if (request === imageRequest) scene.removeAttribute('aria-busy');
+  }
+}
+byId('preset').onchange = e => loadPreset(e.target.value);
+byId('resetPreset').onclick = () => loadPreset('death-note');
 
 function resetPosition() {
   for (const key of ['x', 'y', 'rotation']) {
@@ -242,6 +354,10 @@ function resetPosition() {
   schedule();
 }
 function useImage(source, filename, isExample) {
+  insert = null;
+  Object.assign(settings, { white: false, film: false, red: false });
+  displayPreset(isExample ? 'sunburst' : 'custom');
+  fields.targetWidth();
   image = bitmap(source);
   name = filename;
   settings.invert = image.invert;
@@ -253,7 +369,6 @@ function useImage(source, filename, isExample) {
 }
 async function openImage(file) {
   if (!file) return;
-  const request = ++imageRequest;
   if (
     !/^image\/(png|jpeg|webp|gif|bmp|x-ms-bmp|avif)$/i.test(file.type) &&
     !/\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(file.name)
@@ -261,6 +376,8 @@ async function openImage(file) {
     message('Choose a PNG, JPEG, BMP, GIF, WebP or AVIF bitmap.');
     return;
   }
+  const request = ++imageRequest;
+  scene.removeAttribute('aria-busy');
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
@@ -268,7 +385,11 @@ async function openImage(file) {
     await img.decode();
     if (request === imageRequest) useImage(img, file.name, false);
   } catch {
-    if (request === imageRequest) message('This image could not be opened. Try a PNG or JPEG.');
+    if (request === imageRequest) {
+      if (!art) applyPreset(null);
+      else displayPreset(insert ? 'death-note' : byId('sample').hidden ? 'sunburst' : 'custom');
+      message('This image could not be opened. Try a PNG or JPEG.');
+    }
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -486,18 +607,17 @@ pill('projection', (value) => {
   camera.projection = value;
   drawStage(scene, art, camera);
 });
+const orbitHint = () => narrow.matches ? 'Drag to orbit · Pinch to zoom' : 'Drag to orbit · Scroll to zoom';
 const switchView = pill('view', (value) => {
   camera.top = value === 'top';
   byId('projection').hidden = camera.top;
-  byId('gesture').textContent = camera.top
-    ? 'Drag to position image'
-    : narrow.matches
-      ? 'Drag to orbit · Pinch to zoom'
-      : 'Drag to orbit · Scroll to zoom';
+  setAction(camera.top ? (action === 'light' ? 'light' : 'ryuk') : 'orbit');
+  byId('gesture').textContent = camera.top ? 'Drag to position image' : orbitHint();
   drawStage(scene, art, camera);
 });
 byId('resetView').onclick = () => {
-  Object.assign(camera, initialCamera);
+  if (!art) return;
+  Object.assign(camera, insert ? noteCamera : initialCamera);
   fitView(scene, art, camera);
   switchView('angle');
 };
@@ -535,14 +655,25 @@ scene.addEventListener('pointermove', (e) => {
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (fingers.size > 2) return;
   if (fingers.size === 2) setZoom((pinch.zoom * gap()) / Math.max(1, pinch.gap));
-  else if (camera.top) {
-    const pixels = camera.scale * camera.zoom;
-    settings.x = clamp(settings.x + dx / pixels, -5000, 5000);
-    settings.y = clamp(settings.y - dy / pixels, -5000, 5000);
-    fields.x();
-    fields.y();
-    schedule();
-    return;
+  else if (action !== 'orbit') {
+    const rect = scene.getBoundingClientRect();
+    const lens = view(camera, camera.scale * camera.zoom, rect.width / 2, rect.height / 2 + 6);
+    const from = lens.ground(p.x - rect.left, p.y - rect.top);
+    const to = lens.ground(e.clientX - rect.left, e.clientY - rect.top);
+    if (!from || !to) return;
+    const floor = action === 'light';
+    const [x, y] = floor ? ['floorX', 'floorY'] : ['x', 'y'];
+    settings[x] = clamp(settings[x] + to.x - from.x, -5000, 5000);
+    settings[y] = clamp(settings[y] + to.y - from.y, -5000, 5000);
+    if (floor) {
+      updateLight();
+      positionInsert();
+    } else {
+      if (insert) updateRyuk();
+      else { fields.x(); fields.y(); }
+      schedule();
+      return;
+    }
   } else {
     camera.yaw -= dx * 0.009;
     camera.elevation = clamp(camera.elevation + dy * 0.007, 0.16, 1.55);
@@ -614,8 +745,18 @@ document
   .querySelectorAll('[data-close]')
   .forEach((button) => (button.onclick = () => button.closest('dialog').close()));
 
+const exportInfo = ['pdf', 'svg', 'stl'].map(type => byId(type + 'Info').textContent);
 function updateExport() {
   if (!art) return;
+  const filmInfo = [
+    'Print at actual size on clear film. The black areas block light. Leave the white areas clear.',
+    'Full-size film template. The openings are transparent. Fold guides are in their own group.',
+    'STL adds supports for floating pieces. Select Paper in the wall settings to preview those supports.',
+  ];
+  ['pdf', 'svg', 'stl'].forEach((type, i) => {
+    byId(type + 'Info').textContent = (art.mask.film ? filmInfo[i] : exportInfo[i]) +
+      (settings.red ? ' Apply the red eye film separately.' : '');
+  });
   let error = '';
   if (format === 'stl') {
     try {
@@ -642,9 +783,10 @@ pill('papers', (value) => {
   paper = value;
 });
 byId('exportButton').onclick = () => {
-  if (redrawId) {
+  if (redrawId || refineTimer) {
     cancelAnimationFrame(redrawId);
-    redrawId = 0;
+    clearTimeout(refineTimer);
+    redrawId = refineTimer = 0;
     refresh();
   }
   if (!valid || !art?.mask.count) return;
@@ -661,6 +803,7 @@ function saveBlob(blob, filename) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
+byId('saveFloor').onclick = () => saveBlob(floorTemplate(art), 'death-note-floor.svg');
 byId('save').onclick = async () => {
   const type = format,
     filename = 'shadow-lamp-' + number(settings.height) + 'mm.' + type;
@@ -685,7 +828,7 @@ byId('save').onclick = async () => {
         ? pdfTemplate(shape, mask, paper)
         : type === 'svg'
           ? svgTemplate(shape, mask)
-          : stl(shape, mask, settings.thickness);
+          : stl(shape, mask.film ? makeMask(shape, image, { ...settings, film: false }) : mask, settings.thickness);
     if (handle) {
       const stream = await handle.createWritable();
       try {
@@ -717,6 +860,11 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => {
   redraw();
 });
 panelPreference();
-thumbnail();
-refresh();
-switchView('angle');
+if (new URLSearchParams(location.search).get('preset') === 'death-note') {
+  byId('preset').value = 'death-note';
+  loadPreset('death-note');
+} else {
+  thumbnail();
+  refresh();
+  switchView('angle');
+}

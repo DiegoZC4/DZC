@@ -1,4 +1,4 @@
-import { cross } from './geometry.js';
+import { cross } from './geometry.js?v=3';
 
 const mm = (n) => String(Math.round(n * 1000) / 1000);
 export function folds(shape) {
@@ -69,13 +69,16 @@ export function svgTemplate(shape, mask) {
       h +
       '">',
     '<title>Shadow Lamp · exterior, light at the top edge</title>',
-    '<desc>Cut the dark shapes and outside border. Blue folds point outward and orange folds point inward. Join the short ends.</desc>',
+    mask.film
+      ? '<desc>Print opaque black on clear film. Leave the openings clear.</desc>'
+      : '<desc>Cut the dark shapes and outside border. Blue folds point outward and orange folds point inward. Join the short ends.</desc>',
     '<rect id="border" width="' +
       w +
       '" height="' +
       h +
       '" fill="none" stroke="#121212" stroke-width="0.22"/>',
     '<path id="openings" fill="#171717" fill-rule="evenodd" d="' +
+      (mask.film ? 'M0 0H' + w + 'V' + h + 'H0Z' : '') +
       contours(mask).map(svgPath).join('') +
       '"/>',
     '<g id="folds" fill="none" stroke-width="0.15" stroke-dasharray="1.4 1.2">',
@@ -112,6 +115,7 @@ function footprint(shape) {
 
 function paperStrip(shape, mask) {
   const cmds = ['0.16 w 0 G 0.1 g', rect(0, 0, mask.width, mask.height) + ' S'];
+  if (mask.film) cmds.push('0 g', rect(0, 0, mask.width, mask.height));
   for (const path of contours(mask)) cmds.push(pdfPath(path));
   cmds.push('f*', '[1.4 1.2] 0 d');
   for (const f of folds(shape)) {
@@ -197,7 +201,8 @@ export function pdfTemplate(shape, mask, paper) {
           label('SHADOW LAMP    /    ' + title + tile, tx, 11, 4),
           label(
             art === strip
-              ? 'Cut out black areas. Keep this side outside. Tape the ends together. Place the light ' +
+              ? (mask.film ? 'Print opaque black on clear film. Keep the white areas clear. Place the light '
+                  : 'Cut out black areas. Keep this side outside. Tape the ends together. Place the light ') +
                   mm(mask.height) +
                   ' mm above the floor.'
               : 'Stand the shade on this outline. The cross marks the light axis. The square marks the seam.',
@@ -280,4 +285,24 @@ export function pdfTemplate(shape, mask, paper) {
     start +
     '\n%%EOF\n';
   return new Blob([source], { type: 'application/pdf' });
+}
+
+export function floorTemplate({ shape, inlay }) {
+  // Keep the portrait at native resolution, with a vector clipping boundary in mm.
+  const w = shape.width, h = shape.depth;
+  const left = shape.radius ? -shape.radius : Math.min(...shape.points.map(p => p.x));
+  const top = shape.radius ? shape.radius : Math.max(...shape.points.map(p => p.y));
+  const edge = shape.radius
+    ? '<circle r="' + shape.radius + '"/>'
+    : '<polygon points="' + shape.points.map(p => p.x + ',' + (-p.y)).join(' ') + '"/>';
+  const { x, y, extent, floor } = inlay;
+  const height = 2 * extent * floor.glow.height / floor.glow.width;
+  return new Blob([
+    '<svg xmlns="http://www.w3.org/2000/svg" width="' + mm(w) + 'mm" height="' + mm(h) +
+      'mm" viewBox="' + [left, -top, w, h].join(' ') + '">',
+    '<defs><clipPath id="outline">' + edge + '</clipPath></defs>',
+    '<g clip-path="url(#outline)">' + edge,
+    '<image x="' + (x - extent) + '" y="' + (-y - height / 2) + '" width="' + 2 * extent +
+      '" height="' + height + '" href="' + floor.glow.toDataURL() + '"/></g></svg>',
+  ], { type: 'image/svg+xml' });
 }

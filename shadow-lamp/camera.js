@@ -33,14 +33,20 @@ export function view(camera, scale, cx, cy) {
     }
     return result;
   }
-  return { project, visible, cx, cy, scale, cos, sin, tilt, depth, distance, perspective };
+  function ground(x, y) {
+    const q = (cy - y) / scale, denom = tilt - q * depth / distance;
+    if (denom < 0.01) return null;
+    const v = q / denom, u = (x - cx) * (1 + v * depth / distance) / scale;
+    return { x: cos * u + sin * v, y: cos * v - sin * u };
+  }
+  return { project, visible, ground, cx, cy, scale, cos, sin, tilt, depth, distance, perspective };
 }
 
 // Only called on first load and a user-requested reset. Frame both lenses at
 // the same pivot scale, leaving room for the nearer edge in perspective.
 export function fitView(canvas, { shape, mask, extent, floor }, camera) {
   const { width, height } = canvas.getBoundingClientRect();
-  camera.distance = 3.2 * Math.max(extent, mask.height);
+  camera.distance = (mask.white ? 4.3 : 3.2) * Math.max(extent, mask.height);
   const lens = view({ ...camera, projection: 'perspective' }, 1, 0, 0);
   let horizontal = extent;
   let vertical = Math.max(extent * lens.tilt, mask.height * lens.depth + shape.maxR * lens.tilt);
@@ -61,12 +67,13 @@ export function fitView(canvas, { shape, mask, extent, floor }, camera) {
 // Perspective needs a varying scale across a texture. Invert each screen
 // ray, so the cutouts and their shadows stay registered even at grazing angles.
 const layers = new WeakMap();
-const lightColor = [255, 218, 130];
+const warm = [255, 218, 130], cool = [247, 248, 255];
 const ramps = new Map();
 // The same rounded shade occurs across many faces. Store the gradient
 // as packed pixels, with a second row for backlit cutouts.
-function wallColors(outer, [rim, mid, base]) {
-  const key = (outer ? 256 : 0) + mid[1];
+function wallColors(outer, [rim, mid, base], white) {
+  const lightColor = white ? cool : warm;
+  const key = (white ? 512 : 0) + (outer ? 256 : 0) + mid[1];
   if (!ramps.has(key)) {
     const colors = new Uint8ClampedArray(512 * 4);
     for (let i = 0; i < 512; i++) {
@@ -100,13 +107,15 @@ function layerFor(ctx) {
   return layer;
 }
 
-export function drawFloor(ctx, { floor, extent }, lens) {
+export function drawFloor(ctx, { floor, extent, x: ox = 0, y: oy = 0 }, lens) {
   const { cos, sin, cx, cy, scale, tilt, depth, distance } = lens;
   const { width, height } = ctx.canvas;
   const { rgba, brush, canvas, pixels } = layerFor(ctx);
-  const n = floor.glow.width;
+  const n = floor.glow.width, h = floor.glow.height;
+  const halfHeight = extent * h / n, radius = Math.hypot(extent, halfHeight);
+  const centerU = ox * cos - oy * sin, centerV = ox * sin + oy * cos;
   if (!floor.texture) {
-    const colors = floor.glow.getContext('2d').getImageData(0, 0, n, n);
+    const colors = floor.glow.getContext('2d').getImageData(0, 0, n, h);
     floor.texture = new Uint32Array(colors.data.buffer);
   }
   const texture = floor.texture;
@@ -119,15 +128,16 @@ export function drawFloor(ctx, { floor, extent }, lens) {
     const denom = tilt - q * depth / distance;
     if (denom <= 0) continue;
     const v = q / denom;
-    if (Math.abs(v) > extent * Math.SQRT2) continue;
+    if (Math.abs(v - centerV) > radius) continue;
     const step = (1 + v * depth / distance) / scale;
-    const reach = Math.sqrt(2 * extent * extent - v * v) / step;
-    const left = Math.max(0, Math.floor(cx - reach)), right = Math.min(width, Math.ceil(cx + reach));
+    const reach = Math.sqrt(radius ** 2 - (v - centerV) ** 2) / step;
+    const center = cx + centerU / step;
+    const left = Math.max(0, Math.floor(center - reach)), right = Math.min(width, Math.ceil(center + reach));
     const u = (left + 0.5 - cx) * step;
-    let x = (extent + u * cos + v * sin) * k, y = (extent + u * sin - v * cos) * k;
+    let x = (extent - ox + u * cos + v * sin) * k, y = (halfHeight + oy + u * sin - v * cos) * k;
     const dx = step * cos * k, dy = step * sin * k;
     for (let i = left; i < right; i++, x += dx, y += dy) {
-      if (x >= 0 && x < n && y >= 0 && y < n) rgba[row * width + i] = texture[(y | 0) * n + (x | 0)];
+      if (x >= 0 && x < n && y >= 0 && y < h) rgba[row * width + i] = texture[(y | 0) * n + (x | 0)];
     }
   }
   brush.putImageData(pixels, 0, 0);
@@ -156,7 +166,7 @@ export function drawWalls(ctx, { shape, mask }, lens, bottom, top, palette) {
     const outer = cross < 0;
     const start = shape.radius ? i / count : shape.edges[i].start / shape.perimeter;
     const span = shape.radius ? 1 / count : shape.edges[i].size / shape.perimeter;
-    const colors = wallColors(outer, palette(outer, -dv * tilt / Math.hypot(du, dv * tilt)));
+    const colors = wallColors(outer, palette(outer, -dv * tilt / Math.hypot(du, dv * tilt)), mask.white);
     for (let row = first; row < last; row++) {
       // Close-up circular shades have long, thin projected faces. Only
       // visit the span between the two edge crossings on this scanline.
@@ -183,8 +193,8 @@ export function drawWalls(ctx, { shape, mask }, lens, bottom, top, palette) {
         if (down < 0 || down >= 1) continue;
         z[index] = t;
         const s = Math.min(mask.w - 1, Math.floor((start + fraction * span) * mask.w));
-        const cut = mask.cuts[Math.floor(down * mask.rows) * mask.w + s];
-        rgba[index] = colors[(cut ? 256 : 0) + Math.floor(down * 256)];
+        const pos = Math.floor(down * mask.rows) * mask.w + s, cut = mask.cuts[pos];
+        rgba[index] = cut && mask.red?.[pos] ? 0xff2721ff : colors[(cut ? 256 : 0) + Math.floor(down * 256)];
       }
     }
   }

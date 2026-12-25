@@ -164,18 +164,21 @@ export function innerShape(shape, thickness) {
 
 // Work in exterior strip coordinates, left to right around the shade,
 // starting at the first corner. The top row is at the light's height.
-export function makeMask(shape, image, settings) {
+export function makeMask(shape, image, settings, draft = false) {
   const { height, targetWidth, x, y, threshold, invert, rotation } = settings;
-  const w = Math.min(6500, Math.max(64, Math.ceil(shape.perimeter / 0.16)));
-  const rows = Math.min(3000, Math.ceil(height / 0.16), Math.max(32, Math.floor(3200000 / w)));
+  const precision = settings.film ? (draft ? 0.24 : 1 / 12) : 0.16;
+  const w = Math.min(settings.film ? 9600 : 6500, Math.max(64, Math.ceil(shape.perimeter / precision)));
+  const limit = settings.film ? 7400000 : 3200000;
+  const rows = Math.min(3000, Math.ceil(height / precision), Math.max(32, Math.floor(limit / w)));
   const pitch = shape.perimeter / w;
   const cuts = new Uint8Array(w * rows);
+  const red = settings.red && image.filters ? new Uint8Array(cuts.length) : null;
   const cos = Math.cos((rotation * Math.PI) / 180),
     sin = Math.sin((rotation * Math.PI) / 180);
   const pixelsPerMM = image.width / targetWidth;
   const offsetX = image.width / 2 - (cos * x + sin * y) * pixelsPerMM;
   const offsetY = image.height / 2 - (sin * x - cos * y) * pixelsPerMM;
-  const rim = Math.max(1, Math.ceil((1.2 * rows) / height));
+  const rim = settings.film ? 1 : Math.max(1, Math.ceil((1.2 * rows) / height));
   const cutoff = Math.round((threshold * 255) / 100);
   const project = new Float64Array(rows);
   for (let row = 0; row < rows; row++) project[row] = (pixelsPerMM * rows) / (row + 0.5);
@@ -188,14 +191,17 @@ export function makeMask(shape, image, settings) {
       const iy = Math.floor(dy * project[row] + offsetY);
       if (ix < 0 || ix >= image.width || iy < 0 || iy >= image.height) continue;
       const i = ix + iy * image.width;
-      if (image.alpha[i] >= 128 && (invert ? image.luma[i] >= cutoff : image.luma[i] < cutoff))
+      if (image.alpha[i] >= 128 && (invert ? image.luma[i] >= cutoff : image.luma[i] < cutoff)) {
         cuts[row * w + col] = 1;
+        if (red) red[row * w + col] = image.filters[i];
+      }
     }
   }
-  const bridges = attachIslands(cuts, w, rows, pitch);
-  removePointContacts(cuts, w, rows);
+  const bridges = settings.film ? 0 : attachIslands(cuts, w, rows, pitch);
+  if (!draft || !settings.film) removePointContacts(cuts, w, rows);
   const count = cuts.reduce((sum, bit) => sum + bit, 0);
-  return { w, rows, cuts, pitch, count, bridges, height, width: shape.perimeter };
+  return { w, rows, cuts, pitch, count, bridges, height, width: shape.perimeter,
+    white: settings.white, film: settings.film, red };
 }
 
 // Label solid components in the flat strip. For each floating piece, take
@@ -265,5 +271,7 @@ export function lit(mask, shape, x, y, hit) {
   shape.hit(x, y, hit);
   if (!(hit.t >= 0 && hit.t < 1)) return false;
   const col = clamp(Math.floor(hit.s / mask.pitch), 0, mask.w - 1);
-  return mask.cuts[Math.floor(hit.t * mask.rows) * mask.w + col] === 1;
+  const index = Math.floor(hit.t * mask.rows) * mask.w + col;
+  hit.red = mask.red && mask.red[index];
+  return mask.cuts[index] === 1;
 }

@@ -1,15 +1,17 @@
 import { clamp, makeMask, makeShape, preset, resize, innerShape } from './geometry.js?v=5';
-import { alignment, draggable } from './alignment.js?v=5';
-import { artwork, note, raised, notebook } from './death-note.js?v=5';
-import { view } from './camera.js?v=3';
-import { example, bitmap, prepare, projectLight, drawDetail, lightAt, drawEditor, fitView, drawStage, drawStrip } from './preview.js?v=5';
+import { alignment, draggable } from './alignment.js?v=6';
+import { artwork, loadPair, note, raised, notebook } from './death-note.js?v=6';
+import { lake, lakeOutline } from './still-water.js?v=1';
+import { view } from './camera.js?v=4';
+import { example, bitmap, prepare, projectLight, drawDetail, lightAt, drawEditor, fitView, drawStage, drawStrip } from './preview.js?v=6';
 import { folds, svgTemplate, pdfTemplate, floorTemplate } from './paper.js?v=3';
 import { stl } from './model.js?v=3';
 
 const byId = (id) => document.getElementById(id);
 const scene = byId('scene'),
   plan = byId('plan'),
-  template = byId('template');
+  template = byId('template'),
+  boatCrop = byId('boatCrop');
 const narrow = matchMedia('(max-width:850px),(pointer:coarse)');
 const defaults = {
   emitter: .96, round: false, falloff: false, raised: false,
@@ -188,7 +190,7 @@ function showLight() {
 }
 showLight();
 function inspect(fast = false) {
-  if (!art) return;
+  if (!art || camera.lampOn === false) return;
   const { shape, light, mask, extent } = art;
   const eyes = image.eyes;
   let center = focusPoint;
@@ -199,6 +201,7 @@ function inspect(fast = false) {
       y: settings.y + (image.height / 2 - (eyes[0][1] + eyes[1][1]) / 2) * scale,
     };
   }
+  if (!center && isWater()) center = { x: settings.x, y: settings.y + settings.targetWidth * .24 };
   if (!center) {
     const p = art.floor.bounds;
     center = p[Math.floor(p.length * .18) & ~1] || { x:0, y:extent / 2 };
@@ -256,6 +259,7 @@ scene.addEventListener('pointerup', e => {
   const box = scene.getBoundingClientRect();
   const lens = sceneLens(box);
   const p = lens.ground(e.clientX-box.left, e.clientY-box.top);
+  if (isWater() && (!camera.lampOn || !p || !(art.shape.hit(p.x,p.y,{}).t < 1))) return togglePower();
   if (!p || !(art.shape.hit(p.x,p.y,{}).t < 1) ||
       Math.max(Math.abs(p.x), Math.abs(p.y)) > art.extent) return;
   focusPoint = p;
@@ -299,10 +303,18 @@ function checkedShape(source) {
     throw Error('Use a width of 10–1,000 mm, a radius up to 1,500 mm and a perimeter up to 12 m.');
   return shape;
 }
+function drawBaseDetail() {
+  if (!art?.inlay || camera.lampOn !== false) return;
+  const { width } = art.shape;
+  byId('baseSize').textContent = number(width) + ' × ' + number(art.shape.depth) + ' mm';
+  const scale = Math.min(boatCrop.clientWidth / width, boatCrop.clientHeight * 2.25 / art.shape.depth);
+  if (scale > 0) drawStage(boatCrop, art, { top: true, scale, zoom: 1, lampOn: false });
+}
 function redraw() {
   if (!art) return;
   drawStage(scene, art, camera);
-  drawStrip(template, art);
+  if (camera.lampOn === false) drawBaseDetail();
+  else drawStrip(template, art);
 }
 function refresh(fine = true) {
   let shape;
@@ -355,7 +367,66 @@ function schedule() {
 }
 
 const noteCamera = { ...initialCamera, yaw: 0.11, elevation: 1.425 };
-let insert = null, action = 'orbit';
+const waterCamera = { ...initialCamera, top: true, yaw: 0 };
+const designs = {
+  'death-note': { title: 'Death Note', config: note, outline: notebook, camera: noteCamera,
+    layers: ['Ryuk', 'Light'], load: () => artwork() },
+  raised: { title: 'Ryuk · Raised', config: raised, outline: notebook, camera: noteCamera,
+    layers: ['Ryuk', 'Light'], load: () => artwork(true) },
+  'still-water': { title: 'Still Water', config: lake, outline: lakeOutline, camera: waterCamera,
+    layers: ['Shade', 'Boat'], load: () => loadPair('./still-water-lake.png', './still-water-boat.png') },
+};
+let insert = null, action = 'orbit', activePreset = 'sunburst';
+const isWater = () => activePreset === 'still-water';
+const power = byId('power'), baseZoom = byId('baseZoom');
+function showPower(on) {
+  camera.lampOn = on;
+  power.setAttribute('aria-pressed', String(on));
+  power.querySelector('span').textContent = on ? 'Lamp on' : 'Lamp off';
+  byId('lightDetail').hidden = !on;
+  byId('unlitHint').hidden = on;
+  byId('boatDetail').hidden = on;
+  byId('filmStrip').hidden = !on;
+}
+function togglePower() {
+  if (!isWater() || !art) return;
+  showPower(!camera.lampOn);
+  redraw();
+  if (camera.lampOn) inspect();
+}
+power.onclick = togglePower;
+window.addEventListener('keydown', e => {
+  if (!isWater() || e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey ||
+      (e.target !== document.body && e.target !== scene) || document.querySelector('dialog[open]')) return;
+  e.preventDefault();
+  if (!e.repeat) togglePower();
+});
+
+// Only an explicit zoom request changes framing. A reveal preserves the
+// current angle, registration and magnification, even in close-up.
+let previousZoom;
+function baseFocus(active) {
+  baseZoom.setAttribute('aria-pressed', String(active));
+  const label = active ? 'Full view' : 'Inspect base';
+  baseZoom.querySelector('span').textContent = label;
+  baseZoom.title = label;
+  baseZoom.setAttribute('aria-label', label);
+  if (!active) previousZoom = undefined;
+}
+baseZoom.onclick = () => {
+  if (!isWater() || !art) return;
+  if (previousZoom === undefined) {
+    previousZoom = camera.zoom;
+    const radius = art.shape.maxR;
+    camera.zoom = clamp(Math.min(scene.clientWidth - 30, scene.clientHeight - 118) /
+      (2 * radius * camera.scale), .01, 50);
+    baseFocus(true);
+  } else {
+    camera.zoom = previousZoom;
+    baseFocus(false);
+  }
+  scheduleCamera();
+};
 const selectTool = pill('tool', value => {
   if (value === 'orbit' && camera.top) switchView('angle');
   else setAction(value);
@@ -376,82 +447,99 @@ const medium = pill('medium', value => {
   schedule();
 });
 function positionInsert() {
-  art.inlay = insert && { floor: insert, x: settings.floorX, y: settings.floorY, extent: settings.floorWidth / 2 };
+  art.inlay = insert && {
+    floor: insert, x: settings.floorX, y: settings.floorY, extent: settings.floorWidth / 2,
+    capRadius: isWater() ? 4.5 : 0,
+  };
 }
-const defaultAlignment = {...note};
-const updateRyuk = alignment(byId('alignment'), 'Ryuk', 'ryuk', settings, ['x', 'y', 'targetWidth'], defaultAlignment, () => {
-  updateRyuk();
-  schedule();
-});
-const updateLight = alignment(byId('alignment'), 'Light', 'light', settings, ['floorX', 'floorY', 'floorWidth'], defaultAlignment, () => {
-  updateLight();
-  positionInsert();
-  scheduleCamera();
-});
+let updateTarget, updateInsert;
+function setupAlignment({ layers, config }) {
+  const host = byId('alignment');
+  host.replaceChildren();
+  const [target, base] = layers;
+  byId('tool').querySelector('[data-value="ryuk"]').textContent = 'Move ' + target;
+  byId('tool').querySelector('[data-value="light"]').textContent = 'Move ' + base;
+  updateTarget = alignment(host, target, 'ryuk', settings, ['x', 'y', 'targetWidth'], config, () => {
+    updateTarget();
+    schedule();
+  });
+  updateInsert = alignment(host, base, 'light', settings, ['floorX', 'floorY', 'floorWidth'], config, () => {
+    updateInsert();
+    positionInsert();
+    scheduleCamera();
+  });
+  updateTarget();
+  updateInsert();
+}
 
 function displayPreset(value) {
-  const active = value === 'death-note' || value === 'raised';
+  activePreset = value;
+  const design = designs[value];
   byId('preset').value = value;
   const url = new URL(location.href);
-  if (active) url.searchParams.set('preset', value);
+  if (design) url.searchParams.set('preset', value);
   else url.searchParams.delete('preset');
   if (url.href !== location.href) history.replaceState(history.state, '', url);
-  for (const id of ['tool', 'alignment', 'noteOptions', 'saveFloor']) byId(id).hidden = !active;
-  byId('gesture').hidden = byId('targetSection').hidden = active;
-  (active ? byId('noteControls') : byId('imageControls')).append(byId('threshold').closest('.field'));
-  if (active) {
-    updateLight();
-    updateRyuk();
+  for (const id of ['tool', 'alignment', 'noteOptions', 'saveFloor']) byId(id).hidden = !design;
+  for (const id of ['lakeTools', 'lakeInfo', 'lakeKit']) byId(id).hidden = !isWater();
+  byId('eyes').closest('.line').hidden = isWater();
+  byId('gesture').hidden = byId('targetSection').hidden = !!design;
+  (design ? byId('noteControls') : byId('imageControls')).append(byId('threshold').closest('.field'));
+  showPower(!isWater());
+  baseFocus(false);
+  if (design) {
+    byId('designName').textContent = design.title;
+    setupAlignment(design);
     eyes(settings.red ? 'red' : 'white', false);
     medium(settings.film ? 'film' : 'paper', false);
   }
   setAction(camera.top ? 'ryuk' : 'orbit');
 }
 
-function applyPreset(data) {
+function applyPreset(value, data) {
   clearTimeout(refineTimer);
   cancelAnimationFrame(redrawId);
   redrawId = refineTimer = 0;
   focusPoint = null;
-  const config = data?.high ? raised : note;
-  Object.assign(defaultAlignment, config);
-  Object.assign(settings, defaults, data ? config : {});
+  const design = designs[value];
+  Object.assign(settings, defaults, design?.config);
   showLight();
   insert = data?.floor || null;
-  image = data ? { ...bitmap(data.ryuk), filters: data.filters, eyes: data.eyes } : bitmap(example());
-  name = data ? 'Ryuk' : 'Sunburst';
-  outline = data ? notebook() : preset('hexagon', settings.width);
-  kind = data ? 'custom' : 'hexagon';
+  image = data ? { ...bitmap(data.target), filters: data.filters, eyes: data.eyes } : bitmap(example());
+  name = design ? design.layers[0] : 'Sunburst';
+  outline = design ? design.outline() : preset('hexagon', settings.width);
+  kind = design ? 'custom' : 'hexagon';
   selected = -1;
   backup.length = 0;
   byId('sample').hidden = true;
   byId('settings').scrollTop = 0;
   for (const show of Object.values(fields)) show();
   thumbnail();
-  Object.assign(camera, data ? noteCamera : initialCamera, { scale: 0 });
-  displayPreset(data?.high ? 'raised' : data ? 'death-note' : 'sunburst');
-  byId('projection').hidden = false;
-  switchView('angle', false);
+  Object.assign(camera, design?.camera || initialCamera, { scale: 0 });
+  displayPreset(value);
+  byId('projection').hidden = camera.top;
+  switchView(camera.top ? 'top' : 'angle', false);
   byId('gesture').textContent = orbitHint();
   refresh();
 }
 async function loadPreset(value) {
   const request = ++imageRequest;
-  if (value !== 'death-note' && value !== 'raised') {
+  const design = designs[value];
+  if (!design) {
     scene.removeAttribute('aria-busy');
-    return applyPreset(null);
+    return applyPreset('sunburst');
   }
   scene.setAttribute('aria-busy', 'true');
   try {
-    const data = await artwork(value === 'raised');
+    const data = await design.load();
     if (request !== imageRequest) return;
-    applyPreset(data);
+    applyPreset(value, data);
   } catch (err) {
     if (request !== imageRequest) return;
-    if (!art) applyPreset(null);
-    else byId('preset').value = insert ? (settings.raised ? 'raised' : 'death-note') : byId('sample').hidden ? 'sunburst' : 'custom';
+    if (!art) applyPreset('sunburst');
+    else byId('preset').value = activePreset;
     console.error(err);
-    message('The Death Note artwork could not load. Try again.');
+    message('The ' + design.title + ' artwork could not load. Try again.');
   } finally {
     if (request === imageRequest) scene.removeAttribute('aria-busy');
   }
@@ -500,8 +588,8 @@ async function openImage(file) {
     if (request === imageRequest) useImage(img, file.name, false);
   } catch {
     if (request === imageRequest) {
-      if (!art) applyPreset(null);
-      else displayPreset(insert ? (settings.raised ? 'raised' : 'death-note') : byId('sample').hidden ? 'sunburst' : 'custom');
+      if (!art) applyPreset('sunburst');
+      else byId('preset').value = activePreset;
       message('This image could not be opened. Try a PNG or JPEG.');
     }
   } finally {
@@ -723,6 +811,10 @@ pill('projection', (value) => {
 });
 const orbitHint = () => narrow.matches ? 'Spin · Two fingers to tilt or zoom' : 'Drag to spin · Shift-drag to tilt · Scroll to zoom';
 const switchView = pill('view', (value) => {
+  if (value !== 'top' && previousZoom !== undefined) {
+    camera.zoom = previousZoom;
+    baseFocus(false);
+  }
   camera.top = value === 'top';
   byId('projection').hidden = camera.top;
   setAction(camera.top ? (action === 'light' ? 'light' : 'ryuk') : 'orbit');
@@ -731,9 +823,10 @@ const switchView = pill('view', (value) => {
 });
 byId('resetView').onclick = () => {
   if (!art) return;
-  Object.assign(camera, insert ? noteCamera : initialCamera);
+  baseFocus(false);
+  Object.assign(camera, designs[activePreset]?.camera || initialCamera);
   fitView(scene, art, camera);
-  switchView('angle');
+  switchView(camera.top ? 'top' : 'angle');
 };
 const fingers = new Map();
 let gesture, cameraFrame, pendingFinger;
@@ -753,9 +846,11 @@ function scheduleCamera() {
     cameraFrame = 0;
     flushPair();
     drawStage(scene, art, camera);
+    if (camera.lampOn === false) drawBaseDetail();
   });
 }
 function setZoom(zoom) {
+  if (previousZoom !== undefined) baseFocus(false);
   camera.zoom = clamp(zoom, 0.01, 50);
 }
 // Keep the grab point's polar angle under the pointer. Canvas Y grows down,
@@ -869,6 +964,8 @@ scene.addEventListener('pointermove', (e) => {
   } else if (action === 'orbit') {
     if (gesture() === false) return;
   } else {
+    if (isWater() && tap) return;
+    if (action === 'ryuk' && camera.lampOn === false) togglePower();
     const rect = scene.getBoundingClientRect();
     const lens = sceneLens(rect);
     const from = lens.ground(prevX - rect.left, prevY - rect.top);
@@ -879,10 +976,10 @@ scene.addEventListener('pointermove', (e) => {
     settings[x] = clamp(settings[x] + to.x - from.x, -5000, 5000);
     settings[y] = clamp(settings[y] + to.y - from.y, -5000, 5000);
     if (floor) {
-      updateLight();
+      updateInsert();
       positionInsert();
     } else {
-      if (insert) updateRyuk();
+      if (insert) updateTarget();
       else { fields.x(); fields.y(); }
       schedule();
       return;
@@ -1013,7 +1110,7 @@ function saveBlob(blob, filename) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
-byId('saveFloor').onclick = () => saveBlob(floorTemplate(art), 'death-note-floor.svg');
+byId('saveFloor').onclick = () => saveBlob(floorTemplate(art), isWater() ? 'still-water-floor.svg' : 'death-note-floor.svg');
 byId('save').onclick = async () => {
   const type = format,
     filename = 'shadow-lamp-' + number(settings.height) + 'mm.' + type;
@@ -1064,14 +1161,14 @@ const resizeCanvas = new ResizeObserver(() => {
   updateEditor();
   redraw();
 });
-for (const c of [plan, scene, template]) resizeCanvas.observe(c);
+for (const c of [plan, scene, template, boatCrop]) resizeCanvas.observe(c);
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => {
   updateEditor();
   redraw();
 });
 panelPreference();
 const initialPreset = new URLSearchParams(location.search).get('preset');
-if (initialPreset === 'death-note' || initialPreset === 'raised') {
+if (Object.hasOwn(designs, initialPreset)) {
   byId('preset').value = initialPreset;
   loadPreset(initialPreset);
 } else {

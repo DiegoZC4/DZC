@@ -1,8 +1,8 @@
 import { TAU, clamp, innerShape } from './geometry.js?v=5';
 import { maxWidth, makeTracer, spread } from './emitter.js?v=5';
 import { folds } from './paper.js?v=3';
-import { view, drawFloor, drawWalls } from './camera.js?v=3';
-export { fitView } from './camera.js?v=3';
+import { view, drawFloor, drawWalls } from './camera.js?v=4';
+export { fitView } from './camera.js?v=4';
 
 function surface(w, h) {
   const el = document.createElement('canvas');
@@ -340,7 +340,8 @@ export function drawStage(canvas, art, camera) {
   const lens = view(camera, scale, cx, cy);
   const { tilt, depth, project, perspective } = lens;
   const rise = mask.height * depth * scale;
-  ctx.fillStyle = mask.white ? '#08080a' : '#101115';
+  const on = camera.lampOn !== false;
+  ctx.fillStyle = inlay?.capRadius ? '#17181a' : mask.white ? '#08080a' : '#101115';
   ctx.fillRect(0, 0, w, h);
   if (!mask.white) halo(ctx, cx, cy, w * 0.66, [
     [0, '#362920'],
@@ -348,14 +349,16 @@ export function drawStage(canvas, art, camera) {
     [0.78, '#131417'],
     [1, '#101115'],
   ]);
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  if (art.spill) {
-    drawPlane(ctx, art.spill, lens);
-    ctx.globalCompositeOperation = 'source-over';
+  if (on) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    if (art.spill) {
+      drawPlane(ctx, art.spill, lens);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    drawPlane(ctx, art, lens);
+    ctx.restore();
   }
-  drawPlane(ctx, art, lens);
-  ctx.restore();
   const n = shape.radius ? 144 : shape.edges.length;
   const outline = (boundary) =>
     boundary.radius
@@ -380,7 +383,7 @@ export function drawStage(canvas, art, camera) {
     ctx.restore();
   }
   if (perspective) {
-    drawWalls(ctx, art, lens, points, top, colors);
+    drawWalls(ctx, art, lens, points, top, colors, on);
     if (lens.distance * tilt <= mask.height) return;
   } else if (!camera.top && rise > 0.01) {
     for (const { a, b, i } of orderedFaces(points)) {
@@ -401,7 +404,7 @@ export function drawStage(canvas, art, camera) {
       ctx.fillStyle = grad;
       const bleed = shape.radius ? Math.min(0.4, (0.6 * dpr) / Math.abs(dx)) : 0.001;
       ctx.fillRect(-bleed, 0, 1 + 2 * bleed, 1);
-      ctx.globalAlpha = outer ? 1 : 0.6;
+      ctx.globalAlpha = on ? (outer ? 1 : 0.6) : 0.07;
       ctx.drawImage(openings, start * mask.w, 0, span * mask.w, mask.rows, -bleed / 2, 0, 1 + bleed, 1);
       ctx.restore();
       if (!shape.radius) {
@@ -414,7 +417,8 @@ export function drawStage(canvas, art, camera) {
       }
     }
   }
-  const inside = inner ? outline(inner).map(p => project(p, mask.height)) : top;
+  const thinFilm = inlay?.capRadius && mask.film;
+  const inside = inner && !thinFilm ? outline(inner).map(p => project(p, mask.height)) : top;
   ctx.beginPath();
   for (const loop of [lens.visible(top), lens.visible(inside)]) {
     if (!loop.length) continue;
@@ -424,9 +428,24 @@ export function drawStage(canvas, art, camera) {
   }
   ctx.fillStyle = mask.white ? '#5a5b62' : '#daa86a';
   ctx.fill('evenodd');
-  ctx.strokeStyle = mask.white ? '#94949a' : '#ffdb91';
+  ctx.strokeStyle = thinFilm ? '#3a3a3a' : mask.white ? '#94949a' : '#ffdb91';
   ctx.lineWidth = 0.65 * dpr;
   ctx.stroke();
+  if (inlay?.capRadius) {
+    // A physical cap at rim height hides the LED in both views. It is
+    // deliberately absent from the floor artwork and exported mask.
+    const cap = Array.from({ length: 48 }, (_, i) => {
+      const angle = i * TAU / 48;
+      return project({ x: inlay.capRadius * Math.cos(angle), y: inlay.capRadius * Math.sin(angle) }, mask.height);
+    });
+    path(ctx, lens.visible(cap));
+    ctx.fillStyle = '#0c0c0d';
+    ctx.fill();
+    ctx.strokeStyle = '#2b2b2f';
+    ctx.lineWidth = Math.max(.4 * dpr, .12 * scale);
+    ctx.stroke();
+    return;
+  }
   const sourceY = project({ x: 0, y: 0 }, mask.height).y;
   if (mask.white) {
     if (!camera.top) halo(ctx, cx, sourceY, 3.4 * dpr, [[0, '#fff'], [0.26, '#fff'], [1, '#ffffff00']]);

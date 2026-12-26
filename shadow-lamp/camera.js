@@ -44,7 +44,7 @@ export function view(camera, scale, cx, cy) {
 
 // Only called on first load and a user-requested reset. Frame both lenses at
 // the same pivot scale, leaving room for the nearer edge in perspective.
-export function fitView(canvas, { shape, mask, extent, floor }, camera) {
+export function fitView(canvas, { shape, mask, extent, floor, inlay }, camera) {
   const { width, height } = canvas.getBoundingClientRect();
   camera.distance = (mask.white ? 4.3 : 3.2) * Math.max(extent, mask.height);
   const lens = view({ ...camera, projection: 'perspective' }, 1, 0, 0);
@@ -61,7 +61,8 @@ export function fitView(canvas, { shape, mask, extent, floor }, camera) {
   } else {
     for (const point of shape.points) include(point, mask.height);
   }
-  camera.scale = Math.min(Math.max(1, width - 32) / (2 * horizontal), Math.max(1, height - 74) / (2 * vertical));
+  const controls = inlay?.capRadius && width < 540 ? 112 : 74;
+  camera.scale = Math.min(Math.max(1, width - 32) / (2 * horizontal), Math.max(1, height - controls) / (2 * vertical));
 }
 
 // Perspective needs a varying scale across a texture. Invert each screen
@@ -144,7 +145,7 @@ export function drawFloor(ctx, { floor, extent, x: ox = 0, y: oy = 0 }, lens) {
   ctx.drawImage(canvas, 0, 0);
 }
 
-export function drawWalls(ctx, { shape, mask }, lens, bottom, top, palette) {
+export function drawWalls(ctx, { shape, mask }, lens, bottom, top, palette, lit = true) {
   const { cx, cy, scale, tilt, depth, distance } = lens;
   const { width, height } = ctx.canvas;
   const { rgba, brush, canvas, pixels, z } = layerFor(ctx);
@@ -193,7 +194,7 @@ export function drawWalls(ctx, { shape, mask }, lens, bottom, top, palette) {
         if (down < 0 || down >= 1) continue;
         z[index] = t;
         const s = Math.min(mask.w - 1, Math.floor((start + fraction * span) * mask.w));
-        const pos = Math.floor(down * mask.rows) * mask.w + s, cut = mask.cuts[pos];
+        const pos = Math.floor(down * mask.rows) * mask.w + s, cut = lit && mask.cuts[pos];
         rgba[index] = cut && mask.red?.[pos] ? 0xff2721ff : colors[(cut ? 256 : 0) + Math.floor(down * 256)];
       }
     }

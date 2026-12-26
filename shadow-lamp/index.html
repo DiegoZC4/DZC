@@ -8,8 +8,8 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#18191b" />
     <title>Shadow Lamp · Diego</title>
     <link rel="icon" href="./sun.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./style.css?v=5" />
-    <script type="module" src="./app.js?v=12"></script>
+    <link rel="stylesheet" href="./style.css?v=6" />
+    <script type="module" src="./app.js?v=13"></script>
   </head>
   <body>
     <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
@@ -37,6 +37,7 @@
         <h1>Shadow Lamp</h1>
         <select id="preset" aria-label="Lamp preset" title="Load a lamp preset">
           <option value="sunburst">Sunburst</option>
+          <option value="still-water">Still Water</option>
           <option value="death-note">Death Note</option>
           <option value="raised">Ryuk · Raised</option>
           <option value="custom" hidden>Custom</option>
@@ -84,6 +85,16 @@
               <button aria-pressed="true" data-value="ortho" title="Orthographic projection">Ortho</button>
               <button aria-pressed="false" data-value="perspective">Perspective</button>
             </div>
+            <div id="lakeTools" hidden>
+              <button id="baseZoom" aria-pressed="false" title="Inspect the printed base">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M16 16l6 6M6.5 10h7"/><path class="plus" d="M10 6.5v7"/></svg>
+                <span>Inspect base</span>
+              </button>
+              <button id="power" aria-pressed="false" aria-label="Lamp" title="Switch lamp (Space)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5a9 9 0 1 0 10 0M12 2v10"/></svg>
+                <span>Lamp off</span>
+              </button>
+            </div>
             <div id="tool" class="pill" role="group" aria-label="Drag action" hidden>
               <button aria-pressed="true" data-value="orbit" title="Drag around the center to spin. Shift-drag or slide two fingers vertically to tilt.">Orbit</button>
               <button aria-pressed="false" data-value="ryuk">Move Ryuk</button>
@@ -98,7 +109,14 @@
           </div>
           <section id="alignment" aria-label="Image alignment" hidden></section>
         </div>
-        <section class="strip">
+        <section class="strip" id="boatDetail" hidden>
+          <div class="line">
+            <h2>Base close-up</h2>
+            <output id="baseSize"></output>
+          </div>
+          <canvas id="boatCrop" aria-label="Detail of the printed boat at the center of the base"></canvas>
+        </section>
+        <section class="strip" id="filmStrip">
           <div class="line">
             <h2>Unwrapped shade</h2>
             <output id="dimensions"></output>
@@ -144,16 +162,19 @@
             <button data-mm=".96" title="OSRAM KW CSLNM1.TG · 0.96 mm square">OSRAM W1</button>
             <button data-mm="3">3 mm</button>
           </div>
-          <canvas id="detail" width="540" height="216" aria-label="Magnified shadow on the table"></canvas>
-          <div class="readings"><button id="detailTarget" class="link" title="Reset the close-up. Tap the projected image to inspect another spot.">Detail</button>
-            <output id="edgeWidth"></output></div>
-          <div id="lightEstimate" hidden></div>
-          <span id="pickHint">Tap the projection to inspect a detail.</span>
+          <p id="unlitHint" hidden>Tap the boat or press Space to turn on the lamp.</p>
+          <div id="lightDetail">
+            <canvas id="detail" width="540" height="216" aria-label="Magnified shadow on the table"></canvas>
+            <div class="readings"><button id="detailTarget" class="link" title="Reset the close-up. Tap the projected image to inspect another spot.">Detail</button>
+              <output id="edgeWidth"></output></div>
+            <div id="lightEstimate" hidden></div>
+            <span id="pickHint">Tap the projection to inspect a detail.</span>
+          </div>
           <span id="emitterLimit" hidden></span>
         </section>
         <section id="noteOptions" hidden>
           <div class="line">
-            <h2>Death Note</h2>
+            <h2 id="designName">Death Note</h2>
             <button class="link" id="resetPreset">Reset design</button>
           </div>
           <div class="line">
@@ -171,6 +192,13 @@
             </div>
           </div>
           <div id="noteControls" class="fields"></div>
+          <div id="lakeInfo" hidden>
+            <a href="./still-water.html" target="_blank" rel="noopener">Compare table surfaces ↗</a>
+            <details>
+              <summary>Credits</summary>
+              <p>Adapted from qntm’s <a href="https://scp-wiki.wikidot.com/unforgettable-that-s-what-you-are#:~:text=Marness%20gets%20to%20his%20feet" target="_blank" rel="noopener">Unforgettable, That's What You Are</a> and <a href="https://scp-wiki.wikidot.com/immemorial#:~:text=A%20pillar%20made%20of%20spiders" target="_blank" rel="noopener">Immemorial</a>. Outline based on <a href="https://commons.wikimedia.org/wiki/File:SCP_Foundation_%28emblem%29.svg" target="_blank" rel="noopener">far2’s emblem</a>. Design and artwork under <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="license noopener">CC BY-SA 3.0</a>.</p>
+            </details>
+          </div>
         </section>
         <section>
           <div class="line" id="outlineHeading">
@@ -296,6 +324,7 @@
         </p>
       </div>
       <p class="export-size" id="exportSize"></p>
+      <a id="lakeKit" class="link" href="./still-water.pdf" download="Still Water - US Letter.pdf" hidden>Original Still Water kit · Film and floor (US Letter PDF)</a>
       <button class="link" id="saveFloor" hidden>Download aligned floor (SVG)</button>
       <p id="exportError" role="alert" hidden></p>
       <div class="dialog-actions">

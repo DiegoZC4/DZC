@@ -36,12 +36,18 @@ async function load(url) {
   }
 }
 
-export async function artwork(high = false) {
-  const [ryuk, light] = await Promise.all([load(high ? './ryuk-raised.png' : './ryuk.png'), load(high ? './light-mono.png' : './light.png')]);
+export async function loadPair(projection, insert) {
+  const [target, light] = await Promise.all([load(projection), load(insert)]);
   const canvas = document.createElement('canvas');
   canvas.width = light.naturalWidth;
   canvas.height = light.naturalHeight;
   canvas.getContext('2d').drawImage(light, 0, 0);
+  return { target, floor: { glow: canvas } };
+}
+
+export async function artwork(high = false) {
+  const pair = await loadPair(high ? './ryuk-raised.png' : './ryuk.png', high ? './light-mono.png' : './light.png');
+  const ryuk = pair.target;
   // Eye filters are tagged in source pixels, so they follow every wall remap.
   const filters = new Uint8Array(ryuk.naturalWidth * ryuk.naturalHeight);
   const eyes = high ? [[582, 311], [670, 311]] : [[585, 258], [647, 259]];
@@ -52,5 +58,5 @@ export async function artwork(high = false) {
         filters[(y + v) * ryuk.naturalWidth + x + u] = 1;
     }
   }
-  return { high, eyes, ryuk, filters, floor: { glow: canvas } };
+  return { ...pair, eyes, filters };
 }

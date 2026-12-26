@@ -1024,3 +1024,64 @@ dialog textarea {
 @media (pointer: coarse) {
   #examples button, #lighting .pill button { min-height: 35px; }
 }
+
+/* Still Water keeps a stationary insert when the projection is off. */
+#lakeTools {
+  display: flex;
+  gap: 7px;
+  position: absolute;
+  z-index: 1;
+  right: 17px;
+  top: 17px;
+}
+#lakeTools button {
+  min-height: 36px;
+  padding: 0 13px;
+  font-size: 12px;
+  background: #191a1f;
+  color: #eee;
+  border: 1px solid #ffffff30;
+  border-radius: 22px;
+}
+#lakeTools button:hover { background: #393a40; }
+#lakeTools #power[aria-pressed="true"] { color: #24180e; background: var(--button); }
+#lakeTools #power[aria-pressed="true"]:hover { background: #ffa141; }
+#boatDetail { grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
+#boatCrop { width: 100%; height: 100%; min-height: 0; border-radius: 7px; }
+#baseSize { font: 12px 'SFMono-Regular', Consolas, monospace; color: var(--soft); }
+@container (max-width: 365px) {
+  .stage:has(#lakeTools:not([hidden])) #projection button,
+  .stage:has(#lakeTools:not([hidden])) #view button { padding: 0 6px; font-size: 11px; }
+}
+#power[aria-pressed="false"] svg { color: var(--button); }
+#baseZoom[aria-pressed="true"] .plus { display: none; }
+#projection:not([hidden]) ~ #lakeTools {
+  right: 50%;
+  translate: 50% 0;
+}
+#projection:not([hidden]) ~ #lakeTools #baseZoom { display: none; }
+#lakeInfo, #unlitHint {
+  color: var(--soft);
+  font-size: 12px;
+  margin-top: 12px;
+}
+#lakeInfo a { color: var(--accent); text-underline-offset: 3px; }
+#lakeKit { display: block; padding: 5px 2px; text-underline-offset: 3px; }
+@container (max-width: 540px) {
+  #projection:not([hidden]) ~ #lakeTools {
+    right: 11px;
+    top: auto;
+    bottom: 62px;
+    translate: none;
+  }
+  #projection:not([hidden]) ~ #lakeTools #power span, #baseZoom span { display: none; }
+  #lakeTools #baseZoom, #projection:not([hidden]) ~ #lakeTools #power { width: 42px; padding: 0; }
+  #lakeTools { right: 12px; top: 12px; }
+  #lakeTools button { min-height: 42px; padding: 0 10px; gap: 5px; }
+  .stage:has(#lakeTools:not([hidden])) #tool button { padding: 0 9px; }
+}
+@container (max-width: 340px) {
+  #power span { display: none; }
+  #power { width: 42px; }
+  .stage:has(#lakeTools:not([hidden])) #tool button { padding: 0 6px; }
+}

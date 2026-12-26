@@ -73,7 +73,7 @@
   <script src="./book-icons.js?v=4e28d07c723c" defer></script>
   <script src="./phonetic.js?v=dbfcea26ed0b" defer></script>
   <script src="./gloss.js?v=a73503ce6f41" defer></script>
-  <script src="./library.js?v=bf3840f1153c" data-worker="./sw.js?v=f6f64073262c" data-text-shelf="4:844e2df6fa5b634ffb0759359961acb07e6069eae18a24763c0833153c949b1d:111243437" defer></script>
+  <script src="./library.js?v=89edc4f1d863" data-worker="./sw.js?v=2ff8f085a536" data-text-shelf="5:37316d2851aff0f5ffb398965e787daa60f28ac4c49cca3af08c30f6fe96fdde:143869548" defer></script>
 </head><body>
   <main id="reader-host" aria-label="Audiobook reader"></main>
   <div id="fallback">
@@ -120,7 +120,7 @@
       const theme=legacy?stored('reader-theme'):prefs?.theme;
       const speed=Number(legacy?stored((slug==='antimemetics'?'antimemetics.w01.v1':'threeWorlds.audio.v1')+'-playback-rate'):prefs?.rate)||1;
       panel.toggleAttribute('data-dark',theme==='dark'||(theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches));
-      panel.toggleAttribute('data-text',slug==='cave'||slug==='sherlock-holmes'||slug==='prime-intellect'||stored('audiobooks:text-only:v1:'+slug)==='1');
+      panel.toggleAttribute('data-text',slug==='cave'||slug==='sherlock-holmes'||slug==='prime-intellect'||slug?.startsWith('read-')||stored('audiobooks:text-only:v1:'+slug)==='1');
       panel.toggleAttribute('data-legacy',legacy);
       panel.toggleAttribute('data-metro',slug==='metropolitan-man');
       document.getElementById('opening-speed').textContent=speed+'\u00d7';

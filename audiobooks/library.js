@@ -398,7 +398,7 @@ const bookText=(()=>{
 const shelfWorker=document.currentScript.dataset.worker;
 const books = new Map([
   ['antimemetics','There Is No Antimemetics Division','qntm'],
-  ['cave','The Allegory of the Cave','Plato','./cave.json?v=0834d41235f3'],
+  ['cave','The Allegory of the Cave','Plato','/audiobooks/cave.json?v=0834d41235f3'],
   ['ficciones','Ficciones','Jorge Luis Borges'],
   ['galapagos','Galápagos','Kurt Vonnegut'],
   ['metropolitan-man','The Metropolitan Man','Alexander Wales'],
@@ -429,14 +429,14 @@ const animeTitles='新生 対決 取引 追跡 駆引 綻び 曇天 目線 接�
 const mangaTitles='通告 自分 削除 偶然 当選 日本 明日 会話 同心 予告 停止 夜 決定 外 納得 一方 色々 全員 二人 対面 誘導 我慢 宣言 答 殺意 幕 完'.split(' ');
 books.set('death-note',{
   title:'Death Note',author:'Tsugumi Ohba & Takeshi Obata',aliases:'デスノート DeathNote Ryuk リューク',
-  text:'./death-note-61a5249ae5f407bc.json',
+  text:'/audiobooks/death-note-61a5249ae5f407bc.json',
   titleCard:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="310"><path fill="#151518" d="M0 0h200v310H0z"/><path d="M16 0v310M32 35h152" stroke="#787475"/><g fill="#eeeae2" font-family="Georgia,serif" font-size="40"><text x="30" y="81">DEATH</text><text x="30" y="121">NOTE</text><text x="32" y="275" font-size="16" letter-spacing="4">デスノート</text></g></svg>'),
   stories:[...animeTitles.map((t,i)=>'Season 1 · Episode '+(i+1)+' · '+t),
     ...mangaTitles.map((t,i)=>'Manga excerpts · Chapter '+(i<24?81+i:82+i)+' · '+t)]
 });
 books.set('sherlock-holmes',{
   title:'The Complete Sherlock Holmes',author:'Arthur Conan Doyle',
-  text:'./holmes-72573d84b687ec35.json',art:'./holmes-decbb30f1789a51a.jpg',
+  text:'/audiobooks/holmes-72573d84b687ec35.json',art:'/audiobooks/holmes-decbb30f1789a51a.jpg',
   stories:[
     "A Study In Scarlet",
     "The Sign of the Four",
@@ -502,7 +502,7 @@ books.set('sherlock-holmes',{
 });
 books.set('prime-intellect',{
   title:'The Metamorphosis of Prime Intellect',author:'Roger Williams',aliases:'MOPI TMOPI',
-  text:'./prime-intellect-ad5024b7fbfd7b12.json',
+  text:'/audiobooks/prime-intellect-ad5024b7fbfd7b12.json',
   titleCard:'data:image/svg+xml,'+encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="310" viewBox="0 0 200 310">'+
     '<rect width="200" height="310" fill="#12242b"/><g fill="#ffebce" font-family="Georgia,serif">'+
@@ -590,7 +590,7 @@ const comicReader=(()=>{
       }
       const [hash,size]=spec.pages[n-1];
       const integrity='sha256-'+btoa(String.fromCharCode(...hash.match(/../g).map(x=>parseInt(x,16))));
-      const r=await fetch('./comics/'+slug+'/'+hash+'.webp',{
+      const r=await fetch('/audiobooks/comics/'+slug+'/'+hash+'.webp',{
         cache:'no-store',redirect:'error',credentials:'same-origin',integrity,signal
       });
       if(r.status!==200)throw Error('Page not available');
@@ -970,7 +970,7 @@ for(const [slug,entry] of [["watchmen",{"title":"Watchmen","author":"Alan Moore 
 }
 // END image editions
 const publicIds=[...books.keys()];
-const chapterList=fetch('./chapters.json?v=fa181e0a88ef',{priority:'high'}).then(r=>r.json()).then(data=>{
+const chapterList=fetch('/audiobooks/chapters.json?v=fa181e0a88ef',{priority:'high'}).then(r=>r.json()).then(data=>{
   for(const [id,entry] of books)if(entry.stories)data[id]=entry.stories.map(title=>[title,0]);
   if(!publicIds.every(id=>Array.isArray(data[id])&&data[id].length))throw Error('Incomplete catalogue');
   return data;
@@ -982,7 +982,7 @@ let active=null, pending=null, activeSlug='', epoch=0, opener=null;
 // artwork must not stop loading or switching the actual books.
 let requestArtwork;
 const artwork=new Promise(start=>{requestArtwork=start})
-  .then(()=>fetch('./covers.json',{priority:'low'})).then(r=>r.ok?r.json():{}).catch(()=>({}));
+  .then(()=>fetch('/audiobooks/covers.json',{priority:'low'})).then(r=>r.ok?r.json():{}).catch(()=>({}));
 function jacket(doc,id){
   const img=doc.createElement('img');
   img.className='ab-cover';img.alt='';img.hidden=true;
@@ -3383,7 +3383,7 @@ function bindHistorySync(panel,repaint){
       headers['Content-Type']='application/json';
       headers['X-CSRF-Token']=csrf;
     }
-    const res=await fetch('./history.php',{credentials:'same-origin',redirect:'error',cache:'no-store',
+    const res=await fetch('/audiobooks/history.php',{credentials:'same-origin',redirect:'error',cache:'no-store',
       referrerPolicy:'no-referrer',method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,
       signal:AbortSignal.timeout(12000)});
     if(!res.ok)throw Object.assign(Error('History unavailable'),{status:res.status});
@@ -3672,7 +3672,7 @@ const chapterCompanion=(()=>{
       if(pending)return;
       select.disabled=true;select.replaceChildren(new Option(name));
       body.textContent='Opening '+name+'…';
-      pending=bookGloss.resource('./parallel/'+spec.file).then(data=>{
+      pending=bookGloss.resource('/audiobooks/parallel/'+spec.file).then(data=>{
         if(data.format!==1||data.slug!==slug||data.language!==spec.lang||data.parts.length!==spec.sections)
           throw Error('Unexpected companion');
         if(spec.lang==='ar'){
@@ -3801,7 +3801,7 @@ function decorate(d,slug,rows,offline){
   if(!offline)chapterCompanion.mount(d,slug,panel);
 }
 let dockRules='';
-const dockReady=fetch('./dock.css?v=7906b77ee91e',{priority:'high'})
+const dockReady=fetch('/audiobooks/dock.css?v=7906b77ee91e',{priority:'high'})
   .then(r=>r.ok?r.text():'').catch(()=>'');
 function openingError(message){
   fallback.classList.toggle('over-reader',!!active);
@@ -3823,16 +3823,23 @@ async function refreshShelf(force=false){
   if(navigator.serviceWorker.controller){
     if(!navigator.onLine||!force&&Date.now()-checkedShelf<60000)return;
     checkedShelf=Date.now();
-    const page=await fetch('./?shelf-update='+checkedShelf,{cache:'no-store',priority:'low',signal:AbortSignal.timeout(8000)});
+    const page=await fetch('/library/?shelf-update='+checkedShelf,{cache:'no-store',priority:'low',signal:AbortSignal.timeout(8000)});
     if(!page.ok||page.redirected)return;
     const html=await page.text();
-    const next=html.match(/data-worker="((?:\.\/)?sw\.js\?v=[a-f0-9]+)"/)?.[1];
+    const next=html.match(/data-worker="((?:\/library\/|\.\/)?sw\.js\?v=[a-f0-9]+)"/)?.[1];
     if(!next)return;
     const pin=html.match(/data-text-shelf="([a-f0-9:]+)"/)?.[1];
     if(pin)offlineLibrary.offer(pin);
     worker=next;
   }
   await navigator.serviceWorker.register(worker,{updateViaCache:'none'});
+  // Refresh only our old navigation worker, never an edition or another app.
+  if(!checkedShelf){
+    const old=await navigator.serviceWorker.getRegistration('/audiobooks/');
+    if(old?.scope===location.origin+'/audiobooks/'&&
+       new URL(old.active?.scriptURL||location.href).pathname==='/audiobooks/sw.js')
+      old.update().catch(()=>{});
+  }
 }
 // Keep feedback in the sticky header, independent of search results being rebuilt.
 const pickerLoad=document.createElement('div');
@@ -4032,7 +4039,7 @@ async function switchBook(slug,spot=null,fromShelf=false){
       const initial=!active;
       clearTimeout(timer);active=f;activeSlug=slug;pending=null;f.className='';
       if(fromShelf){cancelPick=null;clearPickerLoad();shelf.close()}
-      fallback.hidden=true;notice.textContent='';document.title=title+' | Audiobooks';
+      fallback.hidden=true;notice.textContent='';document.title=title+' | Library';
       bookIcon(slug,books.get(slug));
       try{localStorage.setItem(key,slug)}catch{}
       if(initial)requestAnimationFrame(()=>requestAnimationFrame(backgroundAssets));
@@ -4408,7 +4415,7 @@ const offlineLibrary=(()=>{
     if(!navigator.serviceWorker.controller)await refreshShelf();
     await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,25000))]);
     const shell=await caches.open('audiobooks:library-shell:v1');
-    for(const url of ['./',privateBase+publishedIndex,'./chapters.json?v=fa181e0a88ef','./dock.css?v=7906b77ee91e']){
+    for(const url of ['/library/',privateBase+publishedIndex,'/audiobooks/chapters.json?v=fa181e0a88ef','/audiobooks/dock.css?v=7906b77ee91e']){
       if(!await shell.match(url))await shell.add(new Request(url,{signal,cache:'reload'}));
     }
     const known=new Set(await get(null,true));
@@ -4422,7 +4429,7 @@ const offlineLibrary=(()=>{
           const stop=()=>timeout.abort();
           signal.addEventListener('abort',stop,{once:true});
           try{
-            const r=await fetch('./offline-text/'+hash+'.bin',{signal:timeout.signal,credentials:'omit',cache:'no-store',redirect:'error'});
+            const r=await fetch('/audiobooks/offline-text/'+hash+'.bin',{signal:timeout.signal,credentials:'omit',cache:'no-store',redirect:'error'});
             if(r.status!==200)throw Error('Pack unavailable');
             bytes=await r.arrayBuffer();
           }finally{clearTimeout(timer);signal.removeEventListener('abort',stop)}
@@ -4613,7 +4620,7 @@ const offlineLibrary=(()=>{
     await ready;
     let file=db&&volume(slug)?.hash===hash?await get(hash).catch(()=>null):null;
     if(!file){
-      const response=await fetch('./offline-text/'+hash+'.bin',{credentials:'omit',redirect:'error'});
+      const response=await fetch('/audiobooks/offline-text/'+hash+'.bin',{credentials:'omit',redirect:'error'});
       if(response.status!==200)throw Error('Text unavailable');
       file=await response.blob();
       const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()));

@@ -1,0 +1,21 @@
+{
+  "id": "/doomsday/",
+  "scope": "/doomsday/",
+  "start_url": "/doomsday/",
+  "display": "browser",
+  "name": "Doomsday",
+  "short_name": "Doomsday",
+  "theme_color": "#053e3d",
+  "icons": [
+    {
+      "src": "/assets/launchers/v1/doomsday-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/launchers/v1/doomsday-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

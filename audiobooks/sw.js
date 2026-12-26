@@ -1,13 +1,17 @@
 /* Only the small bookshelf shell. Each edition owns its own audio and consent. */
 'use strict';
-const base=new URL('./',self.location.href), name='audiobooks:library-shell:v1';
-const urls=['','index.html','library.css?v=700fb3b125a1','locations.js?v=02c51fcb3612','book-icons.js?v=4e28d07c723c','phonetic.js?v=dbfcea26ed0b','gloss.js?v=a73503ce6f41','library.js?v=0176a804a51d','dock.css?v=7906b77ee91e','chapters.json?v=fa181e0a88ef'].map(p=>new URL(p,base).href);
+// Keep the edition workers, media URLs, storage and content-addressed packs in place.
+const home=new URL('/library/',self.location.href);
+const legacy=self.registration.scope!==home.href;
+const base=new URL('/audiobooks/',self.location.href), name='audiobooks:library-shell:v1';
+const urls=[home.href,'library.css?v=700fb3b125a1','locations.js?v=02c51fcb3612','book-icons.js?v=4e28d07c723c','phonetic.js?v=dbfcea26ed0b','gloss.js?v=4a8050afa266','library.js?v=7496799534ff','dock.css?v=7906b77ee91e','chapters.json?v=fa181e0a88ef'].map(p=>new URL(p,base).href);
 const english=new URL('phonetic-english.js?v=544448c90d3a',base).href;
 const covers=new URL('covers.json',base).href;
 const catalogue=new URL('personal/published.json?v=1ff251c5d9d4',base).href;
 const jacketVersion=new URL(catalogue).search;
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const c=await caches.open(name);
+  if(legacy)return self.skipWaiting();
   await c.addAll(urls.map(u=>new Request(u,{cache:'reload'})));
   await c.add(new Request(catalogue,{credentials:'omit'})).catch(()=>{});
   // Jackets are optional. This worker is registered after the first chapter.
@@ -24,8 +28,20 @@ self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
   if(e.request.method!=='GET'||u.origin!==base.origin)return;
   // All book/quote links share one shell, never an offline copy per location.
-  if(e.request.mode==='navigate'&&(u.pathname===base.pathname||u.pathname===base.pathname+'index.html')){
-    u.search='';u.hash='';
+  if(e.request.mode==='navigate'){
+    if(legacy&&[base.pathname,base.pathname+'index.html'].includes(u.pathname)){
+      // A saved legacy shortcut can still boot offline before the first online visit.
+      e.respondWith((async()=>{
+        const c=await caches.open(name);
+        if(!await c.match(home.href)){
+          try{return await fetch(e.request)}
+          catch(err){const prior=await c.match(base.href);if(prior)return prior;throw err}
+        }
+        return Response.redirect(home.href+u.search+u.hash,302);
+      })());
+      return;
+    }
+    if(u.pathname===home.pathname){u.search='';u.hash=''}
   }
   // Keep only requested shelf thumbnails available offline. Never use an
   // older jacket embedded in book.json, or intercept edition audio here.

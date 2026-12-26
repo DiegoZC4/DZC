@@ -2,7 +2,7 @@
 // Gloss and California phonetics share [short gloss, optional detail]. Occurrence
 // glosses are addressed by their source position, never by normalized spelling.
 const bookGloss=(()=>{
-  const dictionaries={ficciones:'./ficciones-gloss.json?v=07c4d8d39c78'};
+  const dictionaries={ficciones:'/audiobooks/ficciones-gloss.json?v=07c4d8d39c78'};
   async function resource(url){
     const key=new URL(url,location.href).href;
     const cache=await window.caches?.open('audiobooks:reading-data:v1').catch(()=>null);

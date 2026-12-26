@@ -96,3 +96,12 @@ RewriteEngine On
 RewriteCond %{QUERY_STRING} (^|&)condensed=B2(&|$)
 RewriteRule ^autumn-seed/?$ /autumn-seed-b2.html [R=302,L]
 # END Autumn-Seed B2 memory sheet
+
+RewriteEngine On
+# Change only the shelf document and worker scope. Existing files, edition
+# routes and content-addressed downloads stay at their original addresses.
+RewriteCond %{THE_REQUEST} "\s/+audiobooks(?:/index\.html|/)?[?\s]"
+RewriteRule ^audiobooks(?:/index\.html|/)?$ /library/ [R=301,L,NE]
+RewriteRule ^library(?:/index\.html)?$ /library/ [R=301,L,NE]
+RewriteRule ^library/$ audiobooks/index.html [L]
+RewriteRule ^library/sw\.js$ audiobooks/sw.js [L]

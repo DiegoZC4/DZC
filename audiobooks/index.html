@@ -3,12 +3,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <title>Audiobooks</title>
+  <title>Library</title>
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/launchers/v1/audiobooks-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/launchers/v1/audiobooks-180.png">
-  <meta name="application-name" content="Audiobooks">
-  <meta name="apple-mobile-web-app-title" content="Audiobooks">
-  <link rel="manifest" href="/assets/launchers/v1/audiobooks.webmanifest">
+  <meta name="application-name" content="Library">
+  <meta name="apple-mobile-web-app-title" content="Library">
+  <link rel="manifest" href="/assets/launchers/v1/library.webmanifest">
   <link rel="icon" id="book-icon" sizes="32x32" href="/assets/launchers/v1/audiobooks-192.png">
   <style id="first-paint">
     /* Paint the reader before the catalogue, external CSS, or frame is available. */
@@ -68,12 +68,12 @@
     @media(max-width:370px){#fallback[data-metro]{--button:42px;--gap:0px}#fallback[data-metro] .row .icon{min-width:34px}}
     @media(any-pointer:coarse){#fallback footer{padding-bottom:max(32px,calc(env(safe-area-inset-bottom) + 12px))}}
   </style>
-  <link rel="stylesheet" href="./library.css?v=700fb3b125a1" media="print" onload="this.media='all'" fetchpriority="high">
-  <script src="./locations.js?v=02c51fcb3612" defer></script>
-  <script src="./book-icons.js?v=4e28d07c723c" defer></script>
-  <script src="./phonetic.js?v=dbfcea26ed0b" defer></script>
-  <script src="./gloss.js?v=a73503ce6f41" defer></script>
-  <script src="./library.js?v=0176a804a51d" data-worker="./sw.js?v=296370bd4909" data-text-shelf="6:2f52a861b3475d79411b3761fc30009b9d78f448ed898fc2af893794b23bf75e:143896210" defer></script>
+  <link rel="stylesheet" href="/audiobooks/library.css?v=700fb3b125a1" media="print" onload="this.media='all'" fetchpriority="high">
+  <script src="/audiobooks/locations.js?v=02c51fcb3612" defer></script>
+  <script src="/audiobooks/book-icons.js?v=4e28d07c723c" defer></script>
+  <script src="/audiobooks/phonetic.js?v=dbfcea26ed0b" defer></script>
+  <script src="/audiobooks/gloss.js?v=4a8050afa266" defer></script>
+  <script src="/audiobooks/library.js?v=7496799534ff" data-worker="/library/sw.js?v=f1493eb915be" data-text-shelf="6:2f52a861b3475d79411b3761fc30009b9d78f448ed898fc2af893794b23bf75e:143896210" defer></script>
 </head><body>
   <main id="reader-host" aria-label="Audiobook reader"></main>
   <div id="fallback">
@@ -136,7 +136,7 @@
   </script>
   <dialog id="library" aria-labelledby="heading">
     <header>
-      <h1 id="heading">Audiobooks</h1>
+      <h1 id="heading">Library</h1>
       <div id="shelf-order" role="group" aria-label="Sort library">
         <button type="button" data-order="recent" aria-pressed="true" title="Last played on this device">Recent</button>
         <button type="button" data-order="title" aria-pressed="false" title="Alphabetical by title">Title</button>
@@ -183,7 +183,7 @@
         <span id="sync-state" role="status">On this browser only</span>
         <small id="sync-hint">Sign in to see listening history across devices.</small>
       </div>
-      <a id="sync-login" href="/account/login.php?return=%2Faudiobooks%2F%3Fstart%3Dlibrary%26history%3D1" target="_blank" rel="noopener noreferrer">Sign in with Google</a>
+      <a id="sync-login" href="/account/login.php?return=%2Flibrary%2F%3Fstart%3Dlibrary%26history%3D1" target="_blank" rel="noopener noreferrer">Sign in with Google</a>
       <button type="button" id="sync-toggle" hidden>Sync this browser</button>
     </section>
     <div id="history-status" role="status"></div>

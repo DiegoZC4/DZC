@@ -880,6 +880,7 @@ function mergeCatalogue(rows,replace=false){
     }
   }
   indexChapters();
+  updateHistory();
   if(shelf.open){
     for(const b of titles.children)b.setAttribute('aria-current',String(b.dataset.book===activeSlug));
   }
@@ -2505,6 +2506,113 @@ const listeningLog=(()=>{
     const sec=Math.round(t),pad=n=>String(n).padStart(2,'0');
     return Math.floor(sec/3600)+':'+pad(Math.floor(sec/60)%60)+':'+pad(sec%60);
   }
+  const importKey='audiobooks:audible-summary:v1';
+  const day=t=>{
+    const d=new Date(t),pad=n=>String(n).padStart(2,'0');
+    return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  };
+  function records(){
+    const items=[];
+    for(const k of Object.keys(localStorage)){
+      if(!k.startsWith(prefix))continue;
+      try{
+        const s=JSON.parse(localStorage.getItem(k));
+        if(typeof s.slug==='string'&&Array.isArray(s.spans)&&s.spans.length&&
+           s.seconds>0&&Number.isFinite(s.start)&&Number.isFinite(s.end)&&s.end>=s.start)
+          items.push({...s,key:k});
+      }catch{}
+    }
+    return items.sort((a,b)=>b.start-a.start);
+  }
+  // At each depth count unique seconds, not time spent rewinding. A second
+  // pass needs a second hearing of nearly the whole book, including its end.
+  function passes(total,spans){
+    if(!Number.isFinite(total)||total<=0)return 0;
+    const edges=[];
+    for(const a of spans){
+      if(!Number.isFinite(a?.from)||!Number.isFinite(a.to)||a.from<0||a.to<=a.from||a.to>total+1)continue;
+      edges.push([a.from,1],[Math.min(a.to,total),-1]);
+    }
+    const lengths=[],ends=[];
+    let depth=0,prior=0;
+    for(const [at,delta] of edges.sort((a,b)=>a[0]-b[0])){
+      if(depth>0&&at>prior){
+        lengths[depth]=(lengths[depth]||0)+at-prior;
+        ends[depth]=at;
+      }
+      depth+=delta;prior=at;
+    }
+    let covered=0,end=0;
+    for(let n=lengths.length-1;n>0;n--){
+      covered+=lengths[n]||0;end=Math.max(end,ends[n]||0);
+      if(covered>=total*.95&&end>=total*.98)return n;
+    }
+    return 0;
+  }
+  function summary(log,imports){
+    const rows=new Map();
+    const entry=id=>{
+      if(!rows.has(id))rows.set(id,{id,site:'',audible:'',last:'',marked:false,website:0,external:0,seconds:0,items:[]});
+      return rows.get(id);
+    };
+    for(const s of log){
+      if(s.sleep||!s.seconds||!s.spans?.length)continue;
+      const row=entry(s.slug);
+      row.items.push(s);
+      row.seconds+=s.seconds;
+      if(day(s.end)>row.site)row.site=day(s.end);
+    }
+    for(const {id,last,marked,passes} of imports){
+      const row=entry(id);
+      row.audible=last;row.marked=marked;row.external=passes;
+    }
+    for(const row of rows.values()){
+      row.last=row.site>row.audible?row.site:row.audible;
+      const totals=new Set(row.items.map(r=>r.bookSeconds).filter(n=>Number.isFinite(n)&&n>0));
+      for(const total of totals){
+        // Don't combine clocks across a replacement recording. Old logs
+        // without a length can contribute only when there's one known clock.
+        const same=row.items.filter(r=>r.bookSeconds===total||(!r.bookSeconds&&totals.size===1));
+        row.website+=passes(total,same.flatMap(r=>r.spans));
+      }
+      row.count=row.website+row.external;
+      delete row.items;
+    }
+    return [...rows.values()].sort((a,b)=>b.last.localeCompare(a.last)||b.count-a.count||a.id.localeCompare(b.id));
+  }
+  function decodeImport(raw){
+    const file=JSON.parse(raw),seen=new Set();
+    if(file?.format!=='audible-summary/1'||!Array.isArray(file.books)||!file.books.length||file.books.length>10000)
+      throw Error('Invalid summary');
+    return file.books.map(({id,last,marked,passes})=>{
+      if(typeof id!=='string'||!/^lib-[0-9a-f]{12}$/.test(id)||seen.has(id)||
+         typeof marked!=='boolean'||!Number.isSafeInteger(passes)||passes<0||passes>100000||
+         typeof last!=='string'||(last&&(!/^\d{4}-\d\d-\d\d$/.test(last)||
+           day(last+'T12:00:00')!==last))||(!last&&(!marked||passes)))throw Error('Invalid book');
+      seen.add(id);
+      return {id,last,marked,passes};
+    });
+  }
+  function imported(){
+    const file=localStorage.getItem(importKey);
+    return file?decodeImport(file):[];
+  }
+  function mergeImport(raw,books){
+    const incoming=decodeImport(raw);
+    if(incoming.some(r=>!books.has(r.id)))throw Error('Unknown edition');
+    const merged=new Map(imported().map(r=>[r.id,r]));
+    for(const item of incoming){
+      const old=merged.get(item.id);
+      if(old){
+        item.marked||=old.marked;
+        item.passes=Math.max(old.passes,item.passes);
+        if(old.last>item.last)item.last=old.last;
+      }
+      merged.set(item.id,item);
+    }
+    localStorage.setItem(importKey,JSON.stringify({format:'audible-summary/1',books:[...merged.values()]}));
+    return incoming.length;
+  }
   function recorder(slug,title,save){
     let last,session,span,lastWrite=0,changed=false;
     function commit(){
@@ -2536,7 +2644,7 @@ const listeningLog=(()=>{
   }
   function record(s){
     return {slug:s.slug,title:s.title,start:round5(s.start),end:round5(s.end),
-      seconds:stamp(s.seconds),sleep:s.sleep,spans:s.spans.map(a=>({
+      bookSeconds:s.bookSeconds,seconds:stamp(s.seconds),sleep:s.sleep,spans:s.spans.map(a=>({
         from:stamp(a.from),to:stamp(a.to),rate:stamp(a.rate),chapter:a.chapter
       }))};
   }
@@ -2567,6 +2675,8 @@ const listeningLog=(()=>{
     const log=recorder(slug,title,s=>{
       try{
         s.key??=prefix+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+        const total=length||Number(d.getElementById('seek')?.max)||w.readerApi?.tracks?.[0]?.duration;
+        if(Number.isFinite(total)&&total>starts.at(-1)&&starts.every(Number.isFinite))s.bookSeconds=stamp(total);
         localStorage.setItem(s.key,JSON.stringify(record(s)));
         updateRecent(slug);
         failed=false;return true;
@@ -2587,24 +2697,15 @@ const listeningLog=(()=>{
     const [tracking,download,clear]=drawer.querySelectorAll('button');
     const status=drawer.querySelector('small'),list=drawer.querySelector('.ab-sessions');
     function read(all=false){
-      const items=[];
-      try{
-        for(const k of Object.keys(localStorage)){
-          if(!k.startsWith(prefix))continue;
-          try{
-            const s=JSON.parse(localStorage.getItem(k));
-            if((all||s.slug===slug)&&Array.isArray(s.spans)&&s.spans.length&&
-               s.seconds>0&&typeof s.start==='number'&&typeof s.end==='number')items.push({...s,key:k});
-          }catch{}
-        }
-      }catch{failed=true}
-      return items.sort((a,b)=>b.start-a.start);
+      try{return records().filter(s=>all||s.slug===slug)}
+      catch{failed=true;return []}
     }
     function sample(skip=false,paused=false){
       if(!enabled||closed)return;
       const t=position(),playing=!paused&&!audio.paused&&!audio.seeking&&!audio.ended;
       log.sample(Date.now(),t,audio.playbackRate,playing,chapter(t),!!timer,skip||audio.seeking);
     }
+    d.addEventListener('ab:history',()=>{sample();log.commit()});
     function renderLog(){
       sample();log.commit();
       const all=read(true),records=all.filter(r=>r.slug===slug);
@@ -2719,9 +2820,92 @@ const listeningLog=(()=>{
     d.addEventListener('ab:unmount',leave);
     w.addEventListener('pagehide',e=>{if(e.persisted){sample();log.commit()}else leave()});
   }
-  return {mount,recorder,record,csv,recent};
+  return {mount,recorder,record,csv,recent,summary,passes,records,imported,mergeImport,
+    removeImport:()=>localStorage.removeItem(importKey)};
 })();
 // END shared listening
+function bindShelfHistory(){
+  const panel=document.querySelector('#listen-history'),body=panel.querySelector('tbody');
+  const status=panel.querySelector('#history-status'),clear=panel.querySelector('#history-clear');
+  const picker=panel.querySelector('#history-file'),importButton=panel.querySelector('#history-import');
+  const filters=panel.querySelectorAll('[data-show]');
+  const date=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric'});
+  const element=(tag,label)=>{
+    const el=document.createElement(tag);el.textContent=label;return el;
+  };
+  let show='all';
+  function refresh(message=''){
+    body.replaceChildren();
+    clear.textContent='Remove Audible history';delete clear.dataset.confirm;
+    let rows;
+    try{
+      const saved=listeningLog.imported();
+      clear.hidden=!saved.length;
+      rows=listeningLog.summary(listeningLog.records(),saved).filter(r=>books.has(r.id));
+    }catch{
+      status.textContent='Could not read history in this browser.';return;
+    }
+    const totals={all:rows.length,finished:rows.filter(r=>r.count||r.marked).length,replays:rows.filter(r=>r.count>1).length};
+    for(const b of filters){
+      b.setAttribute('aria-pressed',String(show===b.dataset.show));
+      b.textContent=b.dataset.show[0].toUpperCase()+b.dataset.show.slice(1)+' '+totals[b.dataset.show];
+    }
+    for(const r of rows){
+      if(show==='finished'&&!r.count&&!r.marked||show==='replays'&&r.count<2)continue;
+      const {title,author}=books.get(r.id);
+      const tr=body.insertRow(),book=tr.insertCell(),last=tr.insertCell(),finished=tr.insertCell();
+      const jump=element('button',title);
+      jump.type='button';
+      jump.onclick=()=>{panel.close();switchBook(r.id,null,true)};
+      book.append(jump,element('small',author||''));
+      last.textContent=r.last?date.format(new Date(r.last+'T12:00:00')):'Unknown';
+      if(r.last)last.append(element('small',r.site===r.audible?'Both':r.site>r.audible?'This browser':'Audible'));
+      finished.textContent=r.count?r.count+'×':r.marked?'Marked':'–';
+      if(r.count||r.marked){
+        finished.className='finished';
+        const sources=[];
+        if(r.website)sources.push(r.website>1||r.external?r.website+' here':'This browser');
+        if(r.external)sources.push(r.website?r.external+' Audible':'Audible');
+        else if(r.marked&&!r.website)sources.push('Audible');
+        finished.append(element('small',sources.join(' + ')));
+      }
+    }
+    status.textContent=message||(!rows.length?'Play a book or import a summary to see your history here.':
+      !body.rows.length?'No matching books yet.':'');
+  }
+  document.querySelector('#open-history').onclick=()=>{
+    if(active)active.contentDocument.dispatchEvent(new active.contentWindow.Event('ab:history'));
+    show='all';
+    refresh();panel.showModal();panel.scrollTop=0;
+  };
+  document.querySelector('#close-history').onclick=()=>panel.close();
+  for(const b of filters)b.onclick=()=>{show=b.dataset.show;refresh()};
+  importButton.onclick=()=>picker.click();
+  picker.onchange=async()=>{
+    const file=picker.files[0];picker.value='';
+    if(!file)return;
+    if(file.size>1048576||!file.name.toLowerCase().endsWith('.json')){
+      status.textContent='Choose a converted Audible summary (.json, up to 1 MB).';return;
+    }
+    importButton.disabled=true;
+    try{
+      const raw=await file.text();
+      if(catalogueLoad)await catalogueLoad;
+      const count=listeningLog.mergeImport(raw,books);
+      show='all';refresh(count+(count===1?' edition':' editions')+' imported in this browser.');
+    }catch(err){
+      status.textContent=err.message==='Unknown edition'?'A book is missing from the shelf. Check the catalogue and retry.':
+        err.name==='QuotaExceededError'?'Not enough browser storage.':'Could not import. Choose a converted Audible summary (.json).';
+    }finally{importButton.disabled=false}
+  };
+  clear.onclick=()=>{
+    if(!clear.dataset.confirm){clear.dataset.confirm='1';clear.textContent='Confirm removal';return}
+    try{listeningLog.removeImport();refresh('Audible history removed. Your listening log is unchanged.')}
+    catch{status.textContent='Could not remove imported history.'}
+  };
+  return ()=>{if(panel.open)refresh()};
+}
+const updateHistory=bindShelfHistory();
 // BEGIN shared companions
 // Companion text never participates in audio, quote or search offsets.
 const chapterCompanion=(()=>{

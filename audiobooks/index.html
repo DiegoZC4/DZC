@@ -68,12 +68,12 @@
     @media(max-width:370px){#fallback[data-metro]{--button:42px;--gap:0px}#fallback[data-metro] .row .icon{min-width:34px}}
     @media(any-pointer:coarse){#fallback footer{padding-bottom:max(32px,calc(env(safe-area-inset-bottom) + 12px))}}
   </style>
-  <link rel="stylesheet" href="./library.css?v=9cf9b8649748" media="print" onload="this.media='all'" fetchpriority="high">
+  <link rel="stylesheet" href="./library.css?v=df1e5c3e9206" media="print" onload="this.media='all'" fetchpriority="high">
   <script src="./locations.js?v=7d2915d2585b" defer></script>
   <script src="./book-icons.js?v=3becf56f8e27" defer></script>
   <script src="./phonetic.js?v=dbfcea26ed0b" defer></script>
   <script src="./gloss.js?v=a73503ce6f41" defer></script>
-  <script src="./library.js?v=cec42b4cd8b4" data-worker="./sw.js?v=d9b46b374f02" data-text-shelf="3:b9a98da65c53ea7f98ad6d7257a7b214097f6657da1d0c37e55c567e263780f5:111079724" defer></script>
+  <script src="./library.js?v=05eaabd9a3a3" data-worker="./sw.js?v=0d7b632d8e93" data-text-shelf="3:b9a98da65c53ea7f98ad6d7257a7b214097f6657da1d0c37e55c567e263780f5:111079724" defer></script>
 </head><body>
   <main id="reader-host" aria-label="Audiobook reader"></main>
   <div id="fallback">
@@ -146,6 +146,9 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
         <input id="filter" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Books, authors, chapters" aria-label="Search books, authors and chapters" aria-controls="matches">
       </label>
+      <button id="open-history" type="button" aria-label="Listening history" aria-haspopup="dialog" title="Listening history">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/></svg>
+      </button>
       <button id="close" aria-label="Close library" type="button">&#215;</button>
     </header>
     <nav id="titles" aria-label="Choose a book"></nav>
@@ -160,6 +163,32 @@
       </table>
     </div>
     <div id="match-count" role="status"></div>
+  </dialog>
+  <dialog id="listen-history" aria-labelledby="listen-heading">
+    <header>
+      <h2 id="listen-heading">Listening history</h2>
+      <button type="button" id="close-history" aria-label="Close history" autofocus>&#215;</button>
+    </header>
+    <div class="history-tools">
+      <div role="group" aria-label="Filter history">
+        <button type="button" data-show="all" aria-pressed="true">All</button>
+        <button type="button" data-show="finished" aria-pressed="false">Finished</button>
+        <button type="button" data-show="replays" aria-pressed="false">Replays</button>
+      </div>
+      <input type="file" id="history-file" accept=".json,application/json" hidden>
+      <button type="button" id="history-import">Import Audible</button>
+    </div>
+    <div id="history-status" role="status"></div>
+    <table aria-label="Books heard">
+      <thead><tr><th scope="col">Book</th><th scope="col">Last listen</th><th scope="col">Finishes</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <details>
+      <summary>How counts and imports work</summary>
+      <p>Each pass needs at least 95% of the recording and has to reach the final 2%. Replaying one scene, seeking and sleep timer sessions don’t count. Older logs without a known recording length show dates only.</p>
+      <p>Audible and this browser are counted separately. “Marked” means a finished flag, not proof of a full pass. Import a converted Audible summary (.json), not your Amazon archive. Nothing is uploaded. Importing again keeps the latest date and highest count per edition.</p>
+      <button type="button" id="history-clear" hidden>Remove Audible history</button>
+    </details>
   </dialog>
   <noscript>This reader needs JavaScript. <a href="/antimemetics/">Open Antimemetics directly</a>.</noscript>
 </body></html>

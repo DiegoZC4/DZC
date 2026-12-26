@@ -760,10 +760,15 @@ function cameraDrag(camera, pointers, cx, cy, minTilt, maxTilt, zoomTo) {
   const tilt = dy => { camera.elevation = clamp(elevation + dy * 0.007, minTilt, maxTilt); };
   if (b) {
     const otherY = b.y;
-    const gap = () => Math.hypot(a.x - b.x, a.y - b.y);
-    const startGap = Math.max(1, gap());
+    const gap = () => Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+    const startGap = gap();
+    const slop = Math.min(startGap / 4, clamp(startGap * 0.05, 8, 16));
     return (allowTilt) => {
-      zoomTo(zoom * gap() / startGap);
+      // Inside the dead zone the ratio is exactly 1. Outside, measure
+      // from the edge so starting a pinch never jumps or accumulates drift.
+      const span = gap();
+      const reference = clamp(span, startGap - slop, startGap + slop);
+      zoomTo(zoom * (span / reference));
       // Only the vertical travel shared by both fingers tilts the view.
       const dy = a.y - startY, other = b.y - otherY;
       if (allowTilt) tilt(dy * other > 0 ? Math.sign(dy) * Math.min(Math.abs(dy), Math.abs(other)) : 0);

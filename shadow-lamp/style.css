@@ -1056,10 +1056,10 @@ dialog textarea {
 #power[aria-pressed="false"] svg { color: var(--button); }
 #baseZoom[aria-pressed="true"] .plus { display: none; }
 #projection:not([hidden]) ~ #lakeTools {
-  right: 50%;
-  translate: 50% 0;
+  right: 64px;
+  top: auto;
+  bottom: 13px;
 }
-#projection:not([hidden]) ~ #lakeTools #baseZoom { display: none; }
 #lakeInfo, #unlitHint {
   color: var(--soft);
   font-size: 12px;
@@ -1067,12 +1067,11 @@ dialog textarea {
 }
 #lakeInfo a { color: var(--accent); text-underline-offset: 3px; }
 #lakeKit { display: block; padding: 5px 2px; text-underline-offset: 3px; }
-@container (max-width: 540px) {
+@container (max-width: 620px) {
   #projection:not([hidden]) ~ #lakeTools {
     right: 11px;
-    top: auto;
     bottom: 62px;
-    translate: none;
+    flex-direction: column;
   }
   #projection:not([hidden]) ~ #lakeTools #power span, #baseZoom span { display: none; }
   #lakeTools #baseZoom, #projection:not([hidden]) ~ #lakeTools #power { width: 42px; padding: 0; }

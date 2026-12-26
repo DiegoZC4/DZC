@@ -8,8 +8,8 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#18191b" />
     <title>Shadow Lamp · Diego</title>
     <link rel="icon" href="./sun.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./style.css?v=6" />
-    <script type="module" src="./app.js?v=13"></script>
+    <link rel="stylesheet" href="./style.css?v=7" />
+    <script type="module" src="./app.js?v=14"></script>
   </head>
   <body>
     <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
@@ -75,7 +75,7 @@
             <canvas
               id="scene"
               tabindex="0"
-              aria-label="Lamp projection. Drag around the center to spin. Shift-drag or slide two fingers vertically to tilt. Use arrow keys to orbit. Pinch, scroll or use plus and minus to zoom. Press 0 to reset and fit."
+              aria-label="Lamp projection. Drag left or right to look from the side, up or down to change the pitch. Use arrow keys to orbit. Pinch, scroll or use plus and minus to zoom. Press 0 to reset and fit."
             ></canvas>
             <div id="view" class="pill" role="group" aria-label="Projection view">
               <button aria-pressed="true" data-value="angle">3D view</button>
@@ -96,11 +96,11 @@
               </button>
             </div>
             <div id="tool" class="pill" role="group" aria-label="Drag action" hidden>
-              <button aria-pressed="true" data-value="orbit" title="Drag around the center to spin. Shift-drag or slide two fingers vertically to tilt.">Orbit</button>
+              <button aria-pressed="true" data-value="orbit" title="Drag left or right to look from the side, up or down to change the pitch.">Orbit</button>
               <button aria-pressed="false" data-value="ryuk">Move Ryuk</button>
               <button aria-pressed="false" data-value="light">Move Light</button>
             </div>
-            <span class="gesture" id="gesture">Drag to spin · Shift-drag to tilt · Scroll to zoom</span>
+            <span class="gesture" id="gesture">Drag to look around · Scroll to zoom</span>
             <button id="resetView" class="icon-button" aria-label="Reset view and fit design" title="Reset view and fit design (0)">
               <svg><use href="#rotate" /></svg>
             </button>

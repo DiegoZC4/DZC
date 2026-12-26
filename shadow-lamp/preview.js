@@ -1,8 +1,8 @@
 import { TAU, clamp, innerShape } from './geometry.js?v=5';
 import { maxWidth, makeTracer, spread } from './emitter.js?v=5';
 import { folds } from './paper.js?v=3';
-import { view, drawFloor, drawWalls } from './camera.js?v=4';
-export { fitView } from './camera.js?v=4';
+import { view, drawFloor, drawWalls } from './camera.js?v=5';
+export { fitView } from './camera.js?v=5';
 
 function surface(w, h) {
   const el = document.createElement('canvas');
@@ -319,13 +319,13 @@ function charcoal(outer, slope) {
 // Use the very same lens for both. Only the insert is clipped to the footprint.
 function drawPlane(ctx, plane, lens) {
   if (lens.perspective) return drawFloor(ctx, plane, lens);
-  const { cos, sin, tilt, cx, cy, scale } = lens;
+  const { project } = lens;
   const { floor, extent, x = 0, y = 0 } = plane;
   const halfHeight = extent * floor.glow.height / floor.glow.width;
   ctx.save();
-  ctx.translate(cx, cy);
   ctx.imageSmoothingQuality = 'high';
-  ctx.transform(cos * scale, -sin * tilt * scale, sin * scale, cos * tilt * scale, 0, 0);
+  const origin = project({ x: 0, y: 0 }), right = project({ x: 1, y: 0 }), down = project({ x: 0, y: -1 });
+  ctx.transform(right.x - origin.x, right.y - origin.y, down.x - origin.x, down.y - origin.y, origin.x, origin.y);
   ctx.drawImage(floor.glow, x - extent, -y - halfHeight, 2 * extent, 2 * halfHeight);
   ctx.restore();
 }
@@ -337,8 +337,8 @@ export function drawStage(canvas, art, camera) {
   const colors = mask.white ? charcoal : palette;
   const scale = camera.scale * camera.zoom * dpr;
   const cx = w / 2, cy = h / 2 + 6 * dpr;
-  const lens = view(camera, scale, cx, cy);
-  const { tilt, depth, project, perspective } = lens;
+  const lens = view(camera, scale, cx, cy, mask.height);
+  const { cos, sin, depth, project, perspective } = lens;
   const rise = mask.height * depth * scale;
   const on = camera.lampOn !== false;
   ctx.fillStyle = inlay?.capRadius ? '#17181a' : mask.white ? '#08080a' : '#101115';
@@ -368,6 +368,7 @@ export function drawStage(canvas, art, camera) {
   const points = edge.map(p => project(p));
   const top = edge.map(p => project(p, mask.height));
   const base = lens.visible(points);
+  const foot = project({ x: 0, y: 0 });
   if (base.length) {
     path(ctx, base);
     ctx.fillStyle = inlay ? '#020204' : '#241711';
@@ -375,7 +376,7 @@ export function drawStage(canvas, art, camera) {
     ctx.save();
     ctx.clip();
     if (inlay) drawPlane(ctx, inlay, lens);
-    else halo(ctx, cx, cy, shape.maxR * scale, [
+    else halo(ctx, foot.x, foot.y, shape.maxR * scale, [
       [0, '#ffb443'],
       [0.45, '#a55a1c'],
       [1, '#301c12'],
@@ -384,9 +385,14 @@ export function drawStage(canvas, art, camera) {
   }
   if (perspective) {
     drawWalls(ctx, art, lens, points, top, colors, on);
-    if (lens.distance * tilt <= mask.height) return;
+    if (lens.eyeZ <= mask.height) return;
   } else if (!camera.top && rise > 0.01) {
-    for (const { a, b, i } of orderedFaces(points)) {
+    // Sort in the plane perpendicular to the upright wall edges. Use that
+    // same basis for their textures, including when viewed from either side.
+    const faces = points.map(p => ({ x: p.u * scale, y: -p.up * scale }));
+    ctx.save();
+    ctx.transform(cos, sin, -sin, cos, cx, cy);
+    for (const { a, b, i } of orderedFaces(faces)) {
       const dx = b.x - a.x,
         dy = b.y - a.y;
       if (Math.abs(dx) < 0.0001) continue;
@@ -416,6 +422,7 @@ export function drawStage(canvas, art, camera) {
         ctx.stroke();
       }
     }
+    ctx.restore();
   }
   const thinFilm = inlay?.capRadius && mask.film;
   const inside = inner && !thinFilm ? outline(inner).map(p => project(p, mask.height)) : top;
@@ -446,13 +453,13 @@ export function drawStage(canvas, art, camera) {
     ctx.stroke();
     return;
   }
-  const sourceY = project({ x: 0, y: 0 }, mask.height).y;
+  const { x: sourceX, y: sourceY } = project({ x: 0, y: 0 }, mask.height);
   if (mask.white) {
-    if (!camera.top) halo(ctx, cx, sourceY, 3.4 * dpr, [[0, '#fff'], [0.26, '#fff'], [1, '#ffffff00']]);
+    if (!camera.top) halo(ctx, sourceX, sourceY, 3.4 * dpr, [[0, '#fff'], [0.26, '#fff'], [1, '#ffffff00']]);
     return;
   }
   const lightR = Math.max(5 * dpr, Math.min(scale * shape.maxR * 0.85, 67 * dpr));
-  halo(ctx, cx, sourceY, lightR, [
+  halo(ctx, sourceX, sourceY, lightR, [
     [0, '#fffeef'],
     [0.08, '#fff5bf'],
     [0.23, '#ffcb61b3'],
@@ -461,7 +468,7 @@ export function drawStage(canvas, art, camera) {
   ]);
   ctx.fillStyle = '#ffffef';
   ctx.beginPath();
-  ctx.arc(cx, sourceY, 3 * dpr, 0, TAU);
+  ctx.arc(sourceX, sourceY, 3 * dpr, 0, TAU);
   ctx.fill();
 }
 

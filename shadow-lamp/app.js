@@ -2,8 +2,8 @@ import { clamp, makeMask, makeShape, preset, resize, innerShape } from './geomet
 import { alignment, draggable } from './alignment.js?v=6';
 import { artwork, loadPair, note, raised, notebook } from './death-note.js?v=6';
 import { lake, lakeOutline } from './still-water.js?v=1';
-import { view } from './camera.js?v=4';
-import { example, bitmap, prepare, projectLight, drawDetail, lightAt, drawEditor, fitView, drawStage, drawStrip } from './preview.js?v=6';
+import { view, orbit } from './camera.js?v=5';
+import { example, bitmap, prepare, projectLight, drawDetail, lightAt, drawEditor, fitView, drawStage, drawStrip } from './preview.js?v=7';
 import { folds, svgTemplate, pdfTemplate, floorTemplate } from './paper.js?v=3';
 import { stl } from './model.js?v=3';
 
@@ -27,7 +27,7 @@ const defaults = {
   red: false, white: false, film: false,
 };
 const settings = { ...defaults };
-const initialCamera = { top: false, yaw: -0.18, elevation: 0.87, zoom: 1 };
+const initialCamera = { top: false, yaw: 0, pitch: 0.7, zoom: 1 };
 const camera = { ...initialCamera, projection: 'ortho' };
 const backup = [];
 let outline = preset('hexagon', settings.width),
@@ -366,8 +366,8 @@ function schedule() {
   }, 160);
 }
 
-const noteCamera = { ...initialCamera, yaw: 0.11, elevation: 1.425 };
-const waterCamera = { ...initialCamera, top: true, yaw: 0 };
+const noteCamera = { ...initialCamera, pitch: 0.15 };
+const waterCamera = { ...initialCamera, top: true };
 const designs = {
   'death-note': { title: 'Death Note', config: note, outline: notebook, camera: noteCamera,
     layers: ['Ryuk', 'Light'], load: () => artwork() },
@@ -407,7 +407,7 @@ window.addEventListener('keydown', e => {
 let previousZoom;
 function baseFocus(active) {
   baseZoom.setAttribute('aria-pressed', String(active));
-  const label = active ? 'Full view' : 'Inspect base';
+  const label = active ? 'Full view' : camera.top ? 'Inspect base' : 'Inspect gobo';
   baseZoom.querySelector('span').textContent = label;
   baseZoom.title = label;
   baseZoom.setAttribute('aria-label', label);
@@ -417,9 +417,19 @@ baseZoom.onclick = () => {
   if (!isWater() || !art) return;
   if (previousZoom === undefined) {
     previousZoom = camera.zoom;
-    const radius = art.shape.maxR;
-    camera.zoom = clamp(Math.min(scene.clientWidth - 30, scene.clientHeight - 118) /
-      (2 * radius * camera.scale), .01, 50);
+    const radius = camera.top ? art.shape.maxR : Math.hypot(art.shape.maxR, art.mask.height / 2);
+    let available = Math.min(scene.clientWidth - 30, scene.clientHeight - 118);
+    if (!camera.top) {
+      // The power and close-up buttons stack along the right on phones.
+      // Keep the gobo clear of the nearest corner even on a diagonal orbit.
+      const frame = scene.getBoundingClientRect(), tools = byId('lakeTools').getBoundingClientRect();
+      const dx = Math.max(0, tools.left - frame.left - frame.width / 2);
+      const dy = Math.max(0, tools.top - frame.top - frame.height / 2 - 6);
+      available = Math.min(available, 2 * Math.hypot(dx, dy) - 12);
+    }
+    const fit = available / (2 * radius * camera.scale);
+    const perspective = !camera.top && camera.projection === 'perspective';
+    camera.zoom = clamp(perspective ? fit / Math.hypot(1, fit * radius / camera.distance) : fit, .01, 50);
     baseFocus(true);
   } else {
     camera.zoom = previousZoom;
@@ -493,7 +503,7 @@ function displayPreset(value) {
     eyes(settings.red ? 'red' : 'white', false);
     medium(settings.film ? 'film' : 'paper', false);
   }
-  setAction(camera.top ? 'ryuk' : 'orbit');
+  setAction(camera.top && !design ? 'ryuk' : 'orbit');
 }
 
 function applyPreset(value, data) {
@@ -809,18 +819,19 @@ pill('projection', (value) => {
   camera.projection = value;
   drawStage(scene, art, camera);
 });
-const orbitHint = () => narrow.matches ? 'Spin · Two fingers to tilt or zoom' : 'Drag to spin · Shift-drag to tilt · Scroll to zoom';
+const orbitHint = () => narrow.matches ? 'Drag to look around · Pinch to zoom' : 'Drag to look around · Scroll to zoom';
 const switchView = pill('view', (value) => {
-  if (value !== 'top' && previousZoom !== undefined) {
-    camera.zoom = previousZoom;
-    baseFocus(false);
-  }
   camera.top = value === 'top';
+  if (isWater()) baseFocus(previousZoom !== undefined);
   byId('projection').hidden = camera.top;
-  setAction(camera.top ? (action === 'light' ? 'light' : 'ryuk') : 'orbit');
-  byId('gesture').textContent = camera.top ? 'Drag to position image' : orbitHint();
+  setAction(camera.top && !insert ? 'ryuk' : 'orbit');
+  byId('gesture').textContent = camera.top && !insert ? 'Drag to position image' : orbitHint();
   drawStage(scene, art, camera);
 });
+function aim(yaw, pitch) {
+  orbit(camera, yaw, pitch);
+  if (camera.top) switchView('angle');
+}
 byId('resetView').onclick = () => {
   if (!art) return;
   baseFocus(false);
@@ -838,7 +849,7 @@ function flushPair() {
   gesture(action === 'orbit');
 }
 function sceneLens(rect) {
-  return view(camera, camera.scale * camera.zoom, rect.width / 2, rect.height / 2 + 6);
+  return view(camera, camera.scale * camera.zoom, rect.width / 2, rect.height / 2 + 6, art.mask.height);
 }
 function scheduleCamera() {
   if (cameraFrame) return;
@@ -853,14 +864,16 @@ function setZoom(zoom) {
   if (previousZoom !== undefined) baseFocus(false);
   camera.zoom = clamp(zoom, 0.01, 50);
 }
-// Keep the grab point's polar angle under the pointer. Canvas Y grows down,
-// so a clockwise stroke decreases the lamp's world-space yaw.
-function cameraDrag(camera, pointers, cx, cy, minTilt, maxTilt, zoomTo) {
+// Anchor both angles to the start of the gesture, never to the pointer's
+// polar angle. A return to the starting point restores the same camera pose.
+function cameraDrag(pointers, rect) {
   if (!pointers.size || pointers.size > 2) return null;
   const [a, b] = pointers.values();
-  const { elevation, zoom } = camera;
-  const startY = a.y;
-  const tilt = dy => { camera.elevation = clamp(elevation + dy * 0.007, minTilt, maxTilt); };
+  const { zoom } = camera;
+  const yaw = camera.top ? 0 : camera.yaw, pitch = camera.top ? 0 : camera.pitch;
+  const startX = a.x, startY = a.y;
+  const radians = 1.5 / clamp(Math.min(rect.width, rect.height) * .43, 115, 320);
+  const tilt = dy => aim(yaw, pitch - dy * radians);
   if (b) {
     const otherY = b.y;
     const gap = () => Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
@@ -881,38 +894,28 @@ function cameraDrag(camera, pointers, cx, cy, minTilt, maxTilt, zoomTo) {
       }
       if (lock === 'zoom') {
         const reference = clamp(span, startGap - slop, startGap + slop);
-        zoomTo(zoom * (span / reference));
+        setZoom(zoom * (span / reference));
       } else if (allowTilt) {
         tilt(sharedY - clamp(sharedY, -slop, slop));
       }
     };
   }
-  if (a.shift) return () => tilt(a.y - startY);
-
-  const guard = a.touch ? 12 : 6;
-  let x = a.x - cx, y = a.y - cy;
   return () => {
-    const u = x, v = y;
-    x = a.x - cx;
-    y = a.y - cy;
-    const cross = u * y - v * x, dot = u * x + v * y;
-    // Angle is undefined at the pivot. Re-anchor when a sample lands
-    // there or a fast drag skips across it, avoiding a half-turn jump.
-    if (Math.hypot(u, v) < guard || Math.hypot(x, y) < guard ||
-        (dot < 0 && Math.abs(cross) < guard * Math.hypot(x - u, y - v))) return;
-    camera.yaw -= Math.atan2(cross, dot);
+    const dx = a.x - startX, dy = a.y - startY;
+    if (tap) return false;
+    aim(yaw + (a.shift ? 0 : dx * radians), pitch - dy * radians);
   };
 }
 // Wait briefly for a second contact. Keep the original grab point for a
 // real orbit, including a quick swipe that ends before the timer fires.
-function deferTouchOrbit(pointer, spin, redraw) {
+function deferTouchOrbit(pointer, drag, redraw) {
   const { x, y } = pointer;
-  let spinning = false;
+  let dragging = false;
   let timer = setTimeout(() => move.finish(true), 100);
   function move() {
-    if (timer || (!spinning && Math.hypot(pointer.x - x, pointer.y - y) < 8)) return false;
-    spinning = true;
-    spin();
+    if (timer || (!dragging && Math.hypot(pointer.x - x, pointer.y - y) < 8)) return false;
+    dragging = true;
+    drag();
     return true;
   }
   move.finish = commit => {
@@ -927,13 +930,11 @@ function beginGesture(event) {
   gesture?.finish?.(event.type === 'pointerup');
   flushPair();
   // A trailing finger can join another pair, but only a new touch starts orbit.
-  if (event.type !== 'pointerdown' && fingers.size === 1 && action === 'orbit') {
+  if (event.type !== 'pointerdown' && fingers.size === 1) {
     gesture = null;
     return;
   }
-  const rect = scene.getBoundingClientRect();
-  const { cx, cy } = sceneLens(rect);
-  gesture = cameraDrag(camera, fingers, rect.left + cx, rect.top + cy, 0.16, 1.55, setZoom);
+  gesture = cameraDrag(fingers, scene.getBoundingClientRect());
   if (action === 'orbit' && fingers.size === 1 && event.pointerType === 'touch') {
     gesture = deferTouchOrbit(fingers.get(event.pointerId), gesture, scheduleCamera);
   }
@@ -941,7 +942,7 @@ function beginGesture(event) {
 scene.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   scene.setPointerCapture(e.pointerId);
-  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, shift: e.shiftKey, touch: e.pointerType === 'touch' });
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, shift: e.shiftKey });
   beginGesture(e);
 });
 function releaseFinger(e) {
@@ -1004,13 +1005,9 @@ scene.addEventListener('keydown', (e) => {
   e.preventDefault();
   if (e.key === '0') return byId('resetView').click();
   if (e.key.startsWith('Arrow')) {
-    camera.yaw += (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0) * 0.08;
-    camera.elevation = clamp(
-      camera.elevation + (e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0) * 0.07,
-      0.16,
-      1.55,
-    );
-    if (camera.top) return switchView('angle');
+    const yaw = camera.top ? 0 : camera.yaw, pitch = camera.top ? 0 : camera.pitch;
+    aim(yaw + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0) * .08,
+        pitch + (e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0) * .08);
   } else setZoom(camera.zoom * (e.key === '-' ? 1 / 1.1 : 1.1));
   scheduleCamera();
 });

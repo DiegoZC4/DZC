@@ -51,8 +51,7 @@ main {min-width:0}
 .pad {padding:0 clamp(18px,3.4vw,42px)}
 .top {min-height:65px; border-bottom:1px solid var(--rule); gap:5px}
 .step {color:var(--teal)}
-#timer {white-space:nowrap;font-size:15px;letter-spacing:.01em; color:var(--quiet)}
-#timer.unscored {font-size:13px; font-weight:550}
+#unscored {font-size:13px; font-weight:550; color:var(--quiet)}
 #rail {height:3px;display:flex;gap:3px}
 #rail span {flex:1; background:var(--rule)}
 #rail .done {background:var(--teal)}
@@ -183,7 +182,7 @@ input {background:var(--paper);border:1px solid var(--rule); border-radius:9px; 
       <section class="card" aria-label="Question">
         <div id="rail" hidden aria-hidden="true"></div>
         <div class="pad">
-          <div class="top"><span class="step" id="step"></span><span id="timer" aria-label="Answer time">0.0 s</span></div>
+          <div class="top"><span class="step" id="step"></span><span id="unscored" hidden>Unscored</span></div>
           <div class="question" aria-live="polite" aria-atomic="true">
             <h2 id="ask"></h2>
             <p id="date"></p><p id="context"></p>
@@ -240,18 +239,15 @@ const $ = id => document.getElementById(id);
 const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const MONTHS = ['','January','February','March','April','May','June','July','August','September','October','November','December'];
 const GROUPS = [
-  ['Year', [['century','Century code'], ['dozens','Dozens'], ['remainder','Remainder'], ['fours','Fours'], ['offset','Year offset'], ['year','Year’s doomsday']]],
+  ['Year', [['century','Century code'], ['offset','Year offset'], ['year','Year’s doomsday']]],
   ['Month & day', [['leap','Leap year'], ['month','Month anchor'], ['distance','Distance'], ['shift','Weekday shift']]],
   ['Put it together', [['guided','Step by step'], ['full','Full date']]]
 ];
 const LABELS = new Map(GROUPS.flatMap(group => group[1]));
 const METHOD = {
   century:'Start at a multiple of 400. The four century codes repeat in order — 2 (Tue), 0 (Sun), 5 (Fri), 3 (Wed). For example, the 2000s start a new cycle.',
-  dozens:'Take the last two digits of the year. Count complete groups of 12. For 69, there are 5 dozens with 9 left over.',
-  remainder:'Subtract the largest multiple of 12 that fits. For 69, subtract 60 to get 9.',
-  fours:'Count complete groups of four in the remainder. Remainders 0–3 give 0, 4–7 give 1, and 8–11 give 2.',
-  offset:'Split the last two digits into dozens and a remainder. Add the dozens, the remainder and the number of fours in the remainder. Remove full weeks. For 69, 5 + 9 + 2 = 16, leaving 2.',
-  year:'Add the year offset to the century code, then remove full weeks. With Sunday as 0, 1969 is 3 + 2 = 5 (Friday).',
+  offset:'Take the last two digits. Add a quarter of that number, rounded down, then remove whole weeks. For 22, a quarter rounds down to 5. That gives 22 + 5 = 27, leaving 6. With practice, recall 22 → 6 directly.',
+  year:'Add the year offset to the century code, then remove whole weeks. For 2022, Tuesday (2) + 6 = 8, which wraps to Monday (1).',
   leap:'Years divisible by 4 are leap years, except century years must also be divisible by 400. So 1900 was common and 2000 was a leap year.',
   month:'Use Jan 3 and Feb 28 (Jan 4 and Feb 29 in leap years), then Mar 14. Even months from April match their numbers. Pair May 9 with Sep 5 and Jul 11 with Nov 7.',
   shift:'Move forward for positive numbers and back for negative ones. Sunday is 0, so Saturday + 2 wraps to Monday (1).',
@@ -284,9 +280,8 @@ function daysInMonth(y,m) { return [0,31,leap(y)?29:28,31,30,31,30,31,31,30,31,3
 function anchorDate(y,m) { return [0,leap(y)?4:3,leap(y)?29:28,14,4,9,6,11,8,5,10,7,12][m]; }
 function yearDoomsday(y) {
   const century=Math.floor(y/100), yy=y%100, anchor=[2,0,5,3][century%4];
-  const dozens=Math.floor(yy/12), remainder=yy%12, fours=Math.floor(remainder/4);
-  const sum=dozens+remainder+fours, yearOffset=mod(sum);
-  return {century,anchor,yy,dozens,remainder,fours,sum,yearOffset,day:mod(anchor+yearOffset)};
+  const quarter=Math.floor(yy/4), sum=yy+quarter, yearOffset=mod(sum);
+  return {century,anchor,yy,quarter,sum,yearOffset,day:mod(anchor+yearOffset)};
 }
 function answer(y,m,d) {
   const year=yearDoomsday(y), monthAnchor=anchorDate(y,m), offset=d-monthAnchor;
@@ -328,17 +323,15 @@ function selectTarget() {
   return chosen;
 }
 function guidedSteps(t) {
-  return ['century','dozens','remainder','fours','offset','year',...(t.m<=2?['leap']:[]),'month','distance','shift'];
+  return ['century','offset','year',...(t.m<=2?['leap']:[]),'month','distance','shift'];
 }
 function centuryLabel(a) { return a.century===0?'1–99':a.century*100+'s'; }
 function calculation(t) {
   const a=answer(t.y,t.m,t.d), s=shiftBy(a), weekday=DAYS[a.weekday], month=MONTHS[t.m];
-  const yearSum=a.dozens+' + '+a.remainder+' + '+a.fours+' = '+a.sum+(a.sum>=7?' → '+a.yearOffset:'');
+  const yearSum=yyText(a)+' + '+a.quarter+' = '+a.sum+(a.sum>=7?' → '+a.yearOffset:'');
   const parts={
     century:centuryLabel(a)+' → '+a.anchor+' · '+DAYS[a.anchor],
-    dozens:yyText(a)+' = '+a.dozens+' × 12 + '+a.remainder,
-    remainder:yyText(a)+' − '+(12*a.dozens)+' = '+a.remainder,
-    fours:a.remainder+' ÷ 4 → '+a.fours+' whole '+(a.fours===1?'group':'groups'),
+    quarter:yyText(a)+' ÷ 4 → '+a.quarter+' (round down)',
     offset:yearSum,
     year:DAYS[a.anchor]+' ('+a.anchor+') + '+a.yearOffset+' → '+DAYS[a.day]+' ('+a.day+')',
     leap:t.y+(leap(t.y)?' is a leap year':' is a common year')+' · '+(t.y%400===0?'divisible by 400':t.y%100===0?'century year, indivisible by 400':t.y%4===0?'divisible by 4':'indivisible by 4'),
@@ -356,10 +349,7 @@ function makeProblem(kind,t,guided=false) {
   const weekday = (ask,title,correct,context='') => step(ask,title,correct,numbers(7),'weekday',context);
   switch (kind) {
     case 'century': return weekday('What’s the century code?',centuryLabel(a),a.anchor);
-    case 'dozens': return step('How many whole dozens?',yy,a.dozens,numbers(9));
-    case 'remainder': return step('What’s the remainder?',guided?yy+' − '+(a.dozens*12):yy+' ÷ 12',a.remainder,numbers(12));
-    case 'fours': return step('How many whole fours?',a.remainder,a.fours,numbers(3));
-    case 'offset': return step('What’s the year offset?',guided?a.dozens+' + '+a.remainder+' + '+a.fours:yy,a.yearOffset,numbers(7),'number',guided?'Remove full weeks':'Last two digits');
+    case 'offset': return step('What’s the year offset?',yy,a.yearOffset,numbers(7),'number',guided?'Add a quarter rounded down, then remove whole weeks':'Last two digits');
     case 'year': return weekday('What’s the year’s doomsday?',guided?DAYS[a.anchor]+' + '+a.yearOffset:t.y,a.day);
     case 'leap': return step('What kind of year?',t.y,Number(leap(t.y)),[0,1],'words');
     case 'month': return step('Which date is the month anchor?',month,a.monthAnchor,[3,4,5,6,7,8,9,10,11,12,14,28,29],'number',rule);
@@ -422,6 +412,11 @@ function initModes() {
   }
 }
 function setMode(id) {
+  // Keep prior drill histories separate, but resume retired drills on the same skill.
+  if (['dozens','remainder','fours'].includes(id)) {
+    if (location.hash==='#'+id) history.replaceState(history.state,'','#offset');
+    id='offset';
+  }
   mode=LABELS.has(id)?id:'full'; $('mode').value=mode;
   for(const link of $('drills').querySelectorAll('a')) {
     if (link.hash==='#'+mode) link.setAttribute('aria-current','page');
@@ -472,31 +467,26 @@ function renderQuestion() {
     b.onclick=()=>choose(n,b);
     return b;
   }));
-  elapsed=0; started=performance.now(); paintTime();
+  $('unscored').hidden=!assisted;
+  elapsed=0; started=performance.now();
 }
 function work(all=false) {
   const area=$('breakdown'), parts=calculation(target);
   area.replaceChildren();
-  let kinds=all?['century','offset','year','month','distance','shift']:[problem.kind];
-  if(!all && problem.kind==='year') kinds=['century','offset','year'];
-  if(!all && problem.kind==='offset') kinds=['dozens','fours','offset'];
+  let kinds=all?['century','quarter','offset','year','month','distance','shift']:[problem.kind];
+  if(!all && problem.kind==='year') kinds=['century','quarter','offset','year'];
+  if(!all && problem.kind==='offset') kinds=['quarter','offset'];
   if(!all && problem.kind==='distance') kinds=['month','distance'];
   for(const kind of kinds) {
     const line=document.createElement('div');line.className='row';
     const title=document.createElement('span'), value=document.createElement('strong');
-    title.className='small';title.textContent=LABELS.get(kind);
+    title.className='small';title.textContent=kind==='quarter'?'Quarter':LABELS.get(kind);
     value.textContent=parts[kind]; value.id='work-'+kind;
     line.append(title,value);area.append(line);
   }
   area.classList.remove('hidden');
 }
 function timerValue() { return elapsed+(phase==='answer'&&!paused?performance.now()-started:0); }
-function paintTime() {
-  $('timer').classList.toggle('unscored',assisted);
-  if (assisted) { $('timer').textContent='Unscored'; return; }
-  const time=timerValue()+(mode==='guided'?accumulated:0);
-  $('timer').textContent=phase==='answer'?(time/1000).toFixed(1)+' s':seconds(time);
-}
 function advance() {
   if (phase!=='review' && phase!=='wait') return;
   if (stepIndex+1<sequence.length) {
@@ -523,7 +513,6 @@ function choose(value,button) {
     elapsed=timerValue(); phase=right?'review':'fix';
     if (!assisted && perfect && (!right || final)) score(right,accumulated+elapsed);
     if (!right) perfect=false;
-    paintTime();
   }
   const buttons=[...$('weekdays').children];
   for (const b of buttons) {
@@ -616,7 +605,7 @@ $('prefs').onsubmit=e=>{
 $('options').addEventListener('close',()=>{syncSettings();pauseClock();});
 $('help').onclick=()=>{
   if (phase==='answer' && perfect) {
-    assisted=true; paintTime();
+    assisted=true; $('unscored').hidden=false;
   }
   $('method').hidden=!$('method').hidden;
   $('help').setAttribute('aria-expanded',String(!$('method').hidden));
@@ -630,7 +619,6 @@ document.addEventListener('visibilitychange',pauseClock);
 initModes();syncSettings();
 setMode(location.hash.slice(1)||saved.mode||'full');
 pauseClock();
-setInterval(()=>{if (!paused && phase==='answer') paintTime();},100);
 </script>
 </body>
 </html>

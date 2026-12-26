@@ -73,6 +73,16 @@ function corpus_time(array $anchors, int $char): float {
 }
 
 function corpus_url(string $url, string $platform, float $time): string {
+    if ($platform === 'source') return $url;
+    if ($platform === 'audiobooks') {
+        if (!preg_match('~^(https://diegozc\.com/audiobooks/\?book=lib-[0-9a-f]{12}#ch=[1-9][0-9]*)&(q|offset)=([0-9a-z.,]+)$~D',$url,$m)) return '';
+        if ($m[2] === 'q') {
+            $keys = explode(',', $m[3]);
+            return $m[1].'&q='.($keys[(int)$time] ?? $keys[0]);
+        }
+        $ms = (int)$m[3] + (int)round(1000 * $time);
+        return $m[1].'&t='.sprintf('%d:%02d:%02d.%03d',intdiv($ms,3600000),intdiv($ms,60000)%60,intdiv($ms,1000)%60,$ms%1000);
+    }
     $seconds = (int)floor(max(0, $time));
     $parts = parse_url($url);
     if (!$parts || !in_array($parts['scheme'] ?? '', ['http', 'https'], true)) return '';
@@ -101,9 +111,9 @@ function corpus_payload(array $row, float $seconds = 0, array $parts = [], int $
         'recording_id' => $row['key'], 'collection' => $row['corpus'],
         'channel' => $row['channel'], 'source_channel' => $row['source_channel'],
         'platform' => $row['platform'], 'title' => $row['title'],
-        'start_seconds' => $seconds, 'timestamp' => corpus_timestamp($seconds),
+        'start_seconds' => $seconds, 'timestamp' => $row['transcript_origin']==='Text only' ? 'Read' : corpus_timestamp($seconds),
         'url' => corpus_url($row['url'], $row['platform'], $seconds),
-        'timestamp_supported' => in_array($row['platform'], ['youtube','odysee','rumble','substack','vimeo','twitch'], true),
+        'timestamp_supported' => in_array($row['platform'], ['youtube','odysee','rumble','substack','vimeo','twitch','audiobooks'], true),
         'snippet' => implode('', array_column($parts, 'text')), 'snippet_parts' => $parts,
         'match_count' => $matches, 'transcript_origin' => $row['transcript_origin'],
     ];

@@ -6,6 +6,17 @@ No dependency on the Mac or its mounted drives after publication.
 
 ## Collections and boundaries
 
+Jonathan Blow uses the normal channel selector. Old creator bookmarks redirect
+to the same filter. Game passages open the shared Audiobooks reader with a
+chapter and playback time, or a quote anchor for the text appendix. Interviews
+and talks stay on the originating service. A source link without captions can
+be found by title only. The optional offline copy contains no media.
+
+The Jonathan Blow release appends the approved collection to the pinned base
+snapshot. Preserve this collection when refreshing the base. Use the local
+Jonathan-Blow/continuation merge and validation scripts before switching
+current.sqlite3. Publish matching interview metadata and offline packs together.
+
 `build_snapshot.py` opens the canonical YouTube database and the mrgirl,
 Yarvin/Moldbug and Barry Harris databases **read-only**, in source transactions.
 It copies complete preferred, nonempty transcripts from the individual

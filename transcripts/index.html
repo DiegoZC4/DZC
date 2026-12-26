@@ -170,7 +170,7 @@ body:has(dialog[open]) { overflow:hidden; }
 </head>
 <body>
 <main>
-  <header class="site-heading"><h1>Transcripts</h1><p>Find a phrase. Jump to the source.</p><a id="blowArchive" href="/transcripts/jonathan-blow/">Jonathan Blow →</a></header>
+  <header class="site-heading"><h1>Transcripts</h1><p>Find a phrase. Jump to the source.</p></header>
   <form class="searchbar" id="searchForm">
     <div class="channel-picker" id="channelPicker">
       <div class="channel-tokenbox" id="channelTokenbox">
@@ -225,15 +225,6 @@ body:has(dialog[open]) { overflow:hidden; }
 const form = document.getElementById('searchForm');
 const titleInput = document.getElementById('titleInput');
 const queryInput = document.getElementById('queryInput');
-const blowArchive = document.getElementById('blowArchive');
-function updateBlowArchive() {
-  const q = queryInput.value.trim();
-  blowArchive.href = '/transcripts/jonathan-blow/' + (q ? '?' + new URLSearchParams({q}) : '');
-}
-queryInput.addEventListener('input', updateBlowArchive);
-blowArchive.addEventListener('focus', updateBlowArchive);
-blowArchive.addEventListener('click', updateBlowArchive);
-window.addEventListener('pageshow', updateBlowArchive);
 const channelPicker = document.getElementById('channelPicker');
 const channelTokenbox = document.getElementById('channelTokenbox');
 const channelFilterInput = document.getElementById('channelFilterInput');
@@ -364,7 +355,7 @@ async function loadChannels() {
 
 function migrateCollectionFilters(collection, filters) {
   // Old bookmarks/history still select the same creator, now a normal channel.
-  const creator = {mrgirl:'mrgirl', yarvin:'Curtis Yarvin / Moldbug', 'barry-harris':'Barry Harris'}[collection];
+  const creator = {mrgirl:'mrgirl', yarvin:'Curtis Yarvin / Moldbug', 'barry-harris':'Barry Harris', 'jonathan-blow':'Jonathan Blow'}[collection];
   return creator ? [{type:'channel', value:creator, label:creator}] : filters;
 }
 
@@ -1268,9 +1259,18 @@ function renderResults(items, query, titleFilter = '', timing = null) {
     `;
     const first = group.items[0];
     article.querySelector('.avatar-slot').replaceWith(channelAvatarElement(first.channel || ''));
-    article.querySelector('.title').textContent = first.title || first.youtube_id;
+    const heading = article.querySelector('.title');
+    if (first.platform === 'audiobooks') {
+      const open = document.createElement('a');
+      open.href = first.url;
+      open.textContent = first.title;
+      open.target = '_blank';
+      open.rel = 'noreferrer';
+      heading.append(open);
+    } else heading.textContent = first.title || first.youtube_id;
     const channel = article.querySelector('.channel');
-    channel.textContent = [first.channel, first.source_channel !== first.channel ? first.source_channel : '', first.platform].filter(Boolean).join(' · ');
+    channel.textContent = [first.channel, first.source_channel !== first.channel ? first.source_channel : '', first.platform,
+      first.collection === 'jonathan-blow' && first.platform === 'youtube' ? first.transcript_origin : ''].filter(Boolean).join(' · ');
     channel.title = channel.textContent;
     article.querySelector('.video-count').textContent = `${group.items.length} hit${group.items.length === 1 ? '' : 's'}`;
     const hits = article.querySelector('.hits');
@@ -1286,7 +1286,7 @@ function renderResults(items, query, titleFilter = '', timing = null) {
       const time = hit.querySelector('.time');
       time.href = item.url;
       time.textContent = item.timestamp || '0:00';
-      time.title = item.timestamp_supported === false ? 'Source page; seek manually to ' + item.timestamp : 'Open ' + item.platform + ' at ' + item.timestamp;
+      time.title = item.platform === 'audiobooks' ? 'Open this passage in Audiobooks' : item.timestamp_supported === false ? 'Source page; seek manually to ' + item.timestamp : 'Open ' + item.platform + ' at ' + item.timestamp;
       const snippet = hit.querySelector('.snippet');
       renderSnippet(snippet, item);
       if (typeof savedTranscripts !== 'undefined') savedTranscripts.attach(snippet.parentElement,item);

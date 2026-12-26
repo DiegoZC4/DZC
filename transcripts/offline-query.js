@@ -108,11 +108,23 @@ function item(doc, seconds = 0, parts = [], count = 0) {
   if (param) url.searchParams.set(param, doc.platform === 'twitch' ? h+'h'+m+'m'+s+'s' :
     doc.platform === 'youtube' ? t+'s' : t);
   if (['vimeo','podcast','website','bandcamp'].includes(doc.platform)) url.hash = 't=' + t + (doc.platform === 'vimeo' ? 's' : '');
+  if (doc.platform === 'audiobooks') {
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    const chapter = fragment.get('ch');
+    if (fragment.has('q')) {
+      const keys = fragment.get('q').split(',');
+      url.hash = 'ch=' + chapter + '&q=' + (keys[Math.floor(seconds)] || keys[0]);
+    } else {
+      const ms = Number(fragment.get('offset')) + Math.round(seconds*1000);
+      const time = [Math.floor(ms/3600000), two(Math.floor(ms/60000)%60), two(Math.floor(ms/1000)%60)].join(':');
+      url.hash = 'ch=' + chapter + '&t=' + time + '.' + String(ms%1000).padStart(3,'0');
+    }
+  }
   const group = editions.get(doc.key);
   return {youtube_id:doc.key, recording_id:doc.key, channel:doc.channel, source_channel:doc.source_channel,
     title:doc.title, platform:doc.platform, url:url.href, interview_id:group?.id || doc.key,
     source_versions:group?.members || [], collection:doc.corpus, transcript_origin:doc.transcript_origin,
-    timestamp_supported:!!param || doc.platform === 'vimeo', start_seconds:seconds, timestamp:stamp,
+    timestamp_supported:!!param || doc.platform === 'vimeo' || doc.platform === 'audiobooks', start_seconds:seconds, timestamp:doc.transcript_origin === 'Text only' ? 'Read' : stamp,
     snippet_parts:parts, snippet:parts.map(p=>p.text).join(''), match_count:count};
 }
 

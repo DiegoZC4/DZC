@@ -101,6 +101,21 @@ async function run(engine,url) {
       });
       assert(audit.every(([,size])=>size>0));
       console.log('First transcript sizes:',audit);
+      if (await page.evaluate(() => channelRows.some(v => v.corpus === 'jonathan-blow'))) {
+        for (const [phrase,fragment] of [
+          ['the air. Yeah. Which you know, of','#ch=4&t=0:58:43.532'],
+          ['He knows she tried to be','#ch=15&q=l3l.7t.r40v8t'],
+          ['immediate, and tangible. Its approach to understanding','#ch=26&t=0:00:32.250'],
+          ["A bit cold. But there's a fluttering",'#ch=12&t=0:03:53.927']
+        ]) {
+          const results=await page.evaluate(async q=>{
+            const data=await savedTranscripts.query('./api.php?channels[]=Jonathan+Blow&q='+encodeURIComponent(q));
+            return data.results.map(row=>row.url);
+          },phrase);
+          assert(results.some(url=>url.startsWith('https://diegozc.com/audiobooks/?book=') && url.endsWith(fragment)),fragment);
+        }
+        console.log('PASS offline game links and text appendix');
+      }
     } else {
       assert.equal(await perform('','cafe'),1);
       assert.equal(await perform('diminished OR beautiful'),2);

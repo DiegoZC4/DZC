@@ -1,5 +1,8 @@
 # Only the UI and read-only API are public; maintenance files are not downloads.
 Options -Indexes
+# Retain creator bookmarks as ordinary channel searches.
+RewriteEngine On
+RewriteRule ^jonathan-blow(?:/.*)?$ /transcripts/?channel=Jonathan+Blow [R=302,QSA,L,NE]
 <FilesMatch "\.(py|cjs|md|sqlite3?|db|gz)(-[a-z]+)?$">
   Require all denied
 </FilesMatch>

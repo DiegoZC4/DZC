@@ -546,6 +546,429 @@ for(const entry of readingShelf){
     get titleCard(){return printJacket(entry)},stories:entry.parts.map(part=>part[0])});
 }
 // END print shelf
+// BEGIN image editions
+// An image edition shares the shelf shell, not the all-text download.
+// The budget is in bytes, not page counts: one large spread may cost several pages.
+const comicReader=(()=>{
+  function windowFor(spec,page){
+    const wanted=[page],size=i=>spec.pages[i-1][1];
+    let left=Math.floor(spec.limit/3),right=spec.limit-left-size(page);
+    for(let i=page+1;i<=spec.pages.length&&size(i)<=right;i++){
+      wanted.push(i);right-=size(i);
+    }
+    for(let i=page-1;i>0&&size(i)<=left;i--){
+      wanted.push(i);left-=size(i);
+    }
+    // Fetch the first two following pages before alternating sides.
+    return wanted.sort((a,b)=>Math.abs(a-page)*(a<page?2:1)-Math.abs(b-page)*(b<page?2:1));
+  }
+
+  function reserve(slug,spec,status){
+    const key='library:pages:v1:'+slug;
+    let enabled=true,stopped=false,turn=0,bg,anchor=0;
+    try{enabled=localStorage.getItem(key)!=='off'}catch{}
+    const db=new Promise((resolve,reject)=>{
+      const r=indexedDB.open(key,1);
+      r.onupgradeneeded=()=>r.result.createObjectStore('pages');
+      r.onerror=()=>reject(r.error);
+      r.onsuccess=()=>resolve(r.result);
+    }).catch(()=>null);
+    async function stored(n){
+      const conn=await db;
+      if(!conn||stopped||!enabled)return;
+      const row=await new Promise((resolve,reject)=>{
+        const req=conn.transaction('pages').objectStore('pages').get(n);
+        req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+      });
+      const [hash,bytes]=spec.pages[n-1];
+      if(row?.hash===hash&&row.blob.size===bytes)return row.blob;
+    }
+    async function load(n,signal,force=false){
+      if(!force){
+        const found=await stored(n).catch(()=>null);
+        if(found)return found;
+      }
+      const [hash,size]=spec.pages[n-1];
+      const integrity='sha256-'+btoa(String.fromCharCode(...hash.match(/../g).map(x=>parseInt(x,16))));
+      const r=await fetch('./comics/'+slug+'/'+hash+'.webp',{
+        cache:'no-store',redirect:'error',credentials:'same-origin',integrity,signal
+      });
+      if(r.status!==200)throw Error('Page not available');
+      const blob=await r.blob();
+      if(blob.size!==size)throw Error('Incomplete page');
+      return blob;
+    }
+    // Only the current window can commit. A late fetch, even from another
+    // tab, must not put evicted pages back or undo an explicit removal.
+    async function write(id,action){
+      const conn=await db;
+      if(!conn||stopped||turn!==id)return false;
+      return new Promise((resolve,reject)=>{
+        const tx=conn.transaction('pages','readwrite'),store=tx.objectStore('pages');
+        let accepted=false;
+        tx.oncomplete=()=>resolve(accepted);
+        tx.onabort=()=>reject(tx.error);
+        const read=store.get('owner');
+        read.onsuccess=()=>{
+          if(!stopped&&id===turn)accepted=action(store,read.result);
+        };
+      });
+    }
+    async function save(page,blob){
+      bg?.abort();
+      const id=++turn;
+      anchor=page;
+      if(!enabled||stopped)return;
+      const keep=windowFor(spec,page),saved=new Set(),owner=Date.now()+':'+Math.random();
+      const row=(i,data)=>({hash:spec.pages[i-1][0],blob:data});
+      const task=bg=new AbortController();
+      const show=note=>{
+        if(stopped||id!==turn)return;
+        let a=page,b=page,bytes=0;
+        for(const i of saved)bytes+=spec.pages[i-1][1];
+        while(saved.has(a-1))a--;
+        while(saved.has(b+1))b++;
+        status(enabled,saved.size?'Pages '+a+'\u2013'+b+' \u00b7 '+(bytes/1e6).toFixed(1)+' MB'+(note?' \u00b7 '+note:''):note);
+      };
+      try{
+        const ok=await write(id,store=>{
+          if(!enabled)return false;
+          const keys=store.getAllKeys();
+          keys.onsuccess=()=>{
+            // Moving through cached pages is not a reason to evict either
+            // edge. Only trim once we actually have new bytes to put there.
+            const adding=!keys.result.includes(page);
+            for(const i of keys.result){
+              if(i==='owner')continue;
+              if(!spec.pages[i-1]||adding&&!keep.includes(i))store.delete(i);
+              else if(i!==page){
+                const r=store.get(i),[hash,size]=spec.pages[i-1];
+                r.onsuccess=()=>{
+                  if(r.result.hash===hash&&r.result.blob.size===size)saved.add(i);
+                  else store.delete(i);
+                };
+              }
+            }
+          };
+          store.put(owner,'owner');store.put(row(page,blob),page);saved.add(page);
+          return true;
+        });
+        if(!ok){show('Storage unavailable');return}
+        show('');
+        for(const i of keep){
+          if(saved.has(i))continue;
+          if(task.signal.aborted)return;
+          if(!navigator.onLine){show('Paused');return}
+          const data=await load(i,AbortSignal.any([task.signal,AbortSignal.timeout(25000)]));
+          if(!await write(id,(store,current)=>{
+            if(current!==owner)return false;
+            for(const old of saved){
+              if(!keep.includes(old)){store.delete(old);saved.delete(old)}
+            }
+            store.put(row(i,data),i);
+            return true;
+          }))return;
+          saved.add(i);show('');
+        }
+      }catch(e){show(e.name==='QuotaExceededError'?'Storage full':'Paused')}
+    }
+    async function set(on,blob){
+      enabled=on;bg?.abort();
+      const id=++turn;
+      status(on,on?'Saving...':'Off');
+      if(!on){
+        try{
+          if(!await write(id,store=>{store.clear();return true})&&id===turn)status(false,'Storage unavailable');
+        }catch{if(id===turn)status(false,'Could not clear pages')}
+      }else if(anchor&&blob)save(anchor,blob);
+    }
+    status(enabled,enabled?'Up to '+(spec.limit/1e6)+' MB':'Off');
+    return {
+      load,save,
+      pause(){bg?.abort();turn++},
+      toggle(blob){
+        const on=!enabled;
+        try{localStorage.setItem(key,on?'on':'off')}catch{}
+        return set(on,blob);
+      },
+      change(e,blob){if(e.key===key)set(e.newValue!=='off',blob)},
+      close(){stopped=true;turn++;bg?.abort();db.then(conn=>conn?.close())}
+    };
+  }
+
+  const css=String.raw`
+    body.ab-comic{overflow:hidden;--accent:light-dark(#835400,#ffdb45)}
+    body.ab-comic main{position:fixed;inset:0;max-width:none;padding:0;overflow:hidden;user-select:none}
+    .ab-comic #reader{position:absolute;inset:0;touch-action:none;cursor:zoom-in;overflow:hidden}
+    .ab-comic #reader img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+    .ab-comic #reader.zoomed{cursor:grab}
+    .ab-comic #reader.zoomed:active{cursor:grabbing}
+    .ab-comic .ab-top nav,.ab-comic #page-tools,.ab-comic #page-message{
+      border-radius:24px;background:color-mix(in srgb,var(--paper) 94%,transparent);
+      box-shadow:0 1px 9px #0002,inset 0 0 0 1px var(--line);color:var(--ink);padding:2px}
+    .ab-comic .ab-top nav{gap:0}
+    .ab-comic #page-tools{display:flex;align-items:center;position:fixed;left:50%;transform:translateX(-50%);
+      bottom:calc(21px + env(safe-area-inset-bottom));z-index:5}
+    .ab-comic #page-tools.gutter{left:auto;right:calc(7px + env(safe-area-inset-right));transform:none}
+    .ab-comic #page-tools button{cursor:pointer;display:grid;place-items:center;min-width:44px;height:44px;
+      color:inherit;border-radius:22px;background:none;border:0;font:600 14px/1.25 system-ui,sans-serif;
+      font-variant-numeric:tabular-nums;white-space:nowrap;touch-action:manipulation}
+    .ab-comic #page-tools button:disabled{opacity:.3;cursor:default}
+    .ab-comic #page-tools button:enabled:is(:hover,:focus-visible){background:var(--line)}
+    .ab-comic #page-tools #page-count{min-width:84px}
+    .ab-comic #page-tools button[aria-pressed=true]{color:var(--accent)}
+    .ab-comic #page-message:not([hidden]){position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+      max-width:89%;width:max-content;text-align:center;padding:6px 18px;font-size:14px}
+    .ab-comic #page-message button{min-height:44px;color:var(--accent);background:none;border:none;font:inherit;cursor:pointer}
+    .ab-comic .ab-front,.ab-comic footer,.ab-comic #search-open,.ab-comic[data-clean] :is(.ab-top,#page-tools){display:none!important}
+    .ab-comic #chapter-list button{white-space:normal;line-height:1.34;border-bottom:1px solid var(--line)}
+    .ab-comic #chapter-list button[aria-current=true]{color:var(--accent);font-weight:700}
+    .ab-comic #page-jump{display:flex;align-items:center;gap:12px;margin:8px 0}
+    .ab-comic #page-jump input{border:1px solid var(--line);color:inherit;background:none;border-radius:6px;
+      font:inherit;min-width:0;width:6ch;padding:8px}
+    .ab-comic #page-jump button{flex:1;text-align:right;color:var(--accent)}
+    .ab-comic #page-jump small,.ab-comic #page-reserve small{color:var(--muted)}
+    .ab-comic #page-reserve{display:flex;justify-content:space-between;align-items:center;gap:8px;
+      min-height:48px;width:100%;font-size:14px;border-bottom:1px solid var(--line)}
+    .ab-comic #page-reserve[aria-pressed=true] span{font-weight:650;color:var(--accent)}
+    .ab-comic #page-reserve small{font-size:12px;text-align:right}
+    .ab-comic #page-reserve[aria-pressed=true] span:before{content:"\2713  "}
+    .ab-comic #page-zoom{width:min(34vw,136px);height:42px}
+    .ab-comic #comic-credit{font-size:13px;color:var(--muted);margin:.75em 0}
+    @media(min-height:660px) and (max-width:650px){
+      .ab-comic:not([data-clean]) #reader:not(.zoomed){inset:calc(54px + env(safe-area-inset-top)) 0 calc(76px + env(safe-area-inset-bottom))}
+    }
+  `;
+  function mount(d,slug,spot){
+    const book=books.get(slug),spec=book.comic,total=spec.pages.length;
+    const w=d.defaultView,$=id=>d.getElementById(id),reader=$('reader');
+    const add=(root,tag,id,text='')=>{
+      const el=d.createElement(tag);if(id)el.id=id;el.textContent=text;root.append(el);return el;
+    };
+    d.body.classList.add('ab-comic');d.title=book.title;
+    add(d.head,'style','',css);
+    const key='library:page:v1:'+slug;
+    const valid=n=>Number.isInteger(n)&&n>0&&n<=total;
+    const saved=Number(oldPlace(key));
+    const start=valid(spot?.page)?spot.page:spec.sections[spot?.ch-1]?.[0]||(valid(saved)?saved:1);
+    const contents=$('schedule-dialog'),settings=$('settings-dialog'),theme=$('theme-mode');
+    const list=$('chapter-list'),form=d.createElement('form');
+    form.id='page-jump';list.before(form);
+    add(form,'label','','Page').htmlFor='page-number';
+    const number=add(form,'input','page-number');
+    number.type='number';number.inputMode='numeric';number.min=1;number.max=total;number.required=true;
+    add(form,'small','','of '+total);add(form,'button','','Go').type='submit';
+    const buttons=spec.sections.map(([n,name])=>{
+      const b=add(list,'button');add(b,'small','',n);b.append(name);
+      b.onclick=()=>{contents.close();open(n)};return b;
+    });
+    const dock=add(d.body,'nav','page-tools');dock.setAttribute('aria-label','Page controls');
+    const prev=toolButton(add(dock,'button'),'Previous page','m15 18-6-6 6-6');
+    const count=add(dock,'button','page-count');count.title='Go to page';
+    const next=toolButton(add(dock,'button'),'Next page','m9 18 6-6-6-6');
+    const zoom=toolButton(add(dock,'button'),'Zoom','M21 21l-4.35-4.35 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M7 10h6M10 7v6');
+    dock.append($('ab-share'));
+    const note=add(d.body,'div','page-message');note.setAttribute('role','status');
+    const info=add(note,'span'),retry=add(note,'button','','Retry'),back=add(note,'button','','Saved page');
+    const display=settings.querySelector('.ab-display'),size=display.querySelector('.ab-size');
+    size.replaceChildren();add(size,'label','','Zoom').htmlFor='page-zoom';
+    const slider=add(size,'input','page-zoom');slider.type='range';slider.min=1;slider.max=5;slider.step=.1;slider.value=1;
+    theme.value=oldPlace(key+':theme')||'system';
+    theme.oninput=()=>{
+      d.documentElement.dataset.theme=theme.value;
+      try{localStorage.setItem(key+':theme',JSON.stringify(theme.value))}catch{}
+    };
+    d.documentElement.dataset.theme=theme.value;
+    theme.dispatchEvent(new w.Event('change',{bubbles:true}));
+    const reserveButton=d.createElement('button');reserveButton.id='page-reserve';display.after(reserveButton);
+    add(reserveButton,'span','','Cache nearby pages');
+    const status=add(reserveButton,'small');status.setAttribute('role','status');
+    let paused=false;
+    const cache=reserve(slug,spec,(on,s)=>{
+      paused=on&&s.endsWith('Paused');
+      reserveButton.setAttribute('aria-pressed',String(on));status.textContent=s;
+    });
+    add(settings,'p','comic-credit','Written by Alan Moore. Art by Dave Gibbons. Colors by John Higgins.');
+    let current=0,target=start,task,blob,img,disposed=false;
+    let scale=1,x=0,y=0;
+    const imageUrl=n=>{
+      const url=new URL(location.href);url.searchParams.delete('start');url.searchParams.set('book',slug);
+      url.hash='page='+n;return url.href;
+    };
+    const share=()=>({kind:'Page',label:'page '+(current||target),href:imageUrl(current||target)});
+    bookSpots.bindShare(d,book,()=>null,share);
+    const here=()=>!disposed&&w.frameElement?.isConnected;
+    const release=el=>{if(el)URL.revokeObjectURL(el.src)};
+    function clean(on){d.body.toggleAttribute('data-clean',on)}
+    function draw(){
+      if(!img)return;
+      const a=reader.clientWidth,b=reader.clientHeight,fit=Math.min(a/img.naturalWidth,b/img.naturalHeight);
+      dock.classList.toggle('gutter',a-img.naturalWidth*fit*scale>2*(dock.offsetWidth+25));
+      const bound=(v,len)=>Math.sign(v)*Math.min(Math.abs(v),Math.max(0,len*.5));
+      x=bound(x,img.naturalWidth*fit*scale-a);y=bound(y,img.naturalHeight*fit*scale-b);
+      img.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';
+    }
+    function magnify(f,dx=0,dy=0){
+      const old=scale;scale=Math.min(5,Math.max(1,f));slider.value=scale;
+      x=dx-(dx-x)*scale/old;y=dy-(dy-y)*scale/old;
+      reader.classList.toggle('zoomed',scale>1);zoom.setAttribute('aria-pressed',String(scale>1));
+      draw();
+    }
+    function controls(){
+      count.textContent=(current||target)+' / '+total;
+      count.setAttribute('aria-label','Go to page, '+count.textContent);
+      prev.disabled=target<=1;next.disabled=target>=total;
+      const index=spec.sections.findLastIndex(([n])=>n<=(current||target));
+      buttons.forEach((b,i)=>b.setAttribute('aria-current',String(i===index)));
+    }
+    function message(label,failed=false){
+      info.textContent=label;retry.hidden=!failed;back.hidden=!failed||!valid(current||saved)||(current||saved)===target;note.hidden=!label;
+    }
+    let waiting=0,retryAt=0,delayMs=2000;
+    async function open(n){
+      if(!valid(n)||!here())return;
+      task?.abort();cache.pause();target=n;controls();waiting=0;paused=false;
+      const controller=task=new AbortController();
+      const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]);
+      message('');
+      if(current===n){cache.save(n,blob);return}
+      const timer=w.setTimeout(()=>message('Opening page '+n+'...'),220);
+      let page;
+      try{
+        const data=await cache.load(n,signal);
+        if(controller.signal.aborted||!here())return;
+        page=new w.Image();page.alt=book.title+', page '+n;page.draggable=false;
+        page.src=URL.createObjectURL(data);await page.decode();
+        if(controller.signal.aborted||!here()){release(page);return}
+        reader.replaceChildren(page);release(img);img=page;
+        current=n;blob=data;delayMs=2000;controls();magnify(1);message('');
+        const href=imageUrl(n);
+        history.replaceState({...history.state,savedText:null,resumeHere:href},'',href);
+        try{localStorage.setItem(key,String(n))}catch{}
+        cache.save(n,blob);
+      }catch{
+        if(page!==img)release(page);
+        if(here()&&!controller.signal.aborted){
+          message('Page '+n+(navigator.onLine?' unavailable.':' not saved.'),true);
+          if(current)target=current;
+          controls();clean(false);
+          waiting=n;retryAt=Date.now()+delayMs;delayMs=Math.min(60000,delayMs*2);
+          retry.onclick=()=>open(n);back.onclick=()=>open(current||saved);
+        }
+      }finally{w.clearTimeout(timer)}
+    }
+    reserveButton.onclick=()=>cache.toggle(blob);
+    prev.onclick=()=>open(target-1);next.onclick=()=>open(target+1);
+    zoom.onclick=()=>magnify(scale>1?1:2.5);slider.oninput=()=>magnify(Number(slider.value));
+    function jump(focus){
+      number.value=current||target;contents.showModal();contents.scrollTop=0;
+      if(focus){number.focus();number.select()}
+      else if(current>1)buttons.find(b=>b.getAttribute('aria-current')==='true')?.scrollIntoView({block:'center'});
+    }
+    form.onsubmit=e=>{e.preventDefault();contents.close();open(number.valueAsNumber)};
+    count.onclick=()=>jump(true);$('schedule-open').onclick=()=>jump(false);
+    $('settings-open').onclick=()=>settings.showModal();
+    for(const b of d.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
+
+    const fingers=new Map();
+    let drag,pinch,lastTap,delay;
+    function center(pt){
+      const r=reader.getBoundingClientRect();
+      return {x:pt.x-r.x-r.width/2,y:pt.y-r.y-r.height/2};
+    }
+    function pair(){
+      const [a,b]=fingers.values();
+      return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,len:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+    }
+    reader.addEventListener('click',e=>e.stopPropagation());
+    reader.onpointerdown=e=>{
+      if(e.button!==0)return;
+      reader.setPointerCapture(e.pointerId);
+      fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      drag={x:e.clientX,y:e.clientY,left:x,top:y,swipe:fingers.size===1&&scale===1};
+      if(fingers.size===2){pinch=pair();lastTap=null;w.clearTimeout(delay)}
+    };
+    reader.onpointermove=e=>{
+      if(!fingers.has(e.pointerId))return;
+      fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(fingers.size===2){
+        const to=pair(),c=center(pinch);
+        magnify(scale*to.len/pinch.len,c.x,c.y);
+        x+=to.x-pinch.x;y+=to.y-pinch.y;draw();pinch=to;
+      }else if(fingers.size===1&&scale>1&&!pinch){
+        x=drag.left+e.clientX-drag.x;y=drag.top+e.clientY-drag.y;draw();
+      }
+    };
+    reader.onlostpointercapture=reader.onpointercancel=e=>{
+      if(fingers.delete(e.pointerId)&&!fingers.size){pinch=drag=null}
+    };
+    reader.onpointerup=e=>{
+      if(!fingers.delete(e.pointerId)||fingers.size)return;
+      if(pinch){pinch=drag=null;return}
+      const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      if(drag.swipe&&Math.abs(dx)>44&&Math.abs(dx)>1.3*Math.abs(dy)){
+        w.clearTimeout(delay);lastTap=null;open(target-Math.sign(dx));return;
+      }
+      if(Math.hypot(dx,dy)>9)return;
+      const pt={x:e.clientX,y:e.clientY},c=center(pt);
+      if(lastTap&&Math.hypot(pt.x-lastTap.x,pt.y-lastTap.y)<36){
+        lastTap=null;w.clearTimeout(delay);magnify(scale>1?1:2.5,c.x,c.y);return;
+      }
+      if(scale===1&&Math.abs(c.x)>.30*reader.clientWidth){
+        w.clearTimeout(delay);lastTap=null;open(target+Math.sign(c.x));return;
+      }
+      lastTap=pt;w.clearTimeout(delay);
+      delay=w.setTimeout(()=>{lastTap=null;clean(!d.body.hasAttribute('data-clean'))},260);
+    };
+    function keydown(e){
+      if(shelf.open||!here()||document.querySelector('dialog[open]')||d.querySelector('dialog[open]')||
+          e.altKey||e.metaKey||e.ctrlKey||e.target.closest?.('input,select,textarea'))return;
+      const turns={ArrowLeft:-1,ArrowRight:1,PageUp:-1,PageDown:1};
+      if(Object.hasOwn(turns,e.key))open(target+turns[e.key]);
+      else if(e.key==='Home')open(1);
+      else if(e.key==='End')open(total);
+      else if(e.key==='+'||e.key==='=')magnify(scale+.5);
+      else if(e.key==='-')magnify(scale-.5);
+      else if(e.key==='0'||e.key==='Escape'){magnify(1);clean(false)}
+      else if(e.key==='g')jump(true);
+      else return;
+      e.preventDefault();
+    }
+    function online(){
+      if(waiting)open(waiting);
+      else if(current===target&&blob)cache.save(current,blob);
+    }
+    // Firefox can resume a service-worker tab without an online event.
+    // Poll the flag, not the network. Retry a requested page with backoff.
+    let connected=navigator.onLine,lastSave=0;
+    const check=()=>{
+      if(d.hidden||!here())return;
+      const restored=!connected&&navigator.onLine;
+      connected=navigator.onLine;
+      if(!connected)return;
+      if(waiting&&(restored||Date.now()>=retryAt))open(waiting);
+      else if(paused&&(restored||Date.now()-lastSave>=15000)){
+        lastSave=Date.now();paused=false;online();
+      }
+    };
+    const monitor=w.setInterval(check,1500);
+    const change=e=>cache.change(e,blob);
+    const hooks=[[window,'keydown',keydown],[d,'keydown',keydown],[w,'resize',draw],
+      [window,'online',online],[d,'visibilitychange',check],[window,'storage',change]];
+    for(const [node,event,fn] of hooks)node.addEventListener(event,fn);
+    d.addEventListener('ab:unmount',()=>{
+      disposed=true;task?.abort();cache.close();release(img);w.clearTimeout(delay);w.clearInterval(monitor);
+      for(const [node,event,fn] of hooks)node.removeEventListener(event,fn);
+    },{once:true});
+    open(start);
+  }
+  return {mount};
+})();
+for(const [slug,entry] of [["watchmen",{"title":"Watchmen","author":"Alan Moore & Dave Gibbons","aliases":"John Higgins graphic novel comic DC Comics","cover":"data:image/webp;base64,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","text":true,"comic":{"limit":16200000,"sections":[[1,"Cover"],[8,"Introduction"],[10,"I. At Midnight, All the Agents..."],[44,"II. Absent Friends"],[78,"III. The Judge of All the Earth"],[112,"IV. Watchmaker"],[146,"V. Fearful Symmetry"],[179,"VI. The Abyss Gazes Also"],[213,"VII. A Brother to Dragons"],[247,"VIII. Old Ghosts"],[281,"IX. The Darkness of Mere Being"],[315,"X. Two Riders Were Approaching..."],[349,"XI. Look on My Works, Ye Mighty..."],[383,"XII. A Stronger Loving World"],[417,"Closing quotation"],[418,"Glimpses: Sketches, process and development"]],"pages":[["8f0f8cb07f99399aa28884b52bde07c551cb6de10d784218a8a3e305ca413772",135746],["0b06fc1ed373881620802a9d38ae4860a7a7a75a4381346abd6e2a9c2bd9763f",461898],["079cd4e056df32d8191a01522d057162bd8964bc7cdd0eab92659db78c137be2",57058],["cdf3b062558c2d1ac5e8a4259a8c8e0d8aa3c86f355101710ad9c7c9928925e1",10936],["5b8e82cc8b2b6a92077f4a4f7ef538c6ca0acf6500ce664d6703d044b0f86daa",68318],["632051d854198fb10fd5e8177d7c3cdc964752bb55f40765c48d2079b7051cca",303370],["7742195372b2a38b5f3cd4913bcc15e13508e20e6501b1a5d04dbe04984c95db",27350],["7aaf99d48b2f8faa34cef3e17d2422105060b4ea51489da69387c2b82ee0ffd9",220292],["7a8cb1848c4d0cf6d5289919c6b8ba9f8e5d189fef474ad65a044efdfff8209a",360562],["6f6e5adf0b3beb2032eb2804970515f6b0b82598d2fb1f0eeb25fbc25e46556a",555328],["75e2b9305a22840a66eff4c7cded36a6ec7baacc8227d501046269b951cef0d3",947852],["bdc67f01bca0a396400fbb422e1b96ef281b81677fe575c1241c3e8fd1578cad",943936],["cb94c64bf45b71c5ac7a3cae03374380a99f248df41365776f68d8a3140f10e4",887866],["bfec4fce75365d606276f6658bf39dd672d6ba014281efa94d5f40d2588e55b7",1052178],["60c153df4b40f1a63e2b6770ffc3f253dff953009f7a63e4c2f2e1741df9ec0a",637594],["2a81b01074831f07d955162bad8cf1fa2ab0b92114691f305002f0fc556fc4a5",650332],["1654188eb099a3dd712f7d2803c494a0dd65f677d990a3bbc151b9a24e67232d",465042],["81d324dbcde01d087adaac91c1584b509ae12b91e99ddf2fa1cc5c6b149a6956",777986],["58532270ce57971ee04feb5a8255aa2dc54e7412165f11af03fae2ddc0b323d4",930368],["8703abcfab6de312e853daf560a002f796fcf5495f09d3cd1029a3c83a6afefd",700432],["9d38d9555da9706e05194aa578a22d91233d60e64c6b46b64f57ecb1376f2698",798974],["4fa06c519ac09b7e86ef5c4f7861948a85819afdc000d57334f3432749aca558",863424],["982b3033c4b78a2ec2a23360d7cea6b07f3937983b400dfe90a5a83e8f910f25",524748],["b65b927a0d205d97f7b3396454a4881bea862a0d91e2a94d57f4afb42d180572",840056],["86116e619b96902245380b6c36c96a0f429dd5f27f0d292850ac639936d495b7",923476],["4bfe96b79004a1e1735d70837cbfe49a55999b1587996cc71216f81ee4975888",897186],["7cc7ecb92a2660a082537990dd06bc670304e30becd2ae521c2e068e94fd9652",923318],["bb701db6f30a3321f6521bbc6bf4638e6a9a12abf240d74b4940a623f78f6180",937046],["1e789446e2b231f9e145bb21b78d945d0920e7b656848bce7ad715e653718830",907112],["a25f58e3abc94c69b22272a1ca91f0e0b2ec5fba40bb925b4710b2bdc35b11fd",931376],["59e1cacd8fff7e03494e32f920eb4d33afc4d971269869f81085ffe8e0ead1e4",928808],["31fe3e2d43c9a8d51a7e610976c390f8e52b192fd129fe78029f444b9ff0053d",880074],["78225897d788c1bf88d713f8ca393d86b2dd6337bc2babdc5511cca329abc8e3",884476],["c52708f12c7b7e3f498a482d31ba9ff6b6d8543a691124ede9c25bcebeeb7034",965282],["776e25b1096ffb16e6fd8bf597ff0a00b08e778142a930e0e502ffc6d91c16bf",993342],["e860991b5be13117cd431a56ff05c551cd906b4793314637ff7a1b20a47dc0ca",910986],["8c4148bb0e93ef96a49ad520fb5b5fcb3ea677642fb938d420c45bdf7bfb0b77",544734],["4cc439f4ed1b29f9303185b38f3b65e498a21c12a13598f0a0f4fe72580995ef",894496],["ae1a9aa5d54c1090ce584974cd20845de0b4772840f688b686c6d475b17c9cb9",563120],["f1938a9e5b103ae3ae799514f54ba978337e9594dc30c02d91452c7e8e3fd55e",481324],["364ff08f109bcdcf5611571dc541a3627a379d77bcdf46c19cecf79d8b67b474",590938],["c3297a89c9b8f4fe82ece0b4a4ae084f5d95f0395a738c828fc01b0cd7f78cc2",523480],["af39fc7443144bc80a96357e9802a5a03f2c7099a1af59b6ad6fb1dad0175602",51060],["000dc2818f865fdc3e1736a3febe853607e4712e4fc64aa5b207ef286b317582",716562],["5465ff5534c735f00d85e308bc1f00f97b84968a1ec2c15cd290aaa31fae216a",1009694],["01dfc2198661b8c26b3eb80f94c789a1fe8fa0dd8414052483e8b574650aadf6",998840],["41cc905e40ded2c9d14a3af88318d0322fe50ca8452120fabf2e15adeaece6a6",696738],["de9a5a1f0bbd77c826d829656a507b17c2f23edb0876750ba821a0c942f2d0f3",951040],["165e33d04ebe3f2f36c3fa7c3c29e49215811e2d7a21711ab54a9d8de4c654ca",913456],["aea8674661f77632ddc7c8cd05e7cf5769ceb6b57b3c4aef01a489b744dfe7ec",784684],["7abccd65249d8454e1f4f74eee45a810766d6358c54e53b66d861cb62b003905",701634],["22849e95b5f5d17e4b5090cee9a659a00db802e5e29415d4dca465b015394c1a",908604],["18cbeee1c3d8de3b472f13eb22f67f21bd0fd543708dfc6a8835c25937c938b9",768298],["1be58f71bd398f3c73a1cce9d5402068ceb03d6d5e863b771caaaad27e0c2799",1010372],["f838258ed14960ad1cc8e8afc74994ff0a680614d1a3ed8ab7f4583cfdbd10ac",933840],["1ef004882f0c86e53f7afd70cf6541b9ed69d0970bf4a028e5e13a89063fb89f",806348],["fc25bed55d5c9e48eb7eddc31173aa2a8e1bcab20ad905ee906153b65545f97d",1069870],["c38cfd3fd96752087d6fd48316c8e7bff47baeb0f643316292cf9521b4467d90",908884],["0e927cc02e4759f64181a0e9c6608422790d715f64d435ba299aa02bb38d98dc",962142],["72754d93a38c3f4cf8743ba60ae7fe3eb805c30723a4acc83477ea5fd95e4d95",860280],["a5871adf4e36ee9f483c8a3ab578b77070129a7f10b3f5cd34d3ddd173b2ad79",964236],["4f9c59508cd571de926514efadfa11edd0150e21041d8ada80a52466e84da2e8",978024],["2b2643a8b9e5e5b6a5ad31e87b6c93e20c7ca09ab96fdebbcee0dca94105794b",866050],["aca01909e87868837a7fb94dfd3a93376dc72cd2509f4a35d2329231bfdfa6db",721986],["bcf92fec9abc1d120f24ce8b6f92ac21a5c921b70c8a8139db201e3b502051cd",948374],["3190aecf93ca64c203c13bba7b1043e55beb0d94894c5a73416b598487935d50",813160],["d587a1accc95511044aac66a4b99c340950e30ebb4c505df9695d742a6335b6d",791574],["17153abb07f07f2c0edaa9c878ebcdb11963a174bbe45a341994382d16b7cb1a",812806],["6be2b00e16c4e1a9ebea14f7932f0a8d2e14c649f4a838184293b43fdcf7678f",952728],["2c98a46faebe4269161d7a549a49b511fd7b3bb62005244c0f60e2710e3c444f",938222],["4793d5a383bf69b0e9743a6dbe7c7fcecf647326730a15de1de315fcf1b28a5c",869632],["a073aaa0dccbb960cc19e5868d69b191de8ae650284e636763db9205d997e132",723746],["80267c981ff883421b8d04bffec2105430441280f3f1359bce78028b51bb054d",588202],["33501dfad7197ad9fea3fcf44706cd78ccd4503ca0a9f062de98e35508862906",564612],["6bd3ddebc8cc245189753e39353a6e8bdf4d43b8e7659aa6383473b8522fd9b9",505204],["e289395942394f4286d6fb71ebedc0434fa31129f70e0a6b2fa2203c3f99393f",512642],["13ca52c82364bbc9d88536ad69248374ec4f1223754ab20eb9d670a1d241a726",56110],["bf793e781d4fcda5b90c9b66a62c55dac11f8f28bd457b2a7d6209d472ab9892",376288],["5c13a9413141ec219e5b139f5f013bc01dc74bd92657439a668974fe1f075fc5",1037268],["6ff003c79230faa00d94721ce141c3a8ecf1c5cc8d1633323d82defde6151953",1390464],["48e1a02632adf1ef9bf40151a0fde7099c6f5ba21fb79bd2cf9c7a80a9db7f0f",1253654],["8726972e782d0eca922805bd9e171947b92a6d4ab01c86091d884a2aaf47aade",864610],["4f4531e4aa56bd9ff97a529c84c78aee6d005fa82cc9fcd09c0079df6e6c35ea",886908],["22d0bb97f668170c2a92cc964c4ca7eb3811927c310d391ea6374ae27a210c8d",905822],["9c605cd158336fc2709a8fdef4acedaf650999a7f3820cd23e49de119737528d",947812],["05b7f7c18d5b5aabf3fb344d4720961779ad2d701e2a0a2e0fdbb38b5d79fd2e",937120],["07c645a2160fc638d55809e8f2ec7c860e9cbc965f73e3da5989b588aae7877d",837784],["2d3cb7368e3d449c049c794f1b0932ee1ae605330593a7b922723038235bd822",826608],["f3b6f1a3d777b42166536fc5abca9596e28322fff449c98bb8f9fc3ba7af0c69",889420],["881d14f91cf84c8c1c4377d3201d7f0674c97552287da2ec0c19c05d40d1ad71",908778],["40bec0e9bb51455ca40cf1f6c65cf328b28fb46a242318327e7e00f0e6180d37",950376],["7b82094885ef321b7d572e44add7387e54301fb7ac690dd89fe20c83f69b0a04",830934],["872cafa047c4509b0468be07a781f6e44f18e27d41720aaa42e451ad0a826d39",907872],["37ead122f7f3aebd8102076878f698c70961fd237dfa51fc4653b9455ae233a0",855308],["99a4d0a297059f979bbc7673e240ec2eca5c0d658ebe308a77ba4324636d0edb",914430],["d567f059c9b8e96dba29a7b5b85a7d18783cebfa5472bc659d4cebf27665597a",1173154],["2ea0e6e0db2fc14446b154a91e137210f8ab8de947a753c98e7ada2fe2924ab0",670352],["bc1be6df40d54166274cb147211eda96a725df6bac163daa187f09d0d5f745b4",909780],["fda0ac47cbffa260e90b02e4640370fc0bf551d1fabe8bd9fe071cb07b64c34f",859582],["b264541a69b6d3102cd13bbc07bca4bdcf45e06df0ef6485023c770de2573c3c",1413692],["b3f56be0962ae1298afa86aed81ccbc673f6d61092b62422eaa3e979170040e3",851958],["72527d15133d913ec09066a451cad686aec6aceb492f07bc6a318c33d300bc9f",862114],["6f7916511c2e94a6ab13e4670f4fe8c8435a315e73b0317e929a24d1b9e65085",1113572],["c76384e79e2c8f604e73f1dafb337f1cade5333ee7d0b6dd5d4785c0fa386775",723770],["bb47a5b8683b9b031eeff9df82eac83c767abfbe387517a4710f848cae52ac84",620528],["68c2f7120cbde9173f6fc92ca82a7c84c926c3569a79d790f94ea62ed3bebde2",340052],["1b775c102eec71817ba8e94fb626b65d2896378529c2453e6f45b81d5cb3d783",660180],["d2288d9a15d3adf0274503793cc8be5fcd307693ca46654f73949676f05a240f",691298],["3adcff5b32313906fa141ad1d21a91b8234c8be4ccfbf9ec92c88cf370f6aede",589002],["80d39a581e51de00a511cb103c65462ac60c87dfac87b3c6253d4726e209ec2a",529700],["8ad20b2a6f0c5d1fab0b550202aefad996aeff329c6b4bbe0623b664797c9106",59994],["375f60ceccfffad8ee4e818247939823d0a4603bfce7965a33ccefea452d5cdb",612110],["50f16acca45af41cdd29e74e314a75c8068f8fd957ed708d9b5d141624844496",722696],["9b0d859380acbb6963e930ffe0a5e6b887c86b616fa7ac43a2aaa0b6b3e07800",544642],["734c5ffa96d90efe5c0210bfc37c7308ceb1c23d79305ff37f601fc161bcc39a",847292],["64cd38d905c68adc873f173d73407b9734cfc6685a95efd9f67d1651d4aa228b",766262],["a6ad297f8b0661388866f0c84b02a65cb41ab90dac005c8471185091f0c2b2d6",845730],["79f3b0fdef075f4e5023c297a28b9d3b8776c9b7997877e5aec32785f4a70178",899998],["8e5c6ae0d0ab90027f30c2ae17cecfc6059fa30ec3810ae6abdd46231df8b799",840620],["d9050cac2bf4f5c8147b24291359eed654dc0c53d114350266f04b1c26156ea1",680444],["5c84dcf4d93c5297e0ba5a8120d92fba2917b5a2266e1afccd35d5e7438511c2",984500],["33bd5093e03407117eea0a55be3140fe52214f8ca5f47c52cde6657fc0494d08",995920],["2244343665c648b88127dbe169b21b99f9ebb216981af7c2fccb61ab025296b0",905614],["e178f50f32016cb5954da2789e287588f23a2aca6208ff9e6edb5d50cb1723c8",897820],["a2723d085db475dd2b3fd94c3a9fc2bc074534c5c50ea3f125d7422f027e0ca2",872964],["acd5a2eb17ae18c3ebe3d3c9f1380fd84c9710e5cfbcd443874c25e04792eaa5",954660],["d74994b7ddf55eb975d0216bcf5b1fb47246630993e565e056bcaae114d5453d",866928],["08d112da7b647481e29b6bd38aec3c6158fde360d284a066fe6da01e331f310f",904110],["94445ed396c862acc59827c6b4d7679ef25b272eb11383de5963577824f984f6",884440],["6540ba7d18565c077ae43f1932e36f17e2be17cce213fc6bef00bba72e9fe5a5",790496],["fc542ce6d5d6c09ce272569fbb2aeaf45de4c439e250f41c91059b9a8c271c05",1093824],["ac2fd66ec471fb307cc9cc6f3314112f47eb3ca803acdaea2fb2f71445118153",906196],["4daf7c8b528245ccd3e62e6878efd11472e3839b3b6b770881027f7821532cc8",915994],["01a505fc06094b25856c1478ab9108f4c5ea501de9362220584e48dc7c5bf7fd",1085220],["67b493282532803fedc73239898f8ff02404947d569527b40b41514b6c141b77",833372],["791d8ae4cdc7632a2d28c9d9c6eee1f1a7a07d1c0d588a65c19641ed2bb44033",936446],["8c59488f4df54b2a371ea556a1c893ef2a6f595e62e9499cc43ce7da6cbff41c",908440],["918c033e3f7778151fbb8bd6a1bb48b6b7872d6f44ff72930b19bfc5968da948",410776],["a19ae6cf1f3c42665d4bc07800d0854f508a236910853dca6180b0e9bb4ffb3f",705990],["254c961d6287db84cd28760801127739020f70ad691e514a3add1dab1fa0cec6",684846],["2a674794ab207e9b9b63619650051fcc122caa0d13180a60f3b12b491bd60ea6",172920],["483ed697581bafb51d9a7cd077291cf344858a02c1f402c3048cdf58e7328997",486596],["39062ab73ff54e45d313874ebd1be72a696f044ebcab5149c65174a39255ac2a",546398],["87362c8643dada8775282da00c20788cb2a1938372e15902bacb9c8f04a3a751",559636],["93ef86c3e1f2d5e4e1e23a4f9d2f489a602786c4eef38bff41436737164926b7",62416],["066861ac17953c19117f6830cc6603c98605e9fc08f008d98b9dae4bf531060c",666262],["cd3aea4002cc25c9cb00f523faa6cf41e2fbf78093fef0de5381d7d9a48065f1",904012],["2d1e3a6f82583d58888a3ba5a81c49e9b99e3d76853d98c9be50ef07bf2e2303",642022],["f6ec02a336e19f8f99cf3c6f616f09f02d90686e976d5142db1120ddf0e3f947",696014],["0cf71a443078205bfbed6eae0c702757c041e8d90826f75f240b9d45f6ae518d",773008],["b46ff274762e16bc7cf79782a6c004bf090cae3b6925363d21c9a14104bdcf48",922770],["17a8ec1876eeca4c3ace27fe85f09a35cb663dc8106d51ff8a3c5786968d5460",886628],["966778f0794aa1e8e6c57ff3007450a05d5065202387ca9b4426fbc544a9da87",962556],["2853d128af812028845a3f8b63a085132aef96c27b24bc683f4f6a64c880af74",1239400],["8f1e3b9321ad5be58c4213e0791303714b37381880d605ea1e952746388a8ce2",2388526],["438369f31f457ce67854832c9fac1146b8fb4923c0de74be0571447027222a11",937952],["20c5fe101e9d6b31317b408b2b21a14614cf7e106abbf121818435b429dd9ae9",1067146],["20dca98a4d59397e113515e5b6139128d382af32ea8bfb624467cb233aa5fe05",1783022],["cc80278fb8428a6dfb90d6e2d978f053d0a5a06a598a51393f872103f92c080d",972704],["d2ef7d481eeaaf1a5eb3c4e3fa64525aeb12cfe9a4588b90aec6ae669c1cacb3",1692224],["2c551252788aeaf3b0db3344fff83e0aa14b9e37b521aa97bfabaec3d6b6c729",971924],["8f5d298e46532600eadc7fd034af605d2ed81c056a389566be6fd0b91fcc974a",1598106],["c277ccc9aa3d431a701d62c364d16406fdb2fa4916a7a6146610543a1c5d044a",987506],["6f5d4cac144dd662e4a8809d73971b583b00773adc996e9f66ff4420b387e3f7",770542],["51143a3bdbd6cb5d3ab2616fd242a18805d6a6720fb591334b3f106cd8dd239c",2289462],["5f059c652e6bc9f94344867dca383c627c619b14f2e740dc677022ce6c120c92",1306360],["7914782b4f8077914436d42cdacca598a7dc10226a4157b4617626f01d6e6ad5",1125998],["4f1d912c201c69a8ca2ad8f17884989ce5596e0edf213f17f1f5b72232188e56",806592],["6884f08dbad2a369aecf5155e1ca93b158464ab96db53fc60466f895bf75c32c",792026],["f8076aacc462992b66d2c112269bdca3eca9f039b7b723fa03ad0239137d47b7",890936],["077962b3230a7c99fca1813a76c77ce97401b9edee25e64bd0448f80fd45e52d",969654],["468290aefba112bce0dab94f02e1c8594369060e5639d89a2b70a72415536b6a",920762],["96dd9bc92464095ea3aed2db7e28a24293d0b57c1d12d0fc53b30cecc5b11b0b",1028580],["74de2552412c153f2975c541a3111390def068abc4a09af9bf064ad0b7e80c9c",686606],["ceddf2eebf9cb5a4204b9ed57740822769576f43e69cffd2ade5b6bc304218f8",912374],["654f778eba8d05fcf0b5b52f01005097ce3a7fd09d5e6249e9dfe8c5238310c1",637602],["3c0e0aba83d1e3981e1b7692482971f55bae145ba63fbd4a580a7e266ef21f98",319630],["2d9cb47311c581cdee9e1b667b7b52139c7e24f56f0ccb9255f05667dbf23c26",60556],["0206525f20ddf62ee0a38e67f67e52a868939502358494e73b8e87d1e027789e",392916],["5244e7354ff4d8ff4b5287651d18fae8a3d6147732f90926b5dedc078df1260b",755678],["32f8a15e834d6656ec8a957bdba6ed14179d63534c612e0905860180449c0fd6",673738],["937020c64427f48f34a223e333d2d85366d16c5051e92ac30334c4be8ea57094",680930],["e92e933d85866aca8c2efa5faeafa8a5a6111dfbaaf48518aa666af19fb65d12",762320],["d2c18e3f5af6f1e756051fb560ec73af11c068e7320b7bfe9c4a1f42a0622ef5",798228],["7741b8fb3a7ef8edb00e4f3179cf480a4234109921d4106d008806c07fec9812",889450],["3b4da11ebc71313a427ee38857dacb8bb004278f290e13e61c4fbf5627c3abd5",926108],["89f6f65a1c2262fb00f58f8b416231d83a1268f18b307b20c79baf657335d80b",863524],["80a8eb5c1d6b7894be451649695cb42fae8be99280a2eb17ec30dc07ca4b9ffd",628622],["01a1c6165cb2ed54de4876313b116ddfba4b787f7930068947911263a3d34e1d",931998],["0bb2cfee5db6d1d74b674b4bfda1d59a232e4f4d8761632904a6d21072d95363",799950],["d255d74753439c4c4a49f87e7ac7b524db60d5f989731799861ab03d7f4edf01",904810],["46285f7b1b272470cea71645982362ab0b3d1a6a31524510cd7a47580068cd2d",911362],["cb0aee55df5622407e412dc89eb3d7826ba166a4bf8cb466d45fedd5a77c9f08",810862],["cd87af6b1682cfaf1377590a4d1a21a3369bfbf4949d0349738442bd5cf9f842",939426],["cf7bc1f5e09deb3f90a6472805afdd60c125004f58fa6fa068e51ea1473b3a8b",693886],["61af48aa40e114499dc23a0ad690b94c43ed0f435011b806f1676516b52f4841",720674],["b4000e60251969712524481434592fbaca5e015b56dadeea02b1b2d4d91fc9d4",697862],["990c9e260957e39e270556215c7d651e24cb05be404c4c86b098c61accace391",856654],["9e4452d0e283a6b659fcc53a6d6f7d4a32ed9f7e3626e9c8b123f6bc4d191c18",785330],["7c0b715ac28607327688cb0982edcb844479d52226cff3eaa700ee83ee1c136e",618078],["53db8bab3cc4c5cc895b8eb70b70094f034da10b68351e13ce9ff53d80213c4b",872838],["129a59dd93e9cb1045e06421be58f6e21c08c252d120deadabf3eb5d024e78d6",847730],["ce1e86ccaf1cd6ce9b97c3c9853b9ee84b8f8dc524d2b2e66ea6c61851626f72",947290],["5992324c73f9c17ef1b43135876810328c53679db3ee1a4e045b9539c59e9de3",769378],["c07e87902be43010f14e3c45d5a86c7f93e5adb09294941dc2c1b89e19e43e64",804000],["ad9990018582bc8fa0aaba09c47ec28863bf64f3a7e991e8ac946b6c970db63e",962612],["1381b8d28310cb9969fdadede192c0e70b4a0dc5c1510b628543e394132a2f60",514190],["c80f2260d2f1518193bdf917ee174badd0980bbdebb8bfd713a00b6b463b4e42",665376],["778f17d53b645492b7a47b4d618114c65a8b308663de299373f3953bca1ffe6f",627804],["eacf1600e0766e0baf086ee5c34c30dfb459d9deb368fa58573bdaada4d3274b",459706],["924d99fbef3da09111de2cca7007cbe4db20160785359aedbd681c05544ed7b9",506652],["0202e52e3f2d821d7b379b43a0bc1c5a12c2fd8e481e111750a2443b8cb3453a",60282],["47aa31c3f7280ba345db1d83163802a5c10f2758f30f98aa049c78ef97131772",413208],["92182744b12f61d77517983dbd9a359eb171881b975e7c22434f2c196d6ebc54",662936],["f5c99bea556206c3f12468cc5ee0ae21652773a18b5509f454628f3d1532f9c0",656066],["5501adfcdde2dcec7effba70aedb64fabb17b4a2deca97f59433190283dd4402",762014],["4a7488a78a2bb78ef3bceb8d82f9a77fcad29890c5e1a1b4cf9c40b2c3cff44b",959774],["beceeb4d0e2513022d8f3a877cc62882f001236e4dd1bcaff7920e9b2e4e11ac",958488],["981a9939237bf644ec17b2b995fd6021ed5e2b446a116c17f9ed2fead5d7722e",948978],["480e0b12aca00b4137f97d4c80db96bd5b1e3da9c92470822c2fd857832674a8",939432],["470cc070b7fd54c808de1bdabdd93ff0e3fe282833bb1bc149d05f4c0d610456",872164],["2909bb93169b9affa59b1730e23a06beb0444520b4c40e05d1e2d794c6d802cc",927888],["b774ab2dbe9359cf995d0a6501ea9c58d3b542c3ffdedde8e347df626c93262b",793602],["942a903b66d44c0e69866d3c06dcdbccd79eb319166fe85ca226b59a78a997af",964204],["e6373444af962b7ca28adb6fb4e64d34cbaf8da47b6ed143ac707bbce2a8323d",1020376],["007e82d8152b76f9586b98401f5824408ee7094e5008170f15608c151b193706",953574],["e5bcb2464c3284e2dba0f6f0c1c8bf9aaf4042b2d4286734261709fd99b758e8",822682],["108ea8cf170e90f82d2a4219b4d05ca9a7f9e7b035cc312e55057fba5af82f06",714968],["f7afc36d1c93a5de62f2c433001cf844ed5f502ee3a5ef62550c6cd09ee5990f",717812],["a7d7913c89a760eb6f3b2ee58550886f65af60b32c69f8d8918085c6ed613109",700308],["fe40764db85d3f3576f3e70a3cb2c25ec0f5f13caa8853ec8097a709336f162e",515754],["5f02eab89e6317323fd34cbf2af9124c4d3e6f609d02b5c37f55559f6d7fdd15",727228],["496e0799b0288035d35e7eee023e0a483f57e52c089abf28549fc8422261cf5b",784950],["8659eb21eb6cc6e0bc01d259405306ab677ada5a57dc0c10b693157ae2a74303",575958],["1dd5a97ea202e995574d0341d7f978d4683de335a53aff0e01aea810e411bb12",924706],["44076192f17bfc088050d17896ad60d241cba4a6350beb29ab09527c059ba14f",880080],["d02c8e2dcd842b70059e351ced6402c2ca2e5eb6a3628a09ea2082a8b5d50cbe",807184],["f077edab278ef48792651c3607bbba4ec4a2dc1d8bfc882b112b1ac2aa835cf8",941480],["f4e3ebace1d36566eb63e1235324ed51772ad04791d7f2c272c48779364fa065",856848],["d7efd759f20fdee831ef8869f06ae7251b3eb3a15cdf1d999c36f0b52ec8f61c",596534],["12fa9d8483736f0e1d15f58ba9ebe7482a42f261700042c9cdbd1b3088a01851",732080],["a999da4bdd560752217098ce507864a9172da3998a48c732a97127450d07cf13",347524],["ff402ea0fb2845a71617c0eab5b370fd4f8ea2726bbb1f6274317354de256d53",651810],["6a69810f296a639edc505f9cec4645eb1efc794ddf6002a961911ed2167a3a67",597418],["771306e88ed2430ba7c401c95510a418a85239fce467ad7b68748ef3ba7b7af3",481050],["6f4c844295e35c72c41ea9b00e65a03702e4df2e0880704070a78550ad4e4eba",61328],["b7dad70d8feacb0578809311b582fbddb8b0d9ef6e170abd5a25d2bdbe970733",636368],["d072ffa2ccd6c7eef7e5d628fdabca4ad49aef20f7835a8022c92551bd3d70be",998248],["16aabf4dbfc44734b7df3d84584e6d256fe605ccaa08b2a7523bb1a4fe402dec",859540],["dc86cdfcb568906517d5ecc8cbe46fbd375401724778d1fadc9be6f5264928c0",1578698],["c79b5e975f0096ff6ac2f2f4bd7cd7f0d1499cb8078e39e4b2b00b2167ad0719",935930],["e1d719825f3d29c3837cd0753973d6ef01814b4d404af7f2b26024d7573c14e3",871090],["01082b139a660ef77703325bdd6a171dbf3c3a4aa0016279be2f9796ae95c96b",748242],["0c36ba1c4d39cef3a0717be6655129d60d6105b9f8d63efbc20b0e0f4fef7425",807276],["4b9eae29419d2d9d0f3500ddd0be41678d7c93d7d5c3db3588ce18564182ddba",1010806],["8bbfdd6f64910c0d29fdfe059b7a804db2c7608ee8a24ca7abbd7003c18a184c",966462],["c4d414626275f3e3d3ed8f200104ba22e7e696f8bcf9572e61f4d9cf1776d5e6",1002774],["15e23396ba94f3fe6bf6717681466605bce144fd3c48d0b6b29506291c5f9d7b",949624],["96ad64a70fc0c97fdebcfb068254f8292d3dab26455f96fe89d452db6539ecad",1089334],["85e0b760141a718a780a37a3ad66930dde2ee45b8e2bb5f0833df1df34c547f0",1181824],["92721eed61a1d219c598a052ca93fe033367c0f852f421d9d4a9d5d1cfdb1e91",878840],["d48f2a9293b3eaeaae0badd8fecf11ff3f40d67c7ac400dd88762e3b9517bfb8",911418],["0192dec2d5b8daa6e6b8d987869b150a29028c8a783cdd2e26c79d8f9652b3f4",675634],["9198828f271377944f1208a8a9c748b4bdcf764fbd1f0578453fc1ef1eefcb6d",1034014],["ee3b6fa900bad1c77218566ccdb5dc95321491a4d3d5cf86bdb66547b3510add",915732],["c8bf0c7acbc26be002d2451bc4aba77a7eafab7aecb51793a33952de8d79c08f",793130],["5204ebbf84ea2b48ab90d95c10c4d1a1aefc5b1ddfc82b5b8c7bf5a53b708aca",796380],["e4a82320aa7ba608e1f8f404926a51e0a5636f24ce99aad5127feb569163e50e",791350],["cdbbaf5015961ace3f24bffd45915d3e9b17bec39062f42f67d1363bedac356c",874902],["f6db9496fda3717b69ca7547d8b3dfc9ea2999353b7d2e738f00f52f1f8ad79b",951282],["d106de760115483d63aac3d97d1da756697446077d8aa3442f6d9e8df29001f5",903234],["f5dfb10ee72c6b95b76b2b7e57ed8d6312b495bde997c07af94e678da28a7218",1594614],["1430e29c91b3510689871e57906db72d7c44d03edc52d4e3a685787a40055fe5",1714176],["9298c83115f3017d071caef054f969ffc5ef165a8c2c74bb7b7da50a29c8d60b",1038484],["ff85f871e9793a303f62e85139b07585b29731f83ee62d399b862d1ed92bee8b",944448],["20be5dec4ba09ccd00f3211534fa286a26c0d203d826cd661080725eddd69ae3",645034],["4ad5abddb14581364db3a517319d422b5ed2556e0cc0c20eb869f011e55f0db1",826804],["ffc95a98251507a2782b98f802a53de908f75d523aa5f13459412e5c5dcdb6e7",865918],["c2be5ab41cd4f48adadb26f8bdf3cdea928880c0afea6f8c335a57388bf29d3a",763736],["175a643f47cb7ebf6afb8317f58969d162704aa1c1db8872bd023eaaa2ed57b7",60302],["f1e96ae1f82dad88774bbb36aeb6c89c26613a889babbedf04a8b9f2d0b5daf8",594714],["472381f801ca0de6388c2c6397253ddaee66e363bedcb6772a438115d6c98fa4",415552],["179832fb19ac749a9cacaaab7fe9b11d524fdb7d8813d64af3a448f6fe83e47c",492472],["227beb4d6071ffd4b576981460f3d5a1ef6e2492f34cc71294f24e1f0987a35f",667288],["e5026a7664e6d5b016176c8e1bf86826c74bd25117fce832c40c134c1d852e2a",624426],["cd802cada58711a4f7839681d625c33987cdc7f781ec3f7575740c760bfc30e1",958852],["b8f14ba6f9611d6c549b3db2819a7712cc8e01e9218c35b41037295c807c7a98",1080706],["d394a2f96c39425d68ccef97bc590a873546807dd52f2c0f89d300d357a402a9",893560],["b68f9e22a882dfb393f0aa180d2a700f5a067ada29ac2fed7c00259b7baa3f5e",962414],["7bbfc0a305057ca048de7f1e54e7bdfd83eabbaa0b5f8b49b2ff10bc3ce63594",829590],["10e595c9676996f537166ed87e78a606b12a4e2698277a4b2a515bd9c95a5dbf",803610],["e3b05a5ada56afbaa9c269c155858be7f1f9281c4dd2ef1c706652a9770c23be",866334],["ee8164f0e269ff7e446bc4a4554dfd981f31de6281dbb4b76bdb4acd60500973",944582],["33ad5771462b92fbd3560622e574e6e073b57db54fffb018d58a2560d8ea64d5",896564],["cfabc9a571fdde2fe9c8eadc28806ffd89c79218a9f993c449f18efbaafe9790",713456],["21ca3cfd03cfac4152e82f4024de7d7ea391ac24732042d920b2a1df6fbc2176",927110],["8b852e7fbb7b13d4170e5124c6502215dff1295fcec08129dd86af8c811f85f4",829170],["cb1c0cb5785a6e98137cd385573f4e60335a582e0d24f561064d544a7a7bccf7",648844],["f9a4a59ceceac4bf5c2ac2babf81fc04d3e1eb8d265c40afb962f846f981c6f1",731184],["d3dee16989f506390c73fe6a8da6c7c3be15582d376377aa3fd8c6beaf05db4a",702882],["d4976a8d98fc65be00216e64bb8005d2b90bd6e12153a91dea8e9bc7e9f02d5f",904194],["f68067df4adf4c72bea5a4ce7efd8b73afcf7c2a7658a26538594fea6f1fee63",883710],["542f2da6d7e4769d2c7dd950d532ae6046a33323156399d67f17200541366ee4",760152],["1be6a5e439c80e1092318d60eeb04366a7f36655a23749d58cfdd71dbe658d8f",960626],["cdf007e394f494ec02b7f9aa1a63a9fa09e3d6e2bc517257dfa045139af3eb0b",780734],["99cda000fda609e6bd6154498aee77124e9febc92e92e79a59c0239c49f8c702",878476],["ab0b7679c1a423b93c322a929bc8807bc5c5e0d4cad7c87869da9610e54bf778",638718],["df7b4704e8d43167bd16dcebf8528663becf2796db257cd30105383633969ef1",669668],["03e58d11d518158e0e4ba30ed0f9aed6b2bef22155eb8931f1ba3c8e339d7941",139148],["bfac54f153a3bc9fc8fbbb6eb4a4efdd451febda9d9d2f02606e7f4c16a33c16",826812],["8d97258dc7eef560c00de09d3931c129f2db6de7cb27f5dbb40318992aea9a71",332032],["1dc130418ac45d3347c93e8236afe45050b274a5707abf3ea9c8ca2c50a3a440",407392],["749a9b4629f453279475d38b5a92b98f4cd6edf05b03f9afb5f46c64af93c8fb",621720],["cca79b76f6b27763d46c996e82c6df6ff3b9721d145f31f4be90e9b4fad704bd",61090],["cb40a63e75cc6adecceb23419247729b70a1ac8c8b40af59d646dd5f99f12ffc",533120],["59c90aac50aa4c9649da048fd7fff879cdc3c4bff3a0e1925de9d63091ad8bb3",629264],["2067a3dda8b3bb02eb36307a9b9d96a4baf9fcf066ee021087d3c47ffac406bd",799350],["99d78c9f94c92e0905857bf038ffc53d493e748dbdcfe273b8856433d80c5954",762684],["258f36fd7d0e4af8aba808504d1a7ccca5e4dc8768b9f9fad9a8f1b02e9c469a",684432],["b187a639dfcc23d7dd7f70d9bd4741d5aaae48a300b9456ba50381bb6472bd70",880404],["81f6bf2ee04b87b8c48403344fbdc3dd2f5f06016eefa7cdc637de04c38039e4",831026],["1ea82c3a897160b84648da3b3cc3e95afee7dfee77d85df37850b24b07efdb60",968562],["6ee347c16c0d1836ef45fcdfdf32e08fc307b0f783c312b8c290e0cb67d79fc4",934510],["28998a50b591f26fb706baeda43c57395d526e2cba77ed421de9e6a5c2ae7886",837550],["5a27f4682cd4379356c6c28b322e227e459dc7a9178ed41a5c8d2a116b58fbe7",821476],["720da5d47f03ce55f555f44b1219aff39388cd25e8500b4bff09098e1ca2cda2",724306],["dde0ebacd4218bc2ef91310d960013ed30ecfefff8ce25cf1153cdf709361e21",2520856],["02f9430308df7e0e5224bc74ea8aa71a4c54c72a11ea56199f289b0cb2a6ae03",1677488],["8d628187befb5713e82229f8c53b6fb322da6943d662d0e5bb769dcb803eae03",821180],["ab160efdf97ba077146389c39a623edf6573617415c339ed665380ec733ef690",901376],["a320fbf13795a8bb9cb5ed68d51b099c347965b13c04fabdd56a8d37e54fa300",873178],["ba8c2f3a84aa8d7b8c9da71dd9d998b11e94dfd8690aad550cc8d3bedba9750f",757462],["c65fa223662b114f5a75424b98d63f9fa594f52ae117d015bea713084a659168",755698],["e0c192b8fdb65f5ac098468daae974639c91f5ee99bd20b850fe59ffd99c283d",830908],["2e496512f86319d403aa30fcc6e6be730ccb30bbbd9538cdd505ec201f601147",854674],["c1564a7ceb51eb7e1c74b8f1bf0e735afee5be2c8fdc9101358f37e0f7031822",615464],["78e53eb0a82302262fd2da9ee650c4c5c8f0dd943d04f9df2cc2dd9074d0d7e9",889660],["602a6c8ccd47a25d3f3054c579dab6c05c5e5b83c4651ed19a01b3d5d4ec7d3a",1822214],["9e1bbdbbae1ee366d4ec34ff34c5730f6ba59bcc8423905a061d430c227c5db3",972888],["7169b9b4b7c9e1aa6660ac021471e78594e19c3f257e946d146d6690cf612847",487080],["e397c176122bd3b3b1e74a3fdefa7e7dd9d824a246da40f540694cd676379646",443340],["540bc907d29dd0259571c77ce2709fcd6c2d8e5f2327cde6d5c28331c4bceae4",777586],["562c452f66e754301bb08336a08b9d7f0e691a5335e114fec01a6b9e400d6e46",570236],["8d569a2fa2b12c8c7f98382b8f5e41caad96711b10777f9f13020628a667c1c2",311164],["0e60a741becb96ee8ad00af0890b0f3b17af0281cfdc21a0fb15fd5c49bc7b33",701750],["f32d07ae4f0f6fe6cad1f1c2ee36dd3e7e22591d2c6bf27380ec7a924b929acd",537058],["b5de58be97e71881e31b44e62afa4413d71205faf091e7af09c368fce538a60c",627890],["68ba236d38ae676e5c5a98673bd4729bedd6a2d1cae9d1b2d0360fcdd688daf1",59680],["2dbbc109d0d0da4b06c87d48829b92fee0bea572a5f90b0434befa712706efa8",141472],["560f16de4e3b4c3366cdd0b88a6eedcef64930fe5ca85a8a27e08a3283676b5e",671532],["6a2031f24a30eee34465e46afdc74f7159f189dd24589c44fcc31e8fe1dfcec7",793874],["023718394759399c30ee0d5c6e6ac4911bd1c7c24f4da2e9db3d8c7c65bc9a34",716166],["5c0f36658b71c42602310d5926b417028e9fa43c689836bfd3a52aa53abd1081",757434],["296de35371a51d88df90d88be9ee96d496ca9aa19400d7aebda2ff2553b6912e",792422],["eb489d1d71ba9b7ca171819e0fce1a5864433b9509029ce0fc57148b4d3b764a",1627320],["2835eb1ade6a57c205193eb85c1b0ac94d24bfb29c2ffbb1068bf9827d7f8d08",1115378],["9c0b9e814027c655bb17f31ce2f73863d2f194f7c047f13c1cd709aef889af96",1021732],["3a09e8f4eb36c73c32ade19d11770a4ae37f5bb7089ef3f5a023d84043570c08",1039472],["2127ae870b52b1bcc3b2e25253eec42381bef316296eadd4d834b29c80e7c60c",947600],["bdd06f249de3c94537a42d9312d349d5a95d779f44c620c28dc9e3a117a84156",943048],["75e2caf6eeec6baa0d2170a6bed78ab99932bfb22214ea00322cbd931d430764",968672],["b27336927214ce216ff5875e92ce8ffdf5dd179f06cf565ba5a467ac7a9545d0",1940904],["da3a1d4dceda87a7485bb7e693d6bc6834b78af7e0a3ae678279fb0e1d096233",773248],["eef30a58215caaec068f0aa3bc2a00191c56647a02bf1d8cc73de91e609c88c0",849626],["d42c2fe09c043f367e090d275abc20072888396ac9e28d9d63f2d7bc7c8db823",860666],["e311609a4dd79073c874b60ed280a6a5b85ba2dd9fd314d0c28bbb47beda2d56",806050],["381b5d8c5a19f3eb952b5170c5ba43b8096c95f6b82cd112145bde25fa6ca50a",971402],["ccd193b8543c7cf1c7ca11c44ae6635ced6012627c5a612cecdc9993d9b9c578",980118],["1398147c52cd2e9fc8177ea1eb56f2276599c11ee6a61231f5f49be22d7d9ef6",988634],["03104be5d5f2a0bdb9ae11b50ba3c1ca0f43e4b56279f7fc8b48e2e3cbae1a89",863222],["299f65e306f21659c67cb9211657b183782c9aede0df6059b9c5053fe43118e4",860452],["08cd9c81fd4b3c30f0a442d393b0ecdbca885e19227e62425b65332e4f8b6300",1230152],["09b687d2cd878e7338cb3c23b07642a58ee98ae442a96d7ba2e2ee8def61c111",933268],["418586df401066d60abe8cea364779689d3d7b7482314f8a7bab32d6fa1c6b1a",922600],["3d2e7dcdc1cb8806cc2a14ca545e204dc163fae7a813725e5f5aeec652cc945c",878272],["7252cb151d96457a60025ef173e9c21e29a7527850f1b77faf5523c113f5cc33",612164],["6cb54874ebc595b4625c39f0e53bedb34a559e076616e92b93d73e29e26242b1",455430],["09fd6d1a53a413ca26b794d2c92571c9d9ae3441e1861ecf5110d8638e93da90",684600],["2a6d822d418c0ea907e7c8a0aa934e8a1e31f583a274fa11e53fe45c86f8db29",919796],["be5a9b0ada9c49001695d514d9da74886f506083aa7c42aad0608477ae6b6fa2",736170],["64a343a5a0a0271365cbfadf4ab3faa8689bfbbc2ead2e76ff1fc82bc08fe883",631328],["ef1392d1d0a9e66d025fb5a1a5cf7e67ece717572bfae4e8819d18c4394a78a4",51782],["ad6e2b3880a1a314e7bfc9ef6057a642c7d6eae89c52fffc4de1796e74681882",379000],["07385883a6fb19d6a383f012a790ad17ba1ac177a564160860c78f8c443ccab5",853740],["a968eb02ecce56eb2207ac44c35f9fe89fa4c5a968711783d118b0908488924a",779412],["0bf15c2829b3f42930eedfbb4bbe617933dd21b26188cb7fd1420358de754a8d",837030],["8c1a91d37d2ff1de0d47cf5ab2a90dea71f4b3f9cfcdacc3c28e32b82e470fbb",802022],["a3f4b06c912e5c567f5b1300369b3e31aca8d7c71c07aab57bf8ee1a76146a57",816266],["c8c4b67cb42b63a567b9cff78408abd8c92b2a789515491c57c9314f2cc8c564",830436],["1c56ca75dff678ae93ae3dfd409b15ca01c718e612251541944aca5a93654680",932184],["aeb467c76a80e3d23053bc1bcc602a2a05b77efaafaee9ca59840f2738f86a41",1065482],["8252b2da7256e59fdd17e05fb53a0f073573867fcbedb406babf643baf2dca48",875138],["a043033615e5e53412307866bf4ac3b725e3bf739920f0d38e8e1e41018f7e85",893004],["4dc97319bd42211ad5381ffc170fb1fb690267a3ddc019e99a28cc1184255420",879438],["ff4485a58698452ea784155f5cef80395c31cdf5bfb76e2d560cb98f523b2c45",650012],["4d935a802668f3252d15bc5625184a1596cefa84003b36b589d7db4cc06f7519",728028],["2d5492ddfd907c113c829973c004438f2e0eaad407d9f7b2cf1d1862aa50b8ba",781298],["0f3286e2eec0cd98b2f82299b3b5c37a7ca8e1f5f91f4198f7961100fdc2d778",800430],["952e08e8edfbd69734232c7b3e1ebb50b5ebb07403a886ddecffcb6fc4ec9fc2",738288],["9d8027048e3f0a8baf24693ea61c2874aac623b580aee0170a4e68506bc84e71",768774],["33c2452563a4a9968f10565dc78a9fc2b666d6965f46ddf87a05deaeedfbb99d",885842],["cba5c728dd8ff82e554bc423ee02937a82c95d00cafb8ee82faed706a776b6b7",928734],["46219c27170d96d8d760c3079cc7083b340711e84d80b059e2f3f6ecb77b6292",944686],["6a303d9d3a9b95b13c22563a98788360511ffb0b1336d08056bb8d0014488272",801438],["b2e5a4ec2b9dfec6ed292d6f7a89117b3b725e63df7668858e83193988c297be",724264],["be0f903a8ad2fedfcc8943747edd0a584da4d3c7d732d42f98289dc562e570e2",667976],["414090b96397586048040f3ec0cf950cc8bf48a1a2688108d5deafe4edf35ae0",823392],["1c64253f81ae62feacbe96ac23b2e03d7958673aba946b5e987808c5baf89c50",652520],["3f567de4e4171ac17e0e2ac1d620d9915bac01f1e7e0b5a5f8080deae2686c6f",595816],["5a88747d756d5731d8c20c8e884ec1141406aaefd19100a98b837f1c8af84649",769496],["749b6ea6d39846b3d67f2d7729c952c794e417f061e0faf036e2b28ec9d2b3f6",884540],["8dc1c7a1e595a4ebef0d8c255ec1f8879a41b163e6886b28375f7d0cadd6fb4a",866680],["3d98e5404ff513c92df4826b11d04cfedd40e6a3d4404e512dd315f546e9ca01",756978],["7643033aa7e3bb69cc46d37a6854a428f5640b557ad227a6fdf8781e99b6c39e",840954],["2aba8ba11ce641dc261170a023b245a3928d1f020c679e939764ff4b2a69ccaf",758796],["b891547927f293afe275a57ccff1b998721744afb483cc0a81f4dd7c3a511de6",25658],["57409d9060d466c1ba66327aa2d1c18a8151f585075cde686edf7b6601581f83",35094],["05336a881b73b1134c3696117441b510c862c41e4c5ad36290166955d825dd6c",418470],["09c1d11b79f9ba65e7559faadd266dd808c2856b9c1d2608b9c8a4cf0e5d92da",531718],["ac7660272f7226f87df9ad92a899e5ef57d2843be751876747726e9afdb4f7f0",1016366],["abde8056690453c480da3917f1b02b3a83d704fa345ebeb0f845259d1ae87aa5",743540],["b24b6e446f88a1c67fe389476b69cd0fa54fbabc9571035fedcd634e3319ea68",731326],["bfa5d0bb7aa626eb04dde0656e6443924d10d96e6519db8af0266a81a28e0244",708318],["9644b20dfb493a22dac624b1a199b5569135a3a508c3456c770e779b10e8fd02",542798],["d0a2f1c68d8ae0be4f779cfb33006287e518b01250309a167d6ee06fa68d3476",662268],["b6f95ac7d61cadbc733f74b9fbf684c6ca2490d833761c2dd22704f5fe959f98",540426],["002a7a3fd9b6efd84c37eaf095f01fdd04313670cb87c8d6822a640a299486ec",318234],["b88a1e2c4bd4cb440a79d22c3efa9c3c8a754742d4b8b1d0a14d64cc2f3a95c1",342570],["e964feefc29cb0fe288cd96f2a1cc3b8314011200a02cfb9d7faffbf23f85f8e",821988],["66f90bd095b48a3424fc77de820338a10c0d979167ea3c7df6c0f0d003bed580",635776],["cbdce4964312b8649cf9a7697f52ea164d03e614af873ea8e3990abd5880b4a1",703216],["81fe7916acca62eca02ab18f00fadc5ac9f336c28414268b8cc3b5fbea766598",784142],["73d24f0a4b20d9c95b7f0f90942dc17b2222fe783c6e2a7901226c42b72cb510",298682],["ce843a9cfa3372ac207a0ebd773876706ac75843e28c152f06a2f7a999b1c133",529430],["4dc3dae1b48cb297fd5c27c880895ce439fdc409b68657166cd37d41a7699225",547970],["b66a2cbaf3718196dc4986016a76c773346161edfea0ecbbf8da5445a8ed6be0",641432],["8488f27082f280dd1a92a9a066642a8ce2f4a00d5be76bbcf25ad3f4019e7866",478140],["a5a3a0d0d9295bb029b282409ecd3f4453b8b8a36c43cc9c0cbb7bf0800efc86",774524],["8adb92fbde8463c9d1d2dfff579a6eb77cf7f7def939298565171812554a1cd1",240062],["23ab755df84543f1fd88251608aa0f40879cbc644fc16d811ee8d98b01e405de",343060],["01166a5b6567349d61158ebc7a718f71a9ceb4557a8c09ad38e3acad7eabb803",178926],["e42ecfdc7fc2a7aebcba94de6f8bbd9b5b13b16aee9fd3688dcb41b38b22533d",366384],["7c79f16e53a22c895096f8f8d90805a21fce7b73d7e63b1dace7cbee26072e58",387520],["a151f982c86e83106bf8669674bd63ba9c0dcdbadc4bf8365e25cc4504ff8e2f",423984],["a1c70214b1b74d8d74d3b4d536d3050c688715abfb8147bdc30a99a1ec3d2773",538074],["a326bbf97752e220db8bbe456c26596ecc0a4c5b719d69252b869e9f27243741",557606],["b3cba09f0bd902881ff19d543cda69d3e207548913e383bf1d3aa72b6086c7a4",593762],["0b8fef839925efd73da38064bccd6820bb7dae85a1b0c8c294d88ba4d0af01a1",971732],["f9234f9448e819e428d8671c0d6e9dfb3968b086555ea6d84aaad7b208d2df61",210592]]},"stories":["Cover","Introduction","I. At Midnight, All the Agents...","II. Absent Friends","III. The Judge of All the Earth","IV. Watchmaker","V. Fearful Symmetry","VI. The Abyss Gazes Also","VII. A Brother to Dragons","VIII. Old Ghosts","IX. The Darkness of Mere Being","X. Two Riders Were Approaching...","XI. Look on My Works, Ye Mighty...","XII. A Stronger Loving World","Closing quotation","Glimpses: Sketches, process and development"]}]]){
+  if(books.has(slug))throw Error('Duplicate comic');
+  books.set(slug,entry);
+}
+// END image editions
 const publicIds=[...books.keys()];
 const chapterList=fetch('./chapters.json?v=fa181e0a88ef',{priority:'high'}).then(r=>r.json()).then(data=>{
   for(const [id,entry] of books)if(entry.stories)data[id]=entry.stories.map(title=>[title,0]);
@@ -740,8 +1163,8 @@ function search(){
     markMatches(button,title,tokens,aliases);
     button.setAttribute('aria-label',r.ch?'Open '+r.label+' in '+title+' by '+author:'Open '+title+' by '+author);
     if(books.get(r.slug).text){
-      button.append(noAudio());
-      button.setAttribute('aria-label',button.getAttribute('aria-label')+', text only');
+      button.append(noAudio(books.get(r.slug).comic));
+      button.setAttribute('aria-label',button.getAttribute('aria-label')+(books.get(r.slug).comic?', comic, no audio':', text only'));
     }
     if(r.ch)button.dataset.chapter=r.ch;
     by.className='result-author';
@@ -770,9 +1193,9 @@ shelf.addEventListener('keydown',e=>{
     e.preventDefault();const items=[...matches.querySelectorAll('button')];items[items.indexOf(row)+1]?.focus();
   }else if(e.key==='ArrowUp'&&row){e.preventDefault();const items=[...matches.querySelectorAll('button')];(items[items.indexOf(row)-1]||filter).focus()}
 });
-function noAudio(){
+function noAudio(comic=false){
   const icon=document.createElement('span');
-  icon.title='Text only, no audio';
+  icon.title=comic?'Comic, no audio':'Text only, no audio';
   icon.setAttribute('aria-hidden','true');
   icon.style.cssText='display:inline-flex;vertical-align:middle;margin-inline:.35em;color:inherit';
   icon.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14v-2q0-2.8 1.6-5.1M8 4a9 9 0 0 1 13 8v4M3 14h4v7H5a2 2 0 0 1-2-2zM17 14h4M17 18v3h2M2 2l20 20"/></svg>';
@@ -799,7 +1222,9 @@ function addTile(id,{title,author,transcript,coverage},first=false){
   }
   if(books.get(id).text){
     const note=document.createElement('span');note.className='edition';
-    note.append(noAudio(),id==='cave'?'Greek · Text only':'Text only');by.append(note);
+    const comic=books.get(id).comic;
+    if(comic)b.dataset.comic='true';
+    note.append(noAudio(comic),comic?'Comic':id==='cave'?'Greek · Text only':'Text only');by.append(note);
   }
   b.onclick=()=>switchBook(id,null,true);
   if(first)titles.prepend(b);else titles.append(b);
@@ -3497,10 +3922,11 @@ async function switchBook(slug,spot=null,fromShelf=false){
     }
     if(seq!==epoch||fromShelf&&!shelf.open)return;
   }
+  const comic=books.get(slug).comic;
   const text=offline||books.get(slug).text;
   if(!offline&&books.get(slug).prose)revisedPlace(slug);
   const prior=fromShelf||offline?null:bookSpots.remember(slug,spot,text,activeSlug===slug?active?.contentWindow:null);
-  const label=title+(spot?.ch?' \u00b7 Ch. '+spot.ch:'');
+  const label=title+(comic?'':spot?.ch?' \u00b7 Ch. '+spot.ch:'');
   let edition;
   const f=document.createElement('iframe');pending=f;f.className='pending';f.title=title;f.allow='autoplay; fullscreen';
   // Pass the requested chapter before the iframe boots, without overwriting
@@ -3587,13 +4013,14 @@ async function switchBook(slug,spot=null,fromShelf=false){
       const mountedRows=editionRows(f.contentWindow,rows);
       decorate(d,slug,mountedRows,offline);
       if(offline)offlineLibrary.mount(d,slug,edition,spot);
+      else if(comic)comicReader.mount(d,slug,spot);
       else if(text)bookText.prepare(d,slug,edition,spot);
       if(books.get(slug).prose){
         const ink=d.createElement('style');
         ink.textContent='.ab-text #reader p{white-space:pre-line;overflow-wrap:anywhere}';d.head.append(ink);
       }
       if(!offline&&history.state?.savedText)history.replaceState({...history.state,savedText:null},'');
-      if(!offline)bookSpots.mount(d,slug,mountedRows,spot,books.get(slug),()=>{
+      if(!offline&&!comic)bookSpots.mount(d,slug,mountedRows,spot,books.get(slug),()=>{
         openingError('The selected text changed. Opened the chapter instead.');
         setTimeout(()=>{if(epoch===seq)fallback.hidden=true},5000);
       },prior);
@@ -3616,7 +4043,8 @@ async function switchBook(slug,spot=null,fromShelf=false){
   fallback.removeAttribute('data-error');
   fallback.hidden=!!active;notice.textContent='';
   if(!active)openingLayout(slug);
-  if(text){
+  if(comic)f.srcdoc=bookText.template;
+  else if(text){
     try{
       edition=offline?await offlineLibrary.read(slug,spot):books.get(slug).prose?
         await offlineLibrary.prose(slug):await bookGloss.resource(text);
@@ -3652,7 +4080,8 @@ async function navigate(){
       return switchBook(slug,{...saved,ch,saved:true});
     }
   }
-  const spot=bookSpots.read(chapters?.[slug]||[]);
+  const page=Number(new URLSearchParams(location.hash.slice(1)).get('page'));
+  const spot=books.get(slug).comic&&page?{page}:bookSpots.read(chapters?.[slug]||[]);
   if(spot&&link==='read-1984-partial')spot.ch=revisedChapter(slug,spot.ch);
   switchBook(slug,spot);
 }

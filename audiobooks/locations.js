@@ -554,5 +554,5 @@ const bookSpots=(()=>{
       land(win,reader,()=>word||target,range);
     }));
   }
-  return {read,frameHash,mount,textMode,setTextMode,remember,linkId,shelfId};
+  return {read,frameHash,mount,textMode,setTextMode,remember,linkId,shelfId,bindShare};
 })();

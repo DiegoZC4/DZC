@@ -808,25 +808,49 @@ function cameraDrag(camera, pointers, cx, cy, minTilt, maxTilt, zoomTo) {
     camera.yaw -= Math.atan2(cross, dot);
   };
 }
-function beginGesture(afterLift = false) {
+// Wait briefly for a second contact. Keep the original grab point for a
+// real orbit, including a quick swipe that ends before the timer fires.
+function deferTouchOrbit(pointer, spin, redraw) {
+  const { x, y } = pointer;
+  let spinning = false;
+  let timer = setTimeout(() => move.finish(true), 100);
+  function move() {
+    if (timer || (!spinning && Math.hypot(pointer.x - x, pointer.y - y) < 8)) return false;
+    spinning = true;
+    spin();
+    return true;
+  }
+  move.finish = commit => {
+    if (!timer) return;
+    clearTimeout(timer);
+    timer = null;
+    if (commit && move()) redraw();
+  };
+  return move;
+}
+function beginGesture(event) {
+  gesture?.finish?.(event.type === 'pointerup');
   flushPair();
   // A trailing finger can join another pair, but only a new touch starts orbit.
-  if (afterLift && fingers.size === 1 && action === 'orbit') {
+  if (event.type !== 'pointerdown' && fingers.size === 1 && action === 'orbit') {
     gesture = null;
     return;
   }
   const rect = scene.getBoundingClientRect();
   const { cx, cy } = sceneLens(rect);
   gesture = cameraDrag(camera, fingers, rect.left + cx, rect.top + cy, 0.16, 1.55, setZoom);
+  if (action === 'orbit' && fingers.size === 1 && event.pointerType === 'touch') {
+    gesture = deferTouchOrbit(fingers.get(event.pointerId), gesture, scheduleCamera);
+  }
 }
 scene.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   scene.setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, shift: e.shiftKey, touch: e.pointerType === 'touch' });
-  beginGesture();
+  beginGesture(e);
 });
 function releaseFinger(e) {
-  if (fingers.delete(e.pointerId)) beginGesture(true);
+  if (fingers.delete(e.pointerId)) beginGesture(e);
 }
 for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   scene.addEventListener(event, releaseFinger);
@@ -842,8 +866,9 @@ scene.addEventListener('pointermove', (e) => {
   if (fingers.size === 2) {
     if (pendingFinger) flushPair();
     else pendingFinger = p;
-  } else if (action === 'orbit') gesture();
-  else {
+  } else if (action === 'orbit') {
+    if (gesture() === false) return;
+  } else {
     const rect = scene.getBoundingClientRect();
     const lens = sceneLens(rect);
     const from = lens.ground(prevX - rect.left, prevY - rect.top);

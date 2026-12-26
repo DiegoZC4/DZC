@@ -808,8 +808,13 @@ function cameraDrag(camera, pointers, cx, cy, minTilt, maxTilt, zoomTo) {
     camera.yaw -= Math.atan2(cross, dot);
   };
 }
-function beginGesture() {
+function beginGesture(afterLift = false) {
   flushPair();
+  // A trailing finger can join another pair, but only a new touch starts orbit.
+  if (afterLift && fingers.size === 1 && action === 'orbit') {
+    gesture = null;
+    return;
+  }
   const rect = scene.getBoundingClientRect();
   const { cx, cy } = sceneLens(rect);
   gesture = cameraDrag(camera, fingers, rect.left + cx, rect.top + cy, 0.16, 1.55, setZoom);
@@ -820,9 +825,12 @@ scene.addEventListener('pointerdown', (e) => {
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, shift: e.shiftKey, touch: e.pointerType === 'touch' });
   beginGesture();
 });
-scene.addEventListener('lostpointercapture', (e) => {
-  if (fingers.delete(e.pointerId)) beginGesture();
-});
+function releaseFinger(e) {
+  if (fingers.delete(e.pointerId)) beginGesture(true);
+}
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  scene.addEventListener(event, releaseFinger);
+}
 scene.addEventListener('pointermove', (e) => {
   const p = fingers.get(e.pointerId);
   if (!p || !art) return;

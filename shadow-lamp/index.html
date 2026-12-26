@@ -9,7 +9,7 @@
     <title>Shadow Lamp · Diego</title>
     <link rel="icon" href="./sun.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./style.css?v=5" />
-    <script type="module" src="./app.js?v=6"></script>
+    <script type="module" src="./app.js?v=7"></script>
   </head>
   <body>
     <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
@@ -74,7 +74,7 @@
             <canvas
               id="scene"
               tabindex="0"
-              aria-label="Lamp projection. Drag or use arrow keys to orbit, scroll or use plus and minus to zoom. Press 0 to reset and fit."
+              aria-label="Lamp projection. Drag around the center to spin. Shift-drag or slide two fingers vertically to tilt. Use arrow keys to orbit. Pinch, scroll or use plus and minus to zoom. Press 0 to reset and fit."
             ></canvas>
             <div id="view" class="pill" role="group" aria-label="Projection view">
               <button aria-pressed="true" data-value="angle">3D view</button>
@@ -85,11 +85,11 @@
               <button aria-pressed="false" data-value="perspective">Perspective</button>
             </div>
             <div id="tool" class="pill" role="group" aria-label="Drag action" hidden>
-              <button aria-pressed="true" data-value="orbit">Orbit</button>
+              <button aria-pressed="true" data-value="orbit" title="Drag around the center to spin. Shift-drag or slide two fingers vertically to tilt.">Orbit</button>
               <button aria-pressed="false" data-value="ryuk">Move Ryuk</button>
               <button aria-pressed="false" data-value="light">Move Light</button>
             </div>
-            <span class="gesture" id="gesture">Drag to orbit · Scroll to zoom</span>
+            <span class="gesture" id="gesture">Drag to spin · Shift-drag to tilt · Scroll to zoom</span>
             <button id="resetView" class="icon-button" aria-label="Reset view and fit design" title="Reset view and fit design (0)">
               <svg><use href="#rotate" /></svg>
             </button>

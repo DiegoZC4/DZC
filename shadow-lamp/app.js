@@ -721,7 +721,7 @@ pill('projection', (value) => {
   camera.projection = value;
   drawStage(scene, art, camera);
 });
-const orbitHint = () => narrow.matches ? 'Drag to orbit · Pinch to zoom' : 'Drag to orbit · Scroll to zoom';
+const orbitHint = () => narrow.matches ? 'Spin · Two fingers to tilt or zoom' : 'Drag to spin · Shift-drag to tilt · Scroll to zoom';
 const switchView = pill('view', (value) => {
   camera.top = value === 'top';
   byId('projection').hidden = camera.top;
@@ -750,29 +750,50 @@ function scheduleCamera() {
 function setZoom(zoom) {
   camera.zoom = clamp(zoom, 0.01, 50);
 }
-function gap() {
-  const [a, b] = [...fingers.values()];
-  return Math.hypot(a.x - b.x, a.y - b.y);
-}
-// Lock both directions to the grab point, including a fresh grab after a pinch.
-function beginGesture() {
-  if (fingers.size === 2) {
-    gesture = { gap: gap(), zoom: camera.zoom };
-  } else if (fingers.size === 1) {
-    const [{ x, y }] = fingers.values();
-    const rect = scene.getBoundingClientRect();
-    const { cx, cy } = sceneLens(rect);
-    gesture = {
-      x, y, yaw: camera.yaw, elevation: camera.elevation,
-      yawRate: y <= rect.top + cy ? -0.009 : 0.009,
-      tiltRate: x >= rect.left + cx ? 0.007 : -0.007,
+// Keep the grab point's polar angle under the pointer. Canvas Y grows down,
+// so a clockwise stroke decreases the lamp's world-space yaw.
+function cameraDrag(camera, pointers, cx, cy, minTilt, maxTilt, zoomTo) {
+  if (!pointers.size || pointers.size > 2) return null;
+  const [a, b] = pointers.values();
+  const { elevation, zoom } = camera;
+  const startY = a.y;
+  const tilt = dy => { camera.elevation = clamp(elevation + dy * 0.007, minTilt, maxTilt); };
+  if (b) {
+    const otherY = b.y;
+    const gap = () => Math.hypot(a.x - b.x, a.y - b.y);
+    const startGap = Math.max(1, gap());
+    return (allowTilt) => {
+      zoomTo(zoom * gap() / startGap);
+      // Only the vertical travel shared by both fingers tilts the view.
+      const dy = a.y - startY, other = b.y - otherY;
+      if (allowTilt) tilt(dy * other > 0 ? Math.sign(dy) * Math.min(Math.abs(dy), Math.abs(other)) : 0);
     };
-  } else gesture = null;
+  }
+  if (a.shift) return () => tilt(a.y - startY);
+
+  const guard = a.touch ? 12 : 6;
+  let x = a.x - cx, y = a.y - cy;
+  return () => {
+    const u = x, v = y;
+    x = a.x - cx;
+    y = a.y - cy;
+    const cross = u * y - v * x, dot = u * x + v * y;
+    // Angle is undefined at the pivot. Re-anchor when a sample lands
+    // there or a fast drag skips across it, avoiding a half-turn jump.
+    if (Math.hypot(u, v) < guard || Math.hypot(x, y) < guard ||
+        (dot < 0 && Math.abs(cross) < guard * Math.hypot(x - u, y - v))) return;
+    camera.yaw -= Math.atan2(cross, dot);
+  };
+}
+function beginGesture() {
+  const rect = scene.getBoundingClientRect();
+  const { cx, cy } = sceneLens(rect);
+  gesture = cameraDrag(camera, fingers, rect.left + cx, rect.top + cy, 0.16, 1.55, setZoom);
 }
 scene.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   scene.setPointerCapture(e.pointerId);
-  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, shift: e.shiftKey, touch: e.pointerType === 'touch' });
   beginGesture();
 });
 scene.addEventListener('lostpointercapture', (e) => {
@@ -781,13 +802,15 @@ scene.addEventListener('lostpointercapture', (e) => {
 scene.addEventListener('pointermove', (e) => {
   const p = fingers.get(e.pointerId);
   if (!p || !art) return;
-  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (fingers.size > 2) return;
-  if (fingers.size === 2) setZoom((gesture.zoom * gap()) / Math.max(1, gesture.gap));
-  else if (action !== 'orbit') {
+  const { x: prevX, y: prevY } = p;
+  p.x = e.clientX;
+  p.y = e.clientY;
+  if (!gesture) return;
+  if (fingers.size === 2 || action === 'orbit') gesture(action === 'orbit');
+  else {
     const rect = scene.getBoundingClientRect();
     const lens = sceneLens(rect);
-    const from = lens.ground(p.x - rect.left, p.y - rect.top);
+    const from = lens.ground(prevX - rect.left, prevY - rect.top);
     const to = lens.ground(e.clientX - rect.left, e.clientY - rect.top);
     if (!from || !to) return;
     const floor = action === 'light';
@@ -803,9 +826,6 @@ scene.addEventListener('pointermove', (e) => {
       schedule();
       return;
     }
-  } else {
-    camera.yaw = gesture.yaw + (e.clientX - gesture.x) * gesture.yawRate;
-    camera.elevation = clamp(gesture.elevation + (e.clientY - gesture.y) * gesture.tiltRate, 0.16, 1.55);
   }
   scheduleCamera();
 });

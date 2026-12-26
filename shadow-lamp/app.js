@@ -254,7 +254,7 @@ scene.addEventListener('pointerup', e => {
   if (!art || !tap || tap.id !== e.pointerId) return;
   tap = null;
   const box = scene.getBoundingClientRect();
-  const lens = view(camera, camera.scale * camera.zoom, box.width/2, box.height/2 + 6);
+  const lens = sceneLens(box);
   const p = lens.ground(e.clientX-box.left, e.clientY-box.top);
   if (!p || !(art.shape.hit(p.x,p.y,{}).t < 1) ||
       Math.max(Math.abs(p.x), Math.abs(p.y)) > art.extent) return;
@@ -736,7 +736,10 @@ byId('resetView').onclick = () => {
   switchView('angle');
 };
 const fingers = new Map();
-let pinch, cameraFrame;
+let gesture, cameraFrame;
+function sceneLens(rect) {
+  return view(camera, camera.scale * camera.zoom, rect.width / 2, rect.height / 2 + 6);
+}
 function scheduleCamera() {
   if (cameraFrame) return;
   cameraFrame = requestAnimationFrame(() => {
@@ -751,27 +754,39 @@ function gap() {
   const [a, b] = [...fingers.values()];
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
+// Lock both directions to the grab point, including a fresh grab after a pinch.
+function beginGesture() {
+  if (fingers.size === 2) {
+    gesture = { gap: gap(), zoom: camera.zoom };
+  } else if (fingers.size === 1) {
+    const [{ x, y }] = fingers.values();
+    const rect = scene.getBoundingClientRect();
+    const { cx, cy } = sceneLens(rect);
+    gesture = {
+      x, y, yaw: camera.yaw, elevation: camera.elevation,
+      yawRate: y <= rect.top + cy ? -0.009 : 0.009,
+      tiltRate: x >= rect.left + cx ? 0.007 : -0.007,
+    };
+  } else gesture = null;
+}
 scene.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   scene.setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (fingers.size === 2) pinch = { gap: gap(), zoom: camera.zoom };
+  beginGesture();
 });
 scene.addEventListener('lostpointercapture', (e) => {
-  fingers.delete(e.pointerId);
-  if (fingers.size === 2) pinch = { gap: gap(), zoom: camera.zoom };
+  if (fingers.delete(e.pointerId)) beginGesture();
 });
 scene.addEventListener('pointermove', (e) => {
   const p = fingers.get(e.pointerId);
   if (!p || !art) return;
-  const dx = e.clientX - p.x,
-    dy = e.clientY - p.y;
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (fingers.size > 2) return;
-  if (fingers.size === 2) setZoom((pinch.zoom * gap()) / Math.max(1, pinch.gap));
+  if (fingers.size === 2) setZoom((gesture.zoom * gap()) / Math.max(1, gesture.gap));
   else if (action !== 'orbit') {
     const rect = scene.getBoundingClientRect();
-    const lens = view(camera, camera.scale * camera.zoom, rect.width / 2, rect.height / 2 + 6);
+    const lens = sceneLens(rect);
     const from = lens.ground(p.x - rect.left, p.y - rect.top);
     const to = lens.ground(e.clientX - rect.left, e.clientY - rect.top);
     if (!from || !to) return;
@@ -789,8 +804,8 @@ scene.addEventListener('pointermove', (e) => {
       return;
     }
   } else {
-    camera.yaw -= dx * 0.009;
-    camera.elevation = clamp(camera.elevation + dy * 0.007, 0.16, 1.55);
+    camera.yaw = gesture.yaw + (e.clientX - gesture.x) * gesture.yawRate;
+    camera.elevation = clamp(gesture.elevation + (e.clientY - gesture.y) * gesture.tiltRate, 0.16, 1.55);
   }
   scheduleCamera();
 });

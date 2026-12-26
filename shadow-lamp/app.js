@@ -736,7 +736,14 @@ byId('resetView').onclick = () => {
   switchView('angle');
 };
 const fingers = new Map();
-let gesture, cameraFrame;
+let gesture, cameraFrame, pendingFinger;
+// Pointer events arrive one finger at a time. Sample a pair together, or
+// flush a lone update at the next frame, new sample or end of the gesture.
+function flushPair() {
+  if (!pendingFinger) return;
+  pendingFinger = null;
+  gesture(action === 'orbit');
+}
 function sceneLens(rect) {
   return view(camera, camera.scale * camera.zoom, rect.width / 2, rect.height / 2 + 6);
 }
@@ -744,6 +751,7 @@ function scheduleCamera() {
   if (cameraFrame) return;
   cameraFrame = requestAnimationFrame(() => {
     cameraFrame = 0;
+    flushPair();
     drawStage(scene, art, camera);
   });
 }
@@ -763,16 +771,25 @@ function cameraDrag(camera, pointers, cx, cy, minTilt, maxTilt, zoomTo) {
     const gap = () => Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
     const startGap = gap();
     const slop = Math.min(startGap / 4, clamp(startGap * 0.05, 8, 16));
+    let lock = null;
     return (allowTilt) => {
-      // Inside the dead zone the ratio is exactly 1. Outside, measure
-      // from the edge so starting a pinch never jumps or accumulates drift.
       const span = gap();
-      const reference = clamp(span, startGap - slop, startGap + slop);
-      zoomTo(zoom * (span / reference));
-      // Apply the same dead zone to the vertical travel shared by both fingers.
       const dy = a.y - startY, other = b.y - otherY;
       const sharedY = dy * other > 0 ? Math.sign(dy) * Math.min(Math.abs(dy), Math.abs(other)) : 0;
-      if (allowTilt) tilt(sharedY - clamp(sharedY, -slop, slop));
+      // The first threshold crossed owns this pair, even on the way back.
+      // If both cross in one sample, take the larger movement.
+      if (!lock) {
+        const pinch = Math.abs(span - startGap);
+        const slide = allowTilt ? Math.abs(sharedY) : 0;
+        if (Math.max(pinch, slide) <= slop) return;
+        lock = slide > pinch ? 'tilt' : 'zoom';
+      }
+      if (lock === 'zoom') {
+        const reference = clamp(span, startGap - slop, startGap + slop);
+        zoomTo(zoom * (span / reference));
+      } else if (allowTilt) {
+        tilt(sharedY - clamp(sharedY, -slop, slop));
+      }
     };
   }
   if (a.shift) return () => tilt(a.y - startY);
@@ -792,6 +809,7 @@ function cameraDrag(camera, pointers, cx, cy, minTilt, maxTilt, zoomTo) {
   };
 }
 function beginGesture() {
+  flushPair();
   const rect = scene.getBoundingClientRect();
   const { cx, cy } = sceneLens(rect);
   gesture = cameraDrag(camera, fingers, rect.left + cx, rect.top + cy, 0.16, 1.55, setZoom);
@@ -808,11 +826,15 @@ scene.addEventListener('lostpointercapture', (e) => {
 scene.addEventListener('pointermove', (e) => {
   const p = fingers.get(e.pointerId);
   if (!p || !art) return;
+  if (pendingFinger === p) flushPair();
   const { x: prevX, y: prevY } = p;
   p.x = e.clientX;
   p.y = e.clientY;
   if (!gesture) return;
-  if (fingers.size === 2 || action === 'orbit') gesture(action === 'orbit');
+  if (fingers.size === 2) {
+    if (pendingFinger) flushPair();
+    else pendingFinger = p;
+  } else if (action === 'orbit') gesture();
   else {
     const rect = scene.getBoundingClientRect();
     const lens = sceneLens(rect);

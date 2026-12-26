@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="DiegoZC uses Google sign-in only to identify annotation owners. No Google email, name, photo, birthday, Gmail or Drive access is requested.">
+  <meta name="description" content="DiegoZC uses Google sign-in to identify owners of annotations and optional synced audiobook history. No Google email, name, photo, birthday, Gmail or Drive access is requested.">
   <title>Privacy Policy - DiegoZC</title>
   <link rel="stylesheet" href="policy.css">
 </head>
 <body><main>
   <nav aria-label="Policy navigation"><a href="about.html">DiegoZC</a><a href="terms.html">Terms of Service</a></nav>
   <h1>Privacy Policy</h1>
-  <p class="muted">Google sign-in, annotations and reader usage on diegozc.com. Updated October 23, 2026.</p>
-  <p><strong>Google sign-in has one purpose here: recognize the same account so your annotations stay associated with you and other users cannot edit them.</strong> We request only the <code>openid</code> authentication scope. We do not request your Google email address, name, profile picture, birthday, contacts, Gmail, Drive, or other profile or account content.</p>
-  <p>This policy covers the shared DiegoZC sign-in and annotation service, including private Sequences annotations and public Metropolitan Man comments. It does not replace separate notices for unrelated tools or third-party services. Reading and listening do not require signing in.</p>
+  <p class="muted">Google sign-in, annotations and reader usage on diegozc.com. Updated December 25, 2026.</p>
+  <p><strong>Google sign-in identifies the owner of annotations and optional synced audiobook history.</strong> We request only the <code>openid</code> authentication scope. We do not request your Google email address, name, profile picture, birthday, contacts, Gmail, Drive, or other profile or account content.</p>
+  <p>This policy covers the shared DiegoZC sign-in and annotation service, including private Sequences annotations and public Metropolitan Man comments, as well as optional audiobook history sync. It does not replace separate notices for unrelated tools or third-party services. Reading and listening do not require signing in.</p>
   <h2>The minimum we use</h2>
   <dl>
     <dt>An opaque account identifier</dt>
-    <dd>Google supplies an account identifier and a signed authentication response. The server verifies that response and stores a keyed hash of the identifier, not your raw Google account identifier. This lets the same account retrieve its annotations on another device. It is pseudonymous, account-linked data, not anonymous data.</dd>
+    <dd>Google supplies an account identifier and a signed authentication response. The server verifies that response and stores a keyed hash of the identifier, not your raw Google account identifier. This lets the same account retrieve its annotations and any synced listening history on another device. It is pseudonymous, account-linked data, not anonymous data.</dd>
     <dt>Your annotations</dt>
     <dd>We store the note or comment you choose to save, its selected quotation, short surrounding text and position hints needed to find the passage, the reading identifier, and creation/edit times. Please do not include sensitive information unnecessarily.</dd>
     <dt>Essential authentication and security data</dt>
@@ -29,8 +29,12 @@
   <p><strong>Sequences annotations are private to their owner through the website.</strong> The server checks the signed-in account when returning, editing or deleting them. Another user cannot gain access by guessing a note identifier.</p>
   <p><strong>Metropolitan Man comments, their quoted passages and their generated Reader labels are public.</strong> The same generated label may identify your comments across readings; it does not reveal your Google name or email. Only the owner can edit a comment through the website. The operator may remove abusive or unlawful material. Other people may copy public comments, so deleting one cannot recall copies or screenshots.</p>
   <p>Annotations are stored on DiegoZC's hosting, not in your Google account. Private notes are access-controlled, <strong>not end-to-end encrypted</strong>. The site operator and hosting provider can access stored data when needed to operate, secure or maintain the service.</p>
+  <h2>Optional audiobook history sync</h2>
+  <p>The <a href="/audiobooks/?start=library&amp;history=1">audiobook library</a> keeps listening logs and imported Audible summaries in this browser by default. Signing in alone does not upload them. Choose <strong>Sync this browser</strong> separately on each device to share its existing and future history with your own account. Only connect personal browsers: shared local logs may include someone else's listening.</p>
+  <p>Sync stores a random browser identifier, book identifiers, last listening dates, recording lengths, played ranges and imported Audible summary fields (dates, finished flags and pass counts). It excludes sleep timer sessions, session start times, speed settings, bookmarks, downloaded audio and the Amazon archive. This is private account data on DiegoZC hosting, not analytics. It is not sent to Google, shared with other users or end-to-end encrypted. The operator and hosting provider can access it for operation and maintenance.</p>
+  <p>Local changes sync when connected. Stopping sync keeps the last server copy. Use <strong>Delete all synced history</strong> in Listening history to remove stored copies and disconnect all browsers. A reset marker stays to reject stale uploads. Backups may retain earlier copies until rotated. Signing out or deleting synced history does not clear this browser's own records; clear those separately in the listening log and Audible import controls.</p>
   <h2>What we do not do</h2>
-  <p>We do not sell annotation or Google authentication data, use it for advertising, train AI models on it, build personal profiles, or link the Google account identifier to reading-usage analytics. Google authentication data is used only for sign-in, annotation ownership, and the security necessary to provide those functions. We do not send your annotations to Google.</p>
+  <p>We do not sell annotation, synced history or Google authentication data, use it for advertising, train AI models on it, build personal profiles, or link the Google account identifier to reading-usage analytics. Google authentication data is used only for sign-in, ownership of annotations and private synced history, and the security necessary to provide those functions. We do not send your annotations to Google.</p>
   <p>DiegoZC's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements.</p>
   <h2>Cookies, local storage and retention</h2>
   <p>An essential secure, HTTP-only cookie keeps the shared sign-in session across participating pages on diegozc.com for up to 90 days, or until you sign out. The pending sign-in request expires after 10 minutes. These controls are separate from the readers' existing on-device playback preferences.</p>

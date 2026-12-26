@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme:light)" content="#f9faf6">
+  <meta name="theme-color" media="(prefers-color-scheme:dark)" content="#121816">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; form-action 'none'">
+  <title>Stretch &amp; Rolling Thunder</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="icon.svg" width="38" height="38" alt="">
+      <div class="title"><h1>Stretch</h1><div id="date"></div></div>
+      <button data-action="history" title="History" aria-label="History"><svg aria-hidden="true"><use href="icons.svg#History"/></svg></button>
+      <button data-action="menu" title="More" aria-label="More"><svg aria-hidden="true"><use href="icons.svg#MoreHorizontal"/></svg></button>
+    </header>
+    <button id="mode" data-action="mode" aria-label="Show stretch routine">
+      <span>Rolling Thunder</span><span>Stretch</span>
+    </button>
+    <section id="content"></section>
+    <p id="notice" role="status" hidden></p>
+    <video id="clock" muted playsinline preload="none" disableRemotePlayback aria-label="Silent countdown"></video>
+  </main>
+  <dialog aria-labelledby="dialogTitle"></dialog>
+  <input type="file" id="import" accept="application/json,.json" hidden>
+</body>
+</html>

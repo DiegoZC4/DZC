@@ -48,7 +48,7 @@ verify SHA-256 and SQLite integrity on the host, then atomically repoint
 the original corpus databases or replace the old YouTube production database.
 Build `interviews.json` with `build_interviews.py` under `heavy-run`, using the
 disjoint `publication/interview-groups` collision key, the verified snapshot,
-and an external `--audit` receipt. The group file is bound to the snapshot's
+and external `--audit` and `--offline-out` paths. The group file is bound to the snapshot's
 build timestamp and record count; a stale file is ignored rather than applied
 to newer records. Deploy the new group file with each new snapshot.
 
@@ -130,3 +130,36 @@ including source timestamp anchors, title/OR filters, bounded query latency,
 unified channel entries and the New Founding grouping with native timestamps.
 Publication receipts are retained in the external archive's `publication/`
 directory and the host's private `transcript-data/` directory.
+
+## Offline text releases
+
+The opt-in covers complete transcript text, source links, timestamp offsets,
+the channel and title catalog, and a word-to-document index. No recordings,
+account information, server databases or ingestion data. The owner confirmed
+public sharing of all 25,030 full transcripts in this snapshot. Verify the
+same scope for additions. Regular visitors do not fetch any text pack.
+
+For **every** new or corrected search snapshot, prepare its matching offline
+catalog in the same release. Give the grouping CLI `--offline-out NEW_PACK`
+or, for a snapshot with its matching interviews.json already built, use
+`python3 -B build_offline.py SNAPSHOT NEW_PACK`. Use the same supervisor and
+external output rules as the snapshot builder. Validate with
+`python3 -B test_offline.py SNAPSHOT NEW_PACK` and, under heavy-run with
+Playwright, `node test_offline.cjs NEW_PACK full`. Run `python3 -B test_offline.py`
+without arguments for isolated Firefox and Chromium update tests.
+
+Upload only the digest-named .bin files to `transcripts/offline-text/`
+using rsync --ignore-existing. Verify each SHA-256 against the filename
+before updating `transcripts/offline-catalog.json` from NEW_PACK/manifest.json
+in the same scoped website commit as interviews.json. Do not upload the
+build directory, overwrite existing parts, or delete older hashes needed
+for interrupted downloads or rollback. Verify the deployed snapshot, then
+run `node test_offline.cjs live` in a supervised disposable profile.
+
+After opt-in the app stores only compressed data and its own shell. It
+compares the catalog on open, reconnect and return to the tab, with backoff
+on failed transfers. Only missing parts are fetched. The active manifest
+changes after verification, then old parts are pruned. Pausing retains the
+copy and disables automatic updates; removal is scoped to these caches.
+Offline search uses the existing filters and phrase/OR controls with literal
+verification, not server FTS ranking. Video playback still needs a connection.

@@ -2,3 +2,4 @@
 *.gz
 __pycache__/
 .test-output/
+offline-text/

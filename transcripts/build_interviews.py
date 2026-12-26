@@ -208,5 +208,10 @@ if __name__ == '__main__':
     p.add_argument('--snapshot', required=True, type=Path)
     p.add_argument('--output', required=True, type=Path)
     p.add_argument('--audit', required=True, type=Path)
+    p.add_argument('--offline-out', type=Path, help='New external directory for the matching phone search pack')
     a = p.parse_args()
     build(a.snapshot, a.output, a.audit)
+    if a.offline_out:
+        from build_offline import build as pack
+        with sqlite3.connect(a.snapshot.resolve().as_uri() + '?mode=ro', uri=True) as conn:
+            pack(conn, json.loads(a.output.read_bytes()), a.offline_out)

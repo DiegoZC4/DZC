@@ -154,6 +154,18 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline:2px solid v
   .video-result-channel, .video-result-title { white-space: normal; }
   .video-result-title { grid-column: 2; }
 }
+.offline-panel { width:min(420px,92vw); border:1px solid var(--line); border-radius:12px; color:var(--ink); background:var(--panel); padding:16px; max-height:84dvh; overscroll-behavior:contain; }
+.offline-panel::backdrop { background:rgb(0 0 0 / 50%); }
+body:has(dialog[open]) { overflow:hidden; }
+.offline-panel form,.save-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.offline-panel form { justify-content:space-between; flex-wrap:nowrap; border-bottom:1px solid var(--line); padding-bottom:8px; }
+.offline-panel button { min-height:44px; padding:0 12px; }
+.offline-panel a { color:var(--accent); }
+.offline-panel p { line-height:1.45; font-size:14px; }
+.offline-panel [hidden],#saveToggle[hidden],.read-saved { display:none; }
+.saved-ready .read-saved { display:inline-block; padding:0; font-size:13px; border:0; color:var(--accent); background:transparent; min-height:44px; }
+#textPanel { width:min(720px,94vw); overflow:hidden; }
+#fullText { max-height:62dvh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; overscroll-behavior:contain; line-height:1.55; margin-top:12px; }
 </style>
 </head>
 <body>
@@ -187,12 +199,28 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline:2px solid v
         <button class="history-button" id="historyButton" type="button" aria-expanded="false" aria-haspopup="menu" disabled>History</button>
         <div class="history-menu" id="recentSearches" role="menu"></div>
       </div>
+      <button id="saveToggle" class="history-button" type="button" aria-haspopup="dialog" hidden>Offline</button>
       <a href="../youtube-transcripts/stats.html">Legacy YouTube stats</a>
     </div>
   </div>
   <div class="meta" id="meta" role="status" aria-live="polite"></div>
   <section class="results" id="results"></section>
 </main>
+<dialog id="savePanel" class="offline-panel" aria-labelledby="saveTitle">
+  <form method="dialog"><strong id="saveTitle">Offline transcripts</strong><button>Done</button></form>
+  <p id="saveStatus" role="status"></p>
+  <p>Includes search and timestamps, not videos. Updates while this page is open and connected.</p>
+  <div class="save-actions">
+    <button type="button" id="saveAction" class="primary" disabled>Save &amp; keep updated</button>
+    <button type="button" id="saveCheck" hidden>Check now</button>
+    <button type="button" id="saveRemove" hidden>Remove copy</button>
+  </div>
+</dialog>
+<dialog id="textPanel" class="offline-panel" aria-labelledby="textTitle">
+  <form method="dialog"><strong id="textTitle"></strong><button>Done</button></form>
+  <div id="fullText" tabindex="0"></div>
+</dialog>
+<script src="./offline.js"></script>
 <script>
 const form = document.getElementById('searchForm');
 const titleInput = document.getElementById('titleInput');
@@ -242,6 +270,7 @@ const CATEGORY_STYLES = {
 init();
 
 function init() {
+  if (typeof savedTranscripts !== 'undefined') savedTranscripts.start();
   form.addEventListener('submit', event => {
     event.preventDefault();
     search();
@@ -1044,11 +1073,13 @@ function restoreCachedSearch(entry) {
   selectedFilters = cachedFiltersToOptions(normalized.channels || []);
   renderSelectedFilters();
   renderChannelOptions();
-  if (normalized.payload && Array.isArray(normalized.payload.results)) {
+  const oldRevision = typeof savedTranscripts !== 'undefined' && savedTranscripts.ready() &&
+    normalized.payload?.timing?.revision !== savedTranscripts.revision();
+  if (!oldRevision && normalized.payload && Array.isArray(normalized.payload.results)) {
     const timing = normalized.payload.timing ? { ...normalized.payload.timing, cached: true } : { cached: true };
     renderResults(normalized.payload.results, normalized.transcript, normalized.title, timing);
   } else if (channelRows.length) {
-    search({ cachedVideos: normalized.videos || [], cacheResults: false });
+    search({ cachedVideos: normalized.videos || [], cacheResults: oldRevision });
   } else {
     meta.textContent = `Restored cached search${normalized.videos?.length ? ` with ${normalized.videos.length} video id${normalized.videos.length === 1 ? '' : 's'}` : ''}`;
   }
@@ -1175,7 +1206,7 @@ function renderResults(items, query, titleFilter = '', timing = null) {
   const titleOnly = titleFilter && !query;
   const titleScope = titleFilter ? ` in titles matching "${titleFilter}"` : '';
   const timingText = timing && Number.isFinite(Number(timing.total_ms)) ? ` · ${formatMs(timing.total_ms)}` : '';
-  const cacheText = timing?.cached ? ' · cached' : '';
+  const cacheText = timing?.offline ? ' · offline copy' : timing?.cached ? ' · cached' : '';
   meta.textContent = titleOnly
     ? `${videoCount} recording${videoCount === 1 ? '' : 's'} matching "${titleFilter}"${timingText}${cacheText}`
     : `${items.length} passage${items.length === 1 ? '' : 's'} in ${videoCount} recording${videoCount === 1 ? '' : 's'}${titleScope} for "${query}"${timingText}${cacheText}`;
@@ -1203,6 +1234,7 @@ function renderResults(items, query, titleFilter = '', timing = null) {
       link.querySelector('.video-result-channel').textContent = item.channel || '';
       link.querySelector('.video-result-title').textContent = item.title || item.youtube_id || '';
       article.appendChild(link);
+      if (typeof savedTranscripts !== 'undefined') savedTranscripts.attach(article,item);
       appendSourceVersions(article, group.items);
       fragment.appendChild(article);
     }
@@ -1246,6 +1278,7 @@ function renderResults(items, query, titleFilter = '', timing = null) {
       time.title = item.timestamp_supported === false ? 'Source page; seek manually to ' + item.timestamp : 'Open ' + item.platform + ' at ' + item.timestamp;
       const snippet = hit.querySelector('.snippet');
       renderSnippet(snippet, item);
+      if (typeof savedTranscripts !== 'undefined') savedTranscripts.attach(snippet.parentElement,item);
       if (item.match_count > 1) {
         const count = document.createElement('span');
         count.className = 'match-count';
@@ -1323,7 +1356,17 @@ function renderSnippet(container, item) {
 }
 
 async function getJson(url, signal) {
-  const response = await fetch(url, { cache: 'no-store', signal });
+  const saved = typeof savedTranscripts !== 'undefined' && savedTranscripts.ready();
+  if (saved && !navigator.onLine) return savedTranscripts.query(url,signal);
+  let response;
+  try {
+    response = await fetch(url, {cache:'no-store',signal:saved ?
+      AbortSignal.any([...(signal ? [signal] : []),AbortSignal.timeout(3500)]) : signal});
+  } catch (e) {
+    if (saved && !signal?.aborted) return savedTranscripts.query(url,signal);
+    throw e;
+  }
+  if (saved && response.status >= 500) return savedTranscripts.query(url,signal);
   const text = await response.text();
   if (!text.trim()) {
     throw new Error(`Empty API response (${response.status})`);

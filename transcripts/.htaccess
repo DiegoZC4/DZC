@@ -3,8 +3,13 @@ Options -Indexes
 <FilesMatch "\.(py|cjs|md|sqlite3?|db|gz)(-[a-z]+)?$">
   Require all denied
 </FilesMatch>
-<FilesMatch "^(index\.html|api\.php)$">
+<FilesMatch "^(index\.html|api\.php|offline-catalog\.json|offline(-sw|-query)?\.js)$">
   Header always set Cache-Control "no-store, max-age=0"
   Header always set CDN-Cache-Control "no-store"
   Header always set LiteSpeed-Cache-Control "no-cache"
+</FilesMatch>
+<FilesMatch "^[0-9a-f]{64}\.bin$">
+  ForceType application/octet-stream
+  Header always set Cache-Control "public, max-age=31536000, immutable, no-transform"
+  Header always set X-Content-Type-Options "nosniff"
 </FilesMatch>

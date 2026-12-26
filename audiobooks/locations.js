@@ -2,6 +2,9 @@
 // Share chapter-relative positions, never the selected prose, annotations,
 // device preferences or an unrelated background playback checkpoint.
 const bookSpots=(()=>{
+  // Edition labels may change; the shelf, cache and progress keys stay stable.
+  const linkId=id=>id==='read-1984-partial'?'read-1984':id;
+  const shelfId=id=>id==='read-1984'?'read-1984-partial':id;
   const modeKey=slug=>'audiobooks:text-only:v1:'+slug;
   const placeKey=slug=>'audiobooks:reading-place:v1:'+slug;
   function textMode(slug){
@@ -35,7 +38,7 @@ const bookSpots=(()=>{
   }
   function write(slug,ch,quote,resume,offset){
     const url=new URL(location.href);
-    url.searchParams.set('book',slug);
+    url.searchParams.set('book',linkId(slug));
     url.hash=fragment(ch,quote,offset);
     const resumeHere=resume&&!quote?url.href:null;
     if(url.href!==location.href||history.state?.resumeHere!==resumeHere)
@@ -435,7 +438,7 @@ const bookSpots=(()=>{
     }
     function destination(selected){
       const url=new URL(location.pathname,location.origin);
-      url.searchParams.set('book',slug);
+      url.searchParams.set('book',linkId(slug));
       const target=(kind,label,n,key,offset)=>{
         url.hash=fragment(n,key,offset);
         return {kind,label,href:url.href};
@@ -551,5 +554,5 @@ const bookSpots=(()=>{
       land(win,reader,()=>word||target,range);
     }));
   }
-  return {read,frameHash,mount,textMode,setTextMode,remember};
+  return {read,frameHash,mount,textMode,setTextMode,remember,linkId,shelfId};
 })();

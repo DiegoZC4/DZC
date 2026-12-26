@@ -817,6 +817,7 @@ const comicReader=(()=>{
     .ab-comic .ab-front,.ab-comic footer,.ab-comic[data-clean] :is(.ab-top,#page-tools,#scan-nav){display:none!important}
     .ab-comic #scan-overlay,.ab-comic #scan-overlay span{position:absolute;pointer-events:none}
     .ab-comic #scan-overlay span{background:#ffce3470;outline:1.5px solid #dd7a00;border-radius:2px}
+    .ab-comic #search-dialog{overflow-y:auto;scroll-padding-top:64px}
     .ab-comic #search-results button[aria-current=true] small{font-weight:700;color:var(--accent)}
     .ab-comic #search-results mark{background:#ffdd79;color:#302005;border-radius:2px}
     .ab-comic #scan-nav:not([hidden]){position:fixed;right:12px;top:calc(60px + env(safe-area-inset-top));z-index:5;

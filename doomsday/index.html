@@ -99,11 +99,32 @@ input {background:var(--paper);border:1px solid var(--rule); border-radius:9px; 
 .toggle::after {content:"Off";float:right; font-weight:550; font-size:14px}
 .toggle[aria-pressed=true] {background:var(--tint);color:var(--teal);border-color:transparent}
 .toggle[aria-pressed=true]::after {content:"On"}
-.bar button,#showKey {padding-inline:10px;font-weight:600;color:var(--teal)}
+.bar button,#showKey,#showHistory {padding-inline:10px;font-weight:600;color:var(--teal)}
+#showHistory {margin-left:auto;font-size:15px}
 #showKey {flex-shrink:0;margin-right:-8px;font-size:14px}
-#answerKey {width:min(480px,96vw);padding:0 clamp(12px,4vw,20px) 16px}
-#answerKey .bar {position:sticky;top:0;background:var(--surface);border-bottom:1px solid var(--rule);padding:6px 0;margin:0}
-#answerKey .bar button {margin-right:-10px}
+#answerKey,#recent {width:min(480px,96vw);padding:0 clamp(12px,4vw,20px) 16px}
+#answerKey .bar,#recentTop {position:sticky;top:0;background:var(--surface);border-bottom:1px solid var(--rule);padding:6px 0;margin:0}
+#answerKey .bar button,#recent .bar button {margin-right:-10px}
+#recent {width:min(540px,96vw);scroll-padding-top:132px}
+#recent .bar {margin:0}
+#recent .row {font-size:14px}
+#recentCount,#emptyHistory {color:var(--quiet)}
+#emptyHistory {padding:20px 0 8px;text-align:center}
+#missesOnly {font-size:14px;font-weight:550;padding:0 10px;margin-right:-6px;border:1px solid var(--rule);white-space:nowrap}
+#missesOnly[aria-pressed=true] {color:var(--teal);background:var(--tint);border-color:var(--teal)}
+.historyGrid {display:grid;grid-template-columns:16px minmax(0,1fr) repeat(2,clamp(66px,17vw,82px));gap:5px;align-items:center;overflow-wrap:anywhere}
+.historyGrid.small {font-size:10px;letter-spacing:.05em;margin-top:10px}
+.historyGrid>:nth-last-child(-n+2) {text-align:center}
+.historyGrid svg {width:16px;height:16px;transform:rotate(-90deg);color:var(--quiet)}
+#historyList details[open] svg {transform:none;color:var(--teal)}
+#historyList details {border-bottom:1px solid var(--rule)}
+#historyList summary {list-style:none;cursor:pointer;padding:10px 0;min-height:52px;font-size:15px;font-weight:550}
+#historyList summary::-webkit-details-marker {display:none}
+#historyList small {display:block;color:var(--quiet);font-size:12px;font-weight:450}
+#historyList .expected {color:var(--correct)}
+#historyList .miss .chosen {color:var(--wrong);text-decoration:line-through}
+#historyList .work {padding:0 0 10px 21px;border:0;font-size:14px}
+#historyList .work .row {padding:4px 0}
 .solution {display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;padding:14px 0 8px}
 #keyPrompt {font-weight:500}
 #keyResult {font:600 25px var(--serif);color:var(--teal)}
@@ -124,7 +145,7 @@ input {background:var(--paper);border:1px solid var(--rule); border-radius:9px; 
 .thumb {position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:24px;background:var(--surface);box-shadow:0 1px 4px #0002;transition:transform .2s ease}
 .pill.forward .thumb {transform:translateX(100%)}
 @media (hover:hover) {
-  nav a:not([aria-current]):hover, .icon:hover, .foot button:not(#next):hover, #showKey:hover, .bar button:hover {background:var(--hover)}
+  nav a:not([aria-current]):hover, .icon:hover, .foot button:not(#next):hover, #showKey:hover, #showHistory:hover, .bar button:hover, #historyList summary:hover {background:var(--hover)}
   .answer:enabled:not(.correct):hover {border-color:var(--teal); color:var(--teal); background:var(--tint)}
 }
 @media (max-width:870px), (pointer:coarse) and (max-height:600px) {
@@ -160,6 +181,9 @@ input {background:var(--paper);border:1px solid var(--rule); border-radius:9px; 
   #keyTables .matrix th {font-size:12px}
 }
 @media (max-width:385px) {
+  header {gap:4px}
+  #showHistory {padding-inline:6px}
+  #historyList summary {font-size:14px}
   .pad {padding:0 9px}
   #weekdays {gap:3px}
   .step {letter-spacing:.04em;font-size:10px}
@@ -189,6 +213,7 @@ input {background:var(--paper);border:1px solid var(--rule); border-radius:9px; 
       </svg>
       Doomsday
     </h1>
+    <button id="showHistory" aria-controls="recent" aria-haspopup="dialog">History</button>
     <button id="settings" class="icon" aria-label="Practice settings" title="Practice settings" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d="M7 6v7m0 3v2m5-12v2m0 3v7m5-12v5m0 3v4"/>
@@ -233,6 +258,30 @@ input {background:var(--paper);border:1px solid var(--rule); border-radius:9px; 
     </main>
   </div>
 </div>
+<dialog id="recent" aria-labelledby="historyTitle">
+  <div id="recentTop">
+    <form method="dialog" class="bar"><h2 id="historyTitle">Recent answers</h2><button autofocus>Done</button></form>
+    <div class="row" id="historyTools">
+      <span id="recentCount"></span>
+      <button id="missesOnly" aria-pressed="false">Mistakes only</button>
+    </div>
+    <div class="historyGrid small" id="historyLabels" aria-hidden="true">
+      <span></span><span>Question</span><span>You</span><span>Correct</span>
+    </div>
+  </div>
+  <div id="historyList"></div>
+  <p id="emptyHistory" role="status"></p>
+</dialog>
+<template id="historyRow">
+  <details>
+    <summary class="historyGrid">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
+      <span><small class="drill"></small><span class="prompt"></span><small class="hint"></small></span>
+      <span class="chosen"></span><span class="expected"></span>
+    </summary>
+    <div class="work"></div>
+  </details>
+</template>
 <dialog id="answerKey" aria-labelledby="keyTitle" aria-describedby="keyPrompt keyResult">
   <form method="dialog" class="bar"><h2 id="keyTitle">Answer key</h2><button autofocus>Done</button></form>
   <div class="solution">
@@ -294,6 +343,8 @@ function read(key) {
 const saved = read(MODES_KEY);
 const settings = {from:1600, to:2399, includeRecent:true, showAnchor:true, forward:false, auto:true, ...saved.settings};
 const records = saved.records || {};
+const HISTORY_LIMIT=30;
+const recentAnswers=Array.isArray(saved.recentAnswers)?saved.recentAnswers.slice(0,HISTORY_LIMIT):[];
 const emptyRecord = () => ({correct:0, streak:0, best:0, recent:[]});
 // The original score had no attempt count or times. Preserve it without inventing an accuracy.
 if (!records.full) records.full = {...emptyRecord(), ...read(KEY), recent:[]};
@@ -301,7 +352,7 @@ let mode, stats, target, sequence, stepIndex, problem, phase, advanceId;
 let started, elapsed, accumulated, paused=false, perfect, assisted, prefix='';
 function save() {
   try {
-    localStorage.setItem(MODES_KEY, JSON.stringify({mode,settings,records}));
+    localStorage.setItem(MODES_KEY, JSON.stringify({mode,settings,records,recentAnswers}));
     const {correct,streak,best} = records.full;
     localStorage.setItem(KEY, JSON.stringify({correct,streak,best}));
   } catch { $('storageWarning').hidden=false; }
@@ -428,7 +479,7 @@ function score(ok,time) {
   stats.recent.push(ok?Math.round(time):null);
   stats.recent=stats.recent.slice(-30);
   records[recordKeyFor(mode)]=stats;
-  renderStats();save();
+  renderStats();
 }
 
 function initModes() {
@@ -467,6 +518,7 @@ function newQuestion(t) {
 }
 function renderQuestion() {
   if ($('answerKey').open) $('answerKey').close();
+  if ($('recent').open) $('recent').close();
   clearTimeout(advanceId);
   const guided=mode==='guided', kind=sequence[stepIndex];
   problem=makeProblem(kind,target,guided);
@@ -505,23 +557,69 @@ function renderQuestion() {
   $('unscored').hidden=!assisted;
   elapsed=0; started=performance.now();
 }
-function work(all=false,area=$('breakdown')) {
+function workedSteps(all) {
   const parts=calculation(target);
-  area.replaceChildren();
   let kinds=all?guidedSteps(target):[problem.kind];
   if (all) kinds.splice(1,0,'quarter');
   if(!all && problem.kind==='year') kinds=['century','quarter','offset','year'];
   if(!all && problem.kind==='offset') kinds=['quarter','offset'];
   if(!all && problem.kind==='distance') kinds=['month','distance'];
-  for(const kind of kinds) {
+  return kinds.map(kind=>[kind,parts[kind]]);
+}
+function renderSteps(area,steps) {
+  area.replaceChildren();
+  for(const [kind,text] of steps) {
     const line=document.createElement('div');line.className='row';
     const title=document.createElement('span'), value=document.createElement('strong');
     title.className='small';title.textContent=kind==='quarter'?'Quarter':LABELS.get(kind);
-    value.textContent=parts[kind];
+    value.textContent=text;
     if (area.id==='breakdown') value.id='work-'+kind;
     line.append(title,value);area.append(line);
   }
   area.classList.remove('hidden');
+}
+function work(all=false,area=$('breakdown')) {
+  renderSteps(area,workedSteps(all));
+}
+
+function rememberAnswer(value,whole) {
+  const {kind,title,correct,style,context}=problem;
+  const label=n=>style==='weekday'?DAYS[n].slice(0,3)+' ('+n+')':
+    style==='words'?['Common','Leap'][n]:style==='signed'?signed(n):String(n);
+  const drill=kind==='distance'?(settings.forward?'Forward shift':'Shortest shift'):LABELS.get(kind);
+  const hint=kind==='distance'||kind==='month'?context:'';
+  // Snapshot the displayed notation so later settings changes cannot rewrite the solution.
+  recentAnswers.unshift({
+    drill:mode==='guided'?'Guided · '+drill:drill, prompt:title,
+    hint:[hint,mode==='guided'?dateText(target):''].filter(Boolean).join(' · '),
+    chosen:label(value),expected:label(correct),assisted,steps:workedSteps(whole)
+  });
+  if (recentAnswers.length>HISTORY_LIMIT) recentAnswers.length=HISTORY_LIMIT;
+}
+function showRecent(missesOnly) {
+  const mistakes=recentAnswers.filter(a=>a.chosen!==a.expected);
+  const items=missesOnly?mistakes:recentAnswers;
+  const n=recentAnswers.length;
+  $('historyTools').hidden=!n;
+  $('recentCount').textContent=mistakes.length+' of '+n+' missed';
+  $('missesOnly').setAttribute('aria-pressed',String(missesOnly));
+  $('historyLabels').hidden=!items.length;
+  $('emptyHistory').hidden=!!items.length;
+  $('emptyHistory').textContent=n?'No mistakes in your recent answers.':'Your last 30 answers will appear here as you practice.';
+  $('historyList').replaceChildren(...items.map((entry,i)=>{
+    const row=$('historyRow').content.firstElementChild.cloneNode(true);
+    const missed=entry.chosen!==entry.expected;
+    const drill=entry.drill+(entry.assisted?' · Unscored':'');
+    row.open=i===0;
+    row.classList.toggle('miss',missed);
+    row.querySelector('.drill').textContent=drill;
+    for (const key of ['prompt','hint','chosen','expected']) row.querySelector('.'+key).textContent=entry[key];
+    row.querySelector('summary').setAttribute('aria-label',
+      [drill,entry.prompt,entry.hint,'You answered '+entry.chosen,'Correct answer '+entry.expected].filter(Boolean).join('. '));
+    renderSteps(row.querySelector('.work'),entry.steps);
+    return row;
+  }));
+  $('recent').scrollTop=0;
 }
 
 function lookup(caption,headers,rows,activeRow,activeCol=null) {
@@ -593,7 +691,7 @@ function queueAdvance() {
   if (phase==='wait' && !paused) advanceId=setTimeout(advance,320);
 }
 function pauseClock() {
-  const next=document.hidden||$('options').open||$('answerKey').open;
+  const next=document.hidden||$('options').open||$('answerKey').open||$('recent').open;
   if (paused===next) return;
   if (next) elapsed=timerValue();
   else started=performance.now();
@@ -606,8 +704,10 @@ function choose(value,button) {
   prefix='';
   if (first) {
     elapsed=timerValue(); phase=right?'review':'fix';
+    rememberAnswer(value,whole);
     if (!assisted && perfect && (!right || final)) score(right,accumulated+elapsed);
     if (!right) perfect=false;
+    save();
   }
   const buttons=[...$('weekdays').children];
   for (const b of buttons) {
@@ -712,6 +812,13 @@ $('showKey').onclick=()=>{
   pauseClock();
 };
 $('answerKey').addEventListener('close',pauseClock);
+$('showHistory').onclick=()=>{
+  $('recent').showModal();
+  pauseClock();
+  showRecent(false);
+};
+$('missesOnly').onclick=()=>showRecent($('missesOnly').getAttribute('aria-pressed')!=='true');
+$('recent').addEventListener('close',pauseClock);
 $('help').onclick=()=>{
   useHelp();
   $('method').hidden=!$('method').hidden;

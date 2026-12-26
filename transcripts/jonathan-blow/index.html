@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Search Jonathan Blow’s talks, interviews and game transcripts. Listen to Braid commentary, The Witness audio logs and Order of the Sinking Star with synchronized text.">
+<title>Jonathan Blow · Transcripts</title>
+<link rel="icon" href="/assets/launchers/v1/transcripts-192.png">
+<link rel="stylesheet" href="archive.css?v=98c5942890b9">
+<script src="archive.js?v=8bff39efad18" defer></script>
+</head>
+<body>
+<main>
+<nav><a href="/transcripts/" id="back">← Transcripts</a><a href="/audiobooks/">Audiobooks ↗</a></nav>
+<header><h1>Jonathan Blow</h1><p>Talks, conversations and games</p></header>
+<section aria-label="Game audiobooks" class="books">
+<a href="/audiobooks/?book=lib-0c7e8071227d" aria-label="Open Braid, Anniversary Edition commentary in Audiobooks">
+<img src="braid.webp" width="78" height="104" alt=""><span><b>Braid</b><small>Commentary</small><em>14h 55m</em></span></a>
+<a href="/audiobooks/?book=lib-a9b63766b5b8" aria-label="Open The Witness audio logs in Audiobooks">
+<img src="witness.webp" width="78" height="104" alt=""><span><b>The Witness</b><small>Audio logs</small><em>1h 29m</em></span></a>
+<a href="/audiobooks/?book=lib-3796cac2f091" aria-label="Open Order of the Sinking Star dialogue in Audiobooks">
+<img src="order.webp" width="78" height="104" alt=""><span><b>Order of the Sinking Star</b><small>Story</small><em>3h 46m</em></span></a>
+</section>
+<form id="search" role="search">
+<div class="box">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9.7" cy="9.7" r="6.8"/><path d="m15 15 6 6"/></svg>
+<input id="query" name="q" autocomplete="off" maxlength="100" type="search" placeholder="Find a phrase or title" aria-label="Search all transcripts and titles" enterkeyhint="search">
+<button type="submit">Search</button>
+</div>
+<div class="filters">
+<label><span>Source</span><select name="source" id="source">
+<option value="">All sources</option>
+<optgroup label="YouTube">
+<option value="videos">All videos</option>
+<option value="talk">Talks &amp; interviews</option>
+<option value="channel">Streams &amp; demos</option>
+<option value="clip">Clips &amp; highlights</option>
+</optgroup>
+<optgroup label="Audiobooks">
+<option value="games">All games</option>
+<option value="braid">Braid</option>
+<option value="text">Braid · Text appendix</option>
+<option value="witness">The Witness</option>
+<option value="order">Order of the Sinking Star</option>
+</optgroup></select></label>
+<label hidden id="chapterLabel"><span>Chapter</span><select id="chapter" name="chapter"></select></label>
+<button id="clear" type="button" hidden>Clear</button>
+</div>
+</form>
+<details id="about"><summary>What’s included</summary>
+<div><p id="counts"></p><p>Search matches consecutive words across caption breaks. YouTube links open at the relevant caption. Automatic captions can mishear names and technical terms. Some videos appear in several uploads or as shorter clips.</p>
+<p>Open a cover to read and listen. Choose a game under Source to browse individual recordings. The games include spoilers, guests, fictional dialogue and readings by other authors. A match does not identify Jonathan Blow as the speaker.</p>
+<p>Braid includes the Anniversary Edition commentary and a <a href="?source=text">text appendix</a>. The Witness collects the audio logs. Sinking Star follows the dialogue file, including alternate scenes and endings. Its order can differ from a playthrough.</p></div>
+</details>
+<div class="top"><h2 id="status" aria-live="polite">Loading the collection…</h2><a id="return" hidden>All results</a></div>
+<section id="results" aria-label="Search results"></section>
+<nav id="pager" aria-label="Result pages" hidden><a id="prev">← Previous</a><span id="page"></span><a id="next">Next →</a></nav>
+<footer>Game audio and text open in <a href="/audiobooks/">Audiobooks</a>. Videos play on YouTube.</footer>
+<noscript>Enable JavaScript for transcript search. The game covers link directly to the reader.</noscript>
+</main></body></html>

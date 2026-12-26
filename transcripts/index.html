@@ -170,7 +170,7 @@ body:has(dialog[open]) { overflow:hidden; }
 </head>
 <body>
 <main>
-  <header class="site-heading"><h1>Transcripts</h1><p>Find a phrase. Jump to the source.</p></header>
+  <header class="site-heading"><h1>Transcripts</h1><p>Find a phrase. Jump to the source.</p><a id="blowArchive" href="/transcripts/jonathan-blow/">Jonathan Blow →</a></header>
   <form class="searchbar" id="searchForm">
     <div class="channel-picker" id="channelPicker">
       <div class="channel-tokenbox" id="channelTokenbox">
@@ -225,6 +225,15 @@ body:has(dialog[open]) { overflow:hidden; }
 const form = document.getElementById('searchForm');
 const titleInput = document.getElementById('titleInput');
 const queryInput = document.getElementById('queryInput');
+const blowArchive = document.getElementById('blowArchive');
+function updateBlowArchive() {
+  const q = queryInput.value.trim();
+  blowArchive.href = '/transcripts/jonathan-blow/' + (q ? '?' + new URLSearchParams({q}) : '');
+}
+queryInput.addEventListener('input', updateBlowArchive);
+blowArchive.addEventListener('focus', updateBlowArchive);
+blowArchive.addEventListener('click', updateBlowArchive);
+window.addEventListener('pageshow', updateBlowArchive);
 const channelPicker = document.getElementById('channelPicker');
 const channelTokenbox = document.getElementById('channelTokenbox');
 const channelFilterInput = document.getElementById('channelFilterInput');

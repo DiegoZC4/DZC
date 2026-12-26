@@ -588,7 +588,7 @@ function menu(from){
   opener=from;
   requestArtwork();
   loadPersonal();
-  if('serviceWorker' in navigator&&!active)refreshShelf().catch(()=>{});
+  if('serviceWorker' in navigator&&(!active||offlineLibrary.enabled()))refreshShelf().catch(()=>{});
   if(shelfOrder==='recent'&&orderTiles()){
     const top=matches.scrollTop;
     indexChapters();matches.scrollTop=top;
@@ -866,23 +866,32 @@ function collectionTarget(){
 }
 // END collection volumes
 let catalogueLoad=null;
+function mergeCatalogue(rows,replace=false){
+  for(const row of splitCollection(rows)){
+    if(!personalId.test(row.id)||!Array.isArray(row.chapters)||!row.chapters.length)continue;
+    const prior=books.get(row.id);
+    if(prior&&!replace)continue;
+    const feature=featured.get(row.title),entry=feature?{...row,...feature}:row;
+    books.set(row.id,entry);chapters[row.id]=entry.chapters;
+    if(!prior)addTile(row.id,entry,!!feature);
+    else if(prior.title!==entry.title||prior.author!==entry.author){
+      titles.querySelector('[data-book="'+row.id+'"]')?.remove();
+      addTile(row.id,entry,!!feature);
+    }
+  }
+  indexChapters();
+  if(shelf.open){
+    for(const b of titles.children)b.setAttribute('aria-current',String(b.dataset.book===activeSlug));
+  }
+}
 function loadPersonal(){
   if(!privateBase)return;
   if(catalogueLoad)return catalogueLoad;
-  catalogueLoad=Promise.all([chapterList,publishedCatalogue()]).then(([index,rows])=>{
+  catalogueLoad=Promise.all([chapterList,publishedCatalogue(),offlineLibrary.ready]).then(([index,live])=>{
+    const rows=offlineLibrary.catalogue()||live;
     if(!rows.length){catalogueLoad=null;return}
     chapters??=index||{};
-    for(const row of splitCollection(rows)){
-      if(!personalId.test(row.id)||books.has(row.id)||!Array.isArray(row.chapters)||!row.chapters.length)continue;
-      const feature=featured.get(row.title);
-      const entry=feature?{...row,...feature}:row;
-      books.set(row.id,entry);
-      chapters[row.id]=row.chapters;addTile(row.id,entry,!!feature);
-    }
-    indexChapters();
-    if(shelf.open){
-      for(const b of titles.children)b.setAttribute('aria-current',String(b.dataset.book===activeSlug));
-    }
+    mergeCatalogue(rows);
   });
   return catalogueLoad;
 }
@@ -2945,15 +2954,21 @@ function backgroundAssets(){
   requestArtwork();
   if('serviceWorker' in navigator)refreshShelf().catch(()=>{});
 }
-async function refreshShelf(){
+let checkedShelf=0;
+async function refreshShelf(force=false){
   // Never wait for the network to show the saved book. Install the next shelf
   // (including its versioned catalogue) as a unit for the following visit.
   let worker=shelfWorker;
   if(navigator.serviceWorker.controller){
-    const page=await fetch('./?shelf-update=1',{cache:'no-store',priority:'low',signal:AbortSignal.timeout(8000)});
+    if(!navigator.onLine||!force&&Date.now()-checkedShelf<60000)return;
+    checkedShelf=Date.now();
+    const page=await fetch('./?shelf-update='+checkedShelf,{cache:'no-store',priority:'low',signal:AbortSignal.timeout(8000)});
     if(!page.ok||page.redirected)return;
-    const next=(await page.text()).match(/data-worker="((?:\.\/)?sw\.js\?v=[a-f0-9]+)"/)?.[1];
+    const html=await page.text();
+    const next=html.match(/data-worker="((?:\.\/)?sw\.js\?v=[a-f0-9]+)"/)?.[1];
     if(!next)return;
+    const pin=html.match(/data-text-shelf="([a-f0-9:]+)"/)?.[1];
+    if(pin)offlineLibrary.offer(pin);
     worker=next;
   }
   await navigator.serviceWorker.register(worker,{updateViaCache:'none'});
@@ -3186,7 +3201,10 @@ function passageWorker(){
       req.onsuccess=()=>resolve(req.result);
       req.onerror=()=>reject(req.error);
     });
-    const data=await decode(await read(info.index));
+    return Promise.all([info.index,info.overlay].filter(Boolean).map(loadIndex));
+  }
+  async function loadIndex(hash){
+    const data=await decode(await read(hash));
     const view=new DataView(data),n=view.getUint32(0,true),len=view.getUint32(4,true),pos=8+(n+1)*4;
     const terms=utf.decode(new Uint8Array(data,pos,len)).split('\n');
     if(terms.length!==n)throw Error('Dictionary mismatch');
@@ -3194,9 +3212,10 @@ function passageWorker(){
     for(let i=0;i<=n;i++)offsets[i]=view.getUint32(8+i*4,true);
     return {terms,offsets,postings:new Uint8Array(data,pos+len)};
   }
-  function candidates({terms,offsets,postings},q){
-    const last=manifest.editions.at(-1);
-    const size=last.first+last.parts.reduce((n,p)=>n+p[1].length,0);
+  function candidates({terms,offsets,postings},q,overlay){
+    let size=0;
+    for(const e of manifest.editions)if(!!e.overlay===overlay)
+      size=Math.max(size,e.first+e.parts.reduce((n,p)=>n+p[1].length,0));
     const out=new Uint8Array(size).fill(1),words=q.split(' ');
     for(const [i,word] of words.entries()){
       const hits=new Uint8Array(size);
@@ -3233,14 +3252,14 @@ function passageWorker(){
     return [0,text.length];
   }
   async function* hits(dict,q,only,ticket){
-    const ids=candidates(dict,q);
+    const ids=dict.map((v,i)=>candidates(v,q,!!i));
     for(const [v,e] of manifest.editions.entries()){
       if(only!==undefined&&only!==v)continue;
       let id=e.first;
       for(const [ch,[,blocks]] of e.parts.entries()){
         for(const [offset,length,first] of blocks){
           if(ticket!==job)return;
-          if(!ids[id++])continue;
+          if(!ids[e.overlay?1:0][id++])continue;
           if(volume?.hash!==e.hash)volume={hash:e.hash,blob:await read(e.hash)};
           if(ticket!==job)return;
           const lines=JSON.parse(utf.decode(await decode(volume.blob.slice(offset,offset+length))));
@@ -3279,8 +3298,23 @@ function passageWorker(){
   };
 }
 const offlineLibrary=(()=>{
-  const name='audiobooks:offline-text:v1',version='0ff69ac1dcaeeb4fc8eeb8843e28c3a152b022af0a24ac6cffa31f03dc3b47ee';
-  const total=99909010,mb=n=>Math.round(n/1e6)+' MB';
+  const name='audiobooks:offline-text:v1',mb=n=>Math.round(n/1e6)+' MB';
+  function parsePin(pin){
+    const m=/^([1-9]\d{0,12}):([0-9a-f]{64}):([1-9]\d{0,11})$/.exec(pin);
+    return m&&{revision:Number(m[1]),version:m[2],total:Number(m[3])};
+  }
+  const initial=parsePin(document.currentScript.dataset.textShelf)||
+    parsePin('1:0ff69ac1dcaeeb4fc8eeb8843e28c3a152b022af0a24ac6cffa31f03dc3b47ee:99909010');
+  let {revision,version,total}=initial;
+  let target=initial,retry,monitor,online=navigator.onLine,backoff=4000;
+  function offer(pin){
+    const next=typeof pin==='string'?parsePin(pin):pin;
+    if(!next||next.revision<=revision)return;
+    target=next;
+    ({revision,version,total}=next);
+    download?.abort();download=null;received=0;
+    start();update();
+  }
   const available=window.indexedDB&&window.caches&&window.DecompressionStream&&navigator.serviceWorker&&crypto.subtle;
   let db,info,state={},download,error='',received=0,worker,redraw,serial=0,delay,receive;
   const channel=available&&window.BroadcastChannel?new BroadcastChannel(name):null;
@@ -3306,16 +3340,20 @@ const offlineLibrary=(()=>{
   excerpts.className='passages';excerpts.hidden=true;matches.append(excerpts);
   const original=filter.placeholder;
   function update(){
+    monitorConnection();
     redraw?.();
     const hint=info?'Books, chapters, authors or text':original;
     filter.placeholder=hint;
     filter.setAttribute('aria-label','Search '+hint.toLowerCase());
   }
+  const enabled=()=>state.automatic??state.enabled??false;
+  const catalogue=()=>state.revision>=initial.revision?info?.rows:null;
   function activate(manifest){
     worker?.terminate();worker=null;info=manifest;
     clearTimeout(delay);serial++;
     update();
-    if(filter.value)search();
+    if(catalogue()&&chapters)mergeCatalogue(catalogue(),true);
+    else if(filter.value)search();
     else excerpts.replaceChildren();
   }
   async function restore(){
@@ -3323,17 +3361,25 @@ const offlineLibrary=(()=>{
     const current=await get('state')||{};
     const prior=state.active;
     state=current;
+    offer(current.target);
     if(current.active!==prior||(!info&&current.active)){
       const bin=current.active&&await get(current.active);
       activate(bin?await decode(bin):null);
     }
     update();
-    if(current.enabled&&!current.paused&&current.active!==version)start();
+    start();
   }
   if(channel)channel.onmessage=()=>restore().catch(failed);
   function failed(e){
-    error=e?.name==='QuotaExceededError'?'Not enough space':'Unable to save. Retry online.';
+    error=e?.name==='QuotaExceededError'?'Not enough space':info?'Update pending':'Unable to save. Retry online.';
+    if(error!=='Not enough space')retryLater();
     update();
+  }
+  function retryLater(){
+    if(!enabled()||state.paused||!navigator.onLine)return;
+    clearTimeout(retry);
+    retry=setTimeout(()=>recheck(true),backoff);
+    backoff=Math.min(backoff*2,300000);
   }
   const ready=available?new Promise((resolve,reject)=>{
     const req=indexedDB.open(name,1);
@@ -3345,16 +3391,19 @@ const offlineLibrary=(()=>{
     const clear=action==='remove';
     const generation=crypto.randomUUID();
     state=await write(null,(files,s)=>{
-      if(clear){files.clear();delete s.active}
-      Object.assign(s,{enabled:!clear,paused:action==='pause',generation});
+      if(clear){files.clear();delete s.active;delete s.revision}
+      delete s.enabled;
+      Object.assign(s,{automatic:!clear,paused:action==='pause',generation});
     });
     error='';
+    clearTimeout(retry);backoff=4000;
     if(clear){received=0;activate(null)}
     channel?.postMessage(action);
-    if(state.enabled&&!state.paused)start();
+    if(enabled()&&!state.paused)recheck(true);
     update();
   }
-  async function save(generation,signal){
+  async function save(generation,signal,next){
+    const {version,total,revision}=next;
     // The same service worker that serves a normal launch must also own a
     // cached catalogue. Never advertise readiness from text bytes alone.
     if(!navigator.serviceWorker.controller)await refreshShelf();
@@ -3391,7 +3440,13 @@ const offlineLibrary=(()=>{
     }
     await fetchOne(version);
     const bin=await get(version),manifest=await decode(bin);
-    if(manifest.format!==1||!manifest.files[manifest.index])throw Error('Invalid library');
+    signal.throwIfAborted();
+    const hashes=new Set([manifest.index,...manifest.editions.map(e=>e.hash)]);
+    if(manifest.overlay)hashes.add(manifest.overlay);
+    if(manifest.format!==1||!manifest.editions.length||hashes.size!==Object.keys(manifest.files).length||
+       [...hashes].some(h=>!/^([a-f0-9]{64})$/.test(h)||!Number.isSafeInteger(manifest.files[h])||manifest.files[h]<=0)||
+       manifest.editions.some(e=>e.overlay&&!manifest.overlay)||
+       bin.size+Object.values(manifest.files).reduce((a,b)=>a+b,0)!==total)throw Error('Invalid library');
     const queue=Object.entries(manifest.files);
     received=bin.size+queue.reduce((n,[h,size])=>n+(known.has(h)?size:0),0);update();
     const todo=queue.filter(([h])=>!known.has(h)).sort((a,b)=>a[1]-b[1]);
@@ -3405,26 +3460,71 @@ const offlineLibrary=(()=>{
     await Promise.all([lane(),lane(),lane()]);
     signal.throwIfAborted();
     state=await write(generation,(files,s)=>{
-      s.active=version;
+      // The old fixed-snapshot client listens for this broadcast too. Leave
+      // its "enabled" flag unset so it won't reinstall its original snapshot.
+      delete s.enabled;
+      Object.assign(s,{active:version,revision,automatic:true,target:next});
       for(const k of known)if(k!=='state'&&k!==version&&!manifest.files[k])files.delete(k);
     });
-    activate(manifest);
+    if(!signal.aborted){backoff=4000;activate(manifest)}
     channel?.postMessage('saved');
   }
   function start(){
-    if(download||!state.enabled||state.paused||state.active===version)return;
+    if(download||!enabled()||state.paused||state.active===version||!navigator.onLine)return;
+    clearTimeout(retry);
+    const next=target,generation=state.generation;
     const task=download=new AbortController();
     error='';update();
     const run=async()=>{
-      if((await get('state'))?.active===version)return restore();
-      await save(state.generation,task.signal);
+      const current=await get('state');
+      task.signal.throwIfAborted();
+      if(current?.generation!==generation||current?.active===next.version||current?.target?.revision>next.revision)return restore();
+      // Persist the newest observed revision before any transfer, including
+      // a failed attempt. An older tab must resume it, never roll it back.
+      if(!current.target||current.target.revision<next.revision){
+        await write(generation,(_,s)=>{s.target=next;delete s.enabled;s.automatic=true});
+      }
+      await save(generation,task.signal,next);
     };
     const work=navigator.locks?navigator.locks.request(name,{signal:task.signal},run):run();
     work.catch(e=>{if(download===task){task.abort();failed(e)}})
       .finally(()=>{if(download===task){download=null;update()}});
   }
-  window.addEventListener('online',start);
-  window.addEventListener('pageshow',e=>{if(e.persisted&&db)restore().catch(failed)});
+  function recheck(force=false){
+    if(!enabled()||state.paused||!navigator.onLine)return;
+    refreshShelf(force).catch(retryLater);
+    start();
+  }
+  // Firefox may change navigator.onLine without delivering an online event
+  // to a document restored from a service worker. Sample only the local flag
+  // on a visible opted-in page, not the network.
+  function monitorConnection(){
+    if(!enabled()||state.paused||document.hidden){
+      clearInterval(monitor);monitor=null;return;
+    }
+    if(!monitor)monitor=setInterval(()=>{
+      if(online!==navigator.onLine)connection();
+      else if(online&&Date.now()-checkedShelf>900000)recheck();
+    },2500);
+  }
+  function connection(){
+    online=navigator.onLine;
+    if(online){backoff=4000;recheck(true)}
+    else{clearTimeout(retry);download?.abort();download=null;update()}
+  }
+  ready.then(()=>recheck());
+  window.addEventListener('offline',connection);
+  window.addEventListener('online',connection);
+  document.addEventListener('visibilitychange',()=>{
+    monitorConnection();
+    if(!document.hidden){
+      if(online!==navigator.onLine)connection();
+      else recheck();
+    }
+  });
+  window.addEventListener('pageshow',e=>{
+    if(e.persisted&&db)restore().then(()=>recheck()).catch(failed);
+  });
   function settings(d,panel,slug,offline){
     const group=d.createElement('div'),toggle=d.createElement('button'),status=d.createElement('span');
     const remove=d.createElement('button'),open=d.createElement('button');
@@ -3441,13 +3541,13 @@ const offlineLibrary=(()=>{
     d.head.append(style);
     function render(){
       toggle.disabled=!db;
-      toggle.textContent=download?'Pause saving':state.enabled&&state.active!==version?'Resume saving':'Offline library';
-      toggle.setAttribute('aria-pressed',String(!!state.enabled&&!state.paused));
+      toggle.textContent=download?(info?'Pause update':'Pause saving'):enabled()&&state.active!==version?(info?'Resume update':'Resume saving'):'Offline library';
+      toggle.setAttribute('aria-pressed',String(enabled()&&!state.paused));
       toggle.setAttribute('aria-label',toggle.textContent+' (all book text, no audio)');
-      status.textContent=!available?'Unavailable':error||(!state.enabled?'All text \u00b7 '+mb(total):
+      status.textContent=!available?'Unavailable':error||(!enabled()?'All text \u00b7 '+mb(total):
         state.active===version?info?.editions.filter(e=>!e.lang).length+' books saved':
         (state.paused?'Paused \u00b7 ':'')+Math.min(99,Math.floor(received*100/total))+'% of '+mb(total));
-      remove.hidden=!state.enabled||state.active===version;
+      remove.hidden=!enabled()||state.active===version;
       open.hidden=offline?!!books.get(slug).text:!volume(slug);
     }
     redraw=render;render();
@@ -3527,7 +3627,7 @@ const offlineLibrary=(()=>{
       const b=d.createElement('button');b.textContent=title;
       b.onclick=()=>switchBook(slug,{saved:true,lang,ch:to});root.append(b);return b;
     }
-    const twin=info.editions.find(e=>e.slug===slug&&e!==ed);
+    const twin=info.editions.find(e=>e.slug===slug&&e.lang!==ed.lang);
     if(twin)button(list,twin.lang?'Companion text \u00b7 '+twin.lang.toUpperCase():'Main text',1,twin.lang);
     ed.parts.forEach(([label],i)=>{
       const b=button(list,label,i+1),number=d.createElement('small');number.textContent=String(i+1);b.prepend(number);
@@ -3540,7 +3640,7 @@ const offlineLibrary=(()=>{
     css.textContent='#chapter-list [aria-current]{color:var(--accent);font-weight:bold}#reader [data-w]{unicode-bidi:plaintext}#reader mark,#search-results mark{color:#191708;background:#ffdd78;border-radius:2px}footer{display:flex;justify-content:space-between;gap:1em}footer button{min-height:44px;font:inherit;color:var(--accent);border:none;background:none;cursor:pointer}#search-results button span{display:block}#search-results button span:first-child,.passage-status{font:13px/1.4 sans-serif;opacity:.8}';
     d.head.append(css);
     const input=d.querySelector('#search-query'),results=d.querySelector('#search-results');
-    input.oninput=()=>find(fold(input.value),results,info.editions.indexOf(ed));
+    input.oninput=()=>find(fold(input.value),results,info?.editions.indexOf(volume(slug,ed.lang)));
     input.onkeydown=e=>{
       if(e.key==='Enter'&&!e.isComposing)results.querySelector('button')?.click();
       if(e.key==='ArrowDown')results.querySelector('button')?.focus();
@@ -3558,6 +3658,6 @@ const offlineLibrary=(()=>{
     url.hash=ed.lang?'':'ch='+ch;
     history.replaceState({...history.state,savedText:{slug,ch,lang:ed.lang},resumeHere:url.href},'',url);
   }
-  return {ready,find,settings,volume,read,mount};
+  return {ready,find,settings,volume,read,mount,offer,enabled,catalogue};
 })();
 boot();

@@ -50,6 +50,7 @@ main {min-width:0}
 .card {background:var(--surface);border:1px solid var(--rule); border-radius:22px;box-shadow:var(--shadow);overflow:hidden}
 .pad {padding:0 clamp(18px,3.4vw,42px)}
 .top {min-height:65px; border-bottom:1px solid var(--rule); gap:5px}
+.topic {display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px}
 .step {color:var(--teal)}
 #unscored {font-size:13px; font-weight:550; color:var(--quiet)}
 #rail {height:3px;display:flex;gap:3px}
@@ -77,10 +78,10 @@ button:disabled {cursor:default; opacity:1; -webkit-text-fill-color:currentColor
 #response.missed {color:var(--wrong)}
 #next {color:var(--surface);background:var(--teal);padding:8px 16px; margin:0}
 .work {border-top:1px solid var(--rule); padding:15px 0; color:var(--quiet); font-size:15px}
-#breakdown {padding:9px 0 18px; text-align:left}
-#breakdown .row {align-items:baseline; justify-content:flex-start; padding:7px 0}
-#breakdown .row span {flex:0 0 126px}
-#breakdown strong {font-weight:500; color:var(--text)}
+#breakdown {padding:9px 0 18px;text-align:left}
+.work .row {align-items:baseline;justify-content:flex-start;padding:7px 0}
+.work .row span {flex:0 0 126px}
+.work strong {font-weight:500;color:var(--text)}
 .stats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)); padding:28px 0 16px;text-align:center}
 .stats div+div {border-left:1px solid var(--rule)}
 dd {font-size:clamp(19px,2.2vw,27px);font-weight:550;line-height:1.2; margin-top:6px}
@@ -98,14 +99,32 @@ input {background:var(--paper);border:1px solid var(--rule); border-radius:9px; 
 .toggle::after {content:"Off";float:right; font-weight:550; font-size:14px}
 .toggle[aria-pressed=true] {background:var(--tint);color:var(--teal);border-color:transparent}
 .toggle[aria-pressed=true]::after {content:"On"}
-#done {padding-inline:13px;font-weight:600;color:var(--teal)}
+.bar button,#showKey {padding-inline:10px;font-weight:600;color:var(--teal)}
+#showKey {flex-shrink:0;margin-right:-8px;font-size:14px}
+#answerKey {width:min(480px,96vw);padding:0 clamp(12px,4vw,20px) 16px}
+#answerKey .bar {position:sticky;top:0;background:var(--surface);border-bottom:1px solid var(--rule);padding:6px 0;margin:0}
+#answerKey .bar button {margin-right:-10px}
+.solution {display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;padding:14px 0 8px}
+#keyPrompt {font-weight:500}
+#keyResult {font:600 25px var(--serif);color:var(--teal)}
+#keyWork {border:0;padding:0}
+#keyWork .row {padding:3px 0}
+#keyNote {font-size:13px;color:var(--quiet);margin-top:2px}
+#keyTables table {width:100%;border-collapse:collapse;text-align:center;font-size:14px;margin-top:14px}
+#keyTables caption {text-align:left;padding-bottom:6px;font-weight:600}
+#keyTables :is(td,th) {padding:5px 2px;border-bottom:1px solid var(--rule)}
+#keyTables th {font-size:13px;font-weight:500;color:var(--quiet)}
+#keyTables th:first-child {text-align:left}
+#keyTables .match {color:var(--teal);background:var(--tint);font-weight:700}
+#keyTables .matrix {table-layout:fixed;font-size:clamp(12px,3.8vw,15px)}
+#keyTables .matrix th:first-child {width:3em;text-align:center}
 .pill {position:relative;display:flex;background:var(--paper);border:1px solid var(--rule); border-radius:28px;padding:3px;cursor:pointer}
 .pill button {z-index:1; flex:1; font-size:15px; border-radius:24px}
 .pill button[aria-checked=true] {color:var(--teal);font-weight:600}
 .thumb {position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:24px;background:var(--surface);box-shadow:0 1px 4px #0002;transition:transform .2s ease}
 .pill.forward .thumb {transform:translateX(100%)}
 @media (hover:hover) {
-  nav a:not([aria-current]):hover, .icon:hover, .foot button:not(#next):hover {background:var(--hover)}
+  nav a:not([aria-current]):hover, .icon:hover, .foot button:not(#next):hover, #showKey:hover, .bar button:hover {background:var(--hover)}
   .answer:enabled:not(.correct):hover {border-color:var(--teal); color:var(--teal); background:var(--tint)}
 }
 @media (max-width:870px), (pointer:coarse) and (max-height:600px) {
@@ -135,8 +154,10 @@ input {background:var(--paper);border:1px solid var(--rule); border-radius:9px; 
   dt {letter-spacing:.055em; font-size:10px}
   .statline {font-size:12px}
   .work {font-size:14px}
-  #breakdown .row {display:grid;gap:3px}
-  #breakdown .small {font-size:10px}
+  .work .row {display:grid;gap:3px}
+  .work .small {font-size:10px}
+  #keyWork .row {padding:5px 0}
+  #keyTables .matrix th {font-size:12px}
 }
 @media (max-width:385px) {
   .pad {padding:0 9px}
@@ -182,7 +203,10 @@ input {background:var(--paper);border:1px solid var(--rule); border-radius:9px; 
       <section class="card" aria-label="Question">
         <div id="rail" hidden aria-hidden="true"></div>
         <div class="pad">
-          <div class="top"><span class="step" id="step"></span><span id="unscored" hidden>Unscored</span></div>
+          <div class="top">
+            <div class="topic"><span class="step" id="step"></span><span id="unscored" hidden>Unscored</span></div>
+            <button id="showKey" aria-haspopup="dialog" aria-controls="answerKey">Answer key</button>
+          </div>
           <div class="question" aria-live="polite" aria-atomic="true">
             <h2 id="ask"></h2>
             <p id="date"></p><p id="context"></p>
@@ -209,6 +233,15 @@ input {background:var(--paper);border:1px solid var(--rule); border-radius:9px; 
     </main>
   </div>
 </div>
+<dialog id="answerKey" aria-labelledby="keyTitle" aria-describedby="keyPrompt keyResult">
+  <form method="dialog" class="bar"><h2 id="keyTitle">Answer key</h2><button autofocus>Done</button></form>
+  <div class="solution">
+    <div><span id="keyPrompt"></span><p id="keyNote" hidden>Unscored attempt</p></div>
+    <strong id="keyResult"></strong>
+  </div>
+  <div id="keyWork" class="work"></div>
+  <div id="keyTables"></div>
+</dialog>
 <dialog id="options" aria-labelledby="settingsTitle">
   <form method="dialog" id="prefs">
     <div class="bar"><h2 id="settingsTitle">Practice settings</h2><button id="done">Done</button></div>
@@ -293,6 +326,7 @@ const random = (lo,hi) => lo+Math.floor(Math.random()*(hi-lo+1));
 const dateText = t => MONTHS[t.m]+' '+t.d+', '+t.y;
 const yyText = a => String(a.yy).padStart(2,'0');
 const shiftBy = a => settings.forward ? a.forward : a.nearest;
+const shiftOptions = () => settings.forward?numbers(7):[-3,-2,-1,0,1,2,3];
 
 function randomDate(centuryOnly=false) {
   let lo=settings.from, hi=settings.to;
@@ -356,7 +390,7 @@ function makeProblem(kind,t,guided=false) {
     case 'distance': {
       const show=guided||settings.showAnchor;
       return step(settings.forward?'How many days forward?':'What’s the shortest shift?',month+' '+t.d,
-        shift,settings.forward?numbers(7):[-3,-2,-1,0,1,2,3],'signed',show?'From '+month+' '+a.monthAnchor:rule);
+        shift,shiftOptions(),'signed',show?'From '+month+' '+a.monthAnchor:rule);
     }
     case 'shift': return weekday('Which weekday do you land on?',DAYS[a.day]+' '+(shift<0?'−':'+')+' '+Math.abs(shift),a.weekday);
     case 'full': return weekday('What day of the week?',dateText(t),a.weekday);
@@ -432,6 +466,7 @@ function newQuestion(t) {
   renderQuestion();
 }
 function renderQuestion() {
+  if ($('answerKey').open) $('answerKey').close();
   clearTimeout(advanceId);
   const guided=mode==='guided', kind=sequence[stepIndex];
   problem=makeProblem(kind,target,guided);
@@ -470,10 +505,11 @@ function renderQuestion() {
   $('unscored').hidden=!assisted;
   elapsed=0; started=performance.now();
 }
-function work(all=false) {
-  const area=$('breakdown'), parts=calculation(target);
+function work(all=false,area=$('breakdown')) {
+  const parts=calculation(target);
   area.replaceChildren();
-  let kinds=all?['century','quarter','offset','year','month','distance','shift']:[problem.kind];
+  let kinds=all?guidedSteps(target):[problem.kind];
+  if (all) kinds.splice(1,0,'quarter');
   if(!all && problem.kind==='year') kinds=['century','quarter','offset','year'];
   if(!all && problem.kind==='offset') kinds=['quarter','offset'];
   if(!all && problem.kind==='distance') kinds=['month','distance'];
@@ -481,10 +517,69 @@ function work(all=false) {
     const line=document.createElement('div');line.className='row';
     const title=document.createElement('span'), value=document.createElement('strong');
     title.className='small';title.textContent=kind==='quarter'?'Quarter':LABELS.get(kind);
-    value.textContent=parts[kind]; value.id='work-'+kind;
+    value.textContent=parts[kind];
+    if (area.id==='breakdown') value.id='work-'+kind;
     line.append(title,value);area.append(line);
   }
   area.classList.remove('hidden');
+}
+
+function lookup(caption,headers,rows,activeRow,activeCol=null) {
+  const table=document.createElement('table');
+  if (activeCol!==null) table.className='matrix';
+  table.createCaption().textContent=caption;
+  const head=table.createTHead(), body=table.createTBody();
+  for (const [i,values] of [headers,...rows].entries()) {
+    const row=(i===0?head:body).insertRow();
+    const onRow=i===activeRow+1;
+    for (const [j,value] of values.entries()) {
+      const cell=document.createElement(i===0||j===0?'th':'td');
+      if (i===0||j===0) cell.scope=i===0?'col':'row';
+      cell.textContent=value;
+      const markRow=onRow && (activeCol===null || j===0);
+      const markColumn=(onRow || i===0) && activeCol!==null && j===activeCol+1;
+      if (markRow || markColumn) cell.className='match';
+      row.append(cell);
+    }
+  }
+  $('keyTables').append(table);
+}
+function showReference() {
+  const {kind,title,context,correct,style}=problem;
+  const {y,m,d}=target, a=answer(y,m,d);
+  const rule=context && (kind==='month'||kind==='distance')?' · '+context:'';
+  $('keyPrompt').textContent=(kind==='offset'?'Year ending in ':'')+title+rule;
+  $('keyResult').textContent=style==='weekday'?DAYS[correct]+' ('+correct+')':
+    style==='words'?(correct?'Leap year':'Common year'):style==='signed'?signed(correct):
+    kind==='month'?MONTHS[m]+' '+correct:correct;
+  $('keyTables').replaceChildren();
+  $('keyWork').replaceChildren();
+  const whole=kind==='full'||(mode==='guided' && kind==='shift');
+  if (whole || ['offset','year','distance','leap'].includes(kind)) work(whole,$('keyWork'));
+
+  if (kind==='month'||kind==='distance'||whole) {
+    lookup('Month anchors',['Month','Common year','Leap year'],
+      MONTHS.slice(1).map((name,i)=>[name,anchorDate(1900,i+1),anchorDate(2000,i+1)]),m-1);
+  } else if (kind==='century') {
+    const start=a.century-a.century%4;
+    lookup('Repeats every 400 years',['Century','Weekday','Code'],numbers(4).map(i=>{
+      const c=yearDoomsday(100*(start+i));
+      return [centuryLabel(c),DAYS[c.anchor],c.anchor];
+    }),a.century-start);
+  } else if (kind==='offset'||kind==='year') {
+    const digits=numbers(10);
+    lookup('Year offsets · tens down, ones across',['',...digits],digits.map(tens=>
+      [tens,...digits.map(ones=>yearDoomsday(10*tens+ones).yearOffset)]),Math.floor(a.yy/10),a.yy%10);
+  } else if (kind==='shift') {
+    const shifts=shiftOptions();
+    lookup('Weekday shifts',['From',...shifts.map(signed)],DAYS.map((name,i)=>
+      [name.slice(0,3),...shifts.map(s=>DAYS[mod(i+s)].slice(0,3))]),a.day,shifts.indexOf(shiftBy(a)));
+  } else if (kind==='leap') {
+    const rules=['Divisible by 400','Other century years','Other multiples of 4','All other years'];
+    const examples=[2000,1900,2024,2023];
+    lookup('Leap years',['Rule','Example','Result'],rules.map((rule,i)=>
+      [rule,examples[i],leap(examples[i])?'Leap':'Common']),y%400===0?0:y%100===0?1:y%4===0?2:3);
+  }
 }
 function timerValue() { return elapsed+(phase==='answer'&&!paused?performance.now()-started:0); }
 function advance() {
@@ -498,7 +593,7 @@ function queueAdvance() {
   if (phase==='wait' && !paused) advanceId=setTimeout(advance,320);
 }
 function pauseClock() {
-  const next=document.hidden||$('options').open;
+  const next=document.hidden||$('options').open||$('answerKey').open;
   if (paused===next) return;
   if (next) elapsed=timerValue();
   else started=performance.now();
@@ -603,10 +698,22 @@ $('prefs').onsubmit=e=>{
   if (before!==JSON.stringify(settings)) {syncSettings();setMode(mode);save();}
 };
 $('options').addEventListener('close',()=>{syncSettings();pauseClock();});
-$('help').onclick=()=>{
+function useHelp() {
   if (phase==='answer' && perfect) {
     assisted=true; $('unscored').hidden=false;
   }
+}
+$('showKey').onclick=()=>{
+  useHelp();
+  showReference();
+  $('keyNote').hidden=!assisted;
+  $('answerKey').showModal();
+  $('answerKey').scrollTop=0;
+  pauseClock();
+};
+$('answerKey').addEventListener('close',pauseClock);
+$('help').onclick=()=>{
+  useHelp();
   $('method').hidden=!$('method').hidden;
   $('help').setAttribute('aria-expanded',String(!$('method').hidden));
 };

@@ -1,9 +1,9 @@
 // This worker controls only Stretch. Never clear another app's offline files.
 const prefix = 'stretch-shell-';
-const shell = prefix+'2';
+const shell = prefix+'3';
 const media = 'stretch-video-1';
 const files = ['./','style.css','app.js','routine.js','mini.js','manifest.webmanifest',
-  'icon.svg','icons.svg','icon-192.png','icon-512.png'];
+  'icon.svg','icons.svg','icon-192.png','icon-512.png','grip.png'];
 const clip = new URL('clock.mp4',self.location).href;
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache = await caches.open(shell);

@@ -524,9 +524,23 @@ function scheduleTick() {
 
 load();
 if (reconcile(book,Date.now())) {save();selected=null;}
-const shortcut=new URLSearchParams(location.search).get('mode');
-if (['stretch','grip'].includes(shortcut)) changeMode(shortcut);
+function openShortcut(url) {
+  const target=url.searchParams.get('mode');
+  if (url.origin!==location.origin || url.pathname!==location.pathname ||
+      !['stretch','grip'].includes(target) || target===book.mode || book.run?.started!=null) return;
+  dialog.close();
+  changeMode(target);
+}
+openShortcut(new URL(location.href));
 draw();
+
+// A focus-existing launch delivers a URL without navigating the running page.
+window.launchQueue?.setConsumer(({targetURL})=>{
+  if (!targetURL) return;
+  const before=book.mode;
+  openShortcut(new URL(targetURL));
+  if (book.mode!==before) draw();
+});
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(async()=>{

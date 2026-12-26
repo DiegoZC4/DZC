@@ -6,6 +6,7 @@
   "short_name": "Stretch",
   "description": "Daily mobility and alternating-hand grip timers with a private training log.",
   "display": "standalone",
+  "launch_handler": {"client_mode":["focus-existing","navigate-existing"]},
   "theme_color": "#154e47",
   "background_color": "#f9faf6",
   "icons": [
@@ -14,7 +15,9 @@
     {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
   ],
   "shortcuts": [
-    {"name":"Rolling Thunder","url":"./?mode=grip"},
-    {"name":"Stretch routine","url":"./?mode=stretch"}
+    {"name":"Rolling Thunder","url":"./?mode=grip",
+     "icons":[{"src":"grip.png","sizes":"96x96","type":"image/png"}]},
+    {"name":"Stretch routine","url":"./?mode=stretch",
+     "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"}]}
   ]
 }

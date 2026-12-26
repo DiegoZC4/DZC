@@ -3,6 +3,7 @@
 // requests: switching books offline must not depend on a favicon service.
 const bookIcon=(()=>{
   const plates={
+    'prime-intellect':['12242b','f48251','M5 5h22v22H5ZM16 5l11 11-11 11L5 16Zm-5 6h10v10H11Z'],
     'lawful':['271331','ffd38c','M16 2.5 24.3 28 2.6 12.2H29.4L7.7 28Z'],
     'antimemetics':['ec875e','15151a','M7 28V5l15 1v22H7Zm15-22 4 2v20h-4M10 7v19m3-19v19m3-19v19m3-19v19'],
     'ficciones':['193b37','f8e1a6','M16 28H4V4h24v24h-6V10H10v12h6v-6'],

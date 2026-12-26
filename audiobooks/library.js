@@ -500,6 +500,23 @@ books.set('sherlock-holmes',{
     "The Adventure of the Retired Colourman"
   ]
 });
+books.set('prime-intellect',{
+  title:'The Metamorphosis of Prime Intellect',author:'Roger Williams',aliases:'MOPI TMOPI',
+  text:'./prime-intellect-ad5024b7fbfd7b12.json',
+  titleCard:'data:image/svg+xml,'+encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="310" viewBox="0 0 200 310">'+
+    '<rect width="200" height="310" fill="#12242b"/><g fill="#ffebce" font-family="Georgia,serif">'+
+    '<text x="14" y="27" font-size="14">The</text><text x="13" y="52" font-size="24" textLength="173" lengthAdjust="spacingAndGlyphs">Metamorphosis</text>'+
+    '<text x="14" y="74" font-size="18">of</text><text x="38" y="74" font-size="21">Prime Intellect</text></g>'+
+    '<g fill="none" stroke="#f48251" stroke-width="2" transform="translate(100,175)">'+
+    Array.from({length:10},(_,i)=>'<rect x="-58" y="-58" width="116" height="116" transform="rotate('+i*8+') scale('+Math.pow(.87,i)+')"/>').join('')+
+    '</g><circle cx="100" cy="175" r="8" fill="#ffebce"/>'+
+    '<text x="100" y="288" fill="#ffebce" text-anchor="middle" font-family="sans-serif" font-size="12" letter-spacing="2">ROGER WILLIAMS</text></svg>'),
+  stories:['Chapter One: Caroline At Play','Chapter Two: Lawrence Builds a Computer',
+    'Chapter Three: Caroline and Anne-Marie','Chapter Four: After the Night of Miracles',
+    'Chapter Five: Caroline Approaches','Chapter Six: After the Change',
+    'Chapter Seven: Caroline and Lawrence','Chapter Eight: After the Fall']
+});
 const publicIds=[...books.keys()];
 const chapterList=fetch('./chapters.json?v=fa181e0a88ef',{priority:'high'}).then(r=>r.json()).then(data=>{
   for(const [id,entry] of books)if(entry.stories)data[id]=entry.stories.map(title=>[title,0]);

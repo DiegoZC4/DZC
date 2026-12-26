@@ -769,9 +769,10 @@ function cameraDrag(camera, pointers, cx, cy, minTilt, maxTilt, zoomTo) {
       const span = gap();
       const reference = clamp(span, startGap - slop, startGap + slop);
       zoomTo(zoom * (span / reference));
-      // Only the vertical travel shared by both fingers tilts the view.
+      // Apply the same dead zone to the vertical travel shared by both fingers.
       const dy = a.y - startY, other = b.y - otherY;
-      if (allowTilt) tilt(dy * other > 0 ? Math.sign(dy) * Math.min(Math.abs(dy), Math.abs(other)) : 0);
+      const sharedY = dy * other > 0 ? Math.sign(dy) * Math.min(Math.abs(dy), Math.abs(other)) : 0;
+      if (allowTilt) tilt(sharedY - clamp(sharedY, -slop, slop));
     };
   }
   if (a.shift) return () => tilt(a.y - startY);

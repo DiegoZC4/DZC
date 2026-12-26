@@ -3210,18 +3210,86 @@ function passageWorker(){
     if(terms.length!==n)throw Error('Dictionary mismatch');
     const offsets=new Uint32Array(n+1);
     for(let i=0;i<=n;i++)offsets[i]=view.getUint32(8+i*4,true);
-    return {terms,offsets,postings:new Uint8Array(data,pos+len)};
+    const postings=new Uint8Array(data,pos+len);
+    return {terms,offsets,postings,phrases:phraseIndex(postings.subarray(offsets[n]),terms)};
   }
-  function candidates({terms,offsets,postings},q,overlay){
+  function phraseIndex(bytes,terms){
+    if(bytes.length<8||utf.decode(bytes.subarray(0,4))!=='NGR2')return null;
+    const data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+    const count=data.getUint32(4,true),groups=Math.ceil(count/64),base=8+4*1024;
+    const left=new Map(),middle=new Map(),right=new Map();
+    for(let i=0;i<1024;i++){
+      const t=terms[data.getUint32(8+4*i,true)],l=t.slice(-2),r=t.slice(0,3);
+      if(!left.has(l))left.set(l,i);
+      if(!right.has(r))right.set(r,i);
+      middle.set(t,i);
+    }
+    const first=g=>data.getUint32(base+g*8,true);
+    // A zero length is an intentionally omitted, high-frequency posting.
+    // A missing key means this particular sequence never occurs.
+    function include(key,hits){
+      let lo=0,hi=groups;
+      while(lo<hi){
+        const mid=(lo+hi)>>>1;
+        if(first(mid)<=key)lo=mid+1;else hi=mid;
+      }
+      if(!lo)return true;
+      const g=lo-1;
+      let k=first(g),pos=base+groups*8+data.getUint32(base+8*g+4,true);
+      function next(){
+        let delta=0,shift=0,b;
+        do{b=bytes[pos++];delta|=(b&127)<<shift;shift+=7}while(b&128);
+        return delta;
+      }
+      for(let i=g*64;i<Math.min(lo*64,count);i++){
+        k+=next();
+        if(k>key)break;
+        const rows=next();
+        if(k===key){
+          if(!rows)return false;
+          let block=0;
+          for(let j=0;j<rows;j++)hits[block+=next()]=1;
+          break;
+        }
+        for(let j=0;j<rows;j++)next();
+      }
+      return true;
+    }
+    return {left,middle,right,include};
+  }
+  function candidates({terms,offsets,postings,phrases},q,overlay){
     let size=0;
     for(const e of manifest.editions)if(!!e.overlay===overlay)
       size=Math.max(size,e.first+e.parts.reduce((n,p)=>n+p[1].length,0));
     const out=new Uint8Array(size).fill(1),words=q.split(' ');
+    // Match exactly the same edges as phrase-index.cjs. A short, partial
+    // query edge can span several keys, so never use it to exclude a block.
+    function narrow(i,j){
+      if((!i&&words[i].length<2)||(j===words.length-1&&words[j].length<3))return;
+      const a=phrases.left.get(words[i].slice(-2)),b=phrases.right.get(words[j].slice(0,3));
+      const pair=j===i+1;
+      if(a===undefined||b===undefined||Math.min(a,b)>=(pair?32:64))return;
+      const mid=pair?0:phrases.middle.get(words[i+1]);
+      if(mid===undefined||mid>=128)return;
+      const key=(pair?a:(a+1)*1024+mid)*1024+b;
+      const keep=new Uint8Array(size);
+      if(phrases.include(key,keep))for(let k=0;k<size;k++)out[k]&=keep[k];
+    }
     for(const [i,word] of words.entries()){
       const hits=new Uint8Array(size);
-      for(let j=0;j<terms.length;j++){
+      // The dictionary is sorted. Interior words are exact; the last is a prefix.
+      let start=0;
+      if(i){
+        let hi=terms.length;
+        while(start<hi){
+          const mid=(start+hi)>>>1;
+          if(terms[mid]<word)start=mid+1;else hi=mid;
+        }
+      }
+      for(let j=start;j<terms.length;j++){
         const t=terms[j];
-        if(!(words.length===1?t.includes(word):!i?t.endsWith(word):i===words.length-1?t.startsWith(word):t===word))continue;
+        if(i){if(i===words.length-1?!t.startsWith(word):t!==word)break}
+        else if(!(words.length===1?t.includes(word):t.endsWith(word)))continue;
         let id=0;
         for(let p=offsets[j];p<offsets[j+1];){
           let next,delta=0,shift=0;
@@ -3232,6 +3300,8 @@ function passageWorker(){
       let any=false;
       for(let j=0;j<size;j++)if(out[j]&=hits[j])any=true;
       if(!any)break;
+      if(phrases&&i)narrow(i-1,i);
+      if(phrases&&i>1)narrow(i-2,i);
     }
     return out;
   }

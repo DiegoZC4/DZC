@@ -1,7 +1,7 @@
 // Query worker: inflate only the index sections and recordings a search needs.
 'use strict';
 const cacheName = 'dzc-transcript-data-v1';
-let current, catalog, editions, latest = 0;
+let current, catalog, editions, titles, latest = 0;
 const decoder = new TextDecoder();
 
 async function inflate(blob) {
@@ -39,6 +39,7 @@ async function loadCatalog(cache, manifest) {
   for (const group of catalog.groups) {
     for (const member of group.members) editions.set(member.key, group);
   }
+  titles = undefined;
   current = manifest.revision;
 }
 
@@ -175,14 +176,15 @@ async function query({url,id,read}) {
   }
   const p = new URL(url, self.location.href).searchParams;
   const {channels,stats} = catalog;
-  if (p.get('action') === 'channels') return {channels,stats,manifest:catalog.manifest,ok:true};
+  if (p.get('action') === 'channels') return {channels,stats,manifest:catalog.manifest,offline:true,ok:true};
   const q = p.get('q') || '', title = fold(p.get('title_filter') || '');
   const terms = q.split(/\s+OR\s+|\|/iu).map(t => t.trim().replace(/^"+|"+$/g,'')).filter(Boolean);
   if (q.length > 300 || title.length > 300 || terms.length > 8) throw Error('Use up to eight phrases and 300 characters.');
   const scope = new Set(p.getAll('channels[]')), categories = new Set(p.getAll('categories[]'));
   for (const c of channels) if (categories.has(c.category)) scope.add(c.channel);
   const ids = terms.length ? await candidates(terms,part) : null;
-  const docs = catalog.docs.filter((d,n) => (!ids || ids.has(n)) && (!title || fold(d.title).includes(title)) &&
+  if (title) titles ??= catalog.docs.map(d => fold(d.title));
+  const docs = catalog.docs.filter((d,n) => (!ids || ids.has(n)) && (!title || titles[n].includes(title)) &&
     (!(scope.size || categories.size) || scope.has(d.channel)));
   if (!terms.length) docs.sort((a,b) => a.title.localeCompare(b.title));
   const results = [], limit = Math.max(1,Math.min(200,Number(p.get('limit')) || 60));
@@ -202,11 +204,15 @@ async function query({url,id,read}) {
       seen.add(group);
     }
   }
-  return {ok:true,results,truncated,timing:{total_ms:performance.now()-start,offline:true,revision:current}};
+  return {ok:true,results,truncated,timing:{total_ms:performance.now()-start,offline:true,revision:current,built:manifest.built}};
 }
 
 self.onmessage = async ({data}) => {
-  latest = data.id;
+  if (data.cancel) {
+    if (data.cancel === latest) latest = 0;
+    return;
+  }
+  if (!data.read && new URL(data.url,self.location.href).searchParams.get('action') !== 'channels') latest = data.id;
   try { self.postMessage({id:data.id, payload:await query(data)}); }
   catch (error) { self.postMessage({id:data.id, error:error.message}); }
 };

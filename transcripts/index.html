@@ -336,9 +336,11 @@ function init() {
   loadChannels();
 }
 
+let onlineSnapshot;
 async function loadChannels() {
   try {
     const payload = await getJson('api.php?action=channels');
+    if (!payload.offline) onlineSnapshot = payload.manifest?.built_at;
     channelRows = (payload.channels || []).map(row => ({
       ...row,
       category: row.category || inferChannelCategory(row.channel)
@@ -1215,7 +1217,7 @@ function renderResults(items, query, titleFilter = '', timing = null) {
   const titleOnly = titleFilter && !query;
   const titleScope = titleFilter ? ` in titles matching "${titleFilter}"` : '';
   const timingText = timing && Number.isFinite(Number(timing.total_ms)) ? ` · ${formatMs(timing.total_ms)}` : '';
-  const cacheText = timing?.offline ? ' · offline copy' : timing?.cached ? ' · cached' : '';
+  const cacheText = timing?.offline ? (navigator.onLine ? ' · saved copy' : ' · offline copy') : timing?.cached ? ' · cached' : '';
   meta.textContent = titleOnly
     ? `${videoCount} recording${videoCount === 1 ? '' : 's'} matching "${titleFilter}"${timingText}${cacheText}`
     : `${items.length} passage${items.length === 1 ? '' : 's'} in ${videoCount} recording${videoCount === 1 ? '' : 's'}${titleScope} for "${query}"${timingText}${cacheText}`;
@@ -1364,30 +1366,62 @@ function renderSnippet(container, item) {
   container.replaceChildren(fragment);
 }
 
-async function getJson(url, signal) {
-  const saved = typeof savedTranscripts !== 'undefined' && savedTranscripts.ready();
-  if (saved && !navigator.onLine) return savedTranscripts.query(url,signal);
-  let response;
-  try {
-    response = await fetch(url, {cache:'no-store',signal:saved ?
-      AbortSignal.any([...(signal ? [signal] : []),AbortSignal.timeout(3500)]) : signal});
-  } catch (e) {
-    if (saved && !signal?.aborted) return savedTranscripts.query(url,signal);
-    throw e;
-  }
-  if (saved && response.status >= 500) return savedTranscripts.query(url,signal);
+async function requestJson(url, signal) {
+  const response = await fetch(url, {cache:'no-store',signal});
   const text = await response.text();
-  if (!text.trim()) {
-    throw new Error(`Empty API response (${response.status})`);
-  }
   let payload;
-  try {
-    payload = JSON.parse(text);
-  } catch (error) {
-    throw new Error(`Invalid API response (${response.status})`);
+  try { payload = JSON.parse(text); }
+  catch { throw new Error(`Invalid API response (${response.status})`); }
+  if (!response.ok || !payload.ok) {
+    const error = new Error(payload.error || `Request failed (${response.status})`);
+    error.invalid = response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429;
+    throw error;
   }
-  if (!response.ok || !payload.ok) throw new Error(payload.error || `Request failed (${response.status})`);
   return payload;
+}
+
+async function getJson(url, signal) {
+  if (typeof savedTranscripts === 'undefined' || !savedTranscripts.ready()) return requestJson(url,signal);
+  if (!navigator.onLine) return savedTranscripts.query(url,signal);
+  const params = new URL(url,location.href).searchParams;
+  if (params.get('title_filter') && !params.get('q')) {
+    let saved;
+    try { saved = await savedTranscripts.query(url,signal); }
+    catch { signal?.throwIfAborted(); }
+    if (saved && !(Date.parse(onlineSnapshot) > Date.parse(saved.timing?.built))) return saved;
+    try { return await requestJson(url,signal); }
+    catch (error) {
+      if (!saved || error.invalid || signal?.aborted) throw error;
+      return saved;
+    }
+  }
+
+  // Prefer server ranking. On a weak connection take the first usable response,
+  // without replacing the results a second time or waiting out a dead socket.
+  const cancel = new AbortController();
+  const shared = signal ? AbortSignal.any([signal,cancel.signal]) : cancel.signal;
+  let startLocal;
+  const wait = new Promise(resolve => { startLocal = resolve; });
+  const timer = setTimeout(startLocal, 280);
+  const local = wait.then(() => {
+    shared.throwIfAborted();
+    return savedTranscripts.query(url,shared);
+  });
+  const server = requestJson(url,AbortSignal.any([shared,AbortSignal.timeout(3500)])).catch(error => {
+    if (error.invalid) cancel.abort();
+    startLocal();
+    throw error;
+  });
+  try {
+    return await Promise.any([server,local]);
+  } catch (e) {
+    signal?.throwIfAborted();
+    throw e.errors[0];
+  } finally {
+    clearTimeout(timer);
+    cancel.abort();
+    startLocal();
+  }
 }
 </script>
 </body>

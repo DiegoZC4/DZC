@@ -46,8 +46,10 @@ const savedTranscripts = (() => {
       const id = ++seq;
       signal?.throwIfAborted();
       signal?.addEventListener('abort', () => {
-        requests.delete(id);
-        reject(new DOMException('Cancelled','AbortError'));
+        if (requests.delete(id)) {
+          worker?.postMessage({cancel:id});
+          reject(new DOMException('Cancelled','AbortError'));
+        }
       }, {once:true});
       requests.set(id, {resolve, reject});
       worker.postMessage({id, url, read});

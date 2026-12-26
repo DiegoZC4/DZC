@@ -10,7 +10,7 @@
     <description>One chaptered audio episode for each weekly Lighthaven Sequences Reading Group packet. Every narration is credited and linked to its source.</description>
     <language>en-us</language>
     <copyright>2026 Lighthaven Sequences Reading Group. Third-party audio remains property of its respective rights holders.</copyright>
-    <lastBuildDate>Mon, 21 Dec 2026 23:54:47 +0000</lastBuildDate>
+    <lastBuildDate>Sat, 26 Dec 2026 08:47:45 +0000</lastBuildDate>
     <generator>Sequences audio feed builder</generator>
     <atom:link href="https://diegozc.com/sequences-audio.xml" rel="self" type="application/rss+xml" />
     <itunes:author>Lighthaven Sequences Reading Group</itunes:author>
@@ -30,6 +30,41 @@
       <title>Lighthaven Sequences Reading Group Audio</title>
       <link>https://diegozc.com/lsrg/</link>
     </image>
+    <item>
+      <title>#113 - Trust in Math</title>
+      <link>https://diegozc.com/lsrg/?week=113</link>
+      <guid isPermaLink="false">urn:lsrg:113:weekly</guid>
+      <pubDate>Sat, 26 Dec 2026 08:47:45 +0000</pubDate>
+      <description><![CDATA[
+0:00 - Beautiful Probability by Eliezer Yudkowsky
+https://www.lesswrong.com/posts/bkSkRwo9SRYxJMiSY/beautiful-probability
+Substantive notes are read inline. References are available in the text.
+
+13:13 - Trust in Math by Eliezer Yudkowsky
+
+17:54 - Outside the Laboratory by Eliezer Yudkowsky
+
+31:40 - (Optional) Must Psychologists Change the Way They Analyze Their Data? by Daryl J. Bem, Jessica Utts, and Wesley O. Johnson
+https://web.stanford.edu/class/psych201s/psych201s/papers/Bem2011.pdf
+Substantive notes are read inline. Author details and references are text only.
+
+Read along: https://diegozc.com/lsrg/?week=113
+
+Sources
+Rationality: From AI to Zombies, by Eliezer Yudkowsky
+https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id1299826696
+
+Google Gemini 3.8 Flash TTS, Fola (computer narration)
+https://aistudio.google.com/docs/models/gemini-3.8-flash-tts
+]]></description>
+      <itunes:author>Eliezer Yudkowsky and Daryl J. Bem, Jessica Utts, and Wesley O. Johnson</itunes:author>
+      <itunes:episode>113</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>3268</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+      <podcast:chapters url="https://diegozc.com/audio/lsrg-113-weekly-chapters.json" type="application/json+chapters" />
+      <enclosure url="https://diegozc.com/sequences-audio-download.php?file=lsrg-113-weekly.m4a" length="20468050" type="audio/mp4" />
+    </item>
     <item>
       <title>#112 - Lawful Truth</title>
       <link>https://diegozc.com/lsrg/#lsrg-112</link>

@@ -1,0 +1,36 @@
+{
+  "version": "1.2.0",
+  "author": "Eliezer Yudkowsky and Daryl J. Bem, Jessica Utts, and Wesley O. Johnson",
+  "title": "#113 - Trust in Math",
+  "podcastName": "Lighthaven Sequences Reading Group Audio",
+  "description": "Weekly reading packet for December 29, 2026.",
+  "fileName": "lsrg-113-weekly.m4a",
+  "chapters": [
+    {
+      "startTime": 0.0,
+      "endTime": 792.95,
+      "title": "Beautiful Probability",
+      "url": "https://www.lesswrong.com/posts/bkSkRwo9SRYxJMiSY/beautiful-probability",
+      "description": "Substantive notes are read inline. References are available in the text."
+    },
+    {
+      "startTime": 792.95,
+      "endTime": 1074.41,
+      "title": "Trust in Math",
+      "url": "https://www.lesswrong.com/posts/2MqXKvBym3kRxvJMv/trust-in-math"
+    },
+    {
+      "startTime": 1074.41,
+      "endTime": 1899.91,
+      "title": "Outside the Laboratory",
+      "url": "https://www.lesswrong.com/posts/N2pENnTPB75sfc9kb/outside-the-laboratory"
+    },
+    {
+      "startTime": 1899.91,
+      "endTime": 3267.62,
+      "title": "(Optional) Must Psychologists Change the Way They Analyze Their Data?",
+      "url": "https://web.stanford.edu/class/psych201s/psych201s/papers/Bem2011.pdf",
+      "description": "Substantive notes are read inline. Author details and references are text only."
+    }
+  ]
+}

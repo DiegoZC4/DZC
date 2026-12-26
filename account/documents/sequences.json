@@ -562,5 +562,29 @@
     "published": true,
     "title": "The Unreasonable Effectiveness of Mathematics in the Natural Sciences",
     "url": "https://math.dartmouth.edu/~matc/MathDrama/reading/Wigner.html"
+  },
+  "sequences-64cd5ee7cbebe658d04b5072": {
+    "app": "sequences",
+    "published": true,
+    "title": "Beautiful Probability",
+    "url": "https://www.lesswrong.com/posts/bkSkRwo9SRYxJMiSY/beautiful-probability"
+  },
+  "sequences-b14640689982c5158018701b": {
+    "app": "sequences",
+    "published": true,
+    "title": "Trust in Math",
+    "url": "https://www.lesswrong.com/posts/2MqXKvBym3kRxvJMv/trust-in-math"
+  },
+  "sequences-85c3e3321a800aca773717da": {
+    "app": "sequences",
+    "published": true,
+    "title": "Outside the Laboratory",
+    "url": "https://www.lesswrong.com/posts/N2pENnTPB75sfc9kb/outside-the-laboratory"
+  },
+  "sequences-a687bcddf0548393fa9adf2b": {
+    "app": "sequences",
+    "published": true,
+    "title": "Must Psychologists Change the Way They Analyze Their Data?",
+    "url": "https://web.stanford.edu/class/psych201s/psych201s/papers/Bem2011.pdf"
   }
 }

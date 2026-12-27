@@ -548,7 +548,7 @@ for(const entry of readingShelf){
 // END print shelf
 // BEGIN image editions
 // An image edition shares the shelf shell, not the all-text download.
-// The budget is in bytes, not page counts: one large spread may cost several pages.
+// Nearby uses a byte budget; only an explicit per-edition choice saves all pages.
 const comicReader=(()=>{
   function windowFor(spec,page){
     const wanted=[page],size=i=>spec.pages[i-1][1];
@@ -565,8 +565,10 @@ const comicReader=(()=>{
 
   function reserve(slug,spec,status){
     const key='library:pages:v1:'+slug;
-    let enabled=true,stopped=false,turn=0,bg,anchor=0;
-    try{enabled=localStorage.getItem(key)!=='off'}catch{}
+    const preference=value=>value==='all'||value==='off'?value:'on';
+    let mode='on',stopped=false,turn=0,bg,anchor=0,complete=false;
+    const preferenceNow=()=>{try{return preference(localStorage.getItem(key))}catch{return mode}};
+    mode=preferenceNow();
     const db=new Promise((resolve,reject)=>{
       const r=indexedDB.open(key,1);
       r.onupgradeneeded=()=>r.result.createObjectStore('pages');
@@ -575,7 +577,7 @@ const comicReader=(()=>{
     }).catch(()=>null);
     async function stored(n){
       const conn=await db;
-      if(!conn||stopped||!enabled)return;
+      if(!conn||stopped||mode==='off')return;
       const row=await new Promise((resolve,reject)=>{
         const req=conn.transaction('pages').objectStore('pages').get(n);
         req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
@@ -587,6 +589,7 @@ const comicReader=(()=>{
       if(!force){
         const found=await stored(n).catch(()=>null);
         if(found)return found;
+        complete=false;
       }
       const [hash,size]=spec.pages[n-1];
       const integrity='sha256-'+btoa(String.fromCharCode(...hash.match(/../g).map(x=>parseInt(x,16))));
@@ -610,29 +613,41 @@ const comicReader=(()=>{
         tx.onabort=()=>reject(tx.error);
         const read=store.get('owner');
         read.onsuccess=()=>{
-          if(!stopped&&id===turn)accepted=action(store,read.result);
+          if(!stopped&&id===turn&&mode===preferenceNow())accepted=action(store,read.result);
         };
       });
     }
-    async function save(page,blob){
+    async function save(page,blob,trim=false){
+      anchor=page;
+      const all=mode==='all';
+      if(stopped||mode==='off'||(all&&complete))return;
       bg?.abort();
       const id=++turn;
-      anchor=page;
-      if(!enabled||stopped)return;
       const keep=windowFor(spec,page),saved=new Set(),owner=Date.now()+':'+Math.random();
+      // Fetch the reader's surroundings first, then fill the rest without
+      // replacing the existing rolling cache or requesting saved pages again.
+      if(all){
+        const near=new Set(keep);
+        for(let n=1;n<=spec.pages.length;n++)if(!near.has(n))keep.push(n);
+      }
       const row=(i,data)=>({hash:spec.pages[i-1][0],blob:data});
       const task=bg=new AbortController();
       const show=note=>{
         if(stopped||id!==turn)return;
+        if(all){
+          complete=saved.size===spec.pages.length;
+          const label=complete?'All '+saved.size+' pages saved':saved.size+' / '+spec.pages.length+' pages';
+          status(mode,label+(note?' \u00b7 '+note:''));
+          return;
+        }
         let a=page,b=page,bytes=0;
         for(const i of saved)bytes+=spec.pages[i-1][1];
         while(saved.has(a-1))a--;
         while(saved.has(b+1))b++;
-        status(enabled,saved.size?'Pages '+a+'\u2013'+b+' \u00b7 '+(bytes/1e6).toFixed(1)+' MB'+(note?' \u00b7 '+note:''):note);
+        status(mode,saved.size?'Pages '+a+'\u2013'+b+' \u00b7 '+(bytes/1e6).toFixed(1)+' MB'+(note?' \u00b7 '+note:''):note);
       };
       try{
         const ok=await write(id,store=>{
-          if(!enabled)return false;
           const keys=store.getAllKeys();
           keys.onsuccess=()=>{
             // Moving through cached pages is not a reason to evict either
@@ -640,11 +655,11 @@ const comicReader=(()=>{
             const adding=!keys.result.includes(page);
             for(const i of keys.result){
               if(i==='owner')continue;
-              if(!spec.pages[i-1]||adding&&!keep.includes(i))store.delete(i);
+              if(!spec.pages[i-1]||!all&&(trim||adding)&&!keep.includes(i))store.delete(i);
               else if(i!==page){
                 const r=store.get(i),[hash,size]=spec.pages[i-1];
                 r.onsuccess=()=>{
-                  if(r.result.hash===hash&&r.result.blob.size===size)saved.add(i);
+                  if(r.result.hash===hash&&r.result.blob?.size===size)saved.add(i);
                   else store.delete(i);
                 };
               }
@@ -655,43 +670,50 @@ const comicReader=(()=>{
         });
         if(!ok){show('Storage unavailable');return}
         show('');
-        for(const i of keep){
-          if(saved.has(i))continue;
-          if(task.signal.aborted)return;
-          if(!navigator.onLine){show('Paused');return}
-          const data=await load(i,AbortSignal.any([task.signal,AbortSignal.timeout(25000)]));
-          if(!await write(id,(store,current)=>{
-            if(current!==owner)return false;
-            for(const old of saved){
-              if(!keep.includes(old)){store.delete(old);saved.delete(old)}
-            }
-            store.put(row(i,data),i);
-            return true;
-          }))return;
-          saved.add(i);show('');
+        const pending=keep.filter(n=>!saved.has(n)).values();
+        async function fill(){
+          for(const i of pending){
+            if(task.signal.aborted)return;
+            if(!navigator.onLine)throw Error('Offline');
+            const data=await load(i,AbortSignal.any([task.signal,AbortSignal.timeout(25000)]));
+            if(task.signal.aborted)return;
+            if(!await write(id,(store,current)=>{
+              if(current!==owner)return false;
+              if(!all)for(const old of saved){
+                if(!keep.includes(old)){store.delete(old);saved.delete(old)}
+              }
+              store.put(row(i,data),i);
+              return true;
+            }))return;
+            saved.add(i);show('');
+          }
         }
-      }catch(e){show(e.name==='QuotaExceededError'?'Storage full':'Paused')}
+        await Promise.all(Array.from({length:all?4:1},fill));
+      }catch(e){
+        task.abort();
+        show(e.name==='QuotaExceededError'?'Storage full':'Paused');
+      }
     }
-    async function set(on,blob){
-      enabled=on;bg?.abort();
+    async function set(next,blob){
+      const trim=mode==='all'&&next==='on';
+      mode=next;complete=false;bg?.abort();
       const id=++turn;
-      status(on,on?'Saving...':'Off');
-      if(!on){
+      status(mode,mode==='off'?'Off':'Saving...');
+      if(mode==='off'){
         try{
-          if(!await write(id,store=>{store.clear();return true})&&id===turn)status(false,'Storage unavailable');
-        }catch{if(id===turn)status(false,'Could not clear pages')}
-      }else if(anchor&&blob)save(anchor,blob);
+          if(!await write(id,store=>{store.clear();return true})&&id===turn)status(mode,'Storage unavailable');
+        }catch{if(id===turn)status(mode,'Could not clear pages')}
+      }else if(anchor&&blob)save(anchor,blob,trim);
     }
-    status(enabled,enabled?'Up to '+(spec.limit/1e6)+' MB':'Off');
+    status(mode,mode==='off'?'Off':mode==='all'?'Checking pages...':'Up to '+(spec.limit/1e6)+' MB');
     return {
       load,save,
       pause(){bg?.abort();turn++},
-      toggle(blob){
-        const on=!enabled;
-        try{localStorage.setItem(key,on?'on':'off')}catch{}
-        return set(on,blob);
+      choose(next,blob){
+        try{localStorage.setItem(key,next)}catch{status(mode,'Storage unavailable');return}
+        return set(next,blob);
       },
-      change(e,blob){if(e.key===key)set(e.newValue!=='off',blob)},
+      change(e,blob){if(e.key===key)set(preferenceNow(),blob)},
       close(){stopped=true;turn++;bg?.abort();db.then(conn=>conn?.close())}
     };
   }
@@ -836,11 +858,18 @@ const comicReader=(()=>{
       font:inherit;min-width:0;width:6ch;padding:8px}
     .ab-comic #page-jump button{flex:1;text-align:right;color:var(--accent)}
     .ab-comic #page-jump small,.ab-comic #page-reserve small{color:var(--muted)}
-    .ab-comic #page-reserve{display:flex;justify-content:space-between;align-items:center;gap:8px;
-      min-height:48px;width:100%;font-size:14px;border-bottom:1px solid var(--line)}
-    .ab-comic #page-reserve[aria-pressed=true] span{font-weight:650;color:var(--accent)}
-    .ab-comic #page-reserve small{font-size:12px;text-align:right}
-    .ab-comic #page-reserve[aria-pressed=true] span:before{content:"\2713  "}
+    .ab-comic #page-reserve{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;
+      gap:6px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+    .ab-comic #page-reserve small{font-size:12px;font-variant-numeric:tabular-nums}
+    .ab-comic #page-modes{display:grid;grid-template-columns:repeat(3,1fr);position:relative;isolation:isolate;
+      flex:1 0 100%;background:color-mix(in srgb,var(--ink) 7%,var(--paper));border-radius:24px}
+    .ab-comic #page-modes:before{content:'';position:absolute;inset:3px auto 3px 0;z-index:-1;
+      width:calc(100% / 3 - 4px);margin-left:2px;left:calc(var(--selected) * 100% / 3);
+      border-radius:21px;background:var(--paper);box-shadow:0 1px 4px #0002}
+    @media(prefers-reduced-motion:no-preference){.ab-comic #page-modes:before{transition:left .16s ease}}
+    .ab-comic #page-modes button{text-align:center;font-size:14px;white-space:nowrap;min-height:44px;border-radius:22px}
+    .ab-comic #page-modes button[aria-pressed=true]{font-weight:650;color:var(--accent)}
+    .ab-comic #page-modes small{font-size:11px;margin-left:4px}
     .ab-comic #page-zoom{width:min(34vw,136px);height:42px}
     .ab-comic #comic-credit{font-size:13px;color:var(--muted);margin:.75em 0}
     @media(min-height:660px) and (max-width:650px){
@@ -888,13 +917,26 @@ const comicReader=(()=>{
     };
     d.documentElement.dataset.theme=theme.value;
     theme.dispatchEvent(new w.Event('change',{bubbles:true}));
-    const reserveButton=d.createElement('button');reserveButton.id='page-reserve';display.after(reserveButton);
-    add(reserveButton,'span','','Cache nearby pages');
-    const status=add(reserveButton,'small');status.setAttribute('role','status');
+    const reserveRow=d.createElement('div');reserveRow.id='page-reserve';display.after(reserveRow);
+    add(reserveRow,'span','page-mode-label','Offline pages');
+    const status=add(reserveRow,'small','page-status');status.setAttribute('role','status');
+    const modes=add(reserveRow,'div','page-modes');
+    modes.setAttribute('role','group');modes.setAttribute('aria-labelledby','page-mode-label');
+    const options=[['off','Off'],['on','Nearby'],['all','All']];
+    for(const [key,label] of options){
+      const b=add(modes,'button','',label);b.dataset.mode=key;
+      if(key==='all')add(b,'small','',Math.ceil(spec.pages.reduce((n,p)=>n+p[1],0)/1e6)+' MB');
+      b.onclick=()=>cache.choose(key,blob);
+    }
     let paused=false;
-    const cache=reserve(slug,spec,(on,s)=>{
-      paused=on&&s.endsWith('Paused');
-      reserveButton.setAttribute('aria-pressed',String(on));status.textContent=s;
+    const cache=reserve(slug,spec,(mode,s)=>{
+      paused=mode!=='off'&&s.endsWith('Paused');
+      if(modes.dataset.mode!==mode){
+        modes.dataset.mode=mode;
+        modes.style.setProperty('--selected',options.findIndex(([v])=>v===mode));
+        for(const b of modes.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+      }
+      status.textContent=s;
     });
     add(settings,'p','comic-credit',spec.credit);
     let current=0,target=start,task,blob,img,disposed=false;
@@ -973,7 +1015,6 @@ const comicReader=(()=>{
         }
       }finally{w.clearTimeout(timer)}
     }
-    reserveButton.onclick=()=>cache.toggle(blob);
     prev.onclick=()=>open(target-1);next.onclick=()=>open(target+1);
     zoom.onclick=()=>magnify(scale>1?1:2.5);slider.oninput=()=>magnify(Number(slider.value));
     function jump(focus){

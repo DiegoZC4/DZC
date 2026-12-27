@@ -46,7 +46,7 @@ Substantive notes are read inline. References are available in the text.
 
 31:40 - (Optional) Must Psychologists Change the Way They Analyze Their Data? by Daryl J. Bem, Jessica Utts, and Wesley O. Johnson
 https://web.stanford.edu/class/psych201s/psych201s/papers/Bem2011.pdf
-Substantive notes are read inline. Author details and references are text only.
+The narration goes straight to the main finding. Table 1, author details and references are available in the reader. See the original paper for the table footnotes.
 
 Read along: https://diegozc.com/lsrg/?week=113
 
@@ -60,10 +60,10 @@ https://aistudio.google.com/docs/models/gemini-3.8-flash-tts
       <itunes:author>Eliezer Yudkowsky and Daryl J. Bem, Jessica Utts, and Wesley O. Johnson</itunes:author>
       <itunes:episode>113</itunes:episode>
       <itunes:episodeType>full</itunes:episodeType>
-      <itunes:duration>3268</itunes:duration>
+      <itunes:duration>3108</itunes:duration>
       <itunes:explicit>false</itunes:explicit>
       <podcast:chapters url="https://diegozc.com/audio/lsrg-113-weekly-chapters.json" type="application/json+chapters" />
-      <enclosure url="https://diegozc.com/sequences-audio-download.php?file=lsrg-113-weekly.m4a" length="20468050" type="audio/mp4" />
+      <enclosure url="https://diegozc.com/sequences-audio-download.php?file=lsrg-113-weekly.m4a" length="19463105" type="audio/mp4" />
     </item>
     <item>
       <title>#112 - Lawful Truth</title>

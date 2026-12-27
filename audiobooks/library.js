@@ -4200,14 +4200,54 @@ function backgroundAssets(){
   requestArtwork();
   if('serviceWorker' in navigator)refreshShelf().catch(()=>{});
 }
-let checkedShelf=0;
+let checkedShelf=0,checkingShelf,usingShelf=false,hiddenSince=0,retriedWorker='';
+const loadedWorker=new URL(shelfWorker,location.href).href;
+const reloadKey='library:shell-reload:v1';
+// Don't tear down a book, search or listening session once someone has
+// started using it. Reconsider on a later visit, even to the same Android tab.
+function protectSession(d){
+  const keep=()=>{usingShelf=true};
+  for(const type of ['pointerdown','keydown','wheel','touchstart','input','play'])
+    d.addEventListener(type,keep,{capture:true,passive:true});
+}
+protectSession(document);
+async function useInstalledShelf(){
+  const controller=navigator.serviceWorker?.controller;
+  if(!controller||controller.scriptURL===loadedWorker||usingShelf||document.hidden)return;
+  const cached=await caches.match('/library/',{cacheName:'audiobooks:library-shell:v1'});
+  const pin=cached&&(await cached.text()).match(/data-worker="([^"]+)"/)?.[1];
+  if(!pin||new URL(pin,location.href).href!==controller.scriptURL||
+     controller!==navigator.serviceWorker.controller||usingShelf||document.hidden)return;
+  const d=active?.contentDocument;
+  if(d?.querySelector('dialog[open]')||d?.querySelector('audio')?.paused===false||
+     d?.getSelection()?.isCollapsed===false||active&&shelf.open||
+     document.querySelector('dialog[open]:not(#library)')||filter.value)return;
+  // One automatic handoff per target, even if a browser restores stale HTML.
+  if(sessionStorage.getItem(reloadKey)===controller.scriptURL)return;
+  sessionStorage.setItem(reloadKey,controller.scriptURL);
+  location.reload();
+}
+if('serviceWorker' in navigator){
+  try{
+    if(sessionStorage.getItem(reloadKey)===loadedWorker){
+      sessionStorage.removeItem(reloadKey);
+      checkedShelf=Date.now();
+    }
+  }catch{}
+  navigator.serviceWorker.addEventListener('controllerchange',()=>useInstalledShelf().catch(()=>{}));
+}
 async function refreshShelf(force=false){
-  // Never wait for the network to show the saved book. Install the next shelf
-  // (including its versioned catalogue) as a unit for the following visit.
+  if(!navigator.serviceWorker||!navigator.onLine)return;
+  if(checkingShelf)return checkingShelf;
+  if(!force&&Date.now()-checkedShelf<60000)return;
+  checkedShelf=Date.now();
+  checkingShelf=checkShelf().finally(()=>{checkingShelf=null});
+  return checkingShelf;
+}
+async function checkShelf(){
+  const first=!navigator.serviceWorker.controller;
   let worker=shelfWorker;
-  if(navigator.serviceWorker.controller){
-    if(!navigator.onLine||!force&&Date.now()-checkedShelf<60000)return;
-    checkedShelf=Date.now();
+  if(!first){
     const page=await fetch('/library/?shelf-update='+checkedShelf,{cache:'no-store',priority:'low',signal:AbortSignal.timeout(8000)});
     if(!page.ok||page.redirected)return;
     const html=await page.text();
@@ -4216,10 +4256,24 @@ async function refreshShelf(force=false){
     const pin=html.match(/data-text-shelf="([a-f0-9:]+)"/)?.[1];
     if(pin)offlineLibrary.offer(pin);
     worker=next;
+    const target=new URL(worker,location.href).href;
+    if(target===navigator.serviceWorker.controller?.scriptURL)return useInstalledShelf();
+    // Registration can resolve before installation fails. Retry one missed
+    // handoff per version, not every time a slow connection drops a packet.
+    if(retriedWorker!==target){
+      retriedWorker=target;
+      setTimeout(async()=>{
+        if(target===navigator.serviceWorker.controller?.scriptURL)return;
+        if(document.hidden||!navigator.onLine){checkedShelf=0;return}
+        const reg=await navigator.serviceWorker.getRegistration().catch(()=>null);
+        if(reg?.installing?.scriptURL!==target&&reg?.waiting?.scriptURL!==target)
+          refreshShelf(true).catch(()=>{});
+      },6000);
+    }
   }
   await navigator.serviceWorker.register(worker,{updateViaCache:'none'});
   // Refresh only our old navigation worker, never an edition or another app.
-  if(!checkedShelf){
+  if(first){
     const old=await navigator.serviceWorker.getRegistration('/audiobooks/');
     if(old?.scope===location.origin+'/audiobooks/'&&
        new URL(old.active?.scriptURL||location.href).pathname==='/audiobooks/sw.js')
@@ -4403,6 +4457,7 @@ async function switchBook(slug,spot=null,fromShelf=false){
       if(!current())return;
       if(!dockRules)throw Error('Missing reader styles');
       const mountedRows=editionRows(f.contentWindow,rows);
+      protectSession(d);
       decorate(d,slug,mountedRows,offline);
       if(offline)offlineLibrary.mount(d,slug,edition,spot);
       else if(comic)comicReader.mount(d,slug,spot);
@@ -4911,15 +4966,17 @@ const offlineLibrary=(()=>{
       .finally(()=>{if(download===task){download=null;update()}});
   }
   function recheck(force=false){
-    if(!enabled()||state.paused||!navigator.onLine)return;
-    refreshShelf(force).catch(retryLater);
+    // UI revisions are independent of the optional offline text archive.
+    if(!navigator.onLine)return;
+    if(navigator.serviceWorker?.controller||enabled()||active||shelf.open)
+      refreshShelf(force).catch(retryLater);
     start();
   }
   // Firefox may change navigator.onLine without delivering an online event
-  // to a document restored from a service worker. Sample only the local flag
-  // on a visible opted-in page, not the network.
+  // to a document restored from a service worker. Only sample the local flag
+  // while visible. The network check runs at most every 15 minutes at idle.
   function monitorConnection(){
-    if(!enabled()||state.paused||document.hidden){
+    if(!navigator.serviceWorker||document.hidden){
       clearInterval(monitor);monitor=null;return;
     }
     if(!monitor)monitor=setInterval(()=>{
@@ -4932,18 +4989,25 @@ const offlineLibrary=(()=>{
     if(online){backoff=4000;recheck(true)}
     else{clearTimeout(retry);download?.abort();download=null;update()}
   }
-  ready.then(()=>recheck());
+  ready.then(()=>{monitorConnection();recheck()});
   window.addEventListener('offline',connection);
   window.addEventListener('online',connection);
   document.addEventListener('visibilitychange',()=>{
     monitorConnection();
-    if(!document.hidden){
+    if(document.hidden)hiddenSince=Date.now();
+    else{
+      if(hiddenSince&&Date.now()-hiddenSince>=60000&&!pending)usingShelf=false;
+      hiddenSince=0;
+      useInstalledShelf().catch(()=>{});
       if(online!==navigator.onLine)connection();
       else recheck();
     }
   });
   window.addEventListener('pageshow',e=>{
-    if(e.persisted&&db)restore().then(()=>recheck()).catch(failed);
+    if(!e.persisted)return;
+    useInstalledShelf().catch(()=>{});
+    if(db)restore().then(()=>recheck()).catch(failed);
+    else recheck();
   });
   function settings(d,panel,slug,offline){
     const group=d.createElement('div'),toggle=d.createElement('button'),status=d.createElement('span');

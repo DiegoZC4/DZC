@@ -4,7 +4,7 @@
 const home=new URL('/library/',self.location.href);
 const legacy=self.registration.scope!==home.href;
 const base=new URL('/audiobooks/',self.location.href), name='audiobooks:library-shell:v1';
-const urls=[home.href,'library.css?v=700fb3b125a1','locations.js?v=02c51fcb3612','book-icons.js?v=4e28d07c723c','phonetic.js?v=dbfcea26ed0b','gloss.js?v=4a8050afa266','library.js?v=36f80fc55fd8','dock.css?v=7906b77ee91e','chapters.json?v=fa181e0a88ef'].map(p=>new URL(p,base).href);
+const urls=[home.href,'library.css?v=700fb3b125a1','locations.js?v=02c51fcb3612','book-icons.js?v=4e28d07c723c','phonetic.js?v=dbfcea26ed0b','gloss.js?v=4a8050afa266','library.js?v=f3f8b87d9ddf','dock.css?v=7906b77ee91e','chapters.json?v=fa181e0a88ef'].map(p=>new URL(p,base).href);
 const english=new URL('phonetic-english.js?v=544448c90d3a',base).href;
 const covers=new URL('covers.json',base).href;
 const catalogue=new URL('personal/published.json?v=1ff251c5d9d4',base).href;
@@ -12,10 +12,31 @@ const jacketVersion=new URL(catalogue).search;
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const c=await caches.open(name);
   if(legacy)return self.skipWaiting();
-  await c.addAll(urls.map(u=>new Request(u,{cache:'reload'})));
-  await c.add(new Request(catalogue,{credentials:'omit'})).catch(()=>{});
-  // Jackets are optional. This worker is registered after the first chapter.
+  // The stable document is the commit point. Never replace it with an
+  // error page, a mixed deployment, or a shell with missing dependencies.
+  const get=url=>fetch(url,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000)});
+  const page=await get(home.href);
+  const html=await page.clone().text();
+  const pin=html.match(/data-worker="([^"]+)"/)?.[1];
+  const script=urls.find(u=>new URL(u).pathname.endsWith('/library.js'));
+  if(page.status!==200||!pin||new URL(pin,home).href!==self.location.href||
+     !script||!html.includes('src="'+script.slice(home.origin.length)+'"'))
+    throw Error('Library release not ready');
+  await Promise.all(urls.slice(1).map(async url=>{
+    if(await c.match(url))return;
+    const response=await get(url);
+    const bytes=await response.clone().arrayBuffer();
+    const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+    const prefix=Array.from(hash.slice(0,6),n=>n.toString(16).padStart(2,'0')).join('');
+    if(response.status!==200||prefix!==new URL(url).searchParams.get('v'))
+      throw Error('Library file does not match its version');
+    await c.put(url,response);
+  }));
+  if(!await c.match(catalogue))
+    await c.add(new Request(catalogue,{credentials:'omit',signal:AbortSignal.timeout(8000)})).catch(()=>{});
+  // The unversioned jacket manifest is optional, as before.
   await refreshCovers(c).catch(()=>{});
+  await c.put(home.href,page);
   await self.skipWaiting();
 })()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));

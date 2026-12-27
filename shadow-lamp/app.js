@@ -1,10 +1,11 @@
 import { clamp, makeMask, makeShape, preset, resize, innerShape } from './geometry.js?v=5';
-import { alignment, draggable } from './alignment.js?v=6';
+import { alignment, draggable } from './alignment.js?v=7';
 import { artwork, loadPair, note, raised, notebook } from './death-note.js?v=6';
 import { lake, lakeOutline } from './still-water.js?v=1';
 import { view, orbit } from './camera.js?v=5';
-import { example, bitmap, prepare, projectLight, drawDetail, lightAt, drawEditor, fitView, drawStage, drawStrip } from './preview.js?v=7';
-import { folds, svgTemplate, pdfTemplate, floorTemplate } from './paper.js?v=3';
+import { example, bitmap, prepare, projectLight, drawDetail, drawEditor, fitView, drawStage, drawStrip } from './preview.js?v=8';
+import { folds, svgTemplate, pdfTemplate, floorTemplate, printLayout } from './paper.js?v=4';
+import { measure, lightAt, scaleLimits, scaleOutline } from './sizing.js?v=1';
 import { stl } from './model.js?v=3';
 
 const byId = (id) => document.getElementById(id);
@@ -26,7 +27,7 @@ const defaults = {
   invert: false,
   red: false, white: false, film: false,
 };
-const settings = { ...defaults };
+const settings = { ...defaults, scale: 1, cd: 121, transmission: 90 };
 const initialCamera = { top: false, yaw: 0, pitch: 0.7, zoom: 1 };
 const camera = { ...initialCamera, projection: 'ortho' };
 const backup = [];
@@ -150,8 +151,8 @@ function field(container, key, title, unit, min, max, step, travel = max) {
   fields[key] = show;
   show();
 }
-field('shadeControls', 'width', 'Shade width', 'mm', 10, 1000, 0.1, 200);
-field('lampHeight', 'height', 'Light height', 'mm', 5, 1000, 0.1, 200);
+field('shadeControls', 'width', 'Shade width only', 'mm', 10, 1000, 0.1, 200);
+field('lampHeight', 'height', 'Wall height only', 'mm', 5, 1000, 0.1, 200);
 field('imageControls', 'targetWidth', 'Image width', 'mm', 5, 5000, 1, 1000);
 field('imageControls', 'threshold', 'Threshold', '%', 0, 100, 1);
 field('positionControls', 'x', 'Right', 'mm', -5000, 5000, 1, 500);
@@ -213,9 +214,9 @@ function inspect(fast = false) {
   target.textContent = focusPoint ? (eyes ? 'Back to eyes' : 'Reset detail') : (eyes ? 'Ryuk’s eyes' : 'Detail');
   const visible = shape.hit(center.x,center.y,{}).t < 1;
   byId('edgeWidth').textContent = visible ? blur.toFixed(2) + ' mm edge spread' : 'Inside shade';
-  const lx = lightAt(mask.height, center.x ** 2 + center.y ** 2);
+  const lx = lightAt(mask.height, center.x ** 2 + center.y ** 2, light.cd);
   setText('lightEstimate', settings.falloff && visible ?
-    '≈ ' + Number(lx.toPrecision(2)) + ' lx before the mask · 121 cd LED' : '');
+    '≈ ' + Number(lx.toPrecision(2)) + ' lx fully open · ' + settings.cd + ' cd LED' : '');
   byId('pickHint').hidden = !!focusPoint;
   setText('emitterLimit', light.width < settings.emitter ?
     'Preview limited to ' + number(light.width) + ' mm to keep the whole source inside the outline.' : '');
@@ -265,7 +266,7 @@ scene.addEventListener('pointerup', e => {
   focusPoint = p;
   inspect();
   if (narrow.matches && byId('settings').hidden) showSettings(true);
-  byId('settings').scrollTop = 0;
+  byId('settings').scrollTop = byId('lighting').offsetTop;
 });
 
 
@@ -297,6 +298,136 @@ function updateEditor() {
       ? 'Drag the rim to change the diameter.'
       : 'Drag corners or light · Tap an edge to add';
 }
+// The linked controls are absolute measurements of the current design.
+// A user may still change only the height or width in the sections below.
+const sizeFields = {
+  sizePercent: '%', sizeBase: 'mm', sizeWall: 'mm', sizeReach: 'mm', sizeLux: 'lx',
+};
+const sizeChoices = [...byId('sizeChoices').querySelectorAll('button')];
+const opticalFields = { peakCd: 'cd', transmission: 'transmission' };
+const params = new URLSearchParams(location.search);
+const firstScale = Number(params.get('scale')) / 100;
+for (const [id, key] of Object.entries(opticalFields)) {
+  const el = byId(id), v = Number(params.get(key));
+  if (v >= +el.min && v <= +el.max) settings[key] = v;
+  el.value = settings[key];
+  el.onchange = () => {
+    const v = el.valueAsNumber;
+    if (v > 0 && el.validity.valid) settings[key] = v;
+    el.value = settings[key];
+    saveScale();
+    if (art && valid) {
+      reproject(false);
+      showSize();
+    }
+  };
+  el.onkeydown = e => { if (e.key === 'Enter') el.blur(); };
+}
+let measures = {}, alignmentDefaults;
+function saveScale() {
+  const url = new URL(location.href);
+  for (const [key, value, initial] of [['scale', settings.scale * 100, 100], ['cd', settings.cd, 121],
+      ['transmission', settings.transmission, 90]]) {
+    if (activePreset === 'custom' || Math.abs(value - initial) < 1e-8) url.searchParams.delete(key);
+    else url.searchParams.set(key, Number(value.toPrecision(9)));
+  }
+  if (url.href !== location.href) history.replaceState(history.state, '', url);
+}
+function showSize() {
+  const usable = valid && art;
+  const { reach, lux, spanX, spanY } = usable ? measure(art, settings, image) : {};
+  const spill = reach === Infinity;
+  measures = usable ? {
+    sizePercent: settings.scale * 100,
+    sizeBase: Math.max(art.shape.width, art.shape.depth),
+    sizeWall: settings.height, sizeReach: reach, sizeLux: lux,
+  } : {};
+  for (const id of Object.keys(sizeFields)) {
+    const input = byId(id), v = measures[id];
+    input.disabled = !Number.isFinite(v) || !v;
+    input.placeholder = v === Infinity ? '∞' : '—';
+    if (input !== document.activeElement || input.disabled) {
+      input.value = input.disabled ? '' : id === 'sizeLux' ? Number(v.toPrecision(4)) : number(v);
+    }
+  }
+  for (const b of sizeChoices) {
+    b.disabled = !usable;
+    b.setAttribute('aria-pressed', Math.abs(measures.sizePercent - Number(b.dataset.percent)) < .00001);
+  }
+  byId('sizeSpill').hidden = !spill;
+  byId('filmLoss').hidden = !settings.film;
+  byId('sizeReadout').textContent = usable
+    ? 'Base ' + number(art.shape.width) + ' × ' + number(art.shape.depth) + ' mm' +
+      ' · ' + number(art.mask.width) + ' mm around'
+    : 'Fix the outline to resize the lamp.';
+  const edgeLux = spanX && lightAt(art.mask.height, reach ** 2, art.light.cd);
+  setText('tableReadout', spanX ? 'Table ≈ ' + Math.ceil(spanX) + ' × ' + Math.ceil(spanY) +
+    ' mm · ' + Number(edgeLux.toPrecision(2)) + ' lx at far edge' : '');
+}
+function changeSize(id, value) {
+  setText('sizeWarning', '');
+  if (redrawId || refineTimer) finishPreview();
+  const old = measures[id], lux = id === 'sizeLux';
+  if (!valid || !art || !old || !Number.isFinite(old)) return;
+  const k = lux ? Math.sqrt(old / value) : value / old;
+  if (scaleDesign(art.shape, k, id, old)) {
+    saveScale();
+    refresh();
+  }
+}
+function scaleDesign(shape, k, id = 'sizePercent', old = 100) {
+  const lux = id === 'sizeLux';
+  const [min, max] = scaleLimits(shape, settings, insert);
+  if (!Number.isFinite(k) || k < min - 1e-10 || k > max + 1e-10) {
+    const range = lux ? [old / max ** 2, old / min ** 2] : [old * min, old * max];
+    setText('sizeWarning', 'Use ' + range.map(v => Number(v.toPrecision(5))).join('–') +
+      ' ' + sizeFields[id] + ' for this design.');
+    return;
+  }
+  if (Math.abs(k - 1) < 1e-10) return;
+  const next = scaleOutline(outline, k);
+  try { checkedShape(next); }
+  catch (err) { setText('sizeWarning', err.message); return; }
+  outline = next;
+  for (const previous of backup) previous.outline = scaleOutline(previous.outline, k);
+  settings.scale *= k;
+  for (const key of ['height', 'width', 'targetWidth', 'x', 'y']) settings[key] *= k;
+  if (insert) {
+    for (const key of ['floorWidth', 'floorX', 'floorY']) settings[key] *= k;
+    for (const key of ['floorWidth', 'floorX', 'floorY', 'targetWidth', 'x', 'y'])
+      alignmentDefaults[key] = designs[activePreset].config[key] * settings.scale;
+    updateTarget();
+    updateInsert();
+  }
+  if (focusPoint) { focusPoint.x *= k; focusPoint.y *= k; }
+  if (camera.scale) {
+    camera.scale /= k;
+    camera.distance *= k;
+  }
+  for (const show of Object.values(fields)) show();
+  return true;
+}
+for (const id of Object.keys(sizeFields)) {
+  const el = byId(id);
+  el.onchange = () => changeSize(id, el.valueAsNumber);
+  el.onblur = () => {
+    const v = measures[id];
+    if (Number.isFinite(v) && v) el.value = id === 'sizeLux' ? Number(v.toPrecision(4)) : number(v);
+  };
+  el.onkeydown = e => {
+    if (e.key === 'Enter') el.blur();
+    if (e.key === 'Escape') { el.onblur(); el.blur(); }
+  };
+}
+for (const b of sizeChoices) b.onclick = () => changeSize('sizePercent', Number(b.dataset.percent));
+
+function finishPreview() {
+  cancelAnimationFrame(redrawId);
+  clearTimeout(refineTimer);
+  redrawId = refineTimer = 0;
+  refresh();
+}
+
 function checkedShape(source) {
   const shape = makeShape(source);
   if (shape.width < 9.999 || shape.width > 1000.001 || shape.maxR > 1500 || shape.perimeter > 12000)
@@ -329,10 +460,11 @@ function refresh(fine = true) {
     byId('exportButton').disabled = true;
   }
   updateEditor();
-  if (!valid) return;
+  if (!valid) { showSize(); return; }
   const mask = makeMask(shape, image, settings, !fine);
   art = prepare(shape, mask, settings, image, fine ? 1280 : 520);
   positionInsert();
+  if (fine) showSize();
   inspect(!fine);
   byId('cutLabel').textContent = mask.film ? 'Clear film' : 'Cut out';
   if (!camera.scale) fitView(scene, art, camera);
@@ -464,16 +596,17 @@ function positionInsert() {
 }
 let updateTarget, updateInsert;
 function setupAlignment({ layers, config }) {
+  alignmentDefaults = { ...config };
   const host = byId('alignment');
   host.replaceChildren();
   const [target, base] = layers;
   byId('tool').querySelector('[data-value="ryuk"]').textContent = 'Move ' + target;
   byId('tool').querySelector('[data-value="light"]').textContent = 'Move ' + base;
-  updateTarget = alignment(host, target, 'ryuk', settings, ['x', 'y', 'targetWidth'], config, () => {
+  updateTarget = alignment(host, target, 'ryuk', settings, ['x', 'y', 'targetWidth'], alignmentDefaults, () => {
     updateTarget();
     schedule();
   });
-  updateInsert = alignment(host, base, 'light', settings, ['floorX', 'floorY', 'floorWidth'], config, () => {
+  updateInsert = alignment(host, base, 'light', settings, ['floorX', 'floorY', 'floorWidth'], alignmentDefaults, () => {
     updateInsert();
     positionInsert();
     scheduleCamera();
@@ -506,13 +639,14 @@ function displayPreset(value) {
   setAction(camera.top && !design ? 'ryuk' : 'orbit');
 }
 
-function applyPreset(value, data) {
+function applyPreset(value, data, scale = 1) {
   clearTimeout(refineTimer);
   cancelAnimationFrame(redrawId);
   redrawId = refineTimer = 0;
   focusPoint = null;
   const design = designs[value];
-  Object.assign(settings, defaults, design?.config);
+  Object.assign(settings, defaults, design?.config, { scale: 1 });
+  setText('sizeWarning', '');
   showLight();
   insert = data?.floor || null;
   image = data ? { ...bitmap(data.target), filters: data.filters, eyes: data.eyes } : bitmap(example());
@@ -527,12 +661,14 @@ function applyPreset(value, data) {
   thumbnail();
   Object.assign(camera, design?.camera || initialCamera, { scale: 0 });
   displayPreset(value);
+  if (scale) scaleDesign(checkedShape(outline), scale);
+  saveScale();
   byId('projection').hidden = camera.top;
   switchView(camera.top ? 'top' : 'angle', false);
   byId('gesture').textContent = orbitHint();
   refresh();
 }
-async function loadPreset(value) {
+async function loadPreset(value, scale = 1) {
   const request = ++imageRequest;
   const design = designs[value];
   if (!design) {
@@ -543,7 +679,7 @@ async function loadPreset(value) {
   try {
     const data = await design.load();
     if (request !== imageRequest) return;
-    applyPreset(value, data);
+    applyPreset(value, data, scale);
   } catch (err) {
     if (request !== imageRequest) return;
     if (!art) applyPreset('sunburst');
@@ -568,7 +704,10 @@ function useImage(source, filename, isExample) {
   insert = null;
   focusPoint = null;
   Object.assign(settings, { white: false, film: false, red: false, raised: false });
+  settings.scale = 1;
+  setText('sizeWarning', '');
   displayPreset(isExample ? 'sunburst' : 'custom');
+  saveScale();
   fields.targetWidth();
   image = bitmap(source);
   name = filename;
@@ -1076,7 +1215,18 @@ function updateExport() {
     format === 'stl'
       ? [art.shape.width, art.shape.depth, settings.height]
       : [art.mask.width, settings.height];
-  byId('exportSize').textContent = size.map(number).join(' × ') + ' mm';
+  const base = art.shape;
+  byId('exportSize').textContent = (format === 'stl' ? '' : 'Strip ') + size.map(number).join(' × ') + ' mm' +
+    (format === 'pdf' ? ' · Base ' + number(base.width) + ' × ' + number(base.depth) + ' mm' : '');
+  byId('lakeKit').hidden = !isWater() || Math.abs(settings.scale - 1) > 1e-9 || format !== 'pdf' || paper !== 'letter';
+  if (format === 'pdf') {
+    const [walls, floor] = printLayout(base, art.mask, paper, art.inlay);
+    const count = n => n + (n === 1 ? ' sheet' : ' sheets');
+    byId('sheetCount').textContent = !floor ? '1 sheet · Shade and footprint' :
+      count(walls.pages) + (art.mask.film ? ' of film' : ' for walls') + ' + ' +
+      count(floor.pages) + (art.inlay ? ' of matte paper' : ' for base');
+    if (art.inlay) byId('pdfInfo').textContent += ' Print the aligned base on matte paper at 100%. Check the 50 mm line.';
+  }
   document.querySelectorAll('[data-format]').forEach((el) => (el.hidden = el.dataset.format !== format));
 }
 pill('formats', (value) => {
@@ -1085,14 +1235,10 @@ pill('formats', (value) => {
 });
 pill('papers', (value) => {
   paper = value;
+  updateExport();
 });
 byId('exportButton').onclick = () => {
-  if (redrawId || refineTimer) {
-    cancelAnimationFrame(redrawId);
-    clearTimeout(refineTimer);
-    redrawId = refineTimer = 0;
-    refresh();
-  }
+  if (redrawId || refineTimer) finishPreview();
   if (!valid || !art?.mask.count) return;
   byId('exportDialog').showModal();
   updateExport();
@@ -1129,7 +1275,7 @@ byId('save').onclick = async () => {
     const { shape, mask } = art;
     const file =
       type === 'pdf'
-        ? pdfTemplate(shape, mask, paper)
+        ? await pdfTemplate(shape, mask, paper, art.inlay, isWater())
         : type === 'svg'
           ? svgTemplate(shape, mask)
           : stl(shape, mask.film ? makeMask(shape, image, { ...settings, film: false }) : mask, settings.thickness);
@@ -1167,8 +1313,9 @@ panelPreference();
 const initialPreset = new URLSearchParams(location.search).get('preset');
 if (Object.hasOwn(designs, initialPreset)) {
   byId('preset').value = initialPreset;
-  loadPreset(initialPreset);
+  loadPreset(initialPreset, firstScale);
 } else {
+  if (firstScale) scaleDesign(checkedShape(outline), firstScale);
   thumbnail();
   refresh();
   switchView('angle');

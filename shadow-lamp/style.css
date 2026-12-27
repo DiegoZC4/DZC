@@ -1084,3 +1084,19 @@ dialog textarea {
   #power { width: 42px; }
   .stage:has(#lakeTools:not([hidden])) #tool button { padding: 0 6px; }
 }
+
+#sizing .fields { gap: 6px; }
+#sizing .field { grid-template-columns: minmax(0, 1fr) 95px; gap: 0 6px; }
+#sizing .field label span { color: var(--soft); font-weight: 400; }
+#sizeChoices { display: grid; grid-template-columns: repeat(3,1fr) 1.35fr; gap: 5px; margin-bottom: 10px; }
+#sizeChoices .measure { grid-column: auto; grid-row: auto; }
+#sizeChoices button { padding: 0 4px; border-radius: 7px; font-size: 13px; min-height: 100%; }
+#sizeChoices button[aria-pressed=true] { color: var(--accent); background: var(--highlight); border-color: var(--accent); }
+#sizing p, #sizeReadout, #tableReadout { font-size: 12px; color: var(--soft); margin: 8px 0 0; }
+#sizeReadout, #tableReadout { display: block; font-variant-numeric: tabular-nums; }
+#sizing #tableReadout { margin-top: 2px; }
+#sizing details { margin-top: 3px; }
+#sizing details .fields { margin-top: 10px; }
+#sizing #sizeWarning { color: var(--error); }
+#sizing .measure:has(:disabled) { opacity: .66; }
+#sheetCount { font-weight: 600; color: var(--ink); }

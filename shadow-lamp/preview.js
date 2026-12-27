@@ -1,6 +1,7 @@
 import { TAU, clamp, innerShape } from './geometry.js?v=5';
 import { maxWidth, makeTracer, spread } from './emitter.js?v=5';
-import { folds } from './paper.js?v=3';
+import { folds } from './paper.js?v=4';
+import { lightAt, intensity } from './sizing.js?v=1';
 import { view, drawFloor, drawWalls } from './camera.js?v=5';
 export { fitView } from './camera.js?v=5';
 
@@ -143,12 +144,6 @@ function maskCanvas(mask, color, filters = false) {
 
 // Trace the emitter through the actual film or paper. The insert and walls
 // are separate surfaces, so only the projection receives a penumbra.
-export function lightAt(height, r2) {
-  // Downward Lambertian source, typical axial intensity of 121 cd at 1 A.
-  // One cosine from the LED and another from the receiving surface.
-  return 121e6 * height ** 2 / (height ** 2 + r2) ** 2;
-}
-
 function paint(ctx, trace, mask, light, mx, my, pitch, bounds) {
   const { width: w, height: h } = ctx.canvas;
   const pixels = ctx.createImageData(w, h), data = pixels.data;
@@ -169,7 +164,7 @@ function paint(ctx, trace, mask, light, mx, my, pitch, bounds) {
       right = i;
       const r2 = x * x + y * y;
       const white = open - red;
-      const power = light.falloff ? lightAt(mask.height, r2) / 60 : 1;
+      const power = light.falloff ? lightAt(mask.height, r2, light.cd) / 60 : 1;
       const brightness = Math.sqrt(light.falloff ? -Math.expm1(-open * power) : open);
       const neutral = !red ? brightness :
         Math.sqrt(light.falloff ? -Math.expm1(-white * power) : white);
@@ -189,7 +184,7 @@ export function projectLight(art, settings, resolution, fast = false) {
   const { shape, mask, extent } = art;
   const round = settings.round;
   const width = Math.min(settings.emitter, Math.floor(maxWidth(shape, round) * 99.999) / 100);
-  const light = art.light = { width, round, extent, falloff: settings.falloff, backdrop: settings.raised && mask.film && settings.falloff };
+  const light = art.light = { width, round, extent, cd: intensity(settings), falloff: settings.falloff, backdrop: settings.raised && mask.film && settings.falloff };
   // The raised mask has a transparent surround. Complete the light pool
   // beyond the bitmap instead of ending it at the square texture boundary.
   art.spill = null;
@@ -200,7 +195,7 @@ export function projectLight(art, settings, resolution, fast = false) {
       const x = (i + .5 - n / 2) * (2 * outer / n);
       const y = (j + .5 - n / 2) * (2 * outer / n);
       if (Math.max(Math.abs(x), Math.abs(y)) < extent * .94) continue;
-      const level = Math.sqrt(-Math.expm1(-lightAt(mask.height, x*x+y*y) / 60));
+      const level = Math.sqrt(-Math.expm1(-lightAt(mask.height, x*x+y*y, light.cd) / 60));
       const k = 4 * (j * n + i);
       img.data[k] = 255 * level;
       img.data[k+1] = 253 * level;

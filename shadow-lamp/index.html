@@ -8,8 +8,8 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#18191b" />
     <title>Shadow Lamp · Diego</title>
     <link rel="icon" href="./sun.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./style.css?v=7" />
-    <script type="module" src="./app.js?v=14"></script>
+    <link rel="stylesheet" href="./style.css?v=8" />
+    <script type="module" src="./app.js?v=15"></script>
   </head>
   <body>
     <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
@@ -135,13 +135,59 @@
       </section>
       <button id="scrim" aria-label="Close settings" hidden></button>
       <aside id="settings" aria-label="Design settings">
-        <section id="lighting" aria-labelledby="lightingHeading">
+        <section id="sizing" aria-labelledby="sizeHeading">
           <div class="line">
-            <h2 id="lightingHeading">Light source</h2>
+            <h2 id="sizeHeading">Scale whole lamp</h2>
             <button id="closeSettings" class="icon-button" aria-label="Close settings">
               <svg><use href="#close" /></svg>
             </button>
           </div>
+          <div id="sizeChoices" role="group" aria-label="Quick scale">
+            <button data-percent="100">100%</button>
+            <button data-percent="150">150%</button>
+            <button data-percent="200">200%</button>
+            <label class="measure"><input id="sizePercent" type="number" step="any" inputmode="decimal" aria-label="Custom scale in percent"><span>%</span></label>
+          </div>
+          <div class="fields">
+            <div class="field">
+              <label for="sizeBase">Longest base dimension</label>
+              <div class="measure"><input id="sizeBase" type="number" step="any" inputmode="decimal"><span>mm</span></div>
+            </div>
+            <div class="field">
+              <label for="sizeWall">Wall height</label>
+              <div class="measure"><input id="sizeWall" type="number" step="any" inputmode="decimal"><span>mm</span></div>
+            </div>
+            <div class="field">
+              <label for="sizeReach">Light reach <span>· radius</span></label>
+              <div class="measure"><input id="sizeReach" type="number" step="any" inputmode="decimal"><span>mm</span></div>
+            </div>
+            <div class="field">
+              <label for="sizeLux">Median lux <span>· est.</span></label>
+              <div class="measure"><input id="sizeLux" type="number" step="any" inputmode="decimal"><span>lx</span></div>
+            </div>
+          </div>
+          <output id="sizeReadout"></output>
+          <output id="tableReadout" hidden></output>
+          <p id="sizeWarning" role="alert" hidden></p>
+          <p id="sizeSpill" hidden>Light escapes above the image. Reach is unlimited. The median covers the artwork only.</p>
+          <details>
+            <summary>Light assumptions &amp; sizing</summary>
+            <p>Enter one value to resize both prints and the LED height together. The base uses the larger of width and depth. Reach runs from the LED axis to the farthest clear edge projected onto the table.</p>
+            <div class="fields">
+              <div class="field">
+                <label for="peakCd">LED intensity</label>
+                <div class="measure"><input id="peakCd" type="number" min="0.01" max="100000" step="any" inputmode="decimal"><span>cd</span></div>
+              </div>
+              <div class="field" id="filmLoss">
+                <label for="transmission">Clear film transmission</label>
+                <div class="measure"><input id="transmission" type="number" min="0.1" max="100" step="any" inputmode="decimal"><span>%</span></div>
+              </div>
+            </div>
+            <p>Median lux estimates the light on illuminated patches only. It assumes a downward Lambertian point source. Blur, colored filters, stray light and room lighting are excluded. Doubling the scale leaves a quarter of the light per unit area. The print grid can shift the final estimate slightly.</p>
+          </details>
+        </section>
+        <section id="lighting" aria-labelledby="lightingHeading">
+          <div class="line"><h2 id="lightingHeading">Light source</h2></div>
           <div class="line">
             <div class="pill" id="dieShape" role="group" aria-label="Emitter shape">
               <button data-value="square" aria-pressed="true">Square</button>
@@ -287,7 +333,7 @@
     </dialog>
     <dialog id="exportDialog" aria-labelledby="exportHeading">
       <div class="line">
-        <h2 id="exportHeading">Export shade</h2>
+        <h2 id="exportHeading">Export lamp</h2>
         <button class="icon-button" data-close aria-label="Close export">
           <svg><use href="#close" /></svg>
         </button>
@@ -305,6 +351,7 @@
             ><button data-value="a4" aria-pressed="false">A4</button>
           </div>
         </div>
+        <p id="sheetCount"></p>
         <p id="pdfInfo">
           Print at actual size. Check the 50 mm scale, cut out the dark areas and tape the ends together.
           Place a point light above the cross at the height of the shade.
@@ -324,7 +371,7 @@
         </p>
       </div>
       <p class="export-size" id="exportSize"></p>
-      <a id="lakeKit" class="link" href="./still-water.pdf" download="Still Water - US Letter.pdf" hidden>Original Still Water kit · Film and floor (US Letter PDF)</a>
+      <a id="lakeKit" class="link" href="./still-water.pdf" download="Still Water - US Letter.pdf" hidden>Original 120 mm kit · US Letter PDF</a>
       <button class="link" id="saveFloor" hidden>Download aligned floor (SVG)</button>
       <p id="exportError" role="alert" hidden></p>
       <div class="dialog-actions">

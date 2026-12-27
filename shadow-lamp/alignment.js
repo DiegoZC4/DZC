@@ -89,9 +89,9 @@ export function alignment(host, name, layer, settings, keys, defaults, change) {
   pill.setAttribute('aria-label', name + ' alignment');
   const controls = axes.map((axis, i) => {
     const key = keys[i], factor = () => i === 2 ? defaults[key] / 100 : 1;
-    // Preserve hundredths for inserts registered between 0.1 mm steps.
-    const precise = i < 2 && !Number.isInteger(defaults[key] * 10) && Number.isInteger(defaults[key] * 100);
-    const { b, show } = draggable(precise ? { ...axis, precision: 100, step: .05 } : axis, name);
+    // A linked resize can put either coordinate between 0.1 mm steps.
+    const fine = !Number.isInteger(defaults[key] * 10) && Number.isInteger(defaults[key] * 100);
+    const { b, show } = draggable(i < 2 ? { ...axis, precision: 100, step: fine ? .05 : axis.step } : axis, name);
     b.addEventListener('input', () => {
       settings[key] = Number(b.dataset.value) * factor();
       change();

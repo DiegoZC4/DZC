@@ -5104,6 +5104,9 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
       audio._playRequested = true;
       const request = audio._playRequestId = (audio._playRequestId || 0) + 1;
       updateCustomPlayer(audio);
+      // A background transfer can fail while paused. play() cannot restart
+      // the failed resource; reload at the bookmarked position on demand.
+      if (audio.error) { retryAudio(audio); return; }
       if (audio.readyState < 3) setPlayerStatus(audio, 'loading');
       prepareOfflinePlayback(audio).then(() => {
         if (!audioControlsEnabled() || audio._playRequestId !== request || !audio._playRequested) return;
@@ -5113,11 +5116,17 @@ for(const name of ['online','offline']) addEventListener(name,()=>recordUsage('c
         if (error?.name === 'AbortError') return;
         audio._playRequested = false;
         audio._retryShouldPlay = error?.name !== 'NotAllowedError';
-        if (audio._retryShouldPlay) schedulePlaybackRecovery(audio);
+        if (audio._retryShouldPlay) schedulePlaybackRecovery(audio, true);
         logPlayback(audio, 'play-error', error.name);
-        setPlayerStatus(audio, 'error', 'Playback unavailable');
+        showAudioFailure(audio, 'Playback unavailable');
         updateCustomPlayer(audio);
       });
+    }
+
+    function showAudioFailure(audio, message = '') {
+      if (!audio._retryShouldPlay && audio.paused && audio.error?.code === 2) setPlayerStatus(audio);
+      else if (audio._reconnecting && (audio._failedLoads || 0) < 2) setPlayerStatus(audio, 'loading', 'Reconnecting');
+      else setPlayerStatus(audio, 'error', message);
     }
 
     function refreshPlayerBuffering(audio) {
@@ -5663,22 +5672,36 @@ async function downloadOfflineCopy(audio) {
   }
 }
 
-function schedulePlaybackRecovery(audio) {
-  if (audio._recoveryTimer || !(audio._playRequested || audio._retryShouldPlay || !audio.paused)) return;
-  audio._recoveryTimer = setTimeout(() => {
+function schedulePlaybackRecovery(audio, failed = Boolean(audio.error)) {
+  if (!(audio._playRequested || audio._retryShouldPlay || !audio.paused)) return;
+  // A terminal media error cannot recover by waiting for more bytes. Let it
+  // supersede the slow-load watchdog, even when "stalled" fired first.
+  const reconnect = !offlineBook && failed;
+  if (audio._recoveryTimer) {
+    if (!reconnect || audio._reconnecting) return;
+    clearTimeout(audio._recoveryTimer);
+  }
+  audio._reconnecting = reconnect;
+  const delay = reconnect ? Math.min(15000, 250 * 3 ** (audio._failedLoads || 0)) : 15000;
+  const timer = audio._recoveryTimer = setTimeout(() => {
+    if (audio._recoveryTimer !== timer) return;
     audio._recoveryTimer = null;
+    audio._reconnecting = false;
     if (!(audio._playRequested || audio._retryShouldPlay || !audio.paused)) return;
     if (audio.readyState >= 3 && !audio.error) return;
+    if (reconnect) audio._failedLoads = Math.min(4, (audio._failedLoads || 0) + 1);
     audio._retryShouldPlay = true;
     logPlayback(audio, 'automatic-retry');
     retryAudio(audio);
-    schedulePlaybackRecovery(audio);
-  }, 15000);
+    schedulePlaybackRecovery(audio, false);
+  }, delay);
 }
 
 function cancelPlaybackRecovery(audio) {
   clearTimeout(audio._recoveryTimer);
   audio._recoveryTimer = null;
+  audio._reconnecting = false;
+  audio._failedLoads = 0;
 }
 
 function pauseAudio(audio) {
@@ -7606,8 +7629,8 @@ const narrationPaging = (() => {
         audio._playRequested = false;
         audio._reloading = false;
         logPlayback(audio, 'media-error', audio.error?.code);
-        schedulePlaybackRecovery(audio);
-        setPlayerStatus(audio, 'error');
+        schedulePlaybackRecovery(audio, true);
+        showAudioFailure(audio);
       });
       audio.addEventListener('emptied', () => updateBufferedSegments(audio));
       audio.addEventListener('play', () => {

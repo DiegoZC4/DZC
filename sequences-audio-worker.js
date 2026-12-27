@@ -371,6 +371,70 @@ async function getChunk(asset, index, epoch = null) {
   return inFlight.get(key).promise;
 }
 
+// Keep a broken transfer from terminating the decoder while it still has audio
+// buffered. No persistent storage: resume only the bytes the decoder requested.
+async function streamWithoutSaving(request, asset) {
+  // Adding cache options directly to a no-cors media request can strip its
+  // browser-supplied Range in Chrome. assetFor only accepts our own origin.
+  const network = new Request(asset.url, {mode:'same-origin', headers:request.headers,
+    credentials:request.credentials, signal:request.signal});
+  const initial = await fetch(network, {cache:'no-store'});
+  const range = parseRange(request.headers.get('Range'), asset.size);
+  const tag = initial.headers.get('ETag');
+  const valid = (response, start, partial) =>
+    response.status === (partial ? 206 : 200) &&
+    (!partial || response.headers.get('Content-Range') === `bytes ${start}-${range.end}/${asset.size}`) &&
+    Number(response.headers.get('Content-Length')) === range.end - start + 1 &&
+    response.headers.get('ETag') === tag && response.body &&
+    /^(audio\/|application\/octet-stream)/i.test(response.headers.get('Content-Type') || '') &&
+    !response.headers.has('Content-Encoding');
+  if (!range || !tag?.startsWith('"') || !valid(initial, range.start, range.partial)) return initial;
+
+  let reader = initial.body.getReader(), offset = range.start;
+  const abort = new AbortController();
+  const delays = [0, 300, 900];
+  let attempts = 0;
+  const stream = new ReadableStream({
+    async pull(controller) {
+      while (!abort.signal.aborted) {
+        if (!reader) {
+          if (attempts >= delays.length) throw new Error('Interrupted audio transfer');
+          const delay = delays[attempts++];
+          if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+          if (abort.signal.aborted) return;
+          let next;
+          try {
+            next = await fetch(asset.url, {cache:'no-store', signal:abort.signal, redirect:'error',
+              credentials:request.credentials, headers:{Range:`bytes=${offset}-${range.end}`, 'If-Range':tag}});
+          } catch { continue; }
+          if (!valid(next, offset, true)) {
+            await next.body?.cancel();
+            if ([502,503,504].includes(next.status)) continue;
+            throw new Error('Audio version or byte range changed');
+          }
+          reader = next.body.getReader();
+        }
+        const part = await reader.read().catch(() => null);
+        if (abort.signal.aborted) return;
+        if (!part || part.done) { reader = null; continue; }
+        if (offset + part.value.byteLength > range.end + 1) {
+          await reader.cancel();
+          throw new Error('Audio exceeds requested byte range');
+        }
+        controller.enqueue(part.value);
+        offset += part.value.byteLength;
+        if (offset > range.end) controller.close();
+        return;
+      }
+    },
+    cancel() {
+      abort.abort();
+      return reader?.cancel().catch(() => {});
+    }
+  });
+  return new Response(stream, {status:initial.status, headers:initial.headers});
+}
+
 async function audioResponse(request, asset, policy) {
   if (!BOOK && !policy) policy=await currentPolicy(asset.page).catch(()=>null);
   const range = parseRange(request.headers.get('Range'), asset.size);
@@ -423,7 +487,7 @@ self.addEventListener('fetch', event => {
     const policy = await currentPolicy(asset.page).catch(() => null);
     // Keep the book's versioned URL consistently synthetic, including the
     // transition into/out of saving. storeChunk still enforces consent and age.
-    if (!BOOK && !canRead(policy, asset)) return fetch(event.request,{cache:'no-store'});
+    if (!BOOK && !canRead(policy, asset)) return streamWithoutSaving(event.request, asset);
     return audioResponse(event.request, asset, policy);
   })());
 });

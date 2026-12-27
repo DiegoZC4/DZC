@@ -2,9 +2,14 @@ import {names,moves,fresh,dateKey,clock,dayOf,credited,streak,nextSession,
   goal,plan,phaseAt,elapsedMs,prepare,schedule,begin,fixedHolds,updateSetting,
   reconcile,manual,validate} from './routine.js';
 import {Mini} from './mini.js';
+import {carePage,checkMove,circuit,defaultDays} from './care.js';
+import {widgetsChanged,sendWidgets} from './widgets.js';
 
 const $ = selector=>document.querySelector(selector);
-const content = $('#content'), dialog = $('dialog'), mode = $('#mode');
+const content = $('#content'), dialog = $('dialog');
+// A previous installed shell may still contain the two-mode button during an update.
+if ($('#mode').tagName==='BUTTON') $('#mode').outerHTML='<nav id="mode" aria-label="Training"><button data-action="mode:grip">Grip</button><button data-action="mode:stretch">Stretch</button><button data-action="mode:plan">PT Plan</button></nav>';
+const mode = $('#mode');
 const key = 'stretch:local:1';
 const icon = name=>`<svg aria-hidden="true" focusable="false"><use href="icons.svg#${name}"/></svg>`;
 const button = (action,glyph,label,style='',text='')=>
@@ -15,6 +20,13 @@ const waitText = min => min<60 ? min+' min' : (min/60)+' hr';
 const mini = new Mini($('#clock'),notify);
 let raw, book, date, selected, pendingInstall, sound, lock, pausedUndo, noticeTimeout, lastPhase;
 let livePlan, offline = false;
+function widgetHint() {
+  const header=$('main > header');
+  const changed=book.run?.started==null && widgetsChanged(book,Date.now());
+  if (changed && !header.querySelector('.sync'))
+    header.querySelector('[data-action="history"]').insertAdjacentHTML('beforebegin',button('sync','Smartphone','Sync widgets','sync'));
+  if (!changed) header.querySelector('.sync')?.remove();
+}
 function notify(message,alternate=false) {
   const notice = $('#notice');
   clearTimeout(noticeTimeout);
@@ -30,7 +42,7 @@ function load() {
     book=raw ? validate(JSON.parse(raw)) : fresh();
   } catch {
     $('#content').textContent='Local history is unavailable. Check browser storage before starting.';
-    mode.disabled=true;
+    mode.inert=true;
     throw Error('Stretch could not load its log');
   }
   selected=book.run?.id;
@@ -113,6 +125,7 @@ function setNumber(el,n) {
   el.setAttribute('aria-label',el.querySelector('small').textContent+': '+label);
   if (book.mode==='grip') refreshGrip();
   else $('#movements').innerHTML=movementList();
+  if (k==='wait') widgetHint();
 }
 let drag=null;
 content.addEventListener('pointerdown',event=>{
@@ -209,7 +222,7 @@ function updateWait(now) {
   const el=$('#wait');
   if (!el) return;
   const cue=nextSession(book,now);
-  el.textContent=!cue?'':cue.fraction>=1?'Ready':`${Math.ceil((cue.at-now)/60000)} min to ${fmtTime(cue.at)}`;
+  el.textContent=!cue?'':cue.fraction>=1?'Interval elapsed':`${Math.ceil((cue.at-now)/60000)} min to ${fmtTime(cue.at)}`;
   if (cue) el.style.setProperty('--wait',cue.fraction);
 }
 function movementList() {
@@ -253,10 +266,11 @@ function draw() {
   const now=Date.now();
   date=dateKey(now);
   $('#date').textContent=fmtDate(date);
+  widgetHint();
   const active=book.run?.started!=null;
   const grip=book.mode==='grip';
   mode.dataset.mode=book.mode;
-  mode.setAttribute('aria-label',grip?'Show stretch routine':'Show Rolling Thunder');
+  for (const el of mode.children) el.setAttribute('aria-pressed',el.dataset.action==='mode:'+book.mode);
   mode.hidden=active || !!selected && !grip;
   const run=book.run ?? (selected ? prepare(book,selected,now) : null);
   livePlan=run ? schedule(run) : null;
@@ -264,6 +278,8 @@ function draw() {
   if (active || selected && !grip) {
     content.innerHTML=exercisePage(run,active);
     if ($('#digits')) updateClock(run,now);
+  } else if (book.mode==='plan') {
+    content.innerHTML=carePage(book,now,icon);
   } else {
     content.innerHTML=grip ? gripPage(now) : stretchPage(now);
     if (grip) refreshGrip();
@@ -382,6 +398,10 @@ function history() {
   const items=Object.keys(book.days).sort().reverse().map(date=>{
     const d=book.days[date];
     const rows=d.grip.map(g=>`<div class="entry"><b>Rolling Thunder</b><span>${gripResult(g)}</span></div>`);
+    if (d.care?.length) {
+      const checked=circuit.filter(([id])=>d.care.includes(id)).map(([,name])=>name);
+      rows.push(`<div class="entry"><b>Strength · ${checked.length}/${circuit.length}</b><span>${checked.join(', ')}</span></div>`);
+    }
     if (d.incomplete) {
       const {weight,hand,remaining}=d.incomplete;
       rows.push(`<div class="entry"><b>Rolling Thunder · Incomplete</b><span>${weight} lb · ${clock(remaining)} left · ${hand} s holds</span></div>`);
@@ -399,10 +419,20 @@ function history() {
 function menu() {
   openDialog('More',`<div class="options">
     ${pendingInstall?button('install','Smartphone','Install Stretch','','Install Stretch'):''}
+    ${book.run?.started==null?button('widgets','Smartphone','Android widgets','','Android widgets'):''}
     ${chimeButton()}
     ${button('export','Download','Export backup','','Export backup')}
     ${book.run?.started!=null?'':button('import','Upload','Restore backup','','Restore backup')}
     </div><small>Stored on this device · ${offline?'Available offline':'Online only'}</small>`);
+}
+function widgets() {
+  openDialog('Android widgets',`<div class="options">
+    ${button('sync','Smartphone','Sync widgets','','Sync widgets')}
+    ${['grip','stretch','plan'].map((id,i)=>{
+      const title='Add '+['Rolling Thunder','Stretch','PT Plan'][i];
+      return button('sync:'+id,'Plus',title,'',title);
+    }).join('')}
+    </div><small>Requires Routine widgets on Android. Sync after logging to update counts and streaks. The ring and weekday schedule advance locally.</small>`);
 }
 function download() {
   const url=URL.createObjectURL(new Blob([JSON.stringify(book)],{type:'application/json'}));
@@ -441,7 +471,18 @@ document.addEventListener('click',async event=>{
   const now=Date.now();
   if (date!==dateKey(now) && book.run?.started==null) {tick();return;}
   switch (action) {
-    case 'mode': changeMode(book.mode==='grip'?'stretch':'grip'); draw(); break;
+    case 'mode': changeMode(id); draw(); break;
+    case 'weekday':
+    case 'check': {
+      if (action==='check') checkMove(book,now,id);
+      else book.settings.ptDays=(book.settings.ptDays ?? defaultDays) ^ (1<<Number(id));
+      const open=$('.circuit').open;
+      if (!save()) break;
+      draw();
+      if (open) $('.circuit').open=true;
+      content.querySelector(`[data-action="${el.dataset.action}"]`).focus({preventScroll:true});
+      break;
+    }
     case 'move': selected=id; draw(); break;
     case 'back': selected=null; draw(); break;
     case 'start': start(); break;
@@ -478,6 +519,12 @@ document.addEventListener('click',async event=>{
       break;
     case 'history': history(); break;
     case 'menu': menu(); break;
+    case 'widgets': widgets(); break;
+    case 'sync':
+      dialog.close();
+      try {sendWidgets(book,now,id);widgetHint();}
+      catch {notify('Could not open Routine widgets. Check the companion is installed.');}
+      break;
     case 'close': dialog.close(); break;
     case 'export': dialog.close(); download(); break;
     case 'import': dialog.close(); $('#import').click(); break;
@@ -527,8 +574,13 @@ if (reconcile(book,Date.now())) {save();selected=null;}
 function openShortcut(url) {
   const target=url.searchParams.get('mode');
   if (url.origin!==location.origin || url.pathname!==location.pathname ||
-      !['stretch','grip'].includes(target) || target===book.mode || book.run?.started!=null) return;
+      !['stretch','grip','plan'].includes(target) || book.run?.started!=null) return;
   dialog.close();
+  if (url.searchParams.get('widgets')==='1') widgets();
+  if (target===book.mode) {
+    if (selected && !book.run) {selected=null;draw();}
+    return;
+  }
   changeMode(target);
 }
 openShortcut(new URL(location.href));

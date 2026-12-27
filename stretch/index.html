@@ -24,9 +24,11 @@
       <button data-action="history" title="History" aria-label="History"><svg aria-hidden="true"><use href="icons.svg#History"/></svg></button>
       <button data-action="menu" title="More" aria-label="More"><svg aria-hidden="true"><use href="icons.svg#MoreHorizontal"/></svg></button>
     </header>
-    <button id="mode" data-action="mode" aria-label="Show stretch routine">
-      <span>Rolling Thunder</span><span>Stretch</span>
-    </button>
+    <nav id="mode" aria-label="Training">
+      <button data-action="mode:grip">Grip</button>
+      <button data-action="mode:stretch">Stretch</button>
+      <button data-action="mode:plan">PT Plan</button>
+    </nav>
     <section id="content"></section>
     <p id="notice" role="status" hidden></p>
     <video id="clock" muted playsinline preload="none" disableRemotePlayback aria-label="Silent countdown"></video>

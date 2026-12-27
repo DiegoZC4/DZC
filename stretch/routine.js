@@ -177,7 +177,7 @@ export function manual(book,id,now) {
   return record(book,r,stop?.end ?? p.duration,now);
 }
 export function validate(book) {
-  if (book.version!==1 || !['stretch','grip'].includes(book.mode) || !book.days ||
+  if (book.version!==1 || !['stretch','grip','plan'].includes(book.mode) || !book.days ||
       Array.isArray(book.days) || typeof book.days!=='object') throw Error('Not a Stretch backup');
   const valid = (n,min,max,step=1) => Number.isFinite(n) && n>=min && n<=max && !(n%step);
   const split = s => valid(s?.sets,1,6) && valid(s?.hold,5,120,5);
@@ -186,11 +186,15 @@ export function validate(book) {
     (s.fixed===undefined || (Array.isArray(s.fixed) && s.fixed.every(n=>valid(n,5,60,5)) &&
       s.fixed.reduce((a,b)=>a+2*b,0)<=s.duration));
   const s = book.settings;
+  if (s?.ptDays!==undefined && !valid(s.ptDays,0,127)) throw Error('Invalid schedule');
   if (!split(s) || !grip(s) || !valid(s.reps,6,12) || !valid(s.wait,30,1440,30) ||
       typeof s.chime!=='boolean') throw Error('Invalid settings');
   const isDate = key => typeof key==='string' && /^\d{4}-\d\d-\d\d$/.test(key) &&
     dateKey(Date.parse(key+'T12:00:00'))===key;
   for (const [key,d] of Object.entries(book.days)) {
+    if (d.care!==undefined && (!Array.isArray(d.care) ||
+        !d.care.every(id=>['step','curl','calf','balance','shoulder'].includes(id))))
+      throw Error('Invalid exercise checklist');
     if (!isDate(key) || !Array.isArray(d.grip) || !d.grip.every(x=>grip(x) && (x.at===null || valid(x.at,1,8e15))) ||
         !d.moves || Array.isArray(d.moves) || typeof d.moves!=='object') throw Error('Invalid day');
     if (d.incomplete && (!load(d.incomplete) || !valid(d.incomplete.remaining,1,3600)))
@@ -204,9 +208,9 @@ export function validate(book) {
     const {front,middle} = d.moves;
     if (front && middle && (front.hold!==middle.hold || front.sets!==middle.sets)) throw Error('Conflicting goals');
   }
-  if (book.pausedGrip && (book.mode!=='stretch' || book.pausedGrip.id!=='grip' || book.pausedGrip.started!==null))
+  if (book.pausedGrip && (book.mode==='grip' || book.pausedGrip.id!=='grip' || book.pausedGrip.started!==null))
     throw Error('Invalid paused timer');
-  if (book.run && (book.mode==='grip')!==(book.run.id==='grip')) throw Error('Wrong routine');
+  if (book.run && book.mode!==(book.run.id==='grip'?'grip':'stretch')) throw Error('Wrong routine');
   for (const r of [book.run,book.pausedGrip]) {
     if (r==null) continue;
     if (!isDate(r.date) || ![...moves,'warm','grip'].includes(r.id) || !Array.isArray(r.fixed) ||

@@ -4,7 +4,7 @@
   "scope": "./",
   "name": "Stretch & Rolling Thunder",
   "short_name": "Stretch",
-  "description": "Daily mobility and alternating-hand grip timers with a private training log.",
+  "description": "Daily mobility, alternating-hand grip timers and a weekly strength plan with a private log.",
   "display": "standalone",
   "launch_handler": {"client_mode":["focus-existing","navigate-existing"]},
   "theme_color": "#154e47",
@@ -18,6 +18,8 @@
     {"name":"Rolling Thunder","url":"./?mode=grip",
      "icons":[{"src":"grip.png","sizes":"96x96","type":"image/png"}]},
     {"name":"Stretch routine","url":"./?mode=stretch",
+     "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"}]},
+    {"name":"PT Plan","url":"./?mode=plan",
      "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"}]}
   ]
 }

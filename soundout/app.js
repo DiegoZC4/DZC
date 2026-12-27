@@ -471,6 +471,19 @@
     $("panelTitle").textContent=set.name+" · "+(progress?"Progress":"Sound key");
     content.replaceChildren();
     if(progress){
+      const sync=el("button",null,"tool");
+      sync.hidden=true;
+      sync.style.cssText="width:auto;margin:0 0 10px;padding:0 10px;color:var(--accent);background:var(--soft)";
+      window.PracticeSync?.mount(sync,"soundout",()=>{
+        const saved=JSON.parse(localStorage.getItem(D.key));
+        const counts={};
+        for(const lesson of Object.values(saved?.lessons || {})){
+          for(const [date,stats] of Object.entries(lesson.daily || {}))
+            counts[date]=(counts[date]||0)+(stats.done||0);
+        }
+        return counts;
+      });
+      if(!sync.hidden) content.append(sync);
       const scores=Object.values(l.scores);
       const sum=key=>scores.reduce((n,s)=>n+s[key],0);
       const summary=el("div",null,"summary");

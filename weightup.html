@@ -355,6 +355,7 @@ button { cursor: pointer; }
         </div>
 
         <div class="actions">
+          <button type="button" id="streakSync" hidden class="history-tool-btn" style="display:none;grid-column:2;grid-row:1;align-self:center;padding:0 8px"></button>
           <button class="primary" id="saveSetBtn">Save Set</button>
         </div>
 
@@ -466,6 +467,7 @@ button { cursor: pointer; }
 <div class="modal-backdrop" id="editorModal"><div class="modal"><div class="modal-header"><div class="modal-title" id="editorTitle"></div><button class="small-btn" id="editorCloseBtn"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button></div><div class="modal-body"><div class="set-list" id="editorSetList"></div></div><div class="modal-actions"><button class="secondary" id="editorAddBtn">Add Set</button><button class="primary" id="editorSaveBtn">Save</button></div></div></div>
 <div class="modal-backdrop calendar-backdrop" id="calendarModal"><div class="modal" style="width:min(364px,100%)"><div class="modal-header calendar-header"><div class="calendar-month-nav"><button class="small-btn" id="calendarPrevBtn"><svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button><div class="calendar-label" id="calendarLabel"></div><button class="small-btn" id="calendarNextBtn"><svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button></div><button class="small-btn" id="calendarCloseBtn"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button></div><div class="modal-body"><div class="calendar-grid" id="calendarGrid"></div></div></div></div>
 
+<script src="practice-sync.js?v=1"></script>
 <script>
 (() => {
   const SETS_STORAGE_KEY = 'weightup_sets';
@@ -592,6 +594,15 @@ button { cursor: pointer; }
     calendarCloseBtn: byId('calendarCloseBtn')
   };
 
+  window.PracticeSync?.mount(byId("streakSync"),"weightup",()=>{
+    const counts={};
+    for(const set of state.sets) {
+      if(set.name!=="Diego" || !set.exercise || !(set.reps>0)) continue;
+      const date=setDateKey(set);
+      counts[date]=(counts[date]||0)+1;
+    }
+    return counts;
+  });
   init();
 
   async function init() {

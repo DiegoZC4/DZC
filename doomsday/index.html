@@ -261,6 +261,7 @@ input {background:var(--paper);border:1px solid var(--rule); border-radius:9px; 
 <dialog id="recent" aria-labelledby="historyTitle">
   <div id="recentTop">
     <form method="dialog" class="bar"><h2 id="historyTitle">Recent answers</h2><button autofocus>Done</button></form>
+    <button id="practiceSync" hidden type="button" style="display:none;color:var(--teal);padding:0 6px"></button>
     <div class="row" id="historyTools">
       <span id="recentCount"></span>
       <button id="missesOnly" aria-pressed="false">Mistakes only</button>
@@ -315,6 +316,7 @@ input {background:var(--paper);border:1px solid var(--rule); border-radius:9px; 
     </div>
   </form>
 </dialog>
+<script src="../practice-sync.js?v=1"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -341,6 +343,8 @@ function read(key) {
   catch { return {}; }
 }
 const saved = read(MODES_KEY);
+const dailyKey="doomsday.completed.v1";
+window.PracticeSync?.mount($("practiceSync"),"doomsday",()=>read(dailyKey));
 const settings = {from:1600, to:2399, includeRecent:true, showAnchor:true, forward:false, auto:true, ...saved.settings};
 const records = saved.records || {};
 const HISTORY_LIMIT=30;
@@ -473,7 +477,15 @@ function renderStats() {
   }
 }
 function score(ok,time) {
-  if (ok) stats.correct++;
+  if (ok) {
+    stats.correct++;
+    // score(true) is invoked once per successful solo drill or completed guided date.
+    const daily=read(dailyKey), d=new Date();
+    const key=window.PracticeSync?.day(d) || [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+    daily[key]=(daily[key]||0)+1;
+    try { localStorage.setItem(dailyKey,JSON.stringify(daily)); }
+    catch { $('storageWarning').hidden=false; }
+  }
   stats.streak=ok?stats.streak+1:0;
   stats.best=Math.max(stats.best,stats.streak);
   stats.recent.push(ok?Math.round(time):null);

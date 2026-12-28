@@ -3725,6 +3725,300 @@ function combinedHistory(others){
   }
   return listeningLog.summary(records,[...imports.values()]);
 }
+// Positions have their own merge clock. A history snapshot is not a resume
+// position: its last interval can predate a deliberate backward seek.
+function createPlaceSync(paired,request,recheck){
+  const row=document.querySelector('#sync-places-row'),button=document.querySelector('#sync-places'),
+    status=document.querySelector('#sync-places-status'),local='audiobooks:bookmarks:v1:';
+  const scope=p=>p?.places?'audiobooks:places:v1:'+p.tag+':'+p.epoch:'';
+  const id=r=>r[0]+'/'+r[1];
+  const key=slug=>slug==='unsong'?'tachylexics-unsong-ten-v1':
+    slug==='metropolitan-man'?'readalong-metropolitan-man-seven-v1':slug+'-web-reader-v1';
+  const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))??fallback}catch{return fallback}};
+  const state=k=>read(k,{rows:[],pending:[]});
+  const matches=(p,s)=>p?.places&&s?.tag===p.tag&&s.epoch===p.epoch;
+  let session=null,activeBook=null,running=false,again=false,alarm,lastPull=0,failure='',summary='';
+  function render(message=''){
+    const p=paired();
+    row.hidden=!p;
+    button.disabled=!!p&&!p.places&&!session;
+    button.setAttribute('aria-pressed',String(!!p?.places));
+    status.textContent=p?.places?message||failure||(!navigator.onLine?'Offline. Changes will sync on reconnect.':
+      matches(p,session)&&lastPull?summary:'Waiting to sync places.'):
+      'Share positions and bookmark labels with your private account.';
+  }
+  function save(k,value){
+    try{localStorage.setItem(k,JSON.stringify(value));return true}
+    catch{render('Not enough local storage to save places.');return false}
+  }
+  function queue(entries){
+    const k=scope(paired());
+    if(!k||!entries.length)return false;
+    const s=state(k),pending=new Map(s.pending.map(r=>[id(r),r]));
+    const current=new Map(s.rows.map(r=>[id(r),r]));
+    let changed=false;
+    for(const r of entries){
+      const old=pending.get(id(r))||current.get(id(r));
+      if(old&&old[4]>=r[4])continue;
+      pending.set(id(r),r);changed=true;
+    }
+    return changed&&save(k,{rows:s.rows,pending:[...pending.values()]});
+  }
+  function all(slug){
+    const marks=new Map();
+    const add=r=>{if(r[0]===slug&&(!marks.has(r[1])||marks.get(r[1])[4]<=r[4]))marks.set(r[1],r)};
+    for(const r of nativeMarks(slug))add(r);
+    for(const r of read(local+slug,[]))add(r);
+    const p=paired();
+    if(matches(p,session)||p?.places&&!navigator.onLine){
+      const s=state(scope(p));
+      for(const r of s.rows)add(r);
+      for(const r of s.pending)add(r);
+    }
+    return marks;
+  }
+  function nativeMarks(slug,saved=read(key(slug),{})){
+    return (Array.isArray(saved.importedPlaces)?saved.importedPlaces:[])
+      .filter(m=>typeof m?.id==='string'&&m.id.length&&m.id.length<=180&&!/[\x00-\x1f]/.test(m.id)&&
+        typeof m.label==='string'&&m.label.length<=640&&Number.isFinite(m.time)&&m.time>=0&&m.time<=30000000)
+      .map(m=>[slug,'i:'+m.id,'',Math.round(m.time*1000),0,m.label]);
+  }
+  // Migrate only the native clock and imported marks, not the reader's
+  // preferences, text selection, search history or other local storage.
+  function seed(){
+    const recent=new Map(),changes=[];
+    for(const r of listeningLog.records())if(!r.sleep&&Number.isSafeInteger(r.end)&&r.end<=Date.now())
+      recent.set(r.slug,Math.max(recent.get(r.slug)||0,r.end));
+    for(const [slug,b] of books){
+      if(b.text)continue;
+      const saved=read(key(slug),{}),packet=slug==='metropolitan-man'?saved.lastWeek||'':'';
+      let seconds=saved.weeks?.[packet||'book']?.time;
+      if(slug==='antimemetics'||slug==='three-worlds-collide'){
+        const k=(slug==='antimemetics'?'antimemetics.w01.v1':'threeWorlds.audio.v1')+'-position';
+        const writer=read(k+'-writer',null);
+        seconds=writer?.id?read(k+'-writer.'+writer.id,writer.t):read(k,null);
+      }
+      if(Number.isFinite(seconds)&&seconds>0&&seconds<=30000000)
+        changes.push([slug,'',packet,Math.round(seconds*1000),recent.get(slug)||0,'']);
+      changes.push(...nativeMarks(slug,saved),...read(local+slug,[]));
+    }
+    queue(changes);
+  }
+  async function exchange(force=false){
+    const p=paired(),k=scope(p);
+    if(!k||!navigator.onLine)return;
+    if(!matches(p,session)){recheck();return}
+    if(running){again=true;return}
+    const pending=state(k).pending;
+    if(!force&&!pending.length&&Date.now()-lastPull<3000)return;
+    const changes=[];
+    let bytes=0;
+    for(const r of pending){
+      bytes+=new TextEncoder().encode(JSON.stringify(r)).length+1;
+      if(bytes>48000)break;
+      changes.push(r);
+    }
+    running=true;
+    clearTimeout(alarm);
+    try{
+      const result=await request(p.device,{action:'places',tag:p.tag,epoch:p.epoch,changes},session.csrf,true);
+      if(k!==scope(paired())||!matches(p,session))return;
+      if(!result.ok||!Array.isArray(result.places))throw Error('Places unavailable');
+      // A pause, marker or rewind may happen while the request is in flight.
+      // Acknowledge only the precise edits sent in this batch.
+      const sent=new Map(changes.map(r=>[id(r),r[4]]));
+      const remaining=state(k).pending.filter(r=>sent.get(id(r))!==r[4]);
+      if(!save(k,{rows:result.places,pending:remaining}))return;
+      const positions=result.places.filter(r=>!r[1]).length;
+      const bookmarks=result.places.filter(r=>r[1]&&r[3]!==null).length;
+      summary=positions+' position'+(positions===1?'':'s')+' and '+bookmarks+' bookmark'+(bookmarks===1?'':'s')+' synced.';
+      lastPull=Date.now();failure='';render(remaining.length?'Syncing places…':'');
+      activeBook?.refresh();
+      if(remaining.length)again=true;
+    }catch(e){
+      if(k!==scope(paired()))return;
+      failure='Places are not synced yet. Saved changes will retry.';render();
+      if([401,403,410].includes(e.status)){session=null;recheck()}
+      else if(![413,422].includes(e.status))alarm=setTimeout(()=>exchange(true),30000);
+    }finally{
+      running=false;
+      if(again){again=false;exchange(true)}
+    }
+  }
+  button.onclick=()=>{
+    const p=paired();
+    if(!p||(!p.places&&!matches({...p,places:true},session)))return;
+    p.places=!p.places;
+    if(!save('audiobooks:history-sync:v1',p))return;
+    lastPull=0;failure='';render();
+    if(p.places){seed();exchange(true)}
+    else activeBook?.refresh();
+  };
+  function connected(next){
+    session=next;
+    if(!matches(paired(),next)){lastPull=0;failure=''}
+    render();
+    if(matches(paired(),next))exchange();
+    else activeBook?.refresh();
+  }
+  function checkpoint(slug,packet,ms,at){
+    if(scope(paired())&&queue([[slug,'',packet,ms,at,'']]))exchange();
+  }
+  function bookmark(r){
+    const k=local+r[0],own=read(k,[]).filter(b=>b[1]!==r[1]);
+    if(!save(k,[...own,r]))return false;
+    if(queue([r]))exchange();
+    return true;
+  }
+  window.addEventListener('storage',e=>{
+    if(e.key&&[scope(paired()),local+activeSlug].includes(e.key))activeBook?.refresh();
+  });
+  return {render,connected,exchange,all,queue,nativeMarks,checkpoint,bookmark,
+    mount(book){activeBook=book;book.refresh();exchange()}};
+}
+let placeSync;
+function mountPlaces(d,slug,rows,spot){
+  const w=d.defaultView,api=w.readerApi,audio=d.querySelector('audio');
+  const clock=api?.globalCurrentTime||w.bookTime||w.playbackPosition;
+  if(!clock||!audio)return;
+  const metro=slug==='metropolitan-man',packet=()=>metro?audio.dataset.week||'':'';
+  const here=()=>!closed&&w.frameElement?.isConnected;
+  const stamp=ms=>{
+    const sec=Math.floor(ms/1000),min=Math.floor(sec/60),two=n=>String(n).padStart(2,'0');
+    return (min>=60?Math.floor(min/60)+':'+two(min%60):min)+':'+two(sec%60);
+  };
+  const point=()=>Math.round(clock()*1000);
+  const ready=()=>!audio.error&&!audio.seeking&&audio.readyState>0&&!audio.ended;
+  let closed=false,playing=false,explicit=!!spot,restoring=false,seen=-1,anchor=point(),intent=0;
+  let lastSent='',busyUntil=0,revisit;
+  const chapter=(p,ms)=>rows.findLastIndex(([,at,k])=>(!metro||p===k)&&at<=ms/1000+.01);
+  function checkpoint(chosen=false){
+    if(!here()||restoring||(!chosen&&(!playing||!ready())))return;
+    const ms=point(),p=packet();
+    if(!Number.isSafeInteger(ms)||ms<0||metro&&!p||audio.ended)return;
+    const value=p+':'+ms;
+    if(value===lastSent)return;
+    anchor=ms;lastSent=value;explicit=false;seen=Math.max(seen+1,Date.now());
+    placeSync.checkpoint(slug,p,ms,seen);
+  }
+  const manual=()=>{intent=Date.now()+3500};
+  d.addEventListener('pointerdown',manual,true);
+  d.addEventListener('keydown',manual,true);
+  d.querySelector('#ab-chapter-seek')?.addEventListener('change',()=>{
+    manual();checkpoint(true);
+  });
+  audio.addEventListener('playing',()=>{playing=true;anchor=point();explicit=false});
+  audio.addEventListener('timeupdate',()=>{
+    if(!audio.paused&&playing&&Math.abs(point()-anchor)>=60000)checkpoint();
+  });
+  audio.addEventListener('seeked',()=>{
+    if(!restoring&&Date.now()<intent&&Date.now()>busyUntil&&ready())checkpoint(true);
+  });
+  audio.addEventListener('pause',()=>{checkpoint();playing=false});
+  d.addEventListener('visibilitychange',()=>{if(d.hidden)checkpoint()});
+  w.addEventListener('pagehide',()=>checkpoint());
+  const tick=w.setInterval(()=>{
+    if(!d.hidden&&audio.paused&&!d.documentElement.hasAttribute('data-ab-reading'))placeSync.exchange();
+  },60000);
+  d.addEventListener('ab:unmount',()=>{checkpoint();closed=true;w.clearInterval(tick);w.clearTimeout(revisit)},{once:true});
+
+  async function jump(entry,chosen){
+    const [,,p,ms]=entry,t=ms/1000,n=chapter(p,ms);
+    const last=api?.tracks?.at(-1);
+    const end=metro?rows[n]?.[3]:Number(last?.end)||Number(last?.start)+Number(last?.duration)||Number(d.getElementById('seek')?.max);
+    if(!here()||n<0||!Number.isFinite(t)||t<0||!(end>0)||t>=end-.1)return false;
+    restoring=true;
+    try{
+      if(metro&&p!==packet())await w.loadWeek(p,t,{autoplay:chosen&&!audio.paused});
+      else if(api){api.setUserDetached(false);api.seekAudioTo(t,true,chosen?!audio.paused:false)}
+      else w.seek(t);
+      if(!here())return false;
+      anchor=ms;intent=0;busyUntil=Date.now()+500;
+      const part=w.sliceAt?.(t);
+      if(part&&!part.rows)await w.mount(part);
+      if(here()&&Math.abs(point()-ms)<1500)d.dispatchEvent(new w.Event('ab:return'));
+      return true;
+    }catch{return false}
+    finally{restoring=false}
+  }
+  const list=d.querySelector('#chapter-list');
+  const panel=d.createElement('details'),summary=d.createElement('summary'),marks=d.createElement('div');
+  panel.className='ab-bookmarks';
+  const make=(text,fn)=>{
+    const b=d.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b;
+  };
+  const add=make('Bookmark current position',()=>{
+    const ms=point();
+    if(!Number.isSafeInteger(ms)||ms<0||audio.ended||metro&&!packet())return;
+    const uuid=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+    if(placeSync.bookmark([slug,'b:'+uuid,packet(),ms,Date.now(),'']))draw();
+  });
+  panel.append(summary,add,marks);
+  const style=d.createElement('style');
+  style.textContent=`
+    #saved-places{display:none!important}
+    .ab-bookmarks{margin:.35rem 0 .65rem;border-bottom:1px solid currentColor}
+    .ab-bookmarks summary{display:list-item;cursor:pointer;line-height:44px;font-weight:600}
+    .ab-bookmarks button{color:inherit;background:none;min-height:44px;white-space:normal;overflow-wrap:anywhere;
+      border:0;text-align:left;padding:.3rem .55rem;font:inherit;cursor:pointer}
+    .ab-bookmarks>button{color:var(--accent,currentColor);font-weight:600}
+    .ab-bookmarks div div{display:flex;align-items:center}
+    .ab-bookmarks div button:first-child{flex:1;min-width:0}
+    .ab-bookmarks div button+button{min-width:44px;text-align:center}
+  `;
+  if(list){d.head.append(style);(d.querySelector('#saved-places,#chapter-details')||list).before(panel)}
+  let lastDraw;
+  function draw(items=placeSync.all(slug)){
+    const saved=[...items.values()].filter(r=>r[1]&&r[3]!==null)
+      .sort((a,b)=>chapter(a[2],a[3])-chapter(b[2],b[3])||a[3]-b[3]);
+    const signature=JSON.stringify(saved);
+    if(signature===lastDraw)return;
+    lastDraw=signature;
+    summary.textContent=saved.length?'Bookmarks ('+saved.length+')':'Bookmarks';
+    marks.replaceChildren();
+    for(const r of saved){
+      const line=d.createElement('div'),n=chapter(r[2],r[3]);
+      const label=(r[5]||rows[n]?.[0]||'Bookmark')+' · '+stamp(r[3]);
+      line.append(make(label,async()=>{
+        if(!await jump(r,true))return;
+        d.querySelector('#schedule-dialog')?.close();d.querySelector('#menu-close')?.click();
+        explicit=false;lastSent='';checkpoint(true);
+      }));
+      if(r[1].startsWith('b:')){
+        const remove=make('\u00d7',()=>{
+          if(!remove.dataset.confirm){remove.dataset.confirm='yes';remove.textContent='Remove?';return}
+          if(placeSync.bookmark([slug,r[1],'',null,Math.max(Date.now(),r[4]+1),'']))draw();
+        });
+        remove.setAttribute('aria-label','Remove bookmark '+label);line.append(remove);
+      }
+      marks.append(line);
+    }
+  }
+  async function refresh(){
+    if(!here())return;
+    const items=placeSync.all(slug),pos=items.get('');
+    draw(items);
+    // Incoming updates should never take over a playing tab, a shared
+    // chapter/quote, an active scrub or a separate text-only reading place.
+    if(!pos||explicit||!audio.paused||playing||api?.wantsPlayback?.()||d.hidden||
+        d.documentElement.hasAttribute('data-ab-reading')||pos[4]<=seen)return;
+    if(restoring||Date.now()<intent||d.querySelector('#ab-chapter-seek:active')){
+      w.clearTimeout(revisit);
+      revisit=w.setTimeout(refresh,Math.max(300,intent-Date.now()+20));return;
+    }
+    if(pos[2]===packet()&&Math.abs(pos[3]-point())<150){seen=pos[4];return}
+    if(await jump(pos,false)){seen=pos[4];lastSent=''}
+  }
+  function importMarks(){
+    if(placeSync.queue(placeSync.nativeMarks(slug)))placeSync.exchange();
+    draw();
+  }
+  const imported=d.getElementById('places-list');
+  if(imported)new w.MutationObserver(importMarks).observe(imported,{childList:true});
+  w.addEventListener('reader:layout',()=>{if(!d.documentElement.hasAttribute('data-ab-reading')){intent=0;refresh()}});
+  d.querySelector('#schedule-open,#menu-open')?.addEventListener('click',()=>{draw();placeSync.exchange()});
+  placeSync.mount({refresh});
+}
 function bindHistorySync(panel,repaint){
   const binding='audiobooks:history-sync:v1',identity='audiobooks:history-browser:v1';
   const state=panel.querySelector('#sync-state'),hint=panel.querySelector('#sync-hint');
@@ -3734,9 +4028,11 @@ function bindHistorySync(panel,repaint){
   const paired=()=>{
     try{return JSON.parse(localStorage.getItem(binding))}catch{return null}
   };
+  placeSync=createPlaceSync(paired,request,()=>queue(100));
   const visible=()=>panel.open&&!document.hidden;
   function render(note=''){
     const enabled=paired();
+    placeSync.render();
     login.hidden=!!account?.signedIn||!!enabled;
     toggle.hidden=!login.hidden;
     toggle.textContent=enabled?'Stop syncing':'Sync this browser';
@@ -3752,7 +4048,8 @@ function bindHistorySync(panel,repaint){
   function forget(){
     clearTimeout(refreshTimer);
     account=null;others=[];linked=false;
-    delete erase.dataset.confirm;erase.textContent='Delete all synced history';
+    delete erase.dataset.confirm;erase.textContent='Delete synced history and places';
+    placeSync.connected(null);
     render();
     if(panel.open)repaint();
   }
@@ -3761,7 +4058,7 @@ function bindHistorySync(panel,repaint){
     localStorage.removeItem(binding);
     forget();queue(0);
   }
-  async function request(device,body,csrf){
+  async function request(device,body,csrf,keepalive=false){
     const headers={Accept:'application/json'};
     if(device)headers['X-History-Browser']=device;
     if(body){
@@ -3769,7 +4066,7 @@ function bindHistorySync(panel,repaint){
       headers['X-CSRF-Token']=csrf;
     }
     const res=await fetch('/audiobooks/history.php',{credentials:'same-origin',redirect:'error',cache:'no-store',
-      referrerPolicy:'no-referrer',method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,
+      referrerPolicy:'no-referrer',method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,keepalive,
       signal:AbortSignal.timeout(12000)});
     if(!res.ok)throw Object.assign(Error('History unavailable'),{status:res.status});
     return res.json();
@@ -3823,6 +4120,7 @@ function bindHistorySync(panel,repaint){
         if(!previous?.signedIn||pair||paired()||!device)return;
         localStorage.setItem(binding,JSON.stringify({tag,epoch,device}));
       }else if(!pair)return;
+      placeSync.connected(session);
       const data=historySnapshot();
       const encoded=new TextEncoder().encode(JSON.stringify(data));
       const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',encoded)),n=>n.toString(16).padStart(2,'0')).join('');
@@ -3861,7 +4159,7 @@ function bindHistorySync(panel,repaint){
   toggle.onclick=()=>{if(paired())stop();else run('connect')};
   erase.onclick=()=>{
     if(!erase.dataset.confirm){erase.dataset.confirm='yes';erase.textContent='Confirm deletion on all devices';return}
-    delete erase.dataset.confirm;erase.textContent='Delete all synced history';run('erase');
+    delete erase.dataset.confirm;erase.textContent='Delete synced history and places';run('erase');
   };
   const changed=()=>{if(paired())queue()};
   const reset=()=>{
@@ -3873,7 +4171,7 @@ function bindHistorySync(panel,repaint){
   });
   window.addEventListener('online',reset);
   window.addEventListener('offline',reset);
-  window.addEventListener('focus',()=>{if(visible())reset()});
+  window.addEventListener('focus',()=>{if(visible())reset();else if(paired()?.places)queue(100)});
   window.addEventListener('pageshow',e=>{if(e.persisted)reset()});
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){if(panel.open)forget();if(paired())queue(0)}
@@ -3881,7 +4179,7 @@ function bindHistorySync(panel,repaint){
   });
   panel.addEventListener('close',()=>{forget();if(paired())queue()});
   window.addEventListener('ab:history-changed',changed);
-  if(paired())queue(2000);
+  if(paired())queue(paired().places?0:2000);
   return {open:reset,changed,rows:()=>combinedHistory(others),linked:()=>linked};
 }
 function bindShelfHistory(){
@@ -4352,7 +4650,7 @@ async function switchBook(slug,spot=null,fromShelf=false){
   clearPickerLoad();
   const seq=++epoch;if(pending){pending.remove();pending=null}
   if(activeSlug===slug&&!spot&&(!active.contentDocument.body.dataset.saved||!navigator.onLine)){
-    fallback.hidden=true;if(fromShelf)shelf.close();return;
+    fallback.hidden=true;if(fromShelf)shelf.close();placeSync.exchange(true);return;
   }
   const rows=chapters?.[slug]||[];
   const {title}=books.get(slug);
@@ -4478,6 +4776,7 @@ async function switchBook(slug,spot=null,fromShelf=false){
       }
       const initial=!active;
       clearTimeout(timer);active=f;activeSlug=slug;pending=null;f.className='';
+      if(!text)mountPlaces(d,slug,mountedRows,spot);
       if(fromShelf){cancelPick=null;clearPickerLoad();shelf.close()}
       fallback.hidden=true;notice.textContent='';document.title=title+' | Library';
       bookIcon(slug,books.get(slug));

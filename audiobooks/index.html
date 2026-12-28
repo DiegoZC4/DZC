@@ -68,12 +68,12 @@
     @media(max-width:370px){#fallback[data-metro]{--button:42px;--gap:0px}#fallback[data-metro] .row .icon{min-width:34px}}
     @media(any-pointer:coarse){#fallback footer{padding-bottom:max(32px,calc(env(safe-area-inset-bottom) + 12px))}}
   </style>
-  <link rel="stylesheet" href="/audiobooks/library.css?v=700fb3b125a1" media="print" onload="this.media='all'" fetchpriority="high">
+  <link rel="stylesheet" href="/audiobooks/library.css?v=10b19522381c" media="print" onload="this.media='all'" fetchpriority="high">
   <script src="/audiobooks/locations.js?v=02c51fcb3612" defer></script>
   <script src="/audiobooks/book-icons.js?v=4e28d07c723c" defer></script>
   <script src="/audiobooks/phonetic.js?v=dbfcea26ed0b" defer></script>
   <script src="/audiobooks/gloss.js?v=4a8050afa266" defer></script>
-  <script src="/audiobooks/library.js?v=f3f8b87d9ddf" data-worker="/library/sw.js?v=84d860f54e18" data-text-shelf="6:2f52a861b3475d79411b3761fc30009b9d78f448ed898fc2af893794b23bf75e:143896210" defer></script>
+  <script src="/audiobooks/library.js?v=51f2d214471e" data-worker="/library/sw.js?v=ba3f8fc55436" data-text-shelf="6:2f52a861b3475d79411b3761fc30009b9d78f448ed898fc2af893794b23bf75e:143896210" defer></script>
 </head><body>
   <main id="reader-host" aria-label="Audiobook reader"></main>
   <div id="fallback">
@@ -186,6 +186,13 @@
       <a id="sync-login" href="/account/login.php?return=%2Flibrary%2F%3Fstart%3Dlibrary%26history%3D1" target="_blank" rel="noopener noreferrer">Sign in with Google</a>
       <button type="button" id="sync-toggle" hidden>Sync this browser</button>
     </section>
+    <section id="sync-places-row" class="history-sync" hidden>
+      <div>
+        <span>Playback &amp; bookmarks</span>
+        <small id="sync-places-status" role="status">Save positions and named bookmarks to your private account.</small>
+      </div>
+      <button type="button" id="sync-places" aria-pressed="false">Sync places</button>
+    </section>
     <div id="history-status" role="status"></div>
     <table aria-label="Books heard">
       <thead><tr><th scope="col">Book</th><th scope="col">Last listen</th><th scope="col">Finishes</th></tr></thead>
@@ -195,10 +202,10 @@
       <summary>How counts and imports work</summary>
       <p>Each pass needs at least 95% of the recording and has to reach the final 2%. Replaying one scene, seeking and sleep timer sessions don’t count. Older logs without a known recording length show dates only.</p>
       <p>“Marked” is an Audible finish flag, not a measured pass. Import a converted summary (.json), not the Amazon archive. Repeated imports use the latest date and highest count per edition, even across browsers.</p>
-      <p>Sync combines listening ranges from linked browsers. Only book IDs, dates, recording durations, played ranges and Audible summaries are saved to your private site account. Audio, bookmarks and playback positions stay on this device.</p>
+      <p>History combines book IDs, dates, recording durations, played ranges and Audible summaries. Sync places also saves playback positions and bookmarks (including imported labels) with update times. Enable it on each browser you want to use. Audio files and reading preferences stay on this device.</p>
       <p>Stopping sync or signing out keeps this browser’s records and the last synced copy. Clearing a local log removes this browser’s contribution on its next sync. Deleting all synced history disconnects every browser and leaves local logs alone.</p>
       <p><a href="/account/privacy.html" target="_blank" rel="noopener">Privacy</a> &middot; <a href="/account/" target="_blank" rel="noopener">Manage sign-in</a></p>
-      <button type="button" id="history-erase" hidden>Delete all synced history</button>
+      <button type="button" id="history-erase" hidden>Delete synced history and places</button>
       <button type="button" id="history-clear" hidden>Remove local Audible history</button>
     </details>
   </dialog>

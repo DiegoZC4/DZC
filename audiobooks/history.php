@@ -53,7 +53,43 @@ function database(string $directory): PDO {
         PRIMARY KEY(owner, browser))');
     // An erase rotates this token so another browser cannot undo it on reconnect.
     $db->exec('CREATE TABLE IF NOT EXISTS resets (owner TEXT PRIMARY KEY, epoch TEXT NOT NULL)');
+    // Separate from whole-browser history snapshots: old clients can still sync safely.
+    $db->exec('CREATE TABLE IF NOT EXISTS places (
+        owner TEXT NOT NULL, book TEXT NOT NULL, mark TEXT NOT NULL, modified INTEGER NOT NULL,
+        payload TEXT NOT NULL, PRIMARY KEY(owner, book, mark))');
     return $db;
+}
+
+function mergePlaces(PDO $db, string $owner, mixed $changes): array {
+    $bad=new HttpError(422, 'Invalid saved place.');
+    if (!is_array($changes) || !array_is_list($changes) || count($changes)>5000) throw $bad;
+    $save=$db->prepare('INSERT INTO places VALUES (?,?,?,?,?)
+        ON CONFLICT(owner,book,mark) DO UPDATE SET modified=excluded.modified,payload=excluded.payload
+        WHERE excluded.modified>places.modified');
+    $now=(int)round(microtime(true)*1000);
+    foreach ($changes as $entry) {
+        if (!is_array($entry) || !array_is_list($entry) || count($entry)!==6) throw $bad;
+        [$book,$id,$packet,$ms,$at,$label]=$entry;
+        if (!is_string($book) || !preg_match('/^[a-z0-9][a-z0-9-]{0,63}$/D',$book)
+            || !is_string($id) || !preg_match('/^(?:|b:[a-f0-9]{32}|i:[^\x00-\x1f]{1,180})$/Du',$id)
+            || !is_string($packet) || !preg_match('/^[a-zA-Z0-9_-]{0,64}$/D',$packet)
+            || ($ms===null ? (!str_starts_with($id,'b:') || $packet!=='' || $label!=='')
+                : (!is_int($ms) || $ms<0 || $ms>30000000000))
+            || !is_int($at) || $at<0 || $at>$now+300000
+            || !is_string($label) || strlen($label)>2560 || ($id==='' && $label!=='')) throw $bad;
+        // Order by when the user listened, not upload time or the farthest seek.
+        // An undated legacy place (0) can seed an empty slot, never win a tie.
+        $save->execute([$owner,$book,$id,$at,json_encode($entry,JSON_THROW_ON_ERROR)]);
+    }
+    $q=$db->prepare('SELECT count(*),coalesce(sum(length(payload)),0) FROM places WHERE owner=?');
+    $q->execute([$owner]);
+    [$count,$size]=$q->fetch(PDO::FETCH_NUM);
+    if ($count>12000 || $size>4194304) throw new HttpError(413, 'Place limit reached.');
+    $q=$db->prepare('SELECT payload FROM places WHERE owner=?');
+    $q->execute([$owner]);
+    $places=[];
+    while (($item=$q->fetchColumn())!==false) $places[]=json_decode($item,true,4,JSON_THROW_ON_ERROR);
+    return $places;
 }
 
 function epoch(PDO $db, string $owner): string {
@@ -84,8 +120,8 @@ function handle(string $directory): array {
     if ($browser !== '' && !preg_match('/^[a-f0-9]{32}$/D', $browser)) throw new HttpError(400, 'Invalid browser.');
     if ($method === 'GET') {
         $db=database($directory);
-        $q=$db->prepare('SELECT 1 FROM snapshots WHERE owner=? LIMIT 1');
-        $q->execute([$owner]);
+        $q=$db->prepare('SELECT 1 FROM snapshots WHERE owner=? UNION ALL SELECT 1 FROM places WHERE owner=? LIMIT 1');
+        $q->execute([$owner,$owner]);
         return ['signedIn'=>true, 'label'=>\DiegoZC\label($session['owner'], $cfg['identity_key']),
             'tag'=>$tag, 'epoch'=>epoch($db,$owner), 'csrf'=>$session['csrf'],
             'saved'=>(bool)$q->fetchColumn(), 'revision'=>revision($db,$owner,$browser)];
@@ -100,12 +136,13 @@ function handle(string $directory): array {
     if (!is_array($input) || ($input['tag'] ?? null) !== $tag)
         throw new HttpError(403, 'Account changed.');
     $erase=($input['action'] ?? null) === 'erase';
+    $places=($input['action'] ?? null) === 'places';
     if ($erase) {
         if (($input['confirm'] ?? null) !== 'erase synced listening history') throw new HttpError(400, 'Confirm deletion.');
-    } elseif (($input['action'] ?? null) !== 'sync' || $browser === '') {
+    } elseif ((!$places && ($input['action'] ?? null) !== 'sync') || $browser === '') {
         throw new HttpError(400, 'Invalid request.');
     }
-    $payload=!$erase && isset($input['data']) ? packHistory($input['data']) : null;
+    $payload=!$erase && !$places && isset($input['data']) ? packHistory($input['data']) : null;
     $db=database($directory);
     $db->exec('BEGIN IMMEDIATE');
     try {
@@ -113,8 +150,11 @@ function handle(string $directory): array {
         $result=['ok'=>true];
         if ($erase) {
             $db->prepare('DELETE FROM snapshots WHERE owner=?')->execute([$owner]);
+            $db->prepare('DELETE FROM places WHERE owner=?')->execute([$owner]);
             $result['epoch']=\DiegoZC\token();
             $db->prepare('INSERT OR REPLACE INTO resets VALUES (?,?)')->execute([$owner,$result['epoch']]);
+        } elseif ($places) {
+            $result['places']=mergePlaces($db,$owner,$input['changes'] ?? null);
         } else {
             if (($input['revision'] ?? null) !== revision($db,$owner,$browser))
                 throw new HttpError(409, 'Another tab synced first.');

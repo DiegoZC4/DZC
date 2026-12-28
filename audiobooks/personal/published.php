@@ -9,7 +9,7 @@ const LIBRARY_WINDOW='/book-player/window-dbd7495422389dc9.js';
 function libraryPlayer(string $html): string {
     // Upgrade immutable edition shells only after their original hash was verified.
     foreach (['continuous'=>LIBRARY_CONTINUOUS, 'window'=>LIBRARY_WINDOW] as $type=>$path) {
-        $html=preg_replace('~(?<=<script src=")/book-player/'.$type.'-[a-f0-9]{16}\.js(?=")~',
+        $html=preg_replace('~<script (?:type="application/x-pending" )?src="\K/book-player/'.$type.'-[a-f0-9]{16}\.js(?=")~',
                            $path, $html, -1, $count);
         if ($count!==1 || $html===null) reject(500);
     }

@@ -1443,22 +1443,200 @@ function jacket(doc,id){
   });
   return img;
 }
+// Compiled from edition metadata, not from profile data or downloaded audio.
+const shelfLengths={"lib-000e104c6e39":[162252,69223],"lib-018cd8d38305":[67195,22689],"lib-01d78b72c15e":[294601,126660],"lib-035520058d88":[90096,34608],"lib-041ca11bf966":[161044,53114],"lib-07714085144b":[318013,115551],"lib-09822f7fb4a6":[642790,329058],"lib-0a9c1e94939f":[148545,60306],"lib-0c07d97d083f":[101410,41084],"lib-0c7e8071227d":[17170,53684],"lib-0e5cdf637058":[217682,92398],"lib-0ee2ee5c4e7b":[212698,71117],"lib-0f060ee47c1e":[75962,30075],"lib-11dc15c6884f":[102786,35119],"lib-1236f90d780b":[150280,58993],"lib-12be415a51d7":[134034,53457],"lib-13cc15f0e649":[97245,39679],"lib-1459cfcda12b":[34875,19479],"lib-169d199fe40a":[84185,28986],"lib-18dd79d449f8":[97641,28273],"lib-1c8dde4a6aaf":[20536,8458],"lib-1eb008ff0ac2":[242163,78923],"lib-2023515cce53":[83703,29623],"lib-22f9f490b4b0":[17485,6486],"lib-230930144d5b":[311793,121884],"lib-2781d3ec9391":[133815,52642],"lib-283f9026c861":[149295,59186],"lib-2899684b58ac":[110387,34917],"lib-29712f8646de":[356413,155093],"lib-29e1f9652853":[97331,47787],"lib-2b0e86b097b0":[293229,126924],"lib-2cd674eb2f69":[19548,7667],"lib-2d1e0fb864a5":[265279,98221],"lib-2df2ee9cb01e":[294601,122922],"lib-2e205a226e2b":[68098,27044],"lib-303be2a814c4":[120300,45132],"lib-3071f3fd7648":[68195,26568],"lib-30ad015fc7a9":[76436,27884],"lib-326ceb00474a":[128143,41731],"lib-336b6316f1e1":[110271,48027],"lib-3559bd660ba9":[243704,68197],"lib-35babe589a74":[59233,19930],"lib-35d7626e79a6":[94036,24231],"lib-360dfc9ba42f":[216912,72866],"lib-363835e0e3c8":[44980,13742],"lib-3796cac2f091":[3706,13577],"lib-37c4efae2429":[12000,5079],"lib-3951d298720d":[128619,41522],"lib-3a57921f1aa6":[101034,43040],"lib-3c470b0fae34":[210026,69061],"lib-3d219af0fa65":[113250,41219],"lib-3d8db2662388":[88692,37406],"lib-3dc1a9a78c41":[140471,59465],"lib-41444f14aa84":[142908,55100],"lib-46e22887871d":[4603,1740],"lib-47377953f0d4":[253345,98460],"lib-49a4b14e52d6":[25914,9995],"lib-4d8f03be12f1":[564624,231120],"lib-4df5fc9ad579":[51504,15036],"lib-4e925e560957":[295048,6851],"lib-4f2822e74592":[176521,68917],"lib-53f756902f95":[29791,11392],"lib-572c813f7f15":[203268,73400],"lib-583782bf79cf":[133363,49076],"lib-5f062b55cef8":[141105,51150],"lib-607222aa7f37":[227507,91838],"lib-62d66c3ca6e9":[233432,98609],"lib-64570e05f46b":[105945,29870],"lib-68f95d71b9b7":[160588,53129],"lib-693f1fd6ff06":[192887,69332],"lib-6e72ecd37bc0":[188328,73713],"lib-748ce0bea0aa":[110132,46702],"lib-78ab4d48189b":[174846,58997],"lib-790ad98fbf50":[205837,91251],"lib-7b9bc8955880":[123255,41124],"lib-7c64dea6d524":[81414,33029],"lib-7f79aa277b2b":[26681,8921],"lib-7fe55bbce8e1":[142460,61692],"lib-80aef7864eff":[212271,85955],"lib-814596782e4d":[42324,18780],"lib-88e63126c3b8":[20961,10102],"lib-89013747e45b":[161354,58973],"lib-899a438d7b1b":[198176,75209],"lib-89aa56b77457":[79945,37881],"lib-8c3af554815c":[25549,10067],"lib-90c145fab2d4":[296445,114910],"lib-93296f1d829f":[826976,298407],"lib-93a3da441dd0":[166997,62990],"lib-961cd104d841":[205155,90114],"lib-9671c97a2362":[127313,53827],"lib-97cedf3a87bb":[155741,74105],"lib-9834f70027dd":[142460,56428],"lib-9cbd9999f412":[95753,38302],"lib-9d17ba84e322":[30252,12322],"lib-9f25e4bbf002":[351179,134344],"lib-9f25e4bbf100":[239207,94477],"lib-9f25e4bbf232":[255445,102250],"lib-9f25e4bbf339":[49009,19545],"lib-9f25e4bbf357":[257189,93694],"lib-9f25e4bbf407":[61092,23347],"lib-9f25e4bbf425":[204268,81493],"lib-9f25e4bbf467":[44359,17210],"lib-9f25e4bbf489":[116553,45966],"lib-9f25e4bbf512":[145968,61708],"lib-9f25e4bbf559":[86797,37902],"lib-9f25e4bbf578":[51141,24744],"lib-9f25e4bbf593":[68797,26467],"lib-9f25e4bbf603":[60595,28145],"lib-9f25e4bbf616":[54914,23480],"lib-9f25e4bbf669":[30585,13333],"lib-9f25e4bbf676":[13072,5300],"lib-9f25e4bbf679":[1730,777],"lib-9f25e4bbf684":[4917,1874],"lib-9f25e4bbf694":[15061,5993],"lib-9f25e4bbf697":[17136,7181],"lib-9f25e4bbf700":[6887,2818],"lib-9f25e4bbf702":[2829,1178],"lib-9f25e4bbf704":[20370,8647],"lib-9f25e4bbf710":[15008,5926],"lib-9f25e4bbf713":[6063,2529],"lib-9f25e4bbf714":[21500,8846],"lib-9f25e4bbf718":[13916,5683],"lib-9f25e4bbf723":[6206,2684],"lib-9f25e4bbf724":[2194,920],"lib-9f25e4bbf726":[1844,762],"lib-9f25e4bbf728":[17060,7482],"lib-9f25e4bbf739":[8661,3554],"lib-9f25e4bbf746":[32723,13565],"lib-9f25e4bbf758":[97477,41388],"lib-9f25e4bbf846":[2044,911],"lib-9f25e4bbf847":[4268,1750],"lib-a177519e3cfb":[106890,42449],"lib-a27e97212f74":[162697,61447],"lib-a28445dddbbf":[53826,22788],"lib-a292a323cce8":[486281,186670],"lib-a5b9cbf0a6ce":[87168,57753],"lib-a71b027add7a":[166997,73058],"lib-a88043eaa39e":[130395,49929],"lib-a9b63766b5b8":[833,5316],"lib-aa8c0c7e1a3e":[221353,85641],"lib-aba612770b83":[118887,58332],"lib-ad23e3cdbf46":[569800,226595],"lib-adf387e2b94e":[98268,37511],"lib-b139e1defe8d":[107533,42712],"lib-b50bce1f5b4a":[11199,4602],"lib-b6c051fb690e":[280724,111156],"lib-b8771f8be656":[148860,61420],"lib-beb8d572ee4c":[112637,45530],"lib-bf55808828ef":[171962,52394],"lib-c0f9911d1ac9":[149300,56443],"lib-c171ef067658":[76510,32089],"lib-c3104697efab":[85378,29863],"lib-c4e49b966a6b":[147130,60896],"lib-c64f3837c73e":[181171,73699],"lib-c6fbcb8c68fb":[283813,108455],"lib-c805b4a161a8":[163421,78630],"lib-c959a1cda877":[453809,176238],"lib-c9cec4f1e918":[60668,39734],"lib-cb625f311a74":[114593,39191],"lib-cc502b6b8946":[249566,80086],"lib-d000b288c650":[850657,202670],"lib-d15409a9dc26":[89357,33144],"lib-d1636dbe0409":[105118,44350],"lib-d2dad629f48f":[154655,74701],"lib-d39fb15623e7":[124068,42173],"lib-d41bb1f22cb4":[119459,46309],"lib-d4efb9f27de5":[319050,95434],"lib-d52760898de9":[176431,56919],"lib-d8ae20495833":[25745,10099],"lib-d97efb79139c":[89698,34321],"lib-db89eb292200":[352730,128131],"lib-dd5c7148a074":[204985,69934],"lib-dd7193a842bb":[230898,64135],"lib-ddef77da70ca":[192998,72131],"lib-df45a47494f7":[107183,39143],"lib-e482650720ea":[188379,81456],"lib-e5b01742ce4d":[138121,41181],"lib-e822909a9002":[205140,77989],"lib-e9037c0e0b86":[28174,8529],"lib-ed19a47223fe":[116962,46622],"lib-efdc94553c1f":[64935,22744],"lib-f1bd60687625":[10673,6900],"lib-f3b125998936":[118822,44146],"lib-f43146a82907":[65589,22719],"lib-f70f1617cc78":[27315,11850],"lib-f9fb03767549":[332110,134858],"lib-fa40dd7befe3":[218391,62225],"lib-fb144ef5ae9e":[135240,48373],"lib-fb74f756105d":[46148,19717],"lib-fc049821c0cf":[180606,61689],"lib-fc1959089aa6":[75192,21217],"lib-fe0fb605f3cb":[58003,20383],"lib-fe4bac8825c1":[139953,52722],"lib-fe6b741005ff":[147130,63028],"antimemetics":[58406,26521],"ficciones":[38967,19456],"galapagos":[68214,25573],"slaughterhouse-five":[50100,18713],"metropolitan-man":[77707,27131],"lawful":[1813629,593027],"luminosity":[214727,34077],"radiance":[225272,75669],"three-worlds-collide":[25262,10184],"unsong":[234002,106145],"pokemon":[1322585,478058],"read-2001-a-space-odyssey":[61691,0],"read-a-dolls-house":[23234,0],"read-a-trial-by-jury":[50106,0],"read-aging-thoughtfully":[102859,0],"read-brave-new-world":[64986,0],"read-cats-cradle":[53953,0],"read-cyrano-de-bergerac":[33575,0],"read-dont-be-a-feminist-essays-on-genuine-justice":[45770,0],"read-dracula":[161600,0],"read-dragon-rider":[109364,0],"read-enders-game":[106503,0],"read-it":[443670,0],"read-le-petit-prince":[14239,0],"read-monkey":[128123,0],"read-morning-glory-milking-farm":[61192,0],"read-o-alquimista":[36383,0],"read-the-catcher-in-the-rye":[74102,0],"read-the-devils-arithmetic":[39101,0],"read-the-elephant-in-the-brain":[129937,0],"read-the-great-gatsby":[48482,0],"read-the-little-prince":[14467,0],"read-the-tale-of-despereaux":[32963,0],"read-the-wolf-of-wall-street":[202262,0],"read-theory-of-games-and-economic-behavior":[302854,0],"read-trying-leviathan":[117984,0],"read-under-the-feet-of-jesus":[42460,0],"read-my-life-in-the-bush-of-ghosts":[48346,0],"read-the-palm-wine-drinkard":[42001,0],"read-harry-potter-and-the-philosophers-stone":[77457,0],"read-harry-potter-and-the-chamber-of-secrets":[85143,0],"read-harry-potter-and-the-prisoner-of-azkaban":[107160,0],"read-harry-potter-and-the-goblet-of-fire":[191106,0],"read-harry-potter-and-the-order-of-the-phoenix":[256631,0],"read-harry-potter-and-the-half-blood-prince":[169331,0],"read-harry-potter-and-the-deathly-hallows":[197854,0],"read-swanns-way":[196346,0],"read-within-a-budding-grove":[235997,0],"read-the-guermantes-way":[256020,0],"read-sodom-and-gomorrah":[233912,0],"read-the-captive-and-the-fugitive":[300827,0],"read-time-regained":[173044,0],"read-looking-for-alaska":[72246,0],"read-an-abundance-of-katherines":[68338,0],"read-paper-towns":[82906,0],"read-the-fault-in-our-stars":[67062,0],"read-palm-sunday":[86785,0],"read-the-hunger-games":[99812,0],"read-catching-fire":[101685,0],"read-mockingjay":[100920,0],"read-the-name-of-the-wind":[257148,0],"read-the-wise-mans-fear":[398355,0],"read-the-fairy-tale-detectives":[56727,0],"read-the-unusual-suspects":[60723,0],"read-the-problem-child":[57909,0],"read-once-upon-a-crime":[56074,0],"read-magic-and-other-misdemeanors":[58110,0],"read-tales-from-the-hood":[58436,0],"read-the-everafter-war":[63338,0],"read-the-inside-story":[54427,0],"read-the-council-of-mirrors":[68732,0],"read-bartleby-the-scrivener":[14617,0],"read-the-island":[13180,0],"read-the-machine-stops":[12304,0],"read-the-ones-who-walk-away-from-omelas":[2825,0],"read-roller-ball-murder":[5527,0],"read-seventh-victim":[4880,0],"read-the-last-question":[4654,0],"read-the-most-dangerous-game":[7996,0],"read-the-rime-of-the-ancient-mariner":[3914,0],"read-the-things":[6912,0],"read-the-highwayman":[1011,0],"read-1984-partial":[103984,0],"read-fanged-noumena":[121026,0],"read-collected-fictions":[222136,0],"read-flowers-for-algernon-short-story":[27419,0],"read-the-sonnets":[17976,0],"read-alls-well-that-ends-well":[24458,0],"read-antony-and-cleopatra":[26649,0],"read-as-you-like-it":[22900,0],"read-the-comedy-of-errors":[16292,0],"read-coriolanus":[29346,0],"read-cymbeline":[28909,0],"read-hamlet-prince-of-denmark":[32065,0],"read-henry-iv-part-1":[25782,0],"read-henry-iv-part-2":[27735,0],"read-henry-v":[27510,0],"read-henry-vi-part-1":[22898,0],"read-henry-vi-part-2":[26901,0],"read-henry-vi-part-3":[25959,0],"read-henry-viii":[25903,0],"read-king-john":[21807,0],"read-julius-caesar":[20931,0],"read-king-lear":[27631,0],"read-loves-labours-lost":[22950,0],"read-macbeth":[18361,0],"read-measure-for-measure":[22970,0],"read-the-merchant-of-venice":[22347,0],"read-the-merry-wives-of-windsor":[23482,0],"read-a-midsummer-nights-dream":[17319,0],"read-much-ado-about-nothing":[22596,0],"read-othello-moor-of-venice":[27964,0],"read-richard-ii":[23394,0],"read-richard-iii":[31212,0],"read-romeo-and-juliet":[25906,0],"read-the-taming-of-the-shrew":[22256,0],"read-the-tempest":[17508,0],"read-timon-of-athens":[19736,0],"read-titus-andronicus":[21730,0],"read-troilus-and-cressida":[27629,0],"read-twelfth-night":[21257,0],"read-the-two-gentlemen-of-verona":[18401,0],"read-the-winters-tale":[26037,0],"read-a-lovers-complaint":[2657,0],"read-the-gulag-archipelago-volume-1":[265088,0],"read-the-torah":[168461,0],"read-worm":[1682505,0],"read-glow-worm":[27545,0],"prime-intellect":[58600,0],"sherlock-holmes":[673485,0],"cave":[1906,0],"death-note":[119741,0],"watchmen":[74353,0],"geb":[340230,0]};
+const displayKey='audiobooks:library-display:v1';
+const displayPanel=document.querySelector('#shelf-display'),displayOpen=document.querySelector('#open-display');
+const layout=document.querySelector('#shelf-layout'),currentTitle=document.querySelector('#reading-now');
+const defaultDisplay={table:false,gridCover:true,tableCover:false,author:true,words:false,duration:false,
+  last:false,sync:true,missing:true,edition:true};
+const display={...defaultDisplay};
+try{
+  const saved=JSON.parse(localStorage.getItem(displayKey));
+  for(const field of Object.keys(display))if(typeof saved?.[field]==='boolean')display[field]=saved[field];
+}catch{}
 const orderBar=document.querySelector('#shelf-order');
 const sortKey='audiobooks:library-order:v1';
 const byName=new Intl.Collator('en',{sensitivity:'base',numeric:true,ignorePunctuation:true});
-let shelfOrder='recent';
+let shelfOrder='recent',reverseSort=false;
+const orderOptions=()=>Array.from(orderBar.children).filter(b=>display[b.dataset.order]!==false);
 try{
   const saved=localStorage.getItem(sortKey);
-  if(['title','author'].includes(saved))shelfOrder=saved;
+  if(orderOptions().some(b=>b.dataset.order===saved)){
+    shelfOrder=saved;reverseSort=localStorage.getItem(sortKey+':reverse')==='true';
+  }
 }catch{}
 function paintOrder(){
-  for(const [i,b] of [...orderBar.children].entries()){
-    const on=b.dataset.order===shelfOrder;
-    b.setAttribute('aria-pressed',String(on));
+  const visible=orderOptions();
+  orderBar.style.setProperty('--n',visible.length);
+  orderBar.classList.toggle('dense',visible.length===5);
+  for(const b of orderBar.children){
+    const i=visible.indexOf(b),name=b.dataset.order;
+    const on=name===shelfOrder;
+    b.hidden=i<0;b.setAttribute('aria-pressed',String(on));
+    const desc=['recent','words','duration'].includes(name)!==reverseSort;
+    b.dataset.direction=desc?'down':'up';
+    b.title=({recent:'Last listen',author:'By surname',title:'By title',words:'Word count',duration:'Recording length'})[name]+
+      (on?(desc?' (descending)':' (ascending)'):'');
+    b.setAttribute('aria-label',b.textContent+(on?(desc?', descending':', ascending'):''));
     if(on)orderBar.style.setProperty('--choice',i);
   }
 }
+function setOrder(order,reverse=false){
+  shelfOrder=order;reverseSort=reverse;
+  try{localStorage.setItem(sortKey,order);localStorage.setItem(sortKey+':reverse',String(reverse))}catch{}
+  paintOrder();indexChapters();
+  titles.scrollTop=matches.scrollTop=0;
+}
 paintOrder();
+const monthYear=new Intl.DateTimeFormat('en-US',{month:'short',year:'2-digit'});
+const countFormat=new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1});
+const lastHeard=new Map();
+function relativeListen(then,now,dayOnly=false){
+  const past=new Date(then),today=new Date(now),hours=Math.max(0,(now-then)/3600000);
+  const unit=(n,u)=>n+' '+u+(n===1?'':'s')+' ago';
+  if(!dayOnly&&hours<24)return hours<1?'<1 hour ago':unit(Math.floor(hours),'hour');
+  // Calendar-only imports have no reliable time of day. Month rollover
+  // clamps to the last day (e.g. a Jan 31 listen reaches a month on Feb 28).
+  const date=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());
+  const days=dayOnly?Math.round((date(today)-date(past))/86400000):Math.floor(hours/24);
+  const next=new Date(past.getFullYear(),past.getMonth()+2,0);
+  next.setDate(Math.min(past.getDate(),next.getDate()));
+  if(today>=next)return monthYear.format(past).replace(' ','-');
+  if(days<1)return 'Today';
+  return days<7?unit(days,'day'):unit(Math.floor(days/7),'week');
+}
+function updateLastHeard(others=[]){
+  lastHeard.clear();
+  if(!display.last||!shelf.open)return;
+  const now=Date.now();
+  const put=(id,time,dayOnly=false)=>{
+    if(!Number.isFinite(time)||time<=0)return;
+    const old=lastHeard.get(id);
+    if(old&&(old.time>=time||dayOnly&&listeningLog.day(old.time)===listeningLog.day(time)))return;
+    lastHeard.set(id,{time,label:relativeListen(time,now,dayOnly),
+      exact:dayOnly?listeningLog.day(time):new Date(time).toLocaleString()});
+  };
+  const day=(id,s)=>{if(s)put(id,new Date(s+'T12:00:00').getTime(),true)};
+  try{
+    for(const r of listeningLog.records())if(!r.sleep)put(r.slug,r.end);
+    for(const r of listeningLog.imported())day(r.id,r.last);
+  }catch{}
+  for(const other of others){
+    for(const [id,s] of other.played)day(id,s);
+    for(const [id,s] of other.audible)day(id,s);
+  }
+  for(const el of shelf.querySelectorAll('[data-heard]'))paintDate(el);
+}
+function paintDate(el){
+  const entry=lastHeard.get(el.dataset.heard);
+  el.textContent=entry?.label||'';
+  el.title=entry?.exact||'';
+}
+function shelfFacts(id){
+  const meta=books.get(id),words=lengthValue(id,'words'),seconds=lengthValue(id,'duration');
+  const m=Math.max(1,Math.round(seconds/60));
+  const runtime=m>=60?Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':''):m+'m';
+  const compact=words&&(meta.comic?'~':'')+countFormat.format(words).toLowerCase();
+  return {words:compact,duration:seconds>0?runtime:'',exact:words?
+    (meta.comic?'OCR estimate: ':'')+words.toLocaleString()+' words':''};
+}
+function lengthValue(id,field){
+  const meta=books.get(id);
+  return Number(meta[field]||shelfLengths[id]?.[field==='words'?0:1])||0;
+}
+function facts(id,target,tag){
+  const data=shelfFacts(id);
+  for(const field of ['words','duration','last']){
+    const el=document.createElement(tag);
+    el.dataset.field=field;
+    if(field==='last'){
+      el.dataset.heard=id;
+      paintDate(el);
+    }else if(data[field]){
+      el.textContent=data[field];
+      el.title=field==='words'?data.exact:'Recording length at 1\u00d7';
+    }
+    target.append(el);
+  }
+}
+function labelBook(id,target){
+  const {transcript,coverage,podcast,text,comic}=books.get(id);
+  const note=(field,label,icon)=>{
+    const span=document.createElement('span');
+    span.className='edition';span.dataset.field=field;
+    if(icon)span.append(icon);
+    span.append(label);target.append(span);
+  };
+  if(personalId.test(id)&&(transcript||coverage<90))
+    note('sync',transcript?'Timed transcript':Math.floor(coverage)+'% word sync');
+  if(id==='ficciones')note('edition','Espa\u00f1ol');
+  if(podcast)note('edition','AI cast \u00b7 Remastered');
+  if(text){
+    if(comic||id==='cave')note('edition',comic?(comic.format||'Comic'):'Greek');
+    note('missing','Text only',noAudio(comic));
+  }
+}
+function showCovers(){return display.table?display.tableCover:display.gridCover}
+function mountJackets(root){
+  if(!showCovers())return;
+  for(const slot of root.querySelectorAll('.jacket:empty')){
+    const id=slot.closest('[data-book]').dataset.book;
+    slot.append(jacket(document,id));
+  }
+}
+function paintDisplay(){
+  shelf.dataset.layout=display.table?'table':'grid';
+  layout.setAttribute('aria-pressed',String(display.table));
+  const hidden=[];
+  for(const b of displayPanel.querySelectorAll('[data-show-field]')){
+    const field=b.dataset.showField,on=field==='cover'?showCovers():display[field];
+    b.setAttribute('aria-pressed',String(on));
+    if(!on)hidden.push(field);
+  }
+  shelf.dataset.hide=hidden.join(' ');
+  if(shelf.open)mountJackets(shelf);
+  document.querySelector('#display-reset').disabled=shelfOrder==='recent'&&!reverseSort&&
+    Object.keys(display).every(k=>display[k]===defaultDisplay[k]);
+}
+function saveDisplay(){
+  try{localStorage.setItem(displayKey,JSON.stringify(display))}catch{}
+  if(display[shelfOrder]===false)setOrder('recent');
+  else paintOrder();
+  paintDisplay();
+}
+paintDisplay();
+displayOpen.onclick=()=>displayPanel.showModal();
+document.querySelector('#close-display').onclick=()=>displayPanel.close();
+displayPanel.addEventListener('click',e=>{
+  if(e.target===displayPanel){
+    const r=displayPanel.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)displayPanel.close();
+    return;
+  }
+  let field=e.target.closest('[data-show-field]')?.dataset.showField;
+  if(!field)return;
+  if(field==='cover')field=display.table?'tableCover':'gridCover';
+  display[field]=!display[field];
+  saveDisplay();
+  if(field==='last')shelf.dispatchEvent(new Event('display-dates'));
+});
+layout.onclick=()=>{display.table=!display.table;saveDisplay()};
+document.querySelector('#display-reset').onclick=()=>{
+  Object.assign(display,defaultDisplay);
+  setOrder('recent');
+  saveDisplay();shelf.dispatchEvent(new Event('display-dates'));
+};
+currentTitle.onclick=()=>shelf.close();
+function showCurrentBook(){
+  let id=activeSlug;
+  if(!id)try{id=localStorage.getItem(key)}catch{}
+  const entry=books.get(id);
+  currentTitle.hidden=!entry;
+  currentTitle.querySelector('span').textContent=entry?.title||'';
+  currentTitle.title=entry?'Return to '+entry.title:'';
+  currentTitle.querySelector('svg').style.display=entry?.text?'none':'';
+}
 function orderTiles(){
   const recent=shelfOrder==='recent'?listeningLog.recent():[];
   const rank=new Map(recent.map((id,i)=>[id,i]));
@@ -1466,11 +1644,20 @@ function orderTiles(){
     const id=el.dataset.book,{title,author=''}=books.get(id);
     const first=author.split(/\s+(?:&|and)\s+|,\s*/i)[0].trim();
     const surname=first.split(/\s+/).at(-1);
-    return {el,title:title.replace(/^(?:the|an?)\s+/i,''),author,surname,rank:rank.get(id)??recent.length};
+    const rankValue=rank.get(id);
+    const metric=shelfOrder==='words'||shelfOrder==='duration'?lengthValue(id,shelfOrder):0;
+    return {el,title:title.replace(/^(?:the|an?)\s+/i,''),author,surname,rankValue,metric};
   });
-  items.sort((a,b)=>a.rank-b.rank||
-    (shelfOrder==='author'&&(byName.compare(a.surname,b.surname)||byName.compare(a.author,b.author)))||
-    byName.compare(a.title,b.title)||byName.compare(a.author,b.author));
+  const direction=reverseSort?-1:1;
+  items.sort((a,b)=>{
+    const title=byName.compare(a.title,b.title)||byName.compare(a.author,b.author);
+    if(shelfOrder==='title')return direction*title;
+    if(shelfOrder==='author')return direction*(byName.compare(a.surname,b.surname)||byName.compare(a.author,b.author))||title;
+    if(shelfOrder==='recent')return Number(a.rankValue==null)-Number(b.rankValue==null)||
+      direction*(a.rankValue-b.rankValue)||title;
+    // Unknown or absent recordings always follow books with real lengths.
+    return Number(!a.metric)-Number(!b.metric)||direction*(b.metric-a.metric)||title;
+  });
   let changed=false;
   for(const [i,{el}] of items.entries()){
     if(titles.children[i]===el)continue;
@@ -1479,12 +1666,12 @@ function orderTiles(){
   return changed;
 }
 orderBar.addEventListener('click',e=>{
-  const order=e.target.closest('[data-order]')?.dataset.order;
-  if(!order||order===shelfOrder)return;
-  shelfOrder=order;
-  try{localStorage.setItem(sortKey,order)}catch{}
-  paintOrder();indexChapters();
-  shelf.scrollTop=matches.scrollTop=0;
+  const options=orderOptions();
+  const order=options.length===2?options.find(b=>b.dataset.order!==shelfOrder).dataset.order:
+    e.target.closest('[data-order]')?.dataset.order;
+  if(!order)return;
+  setOrder(order,order===shelfOrder&&!reverseSort);
+  paintDisplay();
 });
 function menu(from){
   opener=from;
@@ -1499,10 +1686,13 @@ function menu(from){
   const keyboard=matchMedia('(pointer:fine)').matches;
   const dismiss=shelf.querySelector('#close');
   dismiss.autofocus=!keyboard;
+  showCurrentBook();
   if(!shelf.open)shelf.showModal();
+  mountJackets(shelf);
+  shelf.dispatchEvent(new Event('display-dates'));
   const selected=matches.hidden&&(shelfOrder==='recent'?titles.firstChild:titles.querySelector('[aria-current=true]')||titles.firstChild);
   (keyboard?filter:selected||dismiss).focus({preventScroll:true});
-  if(selected&&shelfOrder==='recent')shelf.scrollTop=0;
+  if(selected&&shelfOrder==='recent')titles.scrollTop=0;
   else if(selected)selected.scrollIntoView({block:'nearest'});
 }
 const searchText=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,' ');
@@ -1553,6 +1743,7 @@ function markMatches(node,text,tokens,alias=''){
 const libraryIndex=[];
 function indexChapters(){
   orderTiles();
+  document.querySelector('#title-total').textContent=titles.childElementCount+' titles';
   libraryIndex.length=0;
   // Keep equally ranked matches in the same order as the visible shelf.
   for(const tile of titles.children){
@@ -1587,7 +1778,9 @@ function search(){
   });
   const score=r=>!r.ch?0:r.chapter===q||r.heading===q?1:
     r.chapter.startsWith(q+' ')||r.heading.startsWith(q+' ')?2:3;
-  result.sort((a,b)=>score(a)-score(b));
+  // Keep exact chapter titles ahead of incidental substring matches unless
+  // explicitly comparing book lengths, where the numeric order is the point.
+  if(shelfOrder!=='words'&&shelfOrder!=='duration')result.sort((a,b)=>score(a)-score(b));
   const list=document.createDocumentFragment();
   for(const r of result){
     const {title,author,aliases}=books.get(r.slug);
@@ -1597,21 +1790,29 @@ function search(){
     markMatches(button,title,tokens,aliases);
     button.setAttribute('aria-label',r.ch?'Open '+r.label+' in '+title+' by '+author:'Open '+title+' by '+author);
     if(books.get(r.slug).text){
-      button.append(noAudio(books.get(r.slug).comic));
       const comic=books.get(r.slug).comic;
       button.setAttribute('aria-label',button.getAttribute('aria-label')+(comic?', '+(comic.format||'Comic')+', no audio':', text only'));
     }
     if(r.ch)button.dataset.chapter=r.ch;
-    by.className='result-author';
+    by.className='result-author';by.dataset.field=byline.dataset.field='author';
     markMatches(by,author,tokens);
     byline.append('by ',...Array.from(by.childNodes,n=>n.cloneNode(true)));
-    book.append(button,byline);
+    const art=document.createElement('span');art.className='jacket';art.dataset.field='cover';
+    const notes=document.createElement('span');notes.className='book-notes';
+    labelBook(r.slug,notes);
+    const details=document.createElement('span');details.className='book-stats';
+    facts(r.slug,details,'span');
+    button.prepend(art);
+    book.append(button,byline,notes,details);
+    facts(r.slug,row,'td');
+    chapter.classList.add('chapter-name');
     if(r.ch)markMatches(chapter,r.label,tokens);
-    else{chapter.textContent='Whole book';chapter.className='whole-book'}
+    else{chapter.textContent='Whole book';chapter.classList.add('whole-book')}
     row.onclick=()=>switchBook(r.slug,r.ch?{ch:r.ch}:null,true);
     list.append(row);
   }
   resultRows.append(list);
+  if(shelf.open)mountJackets(resultRows);
   if(!result.length)count.textContent=chapters?'No matches':'Chapter index unavailable';
   offlineLibrary.find(q);
 }
@@ -1636,33 +1837,18 @@ function noAudio(comic=false){
   icon.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14v-2q0-2.8 1.6-5.1M8 4a9 9 0 0 1 13 8v4M3 14h4v7H5a2 2 0 0 1-2-2zM17 14h4M17 18v3h2M2 2l20 20"/></svg>';
   return icon;
 }
-function addTile(id,{title,author,transcript,coverage},first=false){
+function addTile(id,{title,author,comic},first=false){
   const b=document.createElement('button');b.type='button';b.dataset.book=id;
-  const art=document.createElement('span');art.className='jacket';art.append(jacket(document,id));
+  if(comic)b.dataset.comic='true';
+  const art=document.createElement('span');art.className='jacket';art.dataset.field='cover';
   const name=document.createElement('span');name.className='book-title';name.textContent=title;
-  const by=document.createElement('small');by.textContent=author;
-  b.append(art,name,by);
-  if(personalId.test(id)&& (transcript||coverage<90)){
-    const note=document.createElement('span');note.className='edition';
-    note.textContent=transcript?'Timed transcript':Math.floor(coverage)+'% word sync';
-    by.append(note);
-  }
-  if(id==='ficciones'){
-    const lang=document.createElement('span');lang.lang='es';lang.textContent='Español';lang.className='language';
-    by.append(lang);
-  }
-  if(books.get(id).podcast){
-    const note=document.createElement('span');note.className='edition';
-    note.textContent='AI cast · Remastered';by.append(note);
-  }
-  if(books.get(id).text){
-    const note=document.createElement('span');note.className='edition';
-    const comic=books.get(id).comic;
-    if(comic)b.dataset.comic='true';
-    note.append(noAudio(comic),comic?(comic.format||'Comic'):id==='cave'?'Greek · Text only':'Text only');by.append(note);
-  }
+  const by=document.createElement('small');by.dataset.field='author';by.textContent=author;
+  const notes=document.createElement('span');notes.className='book-notes';labelBook(id,notes);
+  const stats=document.createElement('span');stats.className='book-stats';facts(id,stats,'span');
+  b.append(art,name,by,notes,stats);
   b.onclick=()=>switchBook(id,null,true);
   if(first)titles.prepend(b);else titles.append(b);
+  if(shelf.open&&showCovers())art.append(jacket(document,id));
 }
 for(const [id,metadata] of books)addTile(id,metadata);
 async function savedEditions(){
@@ -1677,7 +1863,7 @@ async function savedEditions(){
     if(!response)continue;
     const b=await response.json();
     if(b.edition!==id+'-complete-v1')continue;
-    rows.push({id,title:b.title,author:b.authors,transcript:b.transcript,coverage:b.coverage,
+    rows.push({id,title:b.title,author:b.authors,transcript:b.transcript,coverage:b.coverage,words:b.words,duration:b.duration,
       chapters:b.weeks.flatMap(w=>w.chapters.map(c=>[c.label,c.start]))});
   }
   return rows;
@@ -1786,6 +1972,7 @@ function mergeCatalogue(rows,replace=false){
     }
   }
   indexChapters();
+  if(shelf.open)showCurrentBook();
   updateHistory();
   if(shelf.open){
     for(const b of titles.children)b.setAttribute('aria-current',String(b.dataset.book===activeSlug));
@@ -4136,7 +4323,7 @@ function bindHistorySync(panel,repaint){
   const paired=()=>read(binding);
   let notice='',problem=false;
   placeSync=createPlaceSync(paired,request,()=>queue(100),()=>render());
-  const visible=()=>panel.open&&!document.hidden;
+  const visible=()=>(panel.open||shelf.open&&display.last)&&!document.hidden;
   function moveControl(){
     const inHistory=panel.open;
     document.getElementById(inHistory?'close-history':'open-history').before(action);
@@ -4167,6 +4354,7 @@ function bindHistorySync(panel,repaint){
     clearTimeout(refreshTimer);
     if(!keepAccount)account=null;
     others=[];linked=false;notice='';problem=false;
+    updateLastHeard();
     delete erase.dataset.confirm;erase.textContent='Delete synced history and places';
     placeSync.connected(null);
     render();
@@ -4284,10 +4472,11 @@ function bindHistorySync(panel,repaint){
         if(dirty)session.saved=true;
         if(show&&visible()){
           others=reply.others;linked=true;
-          repaint();
+          if(panel.open)repaint();
+          updateLastHeard(others);
           // Refresh an open dashboard, never poll in a background reader.
           clearTimeout(refreshTimer);
-          refreshTimer=setTimeout(()=>{if(visible()&&paired())run()},60000);
+          refreshTimer=setTimeout(()=>{if(panel.open&&visible()&&paired())run()},60000);
         }
       }
       retry=0;
@@ -4315,7 +4504,7 @@ function bindHistorySync(panel,repaint){
     if(!erase.dataset.confirm){erase.dataset.confirm='yes';erase.textContent='Confirm deletion on all devices';return}
     delete erase.dataset.confirm;erase.textContent='Delete synced history and places';run('erase');
   };
-  const changed=()=>{if(paired())queue()};
+  const changed=()=>{if(shelf.open&&display.last)updateLastHeard(others);if(paired())queue()};
   const reset=()=>{
     serial++;pending=false;retry=0;forget();queue(100);
   };
@@ -4328,10 +4517,17 @@ function bindHistorySync(panel,repaint){
   window.addEventListener('focus',()=>{if(visible())reset();else queue(100)});
   window.addEventListener('pageshow',e=>{if(e.persisted)reset()});
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){if(panel.open)forget();if(paired())queue(0)}
+    if(document.hidden){if(panel.open||shelf.open&&display.last)forget();if(paired())queue(0)}
     else reset();
   });
-  panel.addEventListener('close',()=>{moveControl();clearTimeout(refreshTimer);others=[];linked=false});
+  function dates(){
+    updateLastHeard(others);
+    if(!visible()){clearTimeout(refreshTimer);others=[];linked=false}
+    else if(paired()&&!linked)queue(0);
+  }
+  shelf.addEventListener('display-dates',dates);
+  shelf.addEventListener('close',dates);
+  panel.addEventListener('close',()=>{moveControl();clearTimeout(refreshTimer);dates()});
   window.addEventListener('ab:history-changed',changed);
   queue(0);
   return {open(){moveControl();render();queue(0)},changed,rows:()=>combinedHistory(others),linked:()=>linked};

@@ -68,12 +68,12 @@
     @media(max-width:370px){#fallback[data-metro]{--button:42px;--gap:0px}#fallback[data-metro] .row .icon{min-width:34px}}
     @media(any-pointer:coarse){#fallback footer{padding-bottom:max(32px,calc(env(safe-area-inset-bottom) + 12px))}}
   </style>
-  <link rel="stylesheet" href="/audiobooks/library.css?v=5623eba8f8d6" media="print" onload="this.media='all'" fetchpriority="high">
+  <link rel="stylesheet" href="/audiobooks/library.css?v=345716716ada" media="print" onload="this.media='all'" fetchpriority="high">
   <script src="/audiobooks/locations.js?v=5c2ec5e900ac" defer></script>
   <script src="/audiobooks/book-icons.js?v=1b17682b552e" defer></script>
   <script src="/audiobooks/phonetic.js?v=bec0d4a05abe" defer></script>
   <script src="/audiobooks/gloss.js?v=4a8050afa266" defer></script>
-  <script src="/audiobooks/library.js?v=0163a75276db" data-worker="/library/sw.js?v=fe1627c408d4" data-text-shelf="6:2f52a861b3475d79411b3761fc30009b9d78f448ed898fc2af893794b23bf75e:143896210" defer></script>
+  <script src="/audiobooks/library.js?v=f2340e6c8fd8" data-worker="/library/sw.js?v=8e9a4b4dcb53" data-text-shelf="6:2f52a861b3475d79411b3761fc30009b9d78f448ed898fc2af893794b23bf75e:143896210" defer></script>
 </head><body>
   <main id="reader-host" aria-label="Audiobook reader"></main>
   <div id="fallback">
@@ -137,11 +137,10 @@
   <dialog id="library" aria-labelledby="heading">
     <header>
       <h1 id="heading">Library</h1>
-      <div id="shelf-order" role="group" aria-label="Sort library">
-        <button type="button" data-order="recent" aria-pressed="true" title="Last played on this device">Recent</button>
-        <button type="button" data-order="title" aria-pressed="false" title="Alphabetical by title">Title</button>
-        <button type="button" data-order="author" aria-pressed="false" title="Alphabetical by first author's surname">Author</button>
-      </div>
+      <button type="button" id="reading-now" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><path d="M3 14a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm13 0a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2Z"/></svg>
+        <span></span>
+      </button>
       <label class="filter">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
         <input id="filter" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Books, authors, chapters" aria-label="Search books, authors and chapters" aria-controls="matches">
@@ -161,20 +160,60 @@
       <button id="open-history" type="button" aria-label="Listening history" aria-haspopup="dialog" title="Listening history">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/></svg>
       </button>
+      <button type="button" id="open-display" aria-haspopup="dialog" aria-controls="shelf-display" aria-label="Library display settings" title="Library display settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>
+      </button>
       <button id="close" aria-label="Close library" type="button">&#215;</button>
     </header>
+    <div class="order-strip">
+      <div id="shelf-order" role="group" aria-label="Sort library">
+        <button type="button" data-order="recent" aria-pressed="true">Recent</button>
+        <button type="button" data-order="title" aria-pressed="false">Title</button>
+        <button type="button" data-order="author" aria-pressed="false" title="By first author's surname">Author</button>
+        <button type="button" data-order="words" aria-pressed="false">Words</button>
+        <button type="button" data-order="duration" aria-pressed="false">Duration</button>
+      </div>
+      <span id="title-total"></span>
+    </div>
+    <div id="list-heading" aria-hidden="true"><span>Title</span><span data-field="author">Author</span><span data-field="words">Words</span><span data-field="duration">Duration</span><span data-field="last">Last listen</span></div>
     <nav id="titles" aria-label="Choose a book"></nav>
     <div id="matches" hidden>
       <table aria-label="Library search results">
         <thead><tr>
           <th scope="col">Book title</th>
-          <th scope="col" class="result-author">Author</th>
+          <th scope="col" class="result-author" data-field="author">Author</th>
           <th scope="col">Chapter</th>
+          <th scope="col" data-field="words">Words</th>
+          <th scope="col" data-field="duration">Duration</th>
+          <th scope="col" data-field="last">Last listen</th>
         </tr></thead>
         <tbody></tbody>
       </table>
     </div>
     <div id="match-count" role="status"></div>
+  </dialog>
+  <dialog id="shelf-display" aria-labelledby="display-heading">
+    <div class="display-head">
+      <h2 id="display-heading">Library view</h2>
+      <button id="display-reset" type="button">Reset</button>
+      <button id="close-display" aria-label="Close library settings" type="button">&#215;</button>
+    </div>
+    <div class="display-row">
+      <span>Layout</span>
+      <button type="button" id="shelf-layout" aria-pressed="false" aria-label="Table layout">
+        <span>Grid</span><span>Table</span>
+      </button>
+    </div>
+    <div id="shelf-fields" role="group" aria-label="Show on shelf and search results">
+      <button type="button" data-show-field="cover">Cover art</button>
+      <button type="button" data-show-field="author">Author</button>
+      <button type="button" data-show-field="words">Word count</button>
+      <button type="button" data-show-field="duration">Duration</button>
+      <button type="button" data-show-field="last">Last listen</button>
+      <button type="button" data-show-field="sync">Word sync</button>
+      <button type="button" data-show-field="missing">No audio</button>
+      <button type="button" data-show-field="edition">Edition</button>
+    </div>
   </dialog>
   <dialog id="listen-history" aria-labelledby="listen-heading">
     <header>

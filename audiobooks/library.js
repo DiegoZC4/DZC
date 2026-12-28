@@ -1352,9 +1352,59 @@ for(const [slug,entry] of [["watchmen",{"title":"Watchmen","author":"Alan Moore 
   books.set(slug,entry);
 }
 // END image editions
+// The old reading-group clocks appear only at the import boundary. The
+// Library uses book time everywhere, including newly saved and synced marks.
+const groupEditions=new Map([
+  ['antimemetics',{legacy:'antimemetics.w01.v1'}],
+  ['three-worlds-collide',{legacy:'threeWorlds.audio.v1'}],
+  ['metropolitan-man',{legacy:'readalong-metropolitan-man-seven-v1',
+    offsets:{'week-01':0,'week-02':3291,'week-03':11275.5,'week-04':17841,'week-05':24052.5}}]
+]);
+function bookMark(row){
+  const [slug,id,packet,ms,...rest]=row;
+  const at=groupEditions.get(slug)?.offsets?.[packet];
+  if(!Number.isFinite(at)||ms===null)return row;
+  return [slug,id,'',ms+at*1000,...rest];
+}
+function importGroupPlace(slug){
+  const group=groupEditions.get(slug);
+  if(!group)return;
+  const storage=slug+'-web-reader-v1',place='audiobooks:reading-place:v1:'+slug;
+  const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+  const block=s=>typeof s!=='string'?s:s.replace(/^(?:c(\d+)-p(\d+)|block-(\d+)-(\d+))$/,
+    (_,a,b,c,d)=>'block-'+(Number(a||c)*100000+Number(b||d)));
+  try{
+    const old=read(place);
+    if(old?.block&&block(old.block)!==old.block)
+      localStorage.setItem(place,JSON.stringify({...old,block:block(old.block)}));
+    const saved=read(storage)||{};
+    if(saved.weeks?.book||saved.groupImported)return;
+    const {legacy,offsets}=group;
+    let seconds,rate,fontSize,theme,anchor;
+    if(offsets){
+      const prior=read(legacy),week=prior?.lastWeek,packet=prior?.weeks?.[week];
+      if(!prior||!Number.isFinite(offsets[week]))return;
+      seconds=offsets[week]+(Number(packet?.time)||0);
+      anchor=block(packet?.block);
+      ({rate,fontSize,theme}=prior);
+    }else{
+      const key=legacy+'-position',writer=read(key+'-writer');
+      seconds=(writer?.id?read(key+'-writer.'+writer.id)??writer.t:null)??read(key);
+      rate=Number(localStorage.getItem(legacy+'-playback-rate'))||undefined;
+    }
+    if(!Number.isFinite(seconds)||seconds<0)return;
+    const next={rate,fontSize,theme,...saved,groupImported:true,lastWeek:'book',
+      weeks:{...saved.weeks,book:{time:seconds,block:anchor}}};
+    localStorage.setItem(storage,JSON.stringify(next));
+  }catch{} // Never remove the old clock or block opening a book on storage failure.
+}
 const publicIds=[...books.keys()];
 const chapterList=fetch('/audiobooks/chapters.json?v=fa181e0a88ef',{priority:'high'}).then(r=>r.json()).then(data=>{
   for(const [id,entry] of books)if(entry.stories)data[id]=entry.stories.map(title=>[title,0]);
+  // Normalize even the cached pre-migration table of contents.
+  for(const [slug,{offsets}] of groupEditions)if(offsets){
+    data[slug]=data[slug].map(([label,start,week])=>[label,start+(offsets[week]??0)]);
+  }
   if(!publicIds.every(id=>Array.isArray(data[id])&&data[id].length))throw Error('Incomplete catalogue');
   return data;
 }).catch(()=>null);
@@ -3809,8 +3859,7 @@ function createPlaceSync(paired,request,recheck,report){
   const local='audiobooks:bookmarks:v1:';
   const scope=p=>p?.places?'audiobooks:places:v1:'+p.tag+':'+p.epoch:'';
   const id=r=>r[0]+'/'+r[1];
-  const key=slug=>slug==='unsong'?'tachylexics-unsong-ten-v1':
-    slug==='metropolitan-man'?'readalong-metropolitan-man-seven-v1':slug+'-web-reader-v1';
+  const key=slug=>slug==='unsong'?'tachylexics-unsong-ten-v1':slug+'-web-reader-v1';
   const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))??fallback}catch{return fallback}};
   const state=k=>read(k,{rows:[],pending:[]});
   const matches=(p,s)=>p?.places&&s?.tag===p.tag&&s.epoch===p.epoch;
@@ -3834,7 +3883,7 @@ function createPlaceSync(paired,request,recheck,report){
   }
   function all(slug){
     const marks=new Map();
-    const add=r=>{if(r[0]===slug&&(!marks.has(r[1])||marks.get(r[1])[4]<=r[4]))marks.set(r[1],r)};
+    const add=r=>{if(r[0]===slug&&(!marks.has(r[1])||marks.get(r[1])[4]<=r[4]))marks.set(r[1],bookMark(r))};
     for(const r of nativeMarks(slug))add(r);
     for(const r of read(local+slug,[]))add(r);
     const p=paired();
@@ -3859,15 +3908,10 @@ function createPlaceSync(paired,request,recheck,report){
       recent.set(r.slug,Math.max(recent.get(r.slug)||0,r.end));
     for(const [slug,b] of books){
       if(b.text)continue;
-      const saved=read(key(slug),{}),packet=slug==='metropolitan-man'?saved.lastWeek||'':'';
-      let seconds=saved.weeks?.[packet||'book']?.time;
-      if(slug==='antimemetics'||slug==='three-worlds-collide'){
-        const k=(slug==='antimemetics'?'antimemetics.w01.v1':'threeWorlds.audio.v1')+'-position';
-        const writer=read(k+'-writer',null);
-        seconds=writer?.id?read(k+'-writer.'+writer.id,writer.t):read(k,null);
-      }
+      importGroupPlace(slug);
+      const saved=read(key(slug),{}),seconds=saved.weeks?.book?.time;
       if(Number.isFinite(seconds)&&seconds>0&&seconds<=30000000)
-        changes.push([slug,'',packet,Math.round(seconds*1000),recent.get(slug)||0,'']);
+        changes.push([slug,'','',Math.round(seconds*1000),recent.get(slug)||0,'']);
       changes.push(...nativeMarks(slug,saved),...read(local+slug,[]));
     }
     queue(changes);
@@ -3942,7 +3986,7 @@ function mountPlaces(d,slug,rows,spot){
   const w=d.defaultView,api=w.readerApi,audio=d.querySelector('audio');
   const clock=api?.globalCurrentTime||w.bookTime||w.playbackPosition;
   if(!clock||!audio)return;
-  const metro=slug==='metropolitan-man',packet=()=>metro?audio.dataset.week||'':'';
+  const packet=()=>'';
   const here=()=>!closed&&w.frameElement?.isConnected;
   const stamp=ms=>{
     const sec=Math.floor(ms/1000),min=Math.floor(sec/60),two=n=>String(n).padStart(2,'0');
@@ -3952,11 +3996,11 @@ function mountPlaces(d,slug,rows,spot){
   const ready=()=>!audio.error&&!audio.seeking&&audio.readyState>0&&!audio.ended;
   let closed=false,playing=false,explicit=!!spot,restoring=false,seen=-1,anchor=point(),intent=0;
   let lastSent='',busyUntil=0,revisit;
-  const chapter=(p,ms)=>rows.findLastIndex(([,at,k])=>(!metro||p===k)&&at<=ms/1000+.01);
+  const chapter=(p,ms)=>p?-1:rows.findLastIndex(([,at])=>at<=ms/1000+.01);
   function checkpoint(chosen=false){
     if(!here()||restoring||(!chosen&&(!playing||!ready())))return;
     const ms=point(),p=packet();
-    if(!Number.isSafeInteger(ms)||ms<0||metro&&!p||audio.ended)return;
+    if(!Number.isSafeInteger(ms)||ms<0||audio.ended)return;
     const value=p+':'+ms;
     if(value===lastSent)return;
     anchor=ms;lastSent=value;explicit=false;seen=Math.max(seen+1,Date.now());
@@ -3986,12 +4030,11 @@ function mountPlaces(d,slug,rows,spot){
   async function jump(entry,chosen){
     const [,,p,ms]=entry,t=ms/1000,n=chapter(p,ms);
     const last=api?.tracks?.at(-1);
-    const end=metro?rows[n]?.[3]:Number(last?.end)||Number(last?.start)+Number(last?.duration)||Number(d.getElementById('seek')?.max);
+    const end=Number(last?.end)||Number(last?.start)+Number(last?.duration)||Number(d.getElementById('seek')?.max);
     if(!here()||n<0||!Number.isFinite(t)||t<0||!(end>0)||t>=end-.1)return false;
     restoring=true;
     try{
-      if(metro&&p!==packet())await w.loadWeek(p,t,{autoplay:chosen&&!audio.paused});
-      else if(api){api.setUserDetached(false);api.seekAudioTo(t,true,chosen?!audio.paused:false)}
+      if(api){api.setUserDetached(false);api.seekAudioTo(t,true,chosen?!audio.paused:false)}
       else w.seek(t);
       if(!here())return false;
       anchor=ms;intent=0;busyUntil=Date.now()+500;
@@ -4010,7 +4053,7 @@ function mountPlaces(d,slug,rows,spot){
   };
   const add=make('Bookmark current position',()=>{
     const ms=point();
-    if(!Number.isSafeInteger(ms)||ms<0||audio.ended||metro&&!packet())return;
+    if(!Number.isSafeInteger(ms)||ms<0||audio.ended)return;
     const uuid=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
     if(placeSync.bookmark([slug,'b:'+uuid,packet(),ms,Date.now(),'']))draw();
   });
@@ -4765,7 +4808,9 @@ async function switchBook(slug,spot=null,fromShelf=false){
   }
   const rows=chapters?.[slug]||[];
   const {title}=books.get(slug);
-  const route=(books.get(slug).podcast?'/audiobooks/':personalId.test(slug)?privateBase:'/')+slug+'/';
+  importGroupPlace(slug);
+  const route=(groupEditions.has(slug)?'/audiobooks/editions/':
+    books.get(slug).podcast?'/audiobooks/':personalId.test(slug)?privateBase:'/')+slug+'/';
   const force=spot?.player;
   if(force)spot=null;
   let offline=!!spot?.saved;

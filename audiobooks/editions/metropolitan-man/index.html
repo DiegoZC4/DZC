@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en" data-book="metropolitan-man">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f7f5ef">
+  <script>
+    // Apply a saved override before the stylesheet paints; otherwise follow the device.
+    (() => {
+      let theme;
+      try { theme = JSON.parse(localStorage.getItem('metropolitan-man-web-reader-v1') || '{}').theme; } catch {}
+      const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.querySelector('meta[name="theme-color"]').content = dark ? '#181c1b' : '#f7f5ef';
+    })();
+  </script>
+  <title>The Metropolitan Man · Audiobook</title>
+  <link rel="stylesheet" href="/book-player/reader-e7d38cf877f140ef.css">
+</head>
+<body>
+  <a href="#reader" class="skip-link">Skip to reading</a>
+  <header class="topbar">
+    <a class="brand" href="#section-1">The Metropolitan Man</a>
+    <nav aria-label="Reading tools">
+      <button id="schedule-open" type="button">Contents</button>
+      <button id="subscribe-open" hidden type="button">RSS</button>
+      <button id="search-open" type="button" aria-label="Search book" title="Search book" aria-haspopup="dialog" aria-expanded="false" aria-controls="search-dialog" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.25 4.25"/></svg></button>
+      <button id="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></button>
+      <button id="settings-open" type="button" aria-label="Reader settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M1 14h6m2-6h6m2 8h6"/></svg></button>
+    </nav>
+  </header>
+  <div class="reading-layout">
+  <main>
+    <p id="status" role="status" aria-live="polite"></p>
+    <article id="reader" aria-label="The Metropolitan Man, complete book" tabindex="-1"></article>
+    <footer>Alexander Wales · <a href="https://hpmorpodcast.com/the-metropolitan-man/" target="_blank" rel="noopener">Read by Eneasz Brodski</a> · <a href="/metropolitan-man/" target="_blank" rel="noopener">Reading group and annotations</a></footer>
+  </main>
+  <aside id="reference-panel" class="reference-panel" aria-labelledby="reference-heading" hidden>
+    <div class="reference-heading">
+      <h2 id="reference-heading" tabindex="-1">Reference</h2>
+      <button id="references-close" type="button" aria-label="Close references"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <p class="reference-tip">Tap a reference icon to preview; ⌘/Ctrl-click opens its source in a new tab.</p>
+    <div id="reference-detail" aria-live="polite"></div>
+    <details id="reference-nearby"><summary id="reference-nearby-label">References in this chapter</summary><div id="reference-nearby-list"></div></details>
+    <button id="search-from-reference" class="search-from-reference" type="button">Search book</button>
+  </aside>
+  </div>
+  <button id="lookup-selection" class="lookup-selection" type="button" hidden>Search selection</button>
+  <script id="reference-provenance" type="application/json">[]</script>
+  <div class="transport" aria-label="Audio player">
+    <div class="transport-inner">
+      <div class="scrubber"><div class="seek-track" aria-hidden="true"><div id="seek-progress"></div><div id="chapter-ticks"></div></div><input id="seek" type="range" min="0" max="1" step="0.05" value="0" aria-label="Audio position"></div>
+      <div class="player-times"><span id="elapsed">0:00</span><span id="playing-chapter">The Metropolitan Man</span><button id="time" type="button" aria-label="Show remaining listening time">0:00</button></div>
+      <div class="playback-controls" role="group" aria-label="Playback controls">
+        <div class="playback-options">
+          <button id="speed" class="drag-number" type="button" role="spinbutton" aria-label="Playback speed; drag vertically or use arrow keys" aria-valuemin="0.5" aria-valuemax="3" aria-valuenow="1" data-value="1">1×</button>
+        </div>
+        <div class="transport-buttons">
+          <button id="back" class="skip-button" type="button" aria-label="Back 15 seconds" title="Back 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
+          <button id="play" class="primary icon" type="button" aria-label="Play" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z"/></svg></button>
+          <button id="forward" class="skip-button" type="button" aria-label="Forward 15 seconds" title="Forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
+        </div>
+        <button id="share" class="position-link" type="button" aria-label="Copy position link" title="Copy position link" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <button id="return-audio" class="return-audio" type="button" aria-label="Return to narration" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19 0-14m-7 7 7-7 7 7"/></svg></button>
+  <audio id="audio" preload="metadata"></audio>
+  <dialog id="search-dialog" aria-labelledby="search-heading">
+    <div class="dialog-heading"><h2 id="search-heading">Search</h2><button type="button" data-close aria-label="Close search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+    <form id="search-form" role="search">
+      <input id="search-query" type="search" aria-label="Search this book" aria-describedby="search-scope" placeholder="Search The Metropolitan Man…" maxlength="180" autocomplete="off" spellcheck="false">
+      <p id="search-scope" class="muted"></p>
+    </form>
+    <p id="search-status" role="status" aria-live="polite"></p>
+    <div class="search-scroll">
+      <ol id="search-results" aria-label="Search results"></ol>
+      <button id="search-more" type="button" hidden>Show more results</button>
+      <button id="search-retry" type="button" hidden>Retry search</button>
+    </div>
+    <div id="search-external" hidden>
+      <div class="reference-links"><a id="search-wikipedia" target="_blank" rel="noopener noreferrer">Wikipedia</a><a id="search-biblehub" hidden target="_blank" rel="noopener noreferrer">BibleHub</a></div>
+      <p class="muted">External sources may contain spoilers.</p>
+    </div>
+  </dialog>
+  <dialog id="schedule-dialog" aria-labelledby="contents-heading">
+    <div class="dialog-heading"><h2 id="contents-heading">Contents</h2><button type="button" data-close aria-label="Close contents">Close</button></div>
+    <details id="saved-places" hidden><summary>My saved places</summary><ol id="places-list" class="book-contents"></ol></details>
+    <ol id="chapter-list" class="book-contents"></ol>
+  </dialog>
+  <dialog id="settings-dialog"><div class="dialog-heading"><h2>Reader</h2><button type="button" data-close>Close</button></div>
+    <div class="setting"><label for="theme-mode">Theme</label><select id="theme-mode"><option value="system">Device</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+    <div class="setting"><span>Text size</span><button id="font-size" class="drag-number" type="button" role="spinbutton" aria-label="Text size; drag vertically or use arrow keys" aria-valuemin="14" aria-valuemax="28" aria-valuenow="19" data-value="19">19</button></div>
+    <div class="setting"><span>Follow narration</span><button id="follow" type="button" aria-pressed="true">On</button></div>
+    <div class="setting" hidden><span>Audio format</span><div id="codec-pill" class="pill" role="group" aria-label="Audio format"><span class="thumb" aria-hidden="true"></span><button type="button" data-codec="opus" aria-pressed="true">Opus</button><button type="button" data-codec="mp3" aria-pressed="false">MP3</button></div></div>
+    <p id="codec-detail" class="muted small"></p><a id="download" download>Download audiobook</a>
+    <section class="offline-settings" aria-label="Offline listening">
+      <div class="setting"><span>Offline listening</span><button id="window-enable" type="button" aria-pressed="false">Keep my place offline</button></div>
+      <p id="window-status" class="muted small" role="status">Streaming only</p>
+      <p class="muted small">60 min ahead · 30 min behind, at your playback speed.</p>
+      <button id="window-trip" type="button" hidden>Save next 3 hours</button>
+    </section>
+    <details><summary>Import Readalong bookmarks</summary><input id="places-file" type="file" accept=".json,application/json" aria-label="Import private saved places"><p class="muted small">Stays on this device. Existing places are kept.</p></details>
+    <p class="muted small">Drag numbers up/down, or focus them and use arrow keys. Click a timed word to seek. Space plays/pauses; ←/→ skip 15 seconds.</p>
+  </dialog>
+  <dialog id="subscribe-dialog" aria-labelledby="subscribe-title">
+    <div class="dialog-heading"><h2 id="subscribe-title">Listen</h2><button type="button" data-close aria-label="Close podcast apps">Close</button></div>
+    <!-- Exact brand SVGs from sequences-audio.html. Public, release-gated feeds
+         are intentional: loopback preview feeds cannot work in other devices/apps. -->
+    <button id="copy-feed" type="button" data-feed="https://hpmorpodcast.com/the-metropolitan-man/">Copy recording source</button>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <script src="/book-player/window-dbd7495422389dc9.js" defer></script>
+  <script src="/book-player/continuous-02cc1f359edaf9f7.js" defer></script>
+<script data-book-transport>
+if(window===window.top)document.addEventListener("DOMContentLoaded",()=>{
+function makeBookPager(window){
+  const document=window.document,getComputedStyle=window.getComputedStyle.bind(window);
+  const matchMedia=window.matchMedia.bind(window);
+// BEGIN shared narration pager
+// Both read-alongs inline this policy; each supplies its own unobscured viewport.
+const narrationPaging = (() => {
+  let tail = null;
+  const bounds = (word, highlight) =>
+    (highlight?.classList.contains('visible') ? highlight : word).getBoundingClientRect();
+
+  function needsTurn(word, viewport, highlight) {
+    if (!word) return false;
+    const row = bounds(word, highlight);
+    if (!row.height) return false;
+    const room = viewport.bottom - viewport.top;
+    if (row.height >= room - 1) return Math.abs(row.top - viewport.top) > 1;
+    return row.bottom >= viewport.bottom - 0.5 || row.top < viewport.top - 0.5;
+  }
+
+  function naturalMax() {
+    const root = document.scrollingElement;
+    return Math.max(0, root.scrollHeight - root.clientHeight - (tail?.offsetHeight || 0));
+  }
+
+  function releaseTail() {
+    if (tail && window.scrollY <= naturalMax()) {
+      tail.remove();
+      tail = null;
+    }
+  }
+  document.addEventListener('scrollend', releaseTail);
+
+  function land(word, viewport, behavior = 'instant', highlight) {
+    const row = bounds(word, highlight);
+    if (!row.height) return;
+    const block = word.closest('p,li,blockquote,pre,h1,h2,h3,h4,h5,h6') || word;
+    const pitch = parseFloat(getComputedStyle(block).lineHeight) || row.height;
+    const gap = Math.min(pitch, Math.max(0, viewport.bottom - viewport.top - row.height - 1));
+    const top = Math.max(0, window.scrollY + row.top - viewport.top - gap);
+    if (Math.abs(top - window.scrollY) <= .5) return;
+
+    // At the very end the browser would clamp the last lines halfway down.
+    // Reserve only the missing space, never a blank screen between chapters.
+    const extra = Math.ceil(top - naturalMax());
+    if (extra > 0) {
+      if (!tail) {
+        tail = document.createElement('div');
+        tail.setAttribute('aria-hidden', 'true');
+        tail.style.overflowAnchor = 'none';
+        document.body.append(tail);
+      }
+      tail.style.height = extra + 'px';
+    } else {
+      releaseTail();
+    }
+    const smooth = behavior === 'smooth' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({top, behavior:smooth ? 'smooth' : 'instant'});
+  }
+  return {needsTurn, land};
+})();
+// END shared narration pager
+  return narrationPaging;
+}
+
+function mountBookPaging(d,audio,api){
+  const w=d.defaultView,pager=makeBookPager(w);
+  const tools=d.querySelector('.ab-top')||d.querySelector('.topbar,.float-chrome');
+  const dock=d.querySelector('.transport,.player-dock');
+  function viewport(){
+    const visual=w.visualViewport;
+    let top=visual?.offsetTop||0;
+    if(tools){
+      const box=tools.getBoundingClientRect();
+      const floating=tools.classList.contains('ab-top');
+      if(!floating||(!tools.classList.contains('ab-quiet')&&w.innerWidth<=1120))
+        top=Math.max(top,box.bottom);
+      else top=Math.max(top,box.top);
+    }
+    const find=d.getElementById('prose-locator');
+    if(find&&!find.hidden)top=Math.max(top,find.getBoundingClientRect().bottom);
+    const bottom=Math.min(visual?visual.offsetTop+visual.height:w.innerHeight,
+      api?dock.getBoundingClientRect().top-4:w.readingBottom());
+    return {top:top+4,bottom};
+  }
+  if(api){
+    // Older single-file readers expose the scrolling functions directly.
+    if(api.setNarrationPager){
+      api.setNarrationPager({
+        needsTurn:(word,_,row)=>pager.needsTurn(word,viewport(),row),
+        land:(word,_,behavior,row)=>pager.land(word,viewport(),'instant',row)
+      });
+    }else{
+      w.scrollToNarration=api.scrollToNarration=word=>{
+        if(!word)return;
+        api.holdAutomaticScroll(400);
+        api.setUserDetached(false);
+        pager.land(word,viewport());
+      };
+      w.outsideReadingViewport=word=>pager.needsTurn(word,viewport());
+      w.pageToNarration=w.scrollToNarration;
+    }
+    return;
+  }
+  const previous=w.scrollToNode,arrow=d.getElementById('return-audio');
+  const clock=w.bookTime||w.playbackPosition;
+  const following=()=>d.getElementById('follow')?.getAttribute('aria-pressed')==='true';
+  const land=(word,force)=>{
+    if(!word||d.hidden||!following())return;
+    const view=viewport();
+    if(force||pager.needsTurn(word,view))pager.land(word,view);
+  };
+  // Packet players also call scrollToNode for search results and text bookmarks.
+  // Only the ordinary active-word calls are narration page turns or returns.
+  w.scrollToNode=(node,behavior)=>{
+    if(behavior!==undefined||!node?.classList.contains('timed'))return previous(node,behavior);
+    land(node,!arrow.hidden);
+  };
+  let resume=false;
+  function onResume(){
+    if(!resume||d.hidden||audio.paused||!following())return;
+    const word=w.findWord(clock());
+    if(!word)return;
+    resume=false;
+    if(arrow.hidden)land(word,true);
+  }
+  audio.addEventListener('play',()=>{resume=true;onResume()});
+  audio.addEventListener('timeupdate',onResume);
+  for(const event of ['wheel','touchmove'])w.addEventListener(event,()=>{resume=false},{passive:true});
+}
+
+const backButton='#back,.skip-button[data-direction="-1"]';
+const forwardButton='#forward,.skip-button[data-direction="1"]';
+
+function mountSeekRepeat(d,atBoundary){
+  const w=d.defaultView;
+  let press, suppress;
+  function stop(cancelled=true){
+    if(!press)return;
+    const {button,id,timer,repeated}=press;
+    press=null;
+    w.clearTimeout(timer);
+    if(cancelled||repeated)suppress=button;
+    if(button.hasPointerCapture(id))button.releasePointerCapture(id);
+  }
+  function repeat(){
+    const active=press;
+    if(d.hidden||!active.button.isConnected||active.button.disabled||atBoundary(active.button))return stop();
+    active.repeated=true;
+    // Use each edition's own skip size, pending seek and bookmark handling.
+    active.button.click();
+    if(press!==active)return;
+    if(atBoundary(active.button))return stop();
+    active.timer=w.setTimeout(repeat,200);
+  }
+  d.addEventListener('pointerdown',()=>{if(press)stop()},true);
+  for(const button of d.querySelectorAll(backButton+','+forwardButton)){
+    button.style.touchAction='none';
+    button.style.userSelect='none';
+    button.style.webkitTouchCallout='none';
+    button.addEventListener('pointerdown',e=>{
+      if(!e.isPrimary||e.button!==0||button.disabled)return;
+      suppress=null;
+      button.setPointerCapture(e.pointerId);
+      press={button,id:e.pointerId,timer:w.setTimeout(repeat,400)};
+    });
+    const finish=e=>{
+      if(press?.id!==e.pointerId)return;
+      const r=button.getBoundingClientRect();
+      if(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom)stop();
+      else if(e.type==='pointerup')stop(false);
+    };
+    button.addEventListener('pointermove',finish);
+    button.addEventListener('pointerup',finish);
+    for(const type of ['lostpointercapture','pointercancel'])
+      button.addEventListener(type,e=>{if(press?.id===e.pointerId)stop()});
+    button.addEventListener('contextmenu',e=>{if(press?.button===button)e.preventDefault()});
+    button.addEventListener('click',e=>{
+      // Only swallow the physical release, not keyboard or repeat clicks.
+      if(suppress===button&&e.detail){suppress=null;e.preventDefault();e.stopImmediatePropagation()}
+    },true);
+  }
+  for(const type of ['blur','pagehide'])w.addEventListener(type,()=>stop());
+  d.addEventListener('visibilitychange',()=>{if(d.hidden)stop()});
+}
+
+// The shelf can open older offline editions as well as newly built ones.
+// Intercept terminal media events before the edition saves or advances.
+function mountBookTransport(d){
+  const w=d.defaultView, audio=d.querySelector('audio'), api=w.readerApi;
+  const metro=typeof w.expectedAudioDuration==='function';
+  const continuous=!api&&!metro;
+  const slider=d.querySelector('#seek');
+  const duration=()=>metro?w.expectedAudioDuration():api?api.tracks[0].duration:Number(slider?.max);
+  const position=()=>continuous&&audio.src?w.bookTime():audio.currentTime;
+  let good=position()||0, wanted=!audio.paused, failures=0, lastRetry=0;
+  let retry,stall,source=audio.src,awaiting=false,allowEnd=false,discardEnd=false;
+  const stopTimers=()=>{w.clearTimeout(retry);w.clearTimeout(stall);retry=stall=null};
+  const current=()=>audio.src===source&&audio.isConnected;
+  function reload(){
+    stopTimers();
+    if(!current())return;
+    // The reader accepts scrubs even while the decoder has no metadata.
+    if(continuous&&awaiting&&!audio.readyState)good=w.bookTime();
+    const t=good, resume=wanted;
+    lastRetry=Date.now();failures++;
+    awaiting=true;discardEnd=false;
+    if(metro){
+      w.setAudio(t,{resume});
+    }else{
+      const url=new w.URL(audio.src);
+      // Re-open the existing source adapter, including its pending-seek
+      // callback. Never replace a user's offline window with a network URL.
+      if(continuous)w.setAudio(t);
+      if(url.protocol==='https:'||url.protocol==='http:'){
+        url.searchParams.set('audio-retry',String(lastRetry));
+        audio.src=url.href;audio.load();
+        audio.currentTime=continuous?w.mediaTime(t):t;
+      }else if(!continuous)audio.currentTime=t;
+      if(resume)audio.play().catch(()=>{}); // error event owns retries
+    }
+    source=audio.src;
+  }
+  function reconnect(){
+    if(retry||!current())return;
+    const wait=Math.min(30000,750*2**Math.min(failures,6))-(Date.now()-lastRetry);
+    if(!failures||wait<=0)return reload();
+    // Back and the play bar must also work while a retry is pending.
+    if(audio.ended||audio.currentTime>=duration()-.1){
+      audio.currentTime=continuous?w.mediaTime(good):good;
+    }
+    retry=w.setTimeout(reload,wait);
+  }
+  function watchStall(){
+    if(!continuous||audio.src.startsWith('blob:')||!wanted||stall||retry)return;
+    const from=audio.currentTime;
+    stall=w.setTimeout(()=>{
+      stall=null;
+      if(current()&&wanted&&audio.currentTime===from&&audio.readyState<3)reconnect();
+    },9000);
+  }
+  function check(e){
+    if(!audio.src)return;
+    if(audio.src!==source){
+      stopTimers();source=audio.src;failures=0;awaiting=false;
+      wanted=!audio.paused;good=position()||0;allowEnd=false;discardEnd=false;
+    }
+    const type=e.type, end=duration(), t=audio.currentTime;
+    if(type==='play'||type==='playing'){wanted=true;discardEnd=false}
+    if(discardEnd&&(type==='pause'||type==='ended')){
+      if(type==='ended')discardEnd=false;
+      e.stopImmediatePropagation();return;
+    }
+    // Firefox may jump to the duration in the WebM header, fire pause
+    // and ended, and expose no MediaError at all on a truncated response.
+    const atEnd=Number.isFinite(end)&&end>0&&t>=end-.1;
+    if(end>0&&audio.readyState>=1&&!allowEnd&&
+      ((atEnd&&good<end-2)||(audio.ended&&t<end-1))){
+      // A seek out of EOF clears .ended immediately, but the browser may
+      // already have queued its automatic pause and ended notifications.
+      discardEnd=audio.ended;
+      e.stopImmediatePropagation();reconnect();return;
+    }
+    if(type==='ended'&&!audio.ended){e.stopImmediatePropagation();return}
+    if(type==='error'&&continuous&&wanted){
+      e.stopImmediatePropagation();reconnect();return;
+    }
+    if(type==='pause'&&!audio.ended&&!audio.error){
+      if(!audio.paused){e.stopImmediatePropagation();return}
+      wanted=false;stopTimers();
+    }
+    if(type==='ended'){wanted=false;stopTimers();return}
+    if(type==='seeking'&&!atEnd)allowEnd=false;
+    if(type==='waiting'||type==='stalled'||type==='play')watchStall();
+    if(type==='loadedmetadata')awaiting=false;
+    if(!awaiting&&!audio.error&&audio.readyState>=1&&
+       ['seeking','seeked','playing','timeupdate'].includes(type)){
+      const next=position();
+      if(Number.isFinite(next)&&next>=0){
+        if(type==='seeking'&&retry&&wanted&&Math.abs(next-good)>.25){
+          good=next;reload();return;
+        }
+        if(next!==good){w.clearTimeout(stall);stall=null}
+        good=next;
+        if(type==='timeupdate'&&!audio.paused&&Date.now()-lastRetry>10000)failures=0;
+      }
+    }
+  }
+  d.addEventListener('input',e=>{
+    if(e.target.matches('input[type=range]')&&Number(e.target.max)>=duration()-1)
+      allowEnd=Number(e.target.value)>=Number(e.target.max)-.1;
+  },true);
+  // A click changes intent synchronously. Its media pause event may arrive
+  // after an already queued timeupdate or a seek reporting the bogus EOF.
+  d.querySelector('#play,#play-toggle').addEventListener('click',e=>{
+    if(!audio.paused){
+      wanted=false;stopTimers();
+    }else if(wanted&&retry&&e.currentTarget.getAttribute('aria-label')==='Pause'){
+      wanted=false;stopTimers();e.stopImmediatePropagation();
+      if(api)api.pausePlayback();else w.syncPlay();
+    }else if(continuous&&audio.error){
+      wanted=true;e.stopImmediatePropagation();reload();
+    }
+  },true);
+  if(continuous)for(const [id,delta] of [['back',-15],['forward',15]]){
+    d.getElementById(id).addEventListener('click',e=>{
+      if(!awaiting||audio.readyState)return;
+      // A failed request can reset native currentTime to 0. Use the actual
+      // pending bookmark, not that empty clock, until the adapter is ready.
+      e.stopImmediatePropagation();
+      w.seek(w.bookTime()+delta);good=w.bookTime();
+      if(retry&&wanted)reload();
+    },true);
+  }
+  for(const type of ['loadstart','loadedmetadata','play','playing','timeupdate','seeking','seeked','pause','ended','error','waiting','stalled'])
+    audio.addEventListener(type,check,true);
+  w.addEventListener('online',()=>{if(wanted&&(stall||retry))reload()});
+  w.addEventListener('pagehide',stopTimers);
+  const forward=d.querySelector(forwardButton);
+  const atBoundary=button=>button===forward?position()>=duration()-.1:position()<=.01;
+  // The edition clamps a deliberate skip in the last few seconds to EOF.
+  // Recognize that synchronous seek, not an unexpected later decoder jump.
+  forward.addEventListener('click',()=>{
+    if(audio.seeking&&atBoundary(forward))allowEnd=true;
+  });
+  mountSeekRepeat(d,atBoundary);
+  mountRateControl(d,audio,api);
+  mountBookPaging(d,audio,api);
+}
+
+function mountRateControl(d,audio,api){
+  const w=d.defaultView, control=d.querySelector('#speed,#rate-drag');
+  const quantize=v=>Math.max(.5,Math.min(3,Math.round(v*10)/10));
+  let value=quantize(audio.playbackRate), drag, wheel=0, lastWheel=0;
+  // Frozen single-file editions round their internal saved value to a
+  // quarter. Keep their original storage key, but restore the exact tenth.
+  const key=api&&(w.location.pathname.startsWith('/antimemetics/')?'antimemetics.w01.v1':'threeWorlds.audio.v1')+'-playback-rate';
+  if(api)try{value=quantize(Number(w.localStorage.getItem(key))||value)}catch{}
+  function restore(){
+    audio.defaultPlaybackRate=value;
+    if(audio.playbackRate!==value)audio.playbackRate=value;
+  }
+  function set(rate){
+    const next=quantize(rate);
+    if(next===value)return;
+    value=next;
+    if(api){
+      try{w.localStorage.setItem(key,String(value))}catch{}
+    }else w.setRate(value);
+    restore();
+    control.dispatchEvent(new w.Event('input',{bubbles:true}));
+  }
+  if(!api&&value!==audio.playbackRate)w.setRate(value);
+  restore();
+  if(api)for(const ev of ['play','loadedmetadata'])audio.addEventListener(ev,restore);
+  control.setAttribute('aria-valuemin','.5');
+  const intercept=e=>{e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()};
+  function cancel(){
+    if(!drag)return;
+    const {id,start}=drag;drag=null;
+    if(control.hasPointerCapture(id))control.releasePointerCapture(id);
+    set(start);
+  }
+  control.addEventListener('pointerdown',e=>{
+    e.stopImmediatePropagation();
+    if(drag||e.button!==0||!e.isPrimary)return;
+    e.preventDefault();
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:value,moved:false};
+    control.setPointerCapture(e.pointerId);
+  },true);
+  control.addEventListener('pointermove',e=>{
+    e.stopImmediatePropagation();
+    if(drag?.id!==e.pointerId)return;
+    const dy=drag.y-e.clientY;
+    if(Math.hypot(dy,e.clientX-drag.x)>4)drag.moved=true;
+    set(drag.start+Math.round(dy/12)/10);
+  },true);
+  control.addEventListener('pointerup',e=>{
+    e.stopImmediatePropagation();
+    if(drag?.id!==e.pointerId)return;
+    const tap=!drag.moved&&Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<=4;
+    drag=null;
+    if(tap)set(value+.1);
+  },true);
+  for(const event of ['pointercancel','lostpointercapture'])control.addEventListener(event,e=>{
+    e.stopImmediatePropagation();if(e.pointerId===drag?.id)cancel();
+  },true);
+  w.addEventListener('blur',cancel);
+  d.addEventListener('visibilitychange',()=>{if(d.hidden)cancel()});
+  control.addEventListener('click',e=>{intercept(e);if(e.detail===0)set(value+.1)},true);
+  control.addEventListener('wheel',e=>{
+    e.stopImmediatePropagation();
+    if(control.disabled||drag||e.ctrlKey||e.metaKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+    e.preventDefault();
+    if(e.timeStamp-lastWheel>300||wheel*e.deltaY<0)wheel=0;
+    lastWheel=e.timeStamp;
+    wheel+=e.deltaY*(e.deltaMode===1?40:e.deltaMode===2?100:1);
+    if(Math.abs(wheel)>=60){set(value-Math.sign(wheel)/10);wheel=0}
+  },{capture:true,passive:false});
+  w.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select,[contenteditable=true]')||d.querySelector('dialog[open]'))return;
+    const step=({'<':-1,'>':1})[e.key]??(e.target===control?
+      ({ArrowDown:-1,ArrowLeft:-1,ArrowRight:1,ArrowUp:1,Home:-30,End:30})[e.key]:null);
+    if(step!=null){intercept(e);set(value+step/10)}
+  },true);
+}
+mountBookTransport(document);
+});
+</script>
+</body>
+</html>

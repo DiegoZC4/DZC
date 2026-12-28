@@ -46,9 +46,7 @@ const bookSpots=(()=>{
   }
   function frameHash(slug,rows,spot){
     if(!spot)return '';
-    const [,start,packet]=rows[spot.ch-1];
-    if(packet)return '#'+packet+(spot.quote?'':'@'+start);
-    return spot.quote||textMode(slug)||['antimemetics','three-worlds-collide'].includes(slug)?'':'#section-'+spot.ch;
+    return spot.quote||textMode(slug)?'':'#section-'+spot.ch;
   }
   function digest(s){
     let h=2166136261;
@@ -237,23 +235,14 @@ const bookSpots=(()=>{
       const pos=oldPlace('audiobooks:text:v1:'+slug);
       return pos?.word>0?{slug,word:pos.word,y:pos.y}:null;
     }
-    const metro=slug==='metropolitan-man';
-    const saved=oldPlace(metro?'readalong-metropolitan-man-seven-v1':
-      slug==='unsong'?'tachylexics-unsong-ten-v1':slug+'-web-reader-v1');
-    const packet=metro?(active?.document.querySelector('audio')?.dataset.week||saved?.lastWeek):null;
+    const saved=oldPlace(slug==='unsong'?'tachylexics-unsong-ten-v1':slug+'-web-reader-v1');
     if(textMode(slug)){
       const place=oldPlace(placeKey(slug));
-      if(place?.block)return {slug,packet,place};
+      if(place?.block)return {slug,place};
       return null;
     }
-    let time=active?.readerApi?.globalCurrentTime()??active?.bookTime?.()??
-      active?.playbackPosition?.()??saved?.weeks?.[packet||'book']?.time;
-    if(time==null&&['antimemetics','three-worlds-collide'].includes(slug)){
-      const key=(slug==='antimemetics'?'antimemetics.w01.v1':'threeWorlds.audio.v1')+'-position';
-      const writer=oldPlace(key+'-writer');
-      time=(writer?.id?oldPlace(key+'-writer.'+writer.id)??writer.t:null)??oldPlace(key);
-    }
-    return Number.isFinite(time)&&time>0?{slug,packet,time}:null;
+    const time=active?.bookTime?.()??saved?.weeks?.book?.time;
+    return Number.isFinite(time)&&time>0?{slug,time}:null;
   }
   function mount(d,slug,rows,spot,book,failQuote,prior){
     const win=d.defaultView,api=win.readerApi,reader=d.getElementById('reader'),audio=d.querySelector('audio');

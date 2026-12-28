@@ -3727,9 +3727,8 @@ function combinedHistory(others){
 }
 // Positions have their own merge clock. A history snapshot is not a resume
 // position: its last interval can predate a deliberate backward seek.
-function createPlaceSync(paired,request,recheck){
-  const row=document.querySelector('#sync-places-row'),button=document.querySelector('#sync-places'),
-    status=document.querySelector('#sync-places-status'),local='audiobooks:bookmarks:v1:';
+function createPlaceSync(paired,request,recheck,report){
+  const local='audiobooks:bookmarks:v1:';
   const scope=p=>p?.places?'audiobooks:places:v1:'+p.tag+':'+p.epoch:'';
   const id=r=>r[0]+'/'+r[1];
   const key=slug=>slug==='unsong'?'tachylexics-unsong-ten-v1':
@@ -3738,18 +3737,9 @@ function createPlaceSync(paired,request,recheck){
   const state=k=>read(k,{rows:[],pending:[]});
   const matches=(p,s)=>p?.places&&s?.tag===p.tag&&s.epoch===p.epoch;
   let session=null,activeBook=null,running=false,again=false,alarm,lastPull=0,failure='',summary='';
-  function render(message=''){
-    const p=paired();
-    row.hidden=!p;
-    button.disabled=!!p&&!p.places&&!session;
-    button.setAttribute('aria-pressed',String(!!p?.places));
-    status.textContent=p?.places?message||failure||(!navigator.onLine?'Offline. Changes will sync on reconnect.':
-      matches(p,session)&&lastPull?summary:'Waiting to sync places.'):
-      'Share positions and bookmark labels with your private account.';
-  }
   function save(k,value){
     try{localStorage.setItem(k,JSON.stringify(value));return true}
-    catch{render('Not enough local storage to save places.');return false}
+    catch{failure='Not enough local storage to save places.';report();return false}
   }
   function queue(entries){
     const k=scope(paired());
@@ -3832,12 +3822,12 @@ function createPlaceSync(paired,request,recheck){
       const positions=result.places.filter(r=>!r[1]).length;
       const bookmarks=result.places.filter(r=>r[1]&&r[3]!==null).length;
       summary=positions+' position'+(positions===1?'':'s')+' and '+bookmarks+' bookmark'+(bookmarks===1?'':'s')+' synced.';
-      lastPull=Date.now();failure='';render(remaining.length?'Syncing places…':'');
+      lastPull=Date.now();failure='';report();
       activeBook?.refresh();
       if(remaining.length)again=true;
     }catch(e){
       if(k!==scope(paired()))return;
-      failure='Places are not synced yet. Saved changes will retry.';render();
+      failure='Places are not synced yet. Saved changes will retry.';report();
       if([401,403,410].includes(e.status)){session=null;recheck()}
       else if(![413,422].includes(e.status))alarm=setTimeout(()=>exchange(true),30000);
     }finally{
@@ -3845,19 +3835,11 @@ function createPlaceSync(paired,request,recheck){
       if(again){again=false;exchange(true)}
     }
   }
-  button.onclick=()=>{
-    const p=paired();
-    if(!p||(!p.places&&!matches({...p,places:true},session)))return;
-    p.places=!p.places;
-    if(!save('audiobooks:history-sync:v1',p))return;
-    lastPull=0;failure='';render();
-    if(p.places){seed();exchange(true)}
-    else activeBook?.refresh();
-  };
   function connected(next){
+    if(!next||next.tag!==session?.tag||next.epoch!==session?.epoch){
+      lastPull=0;failure='';summary='';
+    }
     session=next;
-    if(!matches(paired(),next)){lastPull=0;failure=''}
-    render();
     if(matches(paired(),next))exchange();
     else activeBook?.refresh();
   }
@@ -3873,7 +3855,8 @@ function createPlaceSync(paired,request,recheck){
   window.addEventListener('storage',e=>{
     if(e.key&&[scope(paired()),local+activeSlug].includes(e.key))activeBook?.refresh();
   });
-  return {render,connected,exchange,all,queue,nativeMarks,checkpoint,bookmark,
+  return {seed,connected,exchange,all,queue,nativeMarks,checkpoint,bookmark,
+    summary:()=>summary,error:()=>failure,
     mount(book){activeBook=book;book.refresh();exchange()}};
 }
 let placeSync;
@@ -4021,42 +4004,80 @@ function mountPlaces(d,slug,rows,spot){
 }
 function bindHistorySync(panel,repaint){
   const binding='audiobooks:history-sync:v1',identity='audiobooks:history-browser:v1';
-  const state=panel.querySelector('#sync-state'),hint=panel.querySelector('#sync-hint');
-  const toggle=panel.querySelector('#sync-toggle'),login=panel.querySelector('#sync-login');
+  const preference='audiobooks:sync-choice:v1',intent='audiobooks:signing-in';
+  const action=document.querySelector('#sync-action'),state=panel.querySelector('#sync-state');
+  const toggle=action.querySelector('#sync-toggle'),login=action.querySelector('#sync-login');
   const erase=panel.querySelector('#history-erase');
   let account=null,others=[],linked=false,serial=0,timer,refreshTimer,retry=0,pending=false;
-  const paired=()=>{
-    try{return JSON.parse(localStorage.getItem(binding))}catch{return null}
+  const read=k=>{
+    try{return JSON.parse(localStorage.getItem(k))}catch{return null}
   };
-  placeSync=createPlaceSync(paired,request,()=>queue(100));
+  const paired=()=>read(binding);
+  let notice='',problem=false;
+  placeSync=createPlaceSync(paired,request,()=>queue(100),()=>render());
   const visible=()=>panel.open&&!document.hidden;
-  function render(note=''){
+  function moveControl(){
+    const inHistory=panel.open;
+    document.getElementById(inHistory?'close-history':'open-history').before(action);
+    login.href='/account/login.php?return='+encodeURIComponent('/library/?start=library'+(inHistory?'&history=1':''));
+  }
+  login.onclick=()=>{
+    try{sessionStorage.setItem(intent,String(Date.now()))}catch{}
+  };
+  function render(){
     const enabled=paired();
-    placeSync.render();
-    login.hidden=!!account?.signedIn||!!enabled;
+    login.hidden=account?.signedIn!==false||!!enabled;
     toggle.hidden=!login.hidden;
-    toggle.textContent=enabled?'Stop syncing':'Sync this browser';
-    toggle.disabled=pending&&!enabled;
+    toggle.disabled=!enabled&&(pending||!account?.signedIn&&!problem);
+    const warn=problem||!!placeSync.error()||!navigator.onLine;
+    const complete=!!placeSync.summary()&&(!visible()||linked);
+    const status=notice||placeSync.error()||(!navigator.onLine?'Offline. Changes are saved locally.':
+      enabled?(complete?placeSync.summary():'Syncing…'):account?.signedIn?'Sync is off on this browser.':
+      account?'Sign in with Google to sync your library.':'Checking sign-in…');
+    const description=account?.signedIn?account.label+' · '+status:status;
+    toggle.dataset.mode=warn?'warn':enabled?(complete?'on':'checking'):account?'off':'checking';
+    toggle.setAttribute('aria-pressed',String(!!enabled));
+    toggle.title=(enabled?'Turn off sync':account?.signedIn?'Sync history, positions and bookmarks':problem?'Retry sign-in check':'Checking sign-in')+'\n'+description;
+    state.textContent=description;
     erase.hidden=!account?.saved;
     erase.disabled=pending;
-    state.textContent=linked?'Synced · '+account.label:enabled?'Sync pending':'On this browser only';
-    hint.textContent=note||(linked?'Listening history across linked browsers.':
-      enabled?'Local changes are saved on this device.':account?.signedIn?
-        'Add existing and future history, including Audible, to '+account.label+' on diegozc.com.':
-        'Sign in to link this browser. Nothing syncs until you choose to.');
   }
-  function forget(){
+  function forget(keepAccount=false){
     clearTimeout(refreshTimer);
-    account=null;others=[];linked=false;
+    if(!keepAccount)account=null;
+    others=[];linked=false;notice='';problem=false;
     delete erase.dataset.confirm;erase.textContent='Delete synced history and places';
     placeSync.connected(null);
     render();
     if(panel.open)repaint();
   }
+  function remember({tag,epoch},enabled){
+    localStorage.setItem(preference,JSON.stringify({tag,epoch,enabled}));
+  }
   function stop(){
     serial++;clearTimeout(timer);pending=false;
+    remember(paired(),false);
     localStorage.removeItem(binding);
-    forget();queue(0);
+    forget(true);queue(0);
+  }
+  function shouldConnect(session){
+    const pref=read(preference);
+    if(pref)return pref.enabled&&pref.tag===session.tag&&pref.epoch===session.epoch;
+    // A device ID without a pairing was the previous UI's explicit Stop.
+    if(localStorage.getItem(identity)||session.epoch!=='initial')return false;
+    let loginAt=0;
+    try{loginAt=Number(sessionStorage.getItem(intent));sessionStorage.removeItem(intent)}catch{}
+    if(loginAt&&Date.now()-loginAt<600000)return true;
+    // Do not silently adopt pre-existing local data on someone else's
+    // browser just because another app signed in for the first time.
+    if(listeningLog.records().length||listeningLog.imported().length)return false;
+    return !Object.keys(localStorage).some(k=>{
+      if(k.startsWith('audiobooks:bookmarks:v1:'))return !!read(k)?.length;
+      if(['antimemetics.w01.v1-position','threeWorlds.audio.v1-position'].includes(k))return read(k)>0||!!read(k+'-writer');
+      if(!k.endsWith('-web-reader-v1')&&k!=='tachylexics-unsong-ten-v1'&&k!=='readalong-metropolitan-man-seven-v1')return false;
+      const saved=read(k);
+      return saved?.importedPlaces?.length||Object.values(saved?.weeks||{}).some(w=>w?.time>0);
+    });
   }
   async function request(device,body,csrf,keepalive=false){
     const headers={Accept:'application/json'};
@@ -4073,37 +4094,30 @@ function bindHistorySync(panel,repaint){
   }
   function queue(delay=1200){
     clearTimeout(timer);
-    if(!paired()&&!visible())return;
     timer=setTimeout(()=>run(),delay);
   }
   async function run(action='check'){
     if(pending){if(action==='check')queue(900);return}
     const show=visible(),pair=paired(),previous=account;
-    if(!pair&&!show)return;
     if(!navigator.onLine){
-      forget();render('Offline. Showing this browser only.');return;
+      forget();render();return;
     }
     const ticket=++serial;
-    pending=true;render();
+    pending=true;notice='';problem=false;render();
     let note='';
     try{
-      let device=pair?.device;
-      if(action==='connect'){
-        device=localStorage.getItem(identity);
-        if(!device){
-          device=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
-          localStorage.setItem(identity,device);
-          device=localStorage.getItem(identity);
-        }
-      }
+      let device=pair?.device||localStorage.getItem(identity);
       const session=await request(device);
       if(ticket!==serial)return;
       const expected=action==='check'?pair:previous;
       const changed=expected&&(!session.signedIn||expected.tag!==session.tag||expected.epoch!==session.epoch);
       if(changed||!session.signedIn){
-        if(pair)localStorage.removeItem(binding);
+        if(pair){
+          remember(pair,!session.signedIn&&!!pair.places);
+          localStorage.removeItem(binding);
+        }
         forget();account=session;
-        if(changed)note='Sign-in or sync changed. Reconnect to resume.';
+        if(changed&&session.signedIn)note='Account or sync changed. Sync is off.';
         return;
       }
       account=session;
@@ -4111,15 +4125,31 @@ function bindHistorySync(panel,repaint){
       if(action==='erase'){
         const reply=await request(device,{action:'erase',tag,epoch,confirm:'erase synced listening history'},csrf);
         if(ticket!==serial||!reply.ok)return;
-        localStorage.removeItem(binding);
+        remember({tag,epoch:reply.epoch},false);localStorage.removeItem(binding);
         forget();account={...session,epoch:reply.epoch,saved:false,revision:''};
         note='Synced copies deleted. Local history kept.';
         return;
       }
-      if(action==='connect'){
-        if(!previous?.signedIn||pair||paired()||!device)return;
-        localStorage.setItem(binding,JSON.stringify({tag,epoch,device}));
-      }else if(!pair)return;
+      if(pair&&!pair.places){
+        remember(pair,false);localStorage.removeItem(binding);forget(true);return;
+      }
+      if(!pair){
+        if(action==='connect' ? !previous?.signedIn : !shouldConnect(session))return;
+        if(paired())return;
+        if(!device){
+          device=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+          localStorage.setItem(identity,device);
+        }
+      }
+      if(!pair){
+        remember(session,true);
+        localStorage.setItem(binding,JSON.stringify({tag,epoch,device,places:true}));
+        placeSync.seed();
+        loadPersonal()?.then(()=>{
+          const current=paired();
+          if(current?.tag===tag&&current.epoch===epoch){placeSync.seed();placeSync.exchange()}
+        });
+      }
       placeSync.connected(session);
       const data=historySnapshot();
       const encoded=new TextEncoder().encode(JSON.stringify(data));
@@ -4142,7 +4172,7 @@ function bindHistorySync(panel,repaint){
       retry=0;
     }catch(e){
       if(ticket!==serial)return;
-      forget();
+      forget();problem=true;
       if([401,403,409,410].includes(e.status)){
         note='Rechecking sign-in and history.';
         if(!retry++)queue(750);
@@ -4153,10 +4183,13 @@ function bindHistorySync(panel,repaint){
         if(paired()&&navigator.onLine&&retry++<3)queue(15000*retry);
       }
     }finally{
-      if(ticket===serial){pending=false;render(note)}
+      if(ticket===serial){
+        pending=false;notice=note;render();
+        if(!show&&visible()&&paired()&&!problem)queue(0);
+      }
     }
   }
-  toggle.onclick=()=>{if(paired())stop();else run('connect')};
+  toggle.onclick=()=>{if(paired())stop();else run(account?.signedIn?'connect':'check')};
   erase.onclick=()=>{
     if(!erase.dataset.confirm){erase.dataset.confirm='yes';erase.textContent='Confirm deletion on all devices';return}
     delete erase.dataset.confirm;erase.textContent='Delete synced history and places';run('erase');
@@ -4171,16 +4204,16 @@ function bindHistorySync(panel,repaint){
   });
   window.addEventListener('online',reset);
   window.addEventListener('offline',reset);
-  window.addEventListener('focus',()=>{if(visible())reset();else if(paired()?.places)queue(100)});
+  window.addEventListener('focus',()=>{if(visible())reset();else queue(100)});
   window.addEventListener('pageshow',e=>{if(e.persisted)reset()});
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){if(panel.open)forget();if(paired())queue(0)}
     else reset();
   });
-  panel.addEventListener('close',()=>{forget();if(paired())queue()});
+  panel.addEventListener('close',()=>{moveControl();clearTimeout(refreshTimer);others=[];linked=false});
   window.addEventListener('ab:history-changed',changed);
-  if(paired())queue(paired().places?0:2000);
-  return {open:reset,changed,rows:()=>combinedHistory(others),linked:()=>linked};
+  queue(0);
+  return {open(){moveControl();render();queue(0)},changed,rows:()=>combinedHistory(others),linked:()=>linked};
 }
 function bindShelfHistory(){
   const panel=document.querySelector('#listen-history'),body=panel.querySelector('tbody');

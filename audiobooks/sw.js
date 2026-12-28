@@ -4,8 +4,8 @@
 const home=new URL('/library/',self.location.href);
 const legacy=self.registration.scope!==home.href;
 const base=new URL('/audiobooks/',self.location.href), name='audiobooks:library-shell:v1';
-const urls=[home.href,'library.css?v=5623eba8f8d6','locations.js?v=02c51fcb3612','book-icons.js?v=1b17682b552e','phonetic.js?v=dbfcea26ed0b','gloss.js?v=4a8050afa266','library.js?v=ffcecf9883c2','dock.css?v=fdcc5d6b6180','chapters.json?v=fa181e0a88ef'].map(p=>new URL(p,base).href);
-const english=new URL('phonetic-english.js?v=544448c90d3a',base).href;
+const urls=[home.href,'library.css?v=5623eba8f8d6','locations.js?v=537058c400d2','book-icons.js?v=1b17682b552e','phonetic.js?v=446502ffc5be','gloss.js?v=4a8050afa266','library.js?v=bed97ae075fe','dock.css?v=789ce50a6be3','chapters.json?v=fa181e0a88ef'].map(p=>new URL(p,base).href);
+const english=new URL('phonetic-english.js?v=e5606c88d4fa',base).href;
 const covers=new URL('covers.json',base).href;
 const catalogue=new URL('personal/published.json?v=1ff251c5d9d4',base).href;
 const jacketVersion=new URL(catalogue).search;

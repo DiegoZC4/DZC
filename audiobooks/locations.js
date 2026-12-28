@@ -474,11 +474,11 @@ const bookSpots=(()=>{
       if(!prior)return;
       const bar=d.createElement('div'),back=d.createElement('button'),close=d.createElement('button');
       bar.className='ab-return-place';
-      back.type=close.type='button';back.textContent='Back to my place';
-      close.textContent='\u00d7';close.setAttribute('aria-label','Dismiss return to my place');
+      toolButton(back,'Back to my place','M9 14 4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11');
+      toolButton(close,'Dismiss return to my place','M18 6 6 18 M6 6l12 12');
       bar.append(back,close);d.body.append(bar);
       const dock=d.querySelector('.transport,.player-dock');
-      const size=()=>bar.style.bottom=(12+(dock?.offsetHeight||0))+'px';
+      const size=()=>bar.style.setProperty('--ab-dock-height',(dock?.offsetHeight||0)+'px');
       const observer=new win.ResizeObserver(size);
       if(dock)observer.observe(dock);
       size();
@@ -524,7 +524,7 @@ const bookSpots=(()=>{
           dismiss();
         }catch{
           back.disabled=close.disabled=false;
-          back.textContent='Retry return to my place';
+          toolButton(back,'Retry return to my place','M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5');
         }
       };
     }

@@ -4552,7 +4552,7 @@ function decorate(d,slug,rows,offline){
   if(!offline)chapterCompanion.mount(d,slug,panel);
 }
 let dockRules='';
-const dockReady=fetch('/audiobooks/dock.css?v=fdcc5d6b6180',{priority:'high'})
+const dockReady=fetch('/audiobooks/dock.css?v=789ce50a6be3',{priority:'high'})
   .then(r=>r.ok?r.text():'').catch(()=>'');
 function openingError(message){
   fallback.classList.toggle('over-reader',!!active);
@@ -5238,7 +5238,7 @@ const offlineLibrary=(()=>{
     if(!navigator.serviceWorker.controller)await refreshShelf();
     await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,25000))]);
     const shell=await caches.open('audiobooks:library-shell:v1');
-    for(const url of ['/library/',privateBase+publishedIndex,'/audiobooks/chapters.json?v=fa181e0a88ef','/audiobooks/dock.css?v=fdcc5d6b6180']){
+    for(const url of ['/library/',privateBase+publishedIndex,'/audiobooks/chapters.json?v=fa181e0a88ef','/audiobooks/dock.css?v=789ce50a6be3']){
       if(!await shell.match(url))await shell.add(new Request(url,{signal,cache:'reload'}));
     }
     const known=new Set(await get(null,true));

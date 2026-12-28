@@ -15,7 +15,7 @@ const bookSpelling=(()=>{
         timeout.addEventListener('abort',resolve,{once:true});
       });
     }
-    const module=await import('./phonetic-english.js?v=e5606c88d4fa');
+    const module=await import('./phonetic-english.js?v=41a4f9ce2f00');
     return module.default();
   }
   function load(){

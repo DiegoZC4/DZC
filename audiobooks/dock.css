@@ -34,7 +34,7 @@ dialog#settings-dialog.ab-settings{
 .ab-settings .ab-size{display:flex;align-items:center;gap:7px}
 .ab-settings #font-size{min-width:44px;min-height:44px;font-size:15px;margin:0;padding:0}
 .ab-settings button#font-size{
-  touch-action:none;cursor:ns-resize;user-select:none;
+  touch-action:none;cursor:move;user-select:none;
   border:1px solid var(--ab-edge);background:none;border-radius:7px;color:inherit;
 }
 .ab-settings input#font-size{width:90px}
@@ -293,7 +293,7 @@ dialog,#drawer,.drawer-panel,#chapter-list,#search-results{overscroll-behavior-y
 .ab-track :focus-visible{outline:2px solid currentColor;outline-offset:1px}
 .ab-primary{display:flex;align-items:center;justify-content:center;gap:clamp(3px,1.1vw,9px)}
 .ab-primary>button{box-sizing:border-box;flex:0 0 auto;position:relative;margin:0;min-width:44px;min-height:44px}
-.ab-primary>button[role=spinbutton]{touch-action:none;cursor:ns-resize;user-select:none;-webkit-user-select:none}
+.ab-primary>button[role=spinbutton]{touch-action:none;cursor:move;user-select:none;-webkit-user-select:none}
 .ab-keys .ab-primary>#rate-drag,.ab-keys .ab-primary>#speed{position:relative;inset:auto;transform:none}
 .ab-primary>button:nth-child(3){border-radius:50%}
 .ab-settings button.ab-theme:focus-visible,.ab-settings button.ab-offline:focus-visible,.ab-tool:focus-visible,.ab-primary>button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}

@@ -2028,13 +2028,13 @@ function floatTools(d,bar){
 }
 // BEGIN standalone transport
 // BEGIN shared number drag
-// Shared with the Audiobooks shelf. Pick a touch axis once, so moving
-// sideways to see a vertical drag never changes its meaning.
+// Shared with the Audiobooks shelf. Lock the first clear axis for any pointer
+// so crossing the other axis mid-gesture never changes the adjustment.
 function readerDragSteps(drag, event, pixels) {
   const x = event.clientX - drag.x, up = drag.y - event.clientY;
   const distance = Math.hypot(x, up);
   if (distance > 4) drag.moved = true;
-  if (event.pointerType === 'touch' && !drag.axis) {
+  if (!drag.axis) {
     if (distance <= Math.max(4, pixels / 2)) return 0;
     const large = Math.max(Math.abs(x), Math.abs(up));
     // Wait in the two 30-degree wedges where the directions disagree.
@@ -2479,6 +2479,7 @@ function mountBookTransport(d){
 
 function mountRateControl(d,audio,api){
   const w=d.defaultView, control=d.querySelector('#speed,#rate-drag');
+  control.title='Playback speed: drag right or up to increase, left or down to decrease';
   const quantize=v=>Math.max(.5,Math.min(3,Math.round(v*10)/10));
   let value=quantize(audio.playbackRate), drag, wheel=0, lastWheel=0;
   // Frozen single-file editions round their internal saved value to a
@@ -3281,6 +3282,7 @@ function displayControls(d,slug,panel){
     };
   }
   if(setSize){
+    size.title='Text size: drag right or up to increase, left or down to decrease';
     let drag;
     const value=()=>Number(size.getAttribute('aria-valuenow'));
     const set=n=>{if(n!==value())setSize(n)};
@@ -4834,7 +4836,7 @@ function decorate(d,slug,rows,offline){
   if(!offline)chapterCompanion.mount(d,slug,panel);
 }
 let dockRules='';
-const dockReady=fetch('/audiobooks/dock.css?v=0d08d081b6d9',{priority:'high'})
+const dockReady=fetch('/audiobooks/dock.css?v=0760c790bd25',{priority:'high'})
   .then(r=>r.ok?r.text():'').catch(()=>'');
 function openingError(message){
   fallback.classList.toggle('over-reader',!!active);
@@ -5522,7 +5524,7 @@ const offlineLibrary=(()=>{
     if(!navigator.serviceWorker.controller)await refreshShelf();
     await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,25000))]);
     const shell=await caches.open('audiobooks:library-shell:v1');
-    for(const url of ['/library/',privateBase+publishedIndex,'/audiobooks/chapters.json?v=fa181e0a88ef','/audiobooks/dock.css?v=0d08d081b6d9']){
+    for(const url of ['/library/',privateBase+publishedIndex,'/audiobooks/chapters.json?v=fa181e0a88ef','/audiobooks/dock.css?v=0760c790bd25']){
       if(!await shell.match(url))await shell.add(new Request(url,{signal,cache:'reload'}));
     }
     const known=new Set(await get(null,true));

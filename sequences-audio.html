@@ -16,13 +16,13 @@
   history.replaceState(history.state, '', url.href);
 })();
 </script>
-  <script>// Shared with the Audiobooks shelf. Pick a touch axis once, so moving
-// sideways to see a vertical drag never changes its meaning.
+  <script>// Shared with the Audiobooks shelf. Lock the first clear axis for any pointer
+// so crossing the other axis mid-gesture never changes the adjustment.
 function readerDragSteps(drag, event, pixels) {
   const x = event.clientX - drag.x, up = drag.y - event.clientY;
   const distance = Math.hypot(x, up);
   if (distance > 4) drag.moved = true;
-  if (event.pointerType === 'touch' && !drag.axis) {
+  if (!drag.axis) {
     if (distance <= Math.max(4, pixels / 2)) return 0;
     const large = Math.max(Math.abs(x), Math.abs(up));
     // Wait in the two 30-degree wedges where the directions disagree.
@@ -475,7 +475,7 @@ function readerDragSteps(drag, event, pixels) {
     .skip-arrow { transform-box: view-box; transform-origin: center; }
     .skip-button[data-direction="1"] .skip-arrow { transform: scaleX(-1); }
     .skip-value { position: absolute; inset: 0; display: grid; place-items: center; padding-top: 1px; font-family: inherit; font-size: 14px; font-weight: 700; }
-    .drag-number-value { min-width: 66px; min-height: 52px; padding: 0 8px; border-color: var(--line); color: var(--ink); background: var(--soft); cursor: ns-resize; touch-action: none; user-select: none; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .drag-number-value { min-width: 66px; min-height: 52px; padding: 0 8px; border-color: var(--line); color: var(--ink); background: var(--soft); cursor: move; touch-action: none; user-select: none; font-size: 14px; font-variant-numeric: tabular-nums; }
     .drag-number-value:hover, .drag-number-value.is-dragging { color: var(--paper); background: var(--button); }
     .chapters { margin: 3px 0 0; padding: 0; border-top: 1px solid var(--line); overflow: clip; list-style: none; }
     html[data-audio-controls="off"] .chapters { margin-top: 0; border-top: 0; }
@@ -1201,7 +1201,7 @@ body:has(.reader-notice, .subscribe-more[open]) .reading-return {
           <div class="subscribe-menu" role="group" aria-label="Settings">
             <div class="reader-settings" role="group" aria-label="Reading settings">
               <div class="audio-controls-setting"><span id="audio-controls-label">Audio controls</span><div id="audio-controls-pill" role="tablist" aria-labelledby="audio-controls-label"><span class="pill-thumb" aria-hidden="true"></span><button type="button" role="tab" data-value="on" aria-selected="true">On</button><button type="button" role="tab" data-value="off" aria-selected="false" tabindex="-1">Off</button></div></div>
-              <label for="reader-text-size">Text size<button id="reader-text-size" type="button" class="drag-number-value" role="spinbutton" data-value="100" aria-label="Reading text size" aria-valuemin="80" aria-valuemax="200" aria-valuenow="100" aria-valuetext="100%" title="Drag up or down to resize text; double-click to reset">100%</button></label>
+              <label for="reader-text-size">Text size<button id="reader-text-size" type="button" class="drag-number-value" role="spinbutton" data-value="100" aria-label="Reading text size" aria-valuemin="80" aria-valuemax="200" aria-valuenow="100" aria-valuetext="100%" title="Text size: drag right or up to increase, left or down to decrease; double-click to reset">100%</button></label>
               <label class="sleep-setting" for="sleep-timer"><span>Sleep timer<small id="sleep-left" aria-hidden="true"></small></span>
                 <select id="sleep-timer" aria-describedby="sleep-left">
                   <option value="off">Off</option>
@@ -1278,13 +1278,13 @@ https://aistudio.google.com/docs/models/gemini-3.8-flash-tts</template>
             <button class="retry-audio" type="button" data-audio="audio-lsrg-113" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-113" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-113" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-113" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-113" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-113" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-113" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-113" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-113" data-action="download" aria-label="Download for offline listening" hidden>
@@ -1615,13 +1615,13 @@ https://aistudio.google.com/docs/models/gemini-3.8-flash-tts</template>
             <button class="retry-audio" type="button" data-audio="audio-lsrg-112" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-112" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-112" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-112" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-112" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-112" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-112" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-112" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-112" data-action="download" aria-label="Download for offline listening" hidden>
@@ -1732,13 +1732,13 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
             <button class="retry-audio" type="button" data-audio="audio-lsrg-110" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-110" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-110" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-110" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-110" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-110" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-110" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-110" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-110" data-action="download" aria-label="Download for offline listening" hidden>
@@ -1842,13 +1842,13 @@ https://www.buzzsprout.com/2037297/episodes/11592484-introduction-to-abstract-en
             <button class="retry-audio" type="button" data-audio="audio-lsrg-109" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-109" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-109" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-109" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-109" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-109" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-109" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-109" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-109" data-action="download" aria-label="Download for offline listening" hidden>
@@ -2034,13 +2034,13 @@ https://danwahl.net/ssc-podcast/ethnic-tension-and-meaningless-arguments/</templ
             <button class="retry-audio" type="button" data-audio="audio-lsrg-108" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-108" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-108" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-108" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-108" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-108" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-108" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-108" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-108" data-action="download" aria-label="Download for offline listening" hidden>
@@ -2160,13 +2160,13 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
             <button class="retry-audio" type="button" data-audio="audio-lsrg-107" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-107" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-107" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-107" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-107" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-107" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-107" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-107" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-107" data-action="download" aria-label="Download for offline listening" hidden>
@@ -2286,13 +2286,13 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
             <button class="retry-audio" type="button" data-audio="audio-lsrg-106" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-106" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-106" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-106" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-106" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-106" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-106" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-106" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-106" data-action="download" aria-label="Download for offline listening" hidden>
@@ -2410,13 +2410,13 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
             <button class="retry-audio" type="button" data-audio="audio-lsrg-105" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-105" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-105" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-105" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-105" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-105" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-105" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-105" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-105" data-action="download" aria-label="Download for offline listening" hidden>
@@ -2531,13 +2531,13 @@ https://www.lesswrong.com/posts/895quRDaK6gR2rM82/diseased-thinking-dissolving-q
             <button class="retry-audio" type="button" data-audio="audio-lsrg-104" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-104" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-104" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-104" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-104" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-104" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-104" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-104" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-104" data-action="download" aria-label="Download for offline listening" hidden>
@@ -2670,13 +2670,13 @@ https://sscpodcast.libsyn.com/the-categories-were-made-for-man-not-man-for-the-c
             <button class="retry-audio" type="button" data-audio="audio-lsrg-103" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-103" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-103" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-103" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-103" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-103" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-103" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-103" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-103" data-action="download" aria-label="Download for offline listening" hidden>
@@ -2798,13 +2798,13 @@ https://www.buzzsprout.com/2034731/14292300</template>
             <button class="retry-audio" type="button" data-audio="audio-lsrg-102" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-102" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-102" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-102" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-102" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-102" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-102" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-102" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-102" data-action="download" aria-label="Download for offline listening" hidden>
@@ -2914,13 +2914,13 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
             <button class="retry-audio" type="button" data-audio="audio-lsrg-101" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-101" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-101" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-101" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-101" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-101" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-101" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-101" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-101" data-action="download" aria-label="Download for offline listening" hidden>
@@ -3031,13 +3031,13 @@ https://sscpodcast.libsyn.com/yudkowsky-contra-christiano-on-ai-takeoff-speeds</
             <button class="retry-audio" type="button" data-audio="audio-lsrg-100" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-100" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-100" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-100" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-100" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-100" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-100" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-100" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-100" data-action="download" aria-label="Download for offline listening" hidden>
@@ -3148,13 +3148,13 @@ https://sscpodcast.libsyn.com/classic-the-goddess-of-everything-else</template>
             <button class="retry-audio" type="button" data-audio="audio-lsrg-99" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-99" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-99" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-99" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-99" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-99" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-99" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-99" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-99" data-action="download" aria-label="Download for offline listening" hidden>
@@ -3264,13 +3264,13 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
             <button class="retry-audio" type="button" data-audio="audio-lsrg-98" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-98" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-98" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-98" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-98" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-98" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-98" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-98" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-98" data-action="download" aria-label="Download for offline listening" hidden>
@@ -3391,13 +3391,13 @@ https://sscpodcast.libsyn.com/studies-on-slack</template>
             <button class="retry-audio" type="button" data-audio="audio-lsrg-97" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-97" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-97" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-97" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-97" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-97" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-97" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-97" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-97" data-action="download" aria-label="Download for offline listening" hidden>
@@ -3506,13 +3506,13 @@ https://sscpodcast.libsyn.com/meditations-on-moloch</template>
             <button class="retry-audio" type="button" data-audio="audio-lsrg-96" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-96" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-96" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-96" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-96" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-96" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-96" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-96" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-96" data-action="download" aria-label="Download for offline listening" hidden>
@@ -3608,13 +3608,13 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
             <button class="retry-audio" type="button" data-audio="audio-lsrg-95" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-95" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-95" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-95" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-95" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-95" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-95" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-95" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-95" data-action="download" aria-label="Download for offline listening" hidden>
@@ -3715,13 +3715,13 @@ http://secondenumerations.blogspot.com/2017/04/episode-10-crony-beliefs.html</te
             <button class="retry-audio" type="button" data-audio="audio-lsrg-94" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-94" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-94" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-94" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-94" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-94" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-94" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-94" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-94" data-action="download" aria-label="Download for offline listening" hidden>
@@ -3837,13 +3837,13 @@ https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id129982669
             <button class="retry-audio" type="button" data-audio="audio-lsrg-93" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-93" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-93" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-93" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-93" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-93" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-93" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-93" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-93" data-action="download" aria-label="Download for offline listening" hidden>
@@ -3996,13 +3996,13 @@ https://podtail.com/en/podcast/unsong-audiobook-version/asches-to-asches/</templ
             <button class="retry-audio" type="button" data-audio="audio-lsrg-92" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-92" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-92" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-92" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-92" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-92" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-92" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-92" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-92" data-action="download" aria-label="Download for offline listening" hidden>
@@ -4125,13 +4125,13 @@ https://nulliusinverba.podbean.com/e/cargo-cult-science/</template>
             <button class="retry-audio" type="button" data-audio="audio-lsrg-90" hidden>Retry</button>
           </div>
           <div class="transport">
-          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-90" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Drag up to increase playback speed; down to decrease">1x</button>
+          <button class="drag-number-value rate-drag" type="button" role="spinbutton" data-audio="audio-lsrg-90" data-value="1" aria-label="Playback speed" aria-valuemin="0.75" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1x" title="Playback speed: drag right or up to increase, left or down to decrease">1x</button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-90" data-direction="-1" aria-label="Skip backward 15 seconds" title="Skip backward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
           <button class="play-toggle player-button" type="button" data-audio="audio-lsrg-90" aria-label="Play" title="Play">
             <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 5v14l11-7z"/><path class="pause-glyph" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
           </button>
           <button class="skip-button" type="button" data-audio="audio-lsrg-90" data-direction="1" aria-label="Skip forward 15 seconds" title="Skip forward 15 seconds"><svg class="skip-icon" viewBox="0 0 64 64" aria-hidden="true"><g class="skip-arrow"><polyline points="9.57 15.41 12.17 24.05 20.81 21.44" stroke-linecap="round"/><path d="M12.14,23.94a21.91,21.91,0,1,1-.91,13.25" stroke-linecap="round"/></g></svg><span class="skip-value">15</span></button>
-          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-90" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Drag up to increase volume; down to decrease">100%</button>
+          <button class="drag-number-value volume-drag" type="button" role="spinbutton" data-audio="audio-lsrg-90" data-value="100" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%" title="Volume: drag right or up to increase, left or down to decrease">100%</button>
           </div>
           <div class="player-actions">
             <button class="offline-copy" type="button" data-audio="audio-lsrg-90" data-action="download" aria-label="Download for offline listening" hidden>

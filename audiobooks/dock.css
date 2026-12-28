@@ -23,7 +23,8 @@ dialog#settings-dialog.ab-settings{
   text-align:left;font:600 17px/1.22 Georgia,serif;color:inherit;
 }
 .ab-example{min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
-.ab-example small{display:block;font:13px/1.3 system-ui,sans-serif;color:var(--muted,currentColor)}
+.ab-narration-info{min-width:0}
+.ab-example small,.ab-narration-info>small{display:block;font:13px/1.3 system-ui,sans-serif;color:var(--muted,currentColor)}
 .ab-settings :is(.ab-display,.ab-reading-setting,.ab-playbar-setting,.ab-download,.ab-spelling),
 #settings-dialog.ab-settings .setting{
   display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;

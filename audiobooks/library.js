@@ -3269,7 +3269,28 @@ function mountOffline(d,slug,panel){
   render();
 }
 
-function mountSettings(d,slug,panel,offline){
+// Only a known text-only tail means an unfinished recording. Unmatched
+// timestamps and uncached audio do not reduce the narrated word count.
+function narrationCoverage(w,rows){
+  const through=rows.findIndex(row=>row[1]===Infinity);
+  if(through<1||typeof w.partForBlock!=='function')return;
+  let narrated=0,total=0;
+  const parts=new Set();
+  for(let i=0;i<rows.length;i++){
+    const part=w.partForBlock('section-'+(i+1));
+    if(!Number.isSafeInteger(part?.words)||part.words<0)return;
+    if(i<through ? part.textOnly : !part.textOnly||rows[i][1]!==Infinity)return;
+    if(parts.has(part))continue;
+    parts.add(part);
+    total+=part.words;
+    if(!part.textOnly)narrated+=part.words;
+  }
+  if(!narrated||narrated>=total)return;
+  const rounded=Math.round(100*narrated/total);
+  const pct=rounded===0?'<1':rounded===100?'>99':rounded;
+  return {pct,narrated,total,through};
+}
+function mountSettings(d,slug,panel,offline,rows){
   const {title,author}=books.get(slug),text=offline||books.get(slug).text;
   panel.classList.add('ab-settings');
   // Legacy players bind Space to playback even with a settings button focused.
@@ -3318,6 +3339,20 @@ function mountSettings(d,slug,panel,offline){
     panel.querySelector('#history-back').textContent='Back';
   }
   offlineLibrary.settings(d,panel,slug,offline);
+  const coverage=!text&&narrationCoverage(d.defaultView,rows);
+  if(coverage){
+    const {pct,narrated,total,through}=coverage;
+    const label=pct+'% narrated \u00b7 ';
+    function caption(el,detail){
+      if(!el)return;
+      const group=d.createElement('div'),status=d.createElement('small');
+      group.className='ab-narration-info';
+      status.textContent=label+detail;
+      el.replaceWith(group);group.append(el,status);
+    }
+    caption(example,'Through ch. '+through+' of '+rows.length);
+    caption(d.getElementById('contents-heading'),narrated.toLocaleString('en-US')+' of '+total.toLocaleString('en-US')+' words');
+  }
   return example;
 }
 // BEGIN shared listening
@@ -4502,7 +4537,7 @@ function decorate(d,slug,rows,offline){
   floatTools(d,bar);
   // Inline the already loaded shared stylesheet so each edition's offline shell and dependency list stay unchanged.
   const style=d.createElement('style');style.textContent=dockRules;d.head.append(style);
-  const example=mountSettings(d,slug,panel,offline);
+  const example=mountSettings(d,slug,panel,offline,rows);
   if(!offline&&!books.get(slug).text){
     if(!books.get(slug).podcast||d.querySelector('#reader[data-readalong]'))bookSpelling.mount(d,slug,panel,example);
     bookGloss.mount(d,slug,panel);
@@ -4517,7 +4552,7 @@ function decorate(d,slug,rows,offline){
   if(!offline)chapterCompanion.mount(d,slug,panel);
 }
 let dockRules='';
-const dockReady=fetch('/audiobooks/dock.css?v=7906b77ee91e',{priority:'high'})
+const dockReady=fetch('/audiobooks/dock.css?v=fdcc5d6b6180',{priority:'high'})
   .then(r=>r.ok?r.text():'').catch(()=>'');
 function openingError(message){
   fallback.classList.toggle('over-reader',!!active);
@@ -5203,7 +5238,7 @@ const offlineLibrary=(()=>{
     if(!navigator.serviceWorker.controller)await refreshShelf();
     await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,25000))]);
     const shell=await caches.open('audiobooks:library-shell:v1');
-    for(const url of ['/library/',privateBase+publishedIndex,'/audiobooks/chapters.json?v=fa181e0a88ef','/audiobooks/dock.css?v=7906b77ee91e']){
+    for(const url of ['/library/',privateBase+publishedIndex,'/audiobooks/chapters.json?v=fa181e0a88ef','/audiobooks/dock.css?v=fdcc5d6b6180']){
       if(!await shell.match(url))await shell.add(new Request(url,{signal,cache:'reload'}));
     }
     const known=new Set(await get(null,true));

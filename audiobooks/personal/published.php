@@ -2,6 +2,20 @@
 declare(strict_types=1);
 require_once __DIR__.'/volumes.php';
 
+// These two content addresses are generated together by chapter_player.py.
+const LIBRARY_CONTINUOUS='/book-player/continuous-02cc1f359edaf9f7.js';
+const LIBRARY_WINDOW='/book-player/window-dbd7495422389dc9.js';
+
+function libraryPlayer(string $html): string {
+    // Upgrade immutable edition shells only after their original hash was verified.
+    foreach (['continuous'=>LIBRARY_CONTINUOUS, 'window'=>LIBRARY_WINDOW] as $type=>$path) {
+        $html=preg_replace('~(?<=<script src=")/book-player/'.$type.'-[a-f0-9]{16}\.js(?=")~',
+                           $path, $html, -1, $count);
+        if ($count!==1 || $html===null) reject(500);
+    }
+    return strtr($html, ['45 min ahead'=>'60 min ahead','15 min behind'=>'30 min behind']);
+}
+
 // This is a release snapshot, NOT a directory listing of incoming books.
 // Only the publisher writes the manifests outside public_html.
 function publishedEdition(string $root, string $vault, string $uri): void {
@@ -73,14 +87,10 @@ function publishedEdition(string $root, string $vault, string $uri): void {
             echo json_encode($book,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
         } else {
             header('Content-Type: text/html; charset=utf-8');
-            echo strtr(file_get_contents($file),[
+            echo strtr(libraryPlayer(file_get_contents($file)),[
                 DOSTOYEVSKY_COLLECTION=>$volume[0],
                 'The Fyodor Dostoyevsky Complete Collection'=>htmlspecialchars($book['title'],ENT_QUOTES),
                 'Fyodor Dostoyevsky'=>$book['authors'],
-                '45 min ahead'=>'60 min ahead','15 min behind'=>'30 min behind',
-                '/book-player/window-8e944ea236ddc6b6.js'=>'/book-player/window-ffc9a811427eb197.js',
-                '/book-player/window-0ab3750cf10de8d4.js'=>'/book-player/window-ffc9a811427eb197.js',
-                '/book-player/continuous-77567036cc072e6a.js'=>'/book-player/continuous-2a7b830b3f90b393.js'
             ]);
         }
         exit;
@@ -88,19 +98,10 @@ function publishedEdition(string $root, string $vault, string $uri): void {
     // Signed sources stay intact. Upgrade the older immutable script pins
     // after checking the edition; older clients still receive legacy JSON.
     $clock=$root.'/book-player/word-clock.php';
-    if (($name==='' || str_starts_with($name,'part-')) && is_file($clock)) {
+    if ($name==='' || (str_starts_with($name,'part-') && is_file($clock))) {
         if ($name==='') {
             header('Content-Type: text/html; charset=utf-8');
-            $html=strtr(file_get_contents($file),[
-                '45 min ahead'=>'60 min ahead','15 min behind'=>'30 min behind',
-                '/book-player/window-c19a0075426c4546.js'=>'/book-player/window-652ee7f87700fb91.js',
-                '/book-player/window-ccf452dc640031ce.js'=>'/book-player/window-652ee7f87700fb91.js',
-                '/book-player/continuous-333f0c8eae9bb763.js'=>'/book-player/continuous-67c638648441be72.js',
-                '/book-player/continuous-61e2f9fb20845d70.js'=>'/book-player/continuous-67c638648441be72.js',
-                '/book-player/window-49f31b5cf0a00211.js'=>'/book-player/window-652ee7f87700fb91.js',
-                '/book-player/continuous-77567036cc072e6a.js'=>'/book-player/continuous-67c638648441be72.js',
-                '/book-player/window-0ab3750cf10de8d4.js'=>'/book-player/window-652ee7f87700fb91.js'
-            ]);
+            $html=libraryPlayer(file_get_contents($file));
             if ($slug==='lib-fe0fb605f3cb' && ($index['book.json'][1]??null)==='6f531951d688f25c0ddef205af7867664d354b1737bdc6c1c6a8a5f6adce6113') {
                 $html=str_replace('</body>', '  <script src="/book-player/reader-notes-735090941660a0e3.js" defer></script>'."\n</body>", $html);
             }

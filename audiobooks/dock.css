@@ -128,6 +128,9 @@ dialog#settings-dialog.ab-settings{
 html[data-ab-reading]{--player-height:0px!important}
 html[data-ab-reading] :is(.transport,.player-dock,#narration-return,#return-audio,.ab-line,.narration-row-highlight,.ab-playbar-setting,.ab-download){display:none!important}
 html[data-ab-reading] .ab-reserve{display:none!important}
+html:not([data-ab-reading]) #reader.ab-narrated :is(.book-part,[data-annotation-document]):has(.timed) [data-w]:not(.timed,[data-gloss]){
+  cursor:pointer;
+}
 html[data-ab-reading] #reader.ab-narrated :is(.timed,.reader-word,.ab-spoken):not(.search-hit){
   cursor:text;background:transparent;outline:none;box-shadow:none;
 }

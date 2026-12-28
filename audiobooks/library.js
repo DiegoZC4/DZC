@@ -2317,10 +2317,53 @@ function mountRateControl(d,audio,api){
 // END standalone transport
 // The legacy readers draw a line but not a word. Packet readers expose
 // findWord() in book time, with the codec correction already applied.
+// Walk the displayed word order, not the alignment IDs. They can skip
+// numbers, and a packet can contain more than one chapter.
+function nearestSeekWord(reader,word){
+  const d=reader.ownerDocument,filter=d.defaultView.NodeFilter;
+  const chapter=word.closest('.book-part,[data-annotation-document]')||reader;
+  const interactive='a,button,input,select,textarea,summary,[role="button"],[contenteditable=true]';
+  const walk=()=>{
+    const walker=d.createTreeWalker(chapter,filter.SHOW_ELEMENT,node=>
+      node.matches('[data-w],[id^="section-"]')?filter.FILTER_ACCEPT:filter.FILTER_SKIP);
+    walker.currentNode=word;
+    return walker;
+  };
+  const left=walk(),right=walk();
+  let earlier=word,later=word;
+  while(earlier||later){
+    earlier=earlier&&left.previousNode();
+    later=later&&right.nextNode();
+    if(earlier?.id.startsWith('section-'))earlier=null;
+    if(later?.id.startsWith('section-'))later=null;
+    for(const node of [earlier,later]){
+      if(node?.classList.contains('timed')&&!node.closest(interactive))return node;
+    }
+  }
+  return null;
+}
+function mountWordFallback(reader){
+  const win=reader.ownerDocument.defaultView;
+  reader.addEventListener('click',e=>{
+    if(e.defaultPrevented||e.button!==0||win.document.documentElement.hasAttribute('data-ab-reading')||
+       e.target.closest('.timed,a,button,input,select,textarea,summary,[role="button"],[contenteditable=true]'))return;
+    const word=e.target.closest('[data-w]');
+    if(!word||!win.getSelection()?.isCollapsed)return;
+    const target=nearestSeekWord(reader,word);
+    if(!target)return;
+    // Preserve the original pointer coordinates for the edition's drag
+    // guard. Its timed click already handles audio offsets, play and resume.
+    // Don't mark the untimed word as narrated or change the timing map.
+    e.stopPropagation();
+    target.dispatchEvent(new win.MouseEvent('click',e));
+  });
+}
 function mountNarration(d){
   const win=d.defaultView, api=win.readerApi, audio=d.querySelector('audio');
   const reader=d.getElementById('reader');
   if(!api&&!win.findWord)return;
+  // Single-file readerApi editions already have a native nearest-word seek.
+  if(!api)mountWordFallback(reader);
   const clock=api?.globalCurrentTime||win.bookTime||win.playbackPosition;
   const line=api?null:d.createElement('span');
   if(line){
@@ -4552,7 +4595,7 @@ function decorate(d,slug,rows,offline){
   if(!offline)chapterCompanion.mount(d,slug,panel);
 }
 let dockRules='';
-const dockReady=fetch('/audiobooks/dock.css?v=789ce50a6be3',{priority:'high'})
+const dockReady=fetch('/audiobooks/dock.css?v=0d08d081b6d9',{priority:'high'})
   .then(r=>r.ok?r.text():'').catch(()=>'');
 function openingError(message){
   fallback.classList.toggle('over-reader',!!active);
@@ -5238,7 +5281,7 @@ const offlineLibrary=(()=>{
     if(!navigator.serviceWorker.controller)await refreshShelf();
     await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,25000))]);
     const shell=await caches.open('audiobooks:library-shell:v1');
-    for(const url of ['/library/',privateBase+publishedIndex,'/audiobooks/chapters.json?v=fa181e0a88ef','/audiobooks/dock.css?v=789ce50a6be3']){
+    for(const url of ['/library/',privateBase+publishedIndex,'/audiobooks/chapters.json?v=fa181e0a88ef','/audiobooks/dock.css?v=0d08d081b6d9']){
       if(!await shell.match(url))await shell.add(new Request(url,{signal,cache:'reload'}));
     }
     const known=new Set(await get(null,true));

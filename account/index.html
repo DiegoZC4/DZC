@@ -1,3 +1,76 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="referrer" content="no-referrer"><title>Your notes - DiegoZC</title><link rel="stylesheet" href="site-account.css?v=20261023-1"><script type="module" src="site-account.js?v=20261023-1"></script></head>
-<body class="dzc-account-page"><main><h1>Your notes</h1><p>One sign-in across the readers on diegozc.com. No username or profile required.</p><div data-dzc-account-home></div><p><a href="/sequences-audio.html">Sequences</a> &middot; <a href="/metropolitan-man/">Metropolitan Man</a></p><p><a href="about.html">About</a> &middot; <a href="privacy.html">Privacy Policy</a> &middot; <a href="terms.html">Terms of Service</a></p></main></body></html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="referrer" content="no-referrer">
+<title>Account · DiegoZC</title>
+<link rel="stylesheet" href="site-account.css?v=20261023-1">
+<style>
+  main{padding-top:clamp(0px,6vh,4rem)}
+  h1{margin:0;letter-spacing:-.03em}
+  nav,section,footer{display:flex;flex-wrap:wrap;align-items:center;gap:0 1.2rem}
+  nav,section,details,footer{margin-top:1rem;padding:.7rem 0;border-top:1px solid var(--dzc-line)}
+  main :is(a,button,summary){display:inline-flex;min-height:44px;align-items:center}
+  main [hidden]{display:none}
+  .dzc-account-page .dzc-google{color:var(--dzc-paper);background:var(--dzc-accent);text-decoration:none;border-radius:.6rem;padding:0 1.1rem}
+  summary{cursor:pointer;color:var(--dzc-accent)}
+  summary:before{content:'+';margin-right:.5rem}details[open] summary:before{content:'\2212'}
+</style>
+</head><body class="dzc-account-page">
+<main>
+  <h1>DiegoZC account</h1>
+  <p>Sign in once per browser. Google confirms your identity without sharing your name or email with the site login.</p>
+  <section aria-label="Google sign-in">
+    <span id="state" role="status">Checking sign-in…</span>
+    <a class="dzc-google" id="login" href="/account/login.php?return=%2Faccount%2F" hidden>Sign in with Google</a>
+    <button id="logout" hidden>Sign out</button>
+  </section>
+  <p class="dzc-muted">You can read and listen without signing in. The cloud in Library controls private sync for history, positions and bookmarks.</p>
+  <nav aria-label="Readers"><a href="/library/?start=library">Library</a><a href="/lsrg/">Sequences</a><a href="/metropolitan-man/">Metropolitan Man</a></nav>
+  <details id="notes" hidden><summary>My annotations</summary>
+    <div class="dzc-actions"><a href="/account/api.php?action=export">Download my annotations</a>
+      <button id="erase">Delete all my annotations</button></div>
+  </details>
+  <details><summary>Restricted features</summary>
+    <p>Private Melete backups use the site login. Named choir submissions, reviewer access, Solstice auditions and the shared WeightUp log can require additional verification.</p>
+    <a href="/melete/signin.html?verify=1">Verify choir access</a>
+  </details>
+  <footer class="dzc-muted"><a href="about.html">About</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a></footer>
+</main>
+<script type="module">
+const el=id=>document.getElementById(id);
+const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('dzc-account-v1'):null;
+let session,serial=0;
+async function refresh(){
+  const check=++serial;
+  try{
+    const r=await fetch('/account/api.php?action=session',{cache:'no-store',credentials:'same-origin',redirect:'error'});
+    if(!r.ok)throw Error();
+    const data=await r.json();
+    if(check!==serial)return;
+    session=data;
+    el('login').hidden=data.signedIn||!data.configured;
+    el('logout').hidden=el('notes').hidden=!data.signedIn;
+    el('state').textContent=data.signedIn?data.label:data.configured?'':'Sign-in unavailable.';
+    el('state').hidden=!el('state').textContent;
+  }catch{
+    if(check!==serial)return;
+    session=null;el('login').hidden=el('logout').hidden=el('notes').hidden=true;
+    el('state').hidden=false;el('state').textContent='Could not check sign-in. Reconnect and reload.';
+  }
+}
+async function change(action,body){
+  if(!session?.signedIn)return;
+  if(action==='erase'&&!confirm('Permanently delete all your private notes and public comments on DiegoZC?'))return;
+  try{
+    const r=await fetch('/account/api.php?action='+action,{method:'POST',cache:'no-store',redirect:'error',
+      headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},body:JSON.stringify(body)});
+    if(!r.ok||!(await r.json()).ok)throw Error();
+    channel?.postMessage('logout');await refresh();
+  }catch{el('state').textContent='Account action failed. Reload and retry.'}
+}
+el('logout').onclick=()=>change('logout',{});
+el('erase').onclick=()=>change('erase',{confirm:'delete my annotations'});
+channel?.addEventListener('message',refresh);
+window.addEventListener('pageshow',refresh);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+</script></body></html>

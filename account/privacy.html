@@ -14,11 +14,13 @@
   <h1>Privacy Policy</h1>
   <p class="muted">Google sign-in, annotations and reader usage on diegozc.com. Updated December 28, 2026.</p>
   <p><strong>Google sign-in identifies the owner of annotations and optional synced audiobook history.</strong> We request only the <code>openid</code> authentication scope. We do not request your Google email address, name, profile picture, birthday, contacts, Gmail, Drive, or other profile or account content.</p>
-  <p>This policy covers the shared DiegoZC sign-in and annotation service, including private Sequences annotations and public Metropolitan Man comments, as well as optional audiobook history sync. It does not replace separate notices for unrelated tools or third-party services. Reading and listening do not require signing in.</p>
+  <p>This policy covers the shared DiegoZC sign-in, including private Sequences annotations, public Metropolitan Man comments, optional Library sync and identification for private Melete backups. It does not replace separate notices for unrelated tools or third-party services. Reading and listening do not require signing in.</p>
   <h2>The minimum we use</h2>
   <dl>
     <dt>An opaque account identifier</dt>
     <dd>Google supplies an account identifier and a signed authentication response. The server verifies that response and stores a keyed hash of the identifier, not your raw Google account identifier. This lets the same account retrieve its annotations and any synced listening history on another device. It is pseudonymous, account-linked data, not anonymous data.</dd>
+    <dt>Private Melete backups</dt>
+    <dd>The server also derives Melete's existing backup identifier from the verified account ID and keeps it in the site session to find your own recordings. Signing in does not turn on automatic backups or submit a recording. Named submissions and restricted tools such as choir review, auditions and the WeightUp log use their separate verification processes, which may request additional information such as a verified email.</dd>
     <dt>Your annotations</dt>
     <dd>We store the note or comment you choose to save, its selected quotation, short surrounding text and position hints needed to find the passage, the reading identifier, and creation/edit times. Please do not include sensitive information unnecessarily.</dd>
     <dt>Essential authentication and security data</dt>
@@ -36,7 +38,7 @@
   <p>To let you resume across devices, sync also includes playback positions (including when using the sleep timer), recording and bookmark identifiers, bookmark labels including imported names, update times and deletion markers.</p>
   <p>Local changes sync when connected. Stopping sync keeps the last server copy. Use <strong>Delete synced history and places</strong> in Listening history to remove stored copies and disconnect all browsers. A reset marker stays to reject stale uploads. Backups may retain earlier copies until rotated. Signing out or deleting synced history does not clear this browser's own records or cached data. Manage local logs, imports and bookmarks in the library, or clear site data to remove all local copies including offline books.</p>
   <h2>What we do not do</h2>
-  <p>We do not sell annotation, synced history or Google authentication data, use it for advertising, train AI models on it, build personal profiles, or link the Google account identifier to reading-usage analytics. Google authentication data is used only for sign-in, ownership of annotations and private synced history, and the security necessary to provide those functions. We do not send your annotations to Google.</p>
+  <p>We do not sell annotation, synced history or Google authentication data, use it for advertising, train AI models on it, build personal profiles, or link the Google account identifier to reading-usage analytics. Google authentication data is used only for sign-in, ownership of annotations, private backups and synced history, and the security necessary to provide those functions. We do not send your annotations to Google.</p>
   <p>DiegoZC's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements.</p>
   <h2>Cookies, local storage and retention</h2>
   <p>An essential secure, HTTP-only cookie keeps the shared sign-in session across participating pages on diegozc.com for up to 90 days, or until you sign out. The pending sign-in request expires after 10 minutes. These controls are separate from the readers' existing on-device playback preferences.</p>

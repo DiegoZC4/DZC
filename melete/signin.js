@@ -40,7 +40,27 @@
       await request('login', {credential: response.get('id_token')});
       done(); return;
     }
-    if (session.user) { done(); return; }
+    const query = new URLSearchParams(location.search);
+    const verify = query.get('verify') === '1';
+    if (session.user && (!verify || !session.user.backupOnly)) { done(); return; }
+    if (!verify) {
+      if (query.has('site')) throw new Error('Could not confirm your account. Please retry from Melete.');
+      const back = '/melete/signin.html?site=1';
+      const dest = '/account/login.php?return=' + encodeURIComponent(back);
+      if (inline) {
+        const link = document.createElement('a');
+        link.href=dest;link.target='_blank';link.textContent='Sign in with Google';
+        link.style.fontSize='12px';document.getElementById('google').replaceChildren(link);
+      } else {
+        status.textContent = 'Sign in for private backups, or verify choir access for named submissions and review.';
+        const link = document.createElement('a');
+        link.href=dest;link.textContent='Sign in with Google';
+        const verifyLink = document.createElement('a');
+        verifyLink.href='?verify=1';verifyLink.textContent='Verify choir access';
+        document.getElementById('google').replaceChildren(link,document.createElement('hr'),verifyLink);
+      }
+      return;
+    }
     if (direct) {
       const state = crypto.randomUUID();
       sessionStorage.setItem(attemptKey, JSON.stringify({state, nonce:session.nonce, at:Date.now()}));
@@ -66,7 +86,7 @@
     google.accounts.id.renderButton(document.getElementById("google"), inline
       ? {type:'icon',theme:'outline',size:'small',shape:'circle'}
       : {type: "standard", theme: "outline", size: "large", text: "signin_with"});
-    status.textContent = inline ? '' : "Sign in to return to your selected Melete action.";
+    status.textContent = inline ? '' : "For named submissions and reviewer access, verify the same Google account. This checks your Google name and verified email.";
     status.title = 'Sign in with Google. Signing in alone uploads no recordings.';
   }
   function fail(error) {

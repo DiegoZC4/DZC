@@ -33,12 +33,15 @@ try {
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     if (!in_array($method, ['GET', 'POST'], true)) throw new MeleteHttpError(405, 'Method not allowed');
     if ($method === 'POST' && !$origin) throw new MeleteHttpError(403, 'Origin required');
+    require_once __DIR__ . '/melete-site.php';
+    $site = dzcBackupAccount();
     if (!is_dir($directory . '/sessions')) mkdir($directory . '/sessions', 0700);
     session_save_path($directory . '/sessions');
     session_name('melete_session');
     session_start(['use_strict_mode' => true, 'cookie_httponly' => true, 'cookie_samesite' => 'Lax',
-        'cookie_secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off', 'cookie_path' => '/', 'gc_maxlifetime' => 604800]);
+        'cookie_secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off', 'cookie_path' => '/', 'cookie_lifetime' => 0, 'gc_maxlifetime' => 604800]);
     if (($_SESSION['expires'] ?? PHP_INT_MAX) < time()) $_SESSION = [];
+    dzcUseBackupAccount($site);
     $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
     $_SESSION['nonce'] ??= bin2hex(random_bytes(32));
     $action = (string)($_GET['action'] ?? 'status');
@@ -53,6 +56,7 @@ try {
         if (($_SESSION['login_at'] ?? 0) > time() - 2) throw new MeleteHttpError(429, 'Please wait before retrying sign-in');
         $_SESSION['login_at'] = time(); $body = readJson();
         $claims = meleteVerify((string)($body['credential'] ?? ''), $config['client_id'] ?? '', $_SESSION['nonce'], meleteCerts($directory));
+        dzcCheckChoirAccount($site, $claims['sub']);
         session_regenerate_id(true);
         $_SESSION['owner'] = hash('sha256', $claims['sub']);
         $_SESSION['user'] = ['id' => $_SESSION['owner'], 'name' => substr((string)($claims['name'] ?? 'Signed in'), 0, 120),
@@ -62,12 +66,20 @@ try {
         reply(['user' => $_SESSION['user'], 'csrf' => $_SESSION['csrf']]);
     }
     if ($action === 'logout' && $method === 'POST') {
+        if ($site) {
+            $_SESSION = ['site_binding'=>$site['binding'],'site_paused'=>true];
+            session_regenerate_id(true);
+            reply(['ok'=>true]);
+        }
         $_SESSION = []; session_destroy(); setcookie('melete_session', '', ['expires' => time() - 3600, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']); reply(['ok' => true]);
     }
     $owner = $_SESSION['owner'] ?? null;
     if (!$owner) throw new MeleteHttpError(401, 'Sign in before accessing backups');
     $user = $_SESSION['user']; $reviewer = meleteCanReview($user, $config);
     session_write_close();
+    if (!empty($user['backupOnly']) && !in_array($action, ['list','load','blob','save','delete'], true)) {
+        throw new MeleteHttpError(403, 'For choir features, verify access at diegozc.com/account/ first.');
+    }
     if ($action === 'directory' && $method === 'GET') {
         reply(['directory' => meleteDirectory($directory, $user, (string)($_GET['song'] ?? ''))]);
     }

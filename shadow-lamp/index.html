@@ -8,8 +8,8 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#18191b" />
     <title>Shadow Lamp · Diego</title>
     <link rel="icon" href="./sun.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./style.css?v=8" />
-    <script type="module" src="./app.js?v=15"></script>
+    <link rel="stylesheet" href="./style.css?v=9" />
+    <script type="module" src="./app.js?v=16"></script>
   </head>
   <body>
     <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
@@ -111,7 +111,7 @@
         </div>
         <section class="strip" id="boatDetail" hidden>
           <div class="line">
-            <h2>Base close-up</h2>
+            <h2 id="baseDetailTitle">Base close-up</h2>
             <output id="baseSize"></output>
           </div>
           <canvas id="boatCrop" aria-label="Detail of the printed boat at the center of the base"></canvas>
@@ -186,6 +186,39 @@
             <p>Median lux estimates the light on illuminated patches only. It assumes a downward Lambertian point source. Blur, colored filters, stray light and room lighting are excluded. Doubling the scale leaves a quarter of the light per unit area. The print grid can shift the final estimate slightly.</p>
           </details>
         </section>
+        <section id="hardware" aria-labelledby="mountHeading">
+          <div class="line">
+            <h2 id="mountHeading">Light mount</h2>
+            <button id="resetMount" class="link">Reset mount</button>
+          </div>
+          <div class="pill" id="mount" role="group" aria-label="Light mount">
+            <button data-value="arms" aria-pressed="false">Three arms</button>
+            <button data-value="bridge" aria-pressed="false">Bridge</button>
+            <button data-value="stem" aria-pressed="false">Post</button>
+            <button data-value="none" aria-pressed="true">None</button>
+          </div>
+          <div class="pill" id="lightPosition" role="group" aria-label="Removable light position" hidden>
+            <button data-value="stowed" aria-pressed="false">Stowed</button>
+            <button data-value="tray" aria-pressed="false">Open tray</button>
+            <button data-value="mounted" aria-pressed="true">On rim</button>
+          </div>
+          <div id="mountReadings" hidden>
+            <div class="occlusion">
+              <div><output id="obscured"></output><span>Base hidden</span></div>
+              <div><output id="blocked"></output><span>Projection lost</span></div>
+            </div>
+            <button id="markShadow" aria-pressed="false"><i></i>Mark blocked light</button>
+            <p id="rigText"></p>
+            <p id="fitWarning" role="status" hidden></p>
+            <div id="mountAngle" class="fields"></div>
+            <details id="mountDetails">
+              <summary>Mount dimensions</summary>
+              <div id="mountDims" class="fields"></div>
+              <p id="buildHint"></p>
+              <p>Base hidden measures the whole print from directly above. Projection lost estimates how much of the lit pattern the supports block, without weighting for brightness. Lux estimates and exports exclude hardware.</p>
+            </details>
+          </div>
+        </section>
         <section id="lighting" aria-labelledby="lightingHeading">
           <div class="line"><h2 id="lightingHeading">Light source</h2></div>
           <div class="line">
@@ -208,7 +241,7 @@
             <button data-mm=".96" title="OSRAM KW CSLNM1.TG · 0.96 mm square">OSRAM W1</button>
             <button data-mm="3">3 mm</button>
           </div>
-          <p id="unlitHint" hidden>Tap the boat or press Space to turn on the lamp.</p>
+          <p id="unlitHint" hidden>Tap the boat or press Space to switch the light on.</p>
           <div id="lightDetail">
             <canvas id="detail" width="540" height="216" aria-label="Magnified shadow on the table"></canvas>
             <div class="readings"><button id="detailTarget" class="link" title="Reset the close-up. Tap the projected image to inspect another spot.">Detail</button>

@@ -2,10 +2,11 @@ import { clamp, makeMask, makeShape, preset, resize, innerShape } from './geomet
 import { alignment, draggable } from './alignment.js?v=7';
 import { artwork, loadPair, note, raised, notebook } from './death-note.js?v=6';
 import { lake, lakeOutline } from './still-water.js?v=1';
-import { view, orbit } from './camera.js?v=5';
-import { example, bitmap, prepare, projectLight, drawDetail, drawEditor, fitView, drawStage, drawStrip } from './preview.js?v=8';
+import { view, orbit } from './camera.js?v=6';
+import { example, bitmap, prepare, projectLight, drawDetail, drawEditor, fitView, drawStage, drawStrip } from './preview.js?v=9';
 import { folds, svgTemplate, pdfTemplate, floorTemplate, printLayout } from './paper.js?v=4';
 import { measure, lightAt, scaleLimits, scaleOutline } from './sizing.js?v=1';
+import { coverage } from './mount.js?v=1';
 import { stl } from './model.js?v=3';
 
 const byId = (id) => document.getElementById(id);
@@ -14,7 +15,11 @@ const scene = byId('scene'),
   template = byId('template'),
   boatCrop = byId('boatCrop');
 const narrow = matchMedia('(max-width:850px),(pointer:coarse)');
+const hardwareDefaults = {
+  armAngle:12, armWidth:3, seatDepth:4, barAngle:45, barWidth:19.05, postDia:3, stemDia:5,
+};
 const defaults = {
+  ...hardwareDefaults, mount:'none',
   emitter: .96, round: false, falloff: false, raised: false,
   height: 65,
   width: 80,
@@ -77,7 +82,7 @@ function pill(id, change) {
   el.addEventListener('click', (event) => {
     const button =
       buttons.length === 2 ? buttons.find((b) => b !== current()) : event.target.closest('button');
-    if (button) choose(button.dataset.value);
+    if (button && !button.disabled) choose(button.dataset.value);
   });
   el.addEventListener('keydown', (e) => {
     if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
@@ -132,6 +137,10 @@ function field(container, key, title, unit, min, max, step, travel = max) {
     if (key === 'width') outline = resize(outline, value);
     settings[key] = value;
     show(typing);
+    if (Object.hasOwn(hardwareDefaults,key)) {
+      changeLight(settings.emitter);
+      return;
+    }
     if (key === 'thickness') {
       updateExport();
       return;
@@ -159,6 +168,14 @@ field('positionControls', 'x', 'Right', 'mm', -5000, 5000, 1, 500);
 field('positionControls', 'y', 'Up', 'mm', -5000, 5000, 1, 500);
 field('positionControls', 'rotation', 'Rotation', '°', -180, 180, 1);
 field('modelControls', 'thickness', 'Wall thickness', 'mm', 0.2, 20, 0.1, 5);
+
+field('mountAngle','armAngle','Arm angle','°',0,360,1);
+field('mountAngle','barAngle','Bridge angle','°',0,180,1);
+field('mountDims','armWidth','Arm width','mm',1,12,.1);
+field('mountDims','seatDepth','Seat depth','mm',1,35,.5);
+field('mountDims','barWidth','Bar width','mm',5,35,.05);
+field('mountDims','postDia','Post diameter','mm',1,12,.1);
+field('mountDims','stemDia','Post diameter','mm',2,12,.1);
 
 // Only reproject changes to the LED. Moving the slider must never change the
 // print bitmap, camera framing or the geometry of a paper bridge.
@@ -208,7 +225,7 @@ function inspect(fast = false) {
     center = p[Math.floor(p.length * .18) & ~1] || { x:0, y:extent / 2 };
   }
   const span = eyes ? settings.targetWidth * .159 : extent * .45;
-  const blur = drawDetail(byId('detail'), art, {...center,span}, fast);
+  const blur = drawDetail(byId('detail'), art, {...center,span}, fast, camera.mark);
   const target = byId('detailTarget');
   target.disabled = !focusPoint;
   target.textContent = focusPoint ? (eyes ? 'Back to eyes' : 'Reset detail') : (eyes ? 'Ryuk’s eyes' : 'Detail');
@@ -224,7 +241,8 @@ function inspect(fast = false) {
 function reproject(fast) {
   if (!art || !valid || redrawId) return;
   projectLight(art, settings, fast ? 464 : 1280, fast);
-  drawStage(scene, art, camera);
+  updateMount(fast);
+  redraw();
   inspect(fast);
 }
 function changeLight(value) {
@@ -260,7 +278,12 @@ scene.addEventListener('pointerup', e => {
   const box = scene.getBoundingClientRect();
   const lens = sceneLens(box);
   const p = lens.ground(e.clientX-box.left, e.clientY-box.top);
-  if (isWater() && (!camera.lampOn || !p || !(art.shape.hit(p.x,p.y,{}).t < 1))) return togglePower();
+  if (art.rig?.mode==='arms' && camera.placement==='mounted') {
+    const button=lens.project({x:0,y:0},art.mask.height+7.53);
+    if (button.w>0 && Math.hypot(e.clientX-box.left-button.x,e.clientY-box.top-button.y)<Math.max(9,6*lens.scale/button.w)) return togglePower();
+  }
+  if (camera.placement==='tray') return;
+  if (canSwitch() && (!camera.lampOn || !p || !(art.shape.hit(p.x,p.y,{}).t < 1))) return togglePower();
   if (!p || !(art.shape.hit(p.x,p.y,{}).t < 1) ||
       Math.max(Math.abs(p.x), Math.abs(p.y)) > art.extent) return;
   focusPoint = p;
@@ -435,11 +458,12 @@ function checkedShape(source) {
   return shape;
 }
 function drawBaseDetail() {
-  if (!art?.inlay || camera.lampOn !== false) return;
+  if (!art || camera.lampOn !== false) return;
   const { width } = art.shape;
   byId('baseSize').textContent = number(width) + ' × ' + number(art.shape.depth) + ' mm';
-  const scale = Math.min(boatCrop.clientWidth / width, boatCrop.clientHeight * 2.25 / art.shape.depth);
-  if (scale > 0) drawStage(boatCrop, art, { top: true, scale, zoom: 1, lampOn: false });
+  const scale = Math.min(boatCrop.clientWidth / width, boatCrop.clientHeight *
+    (camera.placement==='tray' ? .91 : 2.25) / art.shape.depth);
+  if (scale > 0) drawStage(boatCrop, art, { top: true, scale, zoom: 1, lampOn: false, placement:camera.placement });
 }
 function redraw() {
   if (!art) return;
@@ -464,6 +488,7 @@ function refresh(fine = true) {
   const mask = makeMask(shape, image, settings, !fine);
   art = prepare(shape, mask, settings, image, fine ? 1280 : 520);
   positionInsert();
+  updateMount(!fine);
   if (fine) showSize();
   inspect(!fine);
   byId('cutLabel').textContent = mask.film ? 'Clear film' : 'Cut out';
@@ -511,6 +536,137 @@ const designs = {
 let insert = null, action = 'orbit', activePreset = 'sunburst';
 const isWater = () => activePreset === 'still-water';
 const power = byId('power'), baseZoom = byId('baseZoom');
+// A stored lamp has no overhead hardware. The separate "On rim" state
+// deliberately permits inspection with the LED off as well as on.
+const hasMount = () => settings.mount !== 'none';
+const canSwitch = () => isWater() || hasMount();
+const abbr = p => p>0 && p<.0005 ? '<0.05%' : (100*p).toFixed(1)+'%';
+const mountFields = {
+  arms:['armAngle','armWidth','seatDepth'],
+  bridge:['barAngle','barWidth','postDia'],
+  stem:['stemDia'],
+  none:[],
+};
+const mountChoice = pill('mount', mode => {
+  if (mode===settings.mount) return;
+  settings.mount=mode;
+  camera.placement='mounted';
+  camera.mark=false;
+  if (!canSwitch()) showPower(true);
+  renderMount();
+});
+const positionChoice=pill('lightPosition', value=>{
+  if (value==='tray' && !art?.rig?.stored.length) {
+    positionChoice(camera.placement,false);
+    return;
+  }
+  camera.placement=value;
+  if (value!=='mounted') { camera.mark=false; showPower(false); }
+  if (value==='tray') setAction('orbit');
+  updateMount();
+  redraw();
+});
+byId('resetMount').onclick=()=>{
+  Object.assign(settings, hardwareDefaults);
+  for (const key of Object.keys(hardwareDefaults)) fields[key]();
+  camera.mark=false;
+  renderMount();
+};
+byId('markShadow').onclick=()=>{
+  camera.mark=!camera.mark;
+  if (camera.mark) { camera.placement='mounted'; showPower(true); }
+  updateMount(); redraw(); inspect();
+};
+function renderMount(){
+  if (!art || !valid) return;
+  if (redrawId || refineTimer) return finishPreview();
+  clearTimeout(lightTimer);
+  cancelAnimationFrame(lightFrame);
+  lightTimer=lightFrame=0;
+  reproject(false);
+}
+function saveMount(){
+  const url=new URL(location.href);
+  const set=(name,value)=>value==null?url.searchParams.delete(name):url.searchParams.set(name,value);
+  const mode=settings.mount;
+  set('mount',mode===(isWater()?'arms':'none')?null:mode);
+  set('place',mode==='arms' ? camera.placement : null);
+  set('lit',canSwitch() ? Number(camera.lampOn) : null);
+  set('shadows',camera.mark ? '1' : null);
+  for(const [name,value] of Object.entries(hardwareDefaults))
+    set(name,mountFields[mode].includes(name)&&settings[name]!==value?settings[name]:null);
+  if(url.href!==location.href)history.replaceState(history.state,'',url);
+}
+function updateMount(fast=false){
+  if(!art)return;
+  const { rig,light,shape }=art, mode=settings.mount;
+  const arms=mode==='arms';
+  if(camera.placement==='tray'&&!rig?.stored.length)camera.placement='stowed';
+  const tray=camera.placement==='tray', stowed=camera.placement==='stowed';
+  mountChoice(mode,false);
+  byId('lakeTools').hidden=!canSwitch();
+  byId('lightPosition').hidden=!arms;
+  byId('lightPosition').querySelector('[data-value=tray]').disabled=!rig?.stored.length;
+  positionChoice(camera.placement,false);
+  byId('mountReadings').hidden=!rig;
+  byId('resetMount').hidden=!rig;
+  byId('mountAngle').hidden=mode==='stem';
+  byId('baseDetailTitle').textContent=tray?'Storage insert':'Base close-up';
+  byId('tool').hidden=!insert || tray;
+  byId('markShadow').setAttribute('aria-pressed',String(!!camera.mark));
+  byId('markShadow').hidden=tray||stowed;
+  byId('unlitHint').textContent = tray ? 'Switch on to move the light from the tray to the rim.' :
+    'Press Space or tap the power button to switch the light on.';
+  for (const key of Object.keys(hardwareDefaults))
+    byId(key).closest('.field').hidden=!mountFields[mode].includes(key);
+  if(!fast)saveMount();
+  if(!rig)return;
+  const seated=!tray&&!stowed;
+  if(!fast) {
+    rig.covered ??= coverage(shape,rig.mounted);
+    rig.stowedCoverage ??= coverage(shape,rig.display);
+    byId('obscured').textContent=abbr(seated?rig.covered:rig.stowedCoverage);
+  }
+  byId('blocked').textContent=seated && art.mask.count ? abbr(light.loss) : '—';
+  let info, note, warning='';
+  if(arms) {
+    const lengths=rig.legs.map(l=>number(l.end));
+    const length=new Set(lengths).size===1 ? lengths[0]+' mm per arm' : lengths.join(' / ')+' mm';
+    const storage=rig.turn!==null ? 'Turn '+rig.turn+'° to store in a 12 mm tray.' : '';
+    info=tray ? 'Open storage base · '+rig.turn+'° from the mounted position. The printed floor lifts off.' :
+         stowed ? (storage ? 'Light stored below the print. The three seats stay on the rim.' : 'Light removed and stored separately.') :
+         '16 mm LED board · 22 mm hub · '+length+' from center.';
+    if (seated && camera.mark && !light.loss) info+=' The seats miss every lit ray sampled.';
+    if (rig.turn===null)warning='The rigid arms do not fit this outline. Try another angle or store separately.';
+    note='Reinforce the rim at the three slotted seats. The switch faces up. A lead can run along one arm to an external driver. '+storage+
+      ' Remove the tray during projection so the printed floor stays level with the table.';
+  } else if(mode==='bridge') {
+    info=number(rig.span)+' mm aluminum span with a 16 mm board and two vertical supports.';
+    note='The bar sits above the emitter. Its posts reach the floor and can block the projected image.';
+  } else {
+    info='Center post with a clear tip, inspired by Lumos.';
+    note='This assumes a light that can emit around a clear 6 mm tip. The post would obstruct a downward LED mounted flush against it. Dimensions are illustrative.';
+  }
+  if(rig.minRadius<14||settings.height<10)warning='This outline is too small for the modeled hardware.';
+  setText('rigText',info);
+  setText('fitWarning',warning);
+  setText('buildHint',note);
+}
+function initialMount(value,initial){
+  const mode=initial?params.get('mount'):null;
+  settings.mount=Object.hasOwn(mountFields,mode)?mode:value==='still-water'?'arms':'none';
+  if(initial)for(const key of mountFields[settings.mount]){
+    const el=byId(key),v=Number(params.get(key));
+    if(params.has(key)&&v>=+el.min&&v<=+el.max)settings[key]=v;
+  }
+  const place=initial?params.get('place'):null;
+  const powered=initial&&params.has('lit')?params.get('lit')==='1':value!=='still-water';
+  camera.placement=settings.mount!=='arms'?'mounted':
+    ['mounted','tray','stowed'].includes(place)?place:powered?'mounted':'stowed';
+  camera.mark=initial&&hasMount()&&powered&&camera.placement==='mounted'&&params.get('shadows')==='1';
+  return camera.placement==='mounted' && powered;
+}
+
 function showPower(on) {
   camera.lampOn = on;
   power.setAttribute('aria-pressed', String(on));
@@ -521,14 +677,17 @@ function showPower(on) {
   byId('filmStrip').hidden = !on;
 }
 function togglePower() {
-  if (!isWater() || !art) return;
+  if (!canSwitch() || !art) return;
+  camera.placement='mounted';
   showPower(!camera.lampOn);
+  if(!camera.lampOn)camera.mark=false;
+  updateMount();
   redraw();
   if (camera.lampOn) inspect();
 }
 power.onclick = togglePower;
 window.addEventListener('keydown', e => {
-  if (!isWater() || e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey ||
+  if (!canSwitch() || e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey ||
       (e.target !== document.body && e.target !== scene) || document.querySelector('dialog[open]')) return;
   e.preventDefault();
   if (!e.repeat) togglePower();
@@ -546,10 +705,12 @@ function baseFocus(active) {
   if (!active) previousZoom = undefined;
 }
 baseZoom.onclick = () => {
-  if (!isWater() || !art) return;
+  if (!canSwitch() || !art) return;
   if (previousZoom === undefined) {
     previousZoom = camera.zoom;
-    const radius = camera.top ? art.shape.maxR : Math.hypot(art.shape.maxR, art.mask.height / 2);
+    const extra = art.rig ? 6 : 0;
+    const rise = camera.placement==='tray' ? 6 : art.mask.height/2+extra*2;
+    const radius = camera.top ? art.shape.maxR+extra : Math.hypot(art.shape.maxR+extra, rise);
     let available = Math.min(scene.clientWidth - 30, scene.clientHeight - 118);
     if (!camera.top) {
       // The power and close-up buttons stack along the right on phones.
@@ -591,7 +752,7 @@ const medium = pill('medium', value => {
 function positionInsert() {
   art.inlay = insert && {
     floor: insert, x: settings.floorX, y: settings.floorY, extent: settings.floorWidth / 2,
-    capRadius: isWater() ? 4.5 : 0,
+    water: isWater(),
   };
 }
 let updateTarget, updateInsert;
@@ -615,7 +776,7 @@ function setupAlignment({ layers, config }) {
   updateInsert();
 }
 
-function displayPreset(value) {
+function displayPreset(value, powered) {
   activePreset = value;
   const design = designs[value];
   byId('preset').value = value;
@@ -628,7 +789,7 @@ function displayPreset(value) {
   byId('eyes').closest('.line').hidden = isWater();
   byId('gesture').hidden = byId('targetSection').hidden = !!design;
   (design ? byId('noteControls') : byId('imageControls')).append(byId('threshold').closest('.field'));
-  showPower(!isWater());
+  showPower(powered ?? !isWater());
   baseFocus(false);
   if (design) {
     byId('designName').textContent = design.title;
@@ -639,13 +800,14 @@ function displayPreset(value) {
   setAction(camera.top && !design ? 'ryuk' : 'orbit');
 }
 
-function applyPreset(value, data, scale = 1) {
+function applyPreset(value, data, scale = 1, initial = false) {
   clearTimeout(refineTimer);
   cancelAnimationFrame(redrawId);
   redrawId = refineTimer = 0;
   focusPoint = null;
   const design = designs[value];
   Object.assign(settings, defaults, design?.config, { scale: 1 });
+  const powered=initialMount(value,initial);
   setText('sizeWarning', '');
   showLight();
   insert = data?.floor || null;
@@ -660,15 +822,17 @@ function applyPreset(value, data, scale = 1) {
   for (const show of Object.values(fields)) show();
   thumbnail();
   Object.assign(camera, design?.camera || initialCamera, { scale: 0 });
-  displayPreset(value);
+  if(initial && params.get('view')==='3d')camera.top=false;
+  displayPreset(value,powered);
   if (scale) scaleDesign(checkedShape(outline), scale);
   saveScale();
   byId('projection').hidden = camera.top;
   switchView(camera.top ? 'top' : 'angle', false);
   byId('gesture').textContent = orbitHint();
   refresh();
+  if(initial && params.get('inspect')==='1')baseZoom.click();
 }
-async function loadPreset(value, scale = 1) {
+async function loadPreset(value, scale = 1, initial = false) {
   const request = ++imageRequest;
   const design = designs[value];
   if (!design) {
@@ -679,7 +843,7 @@ async function loadPreset(value, scale = 1) {
   try {
     const data = await design.load();
     if (request !== imageRequest) return;
-    applyPreset(value, data, scale);
+    applyPreset(value, data, scale, initial);
   } catch (err) {
     if (request !== imageRequest) return;
     if (!art) applyPreset('sunburst');
@@ -706,6 +870,8 @@ function useImage(source, filename, isExample) {
   Object.assign(settings, { white: false, film: false, red: false, raised: false });
   settings.scale = 1;
   setText('sizeWarning', '');
+  camera.placement='mounted';
+  camera.mark=false;
   displayPreset(isExample ? 'sunburst' : 'custom');
   saveScale();
   fields.targetWidth();
@@ -961,7 +1127,7 @@ pill('projection', (value) => {
 const orbitHint = () => narrow.matches ? 'Drag to look around · Pinch to zoom' : 'Drag to look around · Scroll to zoom';
 const switchView = pill('view', (value) => {
   camera.top = value === 'top';
-  if (isWater()) baseFocus(previousZoom !== undefined);
+  if (canSwitch()) baseFocus(previousZoom !== undefined);
   byId('projection').hidden = camera.top;
   setAction(camera.top && !insert ? 'ryuk' : 'orbit');
   byId('gesture').textContent = camera.top && !insert ? 'Drag to position image' : orbitHint();
@@ -1104,7 +1270,8 @@ scene.addEventListener('pointermove', (e) => {
   } else if (action === 'orbit') {
     if (gesture() === false) return;
   } else {
-    if (isWater() && tap) return;
+    if (canSwitch() && tap) return;
+    if (camera.placement==='tray') return;
     if (action === 'ryuk' && camera.lampOn === false) togglePower();
     const rect = scene.getBoundingClientRect();
     const lens = sceneLens(rect);
@@ -1313,8 +1480,10 @@ panelPreference();
 const initialPreset = new URLSearchParams(location.search).get('preset');
 if (Object.hasOwn(designs, initialPreset)) {
   byId('preset').value = initialPreset;
-  loadPreset(initialPreset, firstScale);
+  loadPreset(initialPreset, firstScale, true);
 } else {
+  showPower(initialMount('sunburst',true));
+  for (const key of Object.keys(hardwareDefaults)) fields[key]();
   if (firstScale) scaleDesign(checkedShape(outline), firstScale);
   thumbnail();
   refresh();

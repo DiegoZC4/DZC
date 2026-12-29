@@ -1100,3 +1100,24 @@ dialog textarea {
 #sizing #sizeWarning { color: var(--error); }
 #sizing .measure:has(:disabled) { opacity: .66; }
 #sheetCount { font-weight: 600; color: var(--ink); }
+
+#hardware .pill {display:flex;width:100%}
+#hardware .pill button {flex:1 0 auto; padding:0 5px;font-size:12px;min-height:31px}
+#hardware .pill button:disabled {cursor:not-allowed}
+#hardware .pill + .pill {margin-top:8px}
+#hardware p {color:var(--soft);font-size:12px;line-height:1.5;margin:8px 0}
+#hardware #fitWarning {color:var(--accent)}
+#hardware details {margin-top:5px}
+#hardware .occlusion {display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0 9px}
+#hardware .occlusion div {display:grid;gap:2px}
+#hardware .occlusion div+div {padding-left:15px;border-left:1px solid var(--line)}
+#hardware .occlusion span {font-size:12px;color:var(--soft)}
+#hardware .occlusion output {font-size:21px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+#markShadow {width:100%;min-height:33px;gap:7px;font-size:12px}
+#markShadow i {width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1px #f46822;}
+#markShadow[aria-pressed=true] {background:var(--highlight);border-color:var(--accent)}
+#markShadow[aria-pressed=true] i {background:#ff5a0f}
+@media(pointer:coarse),(max-width:850px) {
+ #hardware .pill button,#markShadow {min-height:39px}
+ #hardware .pill button {padding-inline:4px}
+}

@@ -1,9 +1,10 @@
 import { TAU, clamp, innerShape } from './geometry.js?v=5';
-import { maxWidth, makeTracer, spread } from './emitter.js?v=5';
+import { maxWidth, makeTracer, spread } from './emitter.js?v=6';
+import { buildMount } from './mount.js?v=1';
 import { folds } from './paper.js?v=4';
 import { lightAt, intensity } from './sizing.js?v=1';
-import { view, drawFloor, drawWalls } from './camera.js?v=5';
-export { fitView } from './camera.js?v=5';
+import { view, drawFloor, drawWalls, drawAssembly } from './camera.js?v=6';
+export { fitView } from './camera.js?v=6';
 
 function surface(w, h) {
   const el = document.createElement('canvas');
@@ -144,24 +145,37 @@ function maskCanvas(mask, color, filters = false) {
 
 // Trace the emitter through the actual film or paper. The insert and walls
 // are separate surfaces, so only the projection receives a penumbra.
-function paint(ctx, trace, mask, light, mx, my, pitch, bounds) {
+function paint(ctx, trace, mask, light, mx, my, pitch, bounds, mark = false) {
   const { width: w, height: h } = ctx.canvas;
   const pixels = ctx.createImageData(w, h), data = pixels.data;
   const extent = pitch * w / 2;
+  let total = 0, missed = 0;
+  const shadow = bounds && light.blocked ? ctx.createImageData(w,h) : null;
   for (let j = 0; j < h; j++) {
     const y = my + (h / 2 - j - .5) * pitch;
     let left = w, right = -1;
     for (let i = 0, k = j * w * 4; i < w; i++, k += 4) {
       const x = mx + (i + .5 - w / 2) * pitch;
-      const { open, red } = trace(x, y);
+      const { open, red, lost = 0 } = trace(x, y);
+      total += open + lost;
+      missed += lost;
+      if (lost && shadow) {
+        shadow.data[k]=255; shadow.data[k+1]=90; shadow.data[k+2]=15;
+        shadow.data[k+3]=255*Math.sqrt(lost);
+      }
+      if (mark && lost) {
+        data[k]=255; data[k+1]=90; data[k+2]=15; data[k+3]=255*Math.sqrt(lost);
+        continue;
+      }
       if (light.backdrop) {
         data[k] = data[k+1] = 8;
         data[k+2] = 10;
         data[k+3] = 255;
       }
-      if (!open) continue;
+      if (!open && !lost) continue;
       if (i < left) left = i;
       right = i;
+      if (!open) continue;
       const r2 = x * x + y * y;
       const white = open - red;
       const power = light.falloff ? lightAt(mask.height, r2, light.cd) / 60 : 1;
@@ -178,13 +192,23 @@ function paint(ctx, trace, mask, light, mx, my, pitch, bounds) {
       bounds.push({ x: left * pitch - extent, y }, { x: (right + 1) * pitch - extent, y });
   }
   ctx.putImageData(pixels, 0, 0);
+  if (bounds) {
+    light.loss = total ? missed / total : 0;
+    if (missed && shadow) {
+      const glow = surface(w,h);
+      glow.getContext('2d').putImageData(shadow,0,0);
+      light.shadows = { floor: { glow }, extent };
+    }
+  }
 }
 
 export function projectLight(art, settings, resolution, fast = false) {
   const { shape, mask, extent } = art;
   const round = settings.round;
+  const rig = art.rig = buildMount(shape,mask,settings);
+  art.rimWidth = settings.thickness;
   const width = Math.min(settings.emitter, Math.floor(maxWidth(shape, round) * 99.999) / 100);
-  const light = art.light = { width, round, extent, cd: intensity(settings), falloff: settings.falloff, backdrop: settings.raised && mask.film && settings.falloff };
+  const light = art.light = { width, round, extent, blocked: rig?.blockers, cd: intensity(settings), falloff: settings.falloff, backdrop: settings.raised && mask.film && settings.falloff };
   // The raised mask has a transparent surround. Complete the light pool
   // beyond the bitmap instead of ending it at the square texture boundary.
   art.spill = null;
@@ -195,7 +219,7 @@ export function projectLight(art, settings, resolution, fast = false) {
       const x = (i + .5 - n / 2) * (2 * outer / n);
       const y = (j + .5 - n / 2) * (2 * outer / n);
       if (Math.max(Math.abs(x), Math.abs(y)) < extent * .94) continue;
-      const level = Math.sqrt(-Math.expm1(-lightAt(mask.height, x*x+y*y, light.cd) / 60));
+      const level = light.blocked?.(x,y,0,0,0) ? 0 : Math.sqrt(-Math.expm1(-lightAt(mask.height, x*x+y*y, light.cd) / 60));
       const k = 4 * (j * n + i);
       img.data[k] = 255 * level;
       img.data[k+1] = 253 * level;
@@ -205,7 +229,7 @@ export function projectLight(art, settings, resolution, fast = false) {
     ctx.putImageData(img,0,0);
     art.spill = {floor:{glow:canvas},extent:outer};
   }
-  const trace = makeTracer(shape, mask, width, round, fast ? 6 : 32);
+  const trace = makeTracer(shape, mask, width, round, fast ? 6 : 32, light.blocked);
   const canvas = surface(resolution, resolution), bounds = [];
   paint(canvas.getContext('2d'), trace, mask, light, 0, 0, 2 * extent / resolution, bounds);
   // The old glow is decorative. Keep it for the sunburst, but leave the film
@@ -224,13 +248,13 @@ export function projectLight(art, settings, resolution, fast = false) {
   return art.floor = { glow, bounds };
 }
 
-export function drawDetail(canvas, art, center, fast) {
+export function drawDetail(canvas, art, center, fast, mark) {
   const { shape, mask, light } = art;
   const { x, y, span } = center;
-  const trace = makeTracer(shape, mask, light.width, light.round, fast ? 8 : 64);
+  const trace = makeTracer(shape, mask, light.width, light.round, fast ? 8 : 64, light.blocked);
   const w = fast ? 270 : 540;
   if (canvas.width !== w || canvas.height !== w * .4) { canvas.width = w; canvas.height = w * .4; }
-  paint(canvas.getContext('2d'), trace, mask, light, x, y, span / w);
+  paint(canvas.getContext('2d'), trace, mask, light, x, y, span / w, null, mark);
   return spread(shape, x, y, light.width);
 }
 
@@ -332,11 +356,12 @@ export function drawStage(canvas, art, camera) {
   const colors = mask.white ? charcoal : palette;
   const scale = camera.scale * camera.zoom * dpr;
   const cx = w / 2, cy = h / 2 + 6 * dpr;
-  const lens = view(camera, scale, cx, cy, mask.height);
+  const tray = art.rig && camera.placement === 'tray';
+  const lens = view(camera, scale, cx, cy, tray ? 12 : mask.height);
   const { cos, sin, depth, project, perspective } = lens;
   const rise = mask.height * depth * scale;
   const on = camera.lampOn !== false;
-  ctx.fillStyle = inlay?.capRadius ? '#17181a' : mask.white ? '#08080a' : '#101115';
+  ctx.fillStyle = tray ? '#15171b' : inlay?.water ? '#17181a' : mask.white ? '#08080a' : '#101115';
   ctx.fillRect(0, 0, w, h);
   if (!mask.white) halo(ctx, cx, cy, w * 0.66, [
     [0, '#362920'],
@@ -344,6 +369,10 @@ export function drawStage(canvas, art, camera) {
     [0.78, '#131417'],
     [1, '#101115'],
   ]);
+  if (tray) {
+    drawAssembly(ctx,art,lens,[],colors,false,'tray');
+    return;
+  }
   if (on) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -352,6 +381,10 @@ export function drawStage(canvas, art, camera) {
       ctx.globalCompositeOperation = 'source-over';
     }
     drawPlane(ctx, art, lens);
+    if (camera.mark && art.light.shadows) {
+      ctx.globalCompositeOperation='source-over';
+      drawPlane(ctx,art.light.shadows,lens);
+    }
     ctx.restore();
   }
   const n = shape.radius ? 144 : shape.edges.length;
@@ -377,6 +410,10 @@ export function drawStage(canvas, art, camera) {
       [1, '#301c12'],
     ]);
     ctx.restore();
+  }
+  if (art.rig) {
+    drawAssembly(ctx,art,lens,edge,colors,on,camera.placement);
+    return;
   }
   if (perspective) {
     drawWalls(ctx, art, lens, points, top, colors, on);
@@ -419,7 +456,7 @@ export function drawStage(canvas, art, camera) {
     }
     ctx.restore();
   }
-  const thinFilm = inlay?.capRadius && mask.film;
+  const thinFilm = inlay?.water && mask.film;
   const inside = inner && !thinFilm ? outline(inner).map(p => project(p, mask.height)) : top;
   ctx.beginPath();
   for (const loop of [lens.visible(top), lens.visible(inside)]) {
@@ -433,21 +470,7 @@ export function drawStage(canvas, art, camera) {
   ctx.strokeStyle = thinFilm ? '#3a3a3a' : mask.white ? '#94949a' : '#ffdb91';
   ctx.lineWidth = 0.65 * dpr;
   ctx.stroke();
-  if (inlay?.capRadius) {
-    // A physical cap at rim height hides the LED in both views. It is
-    // deliberately absent from the floor artwork and exported mask.
-    const cap = Array.from({ length: 48 }, (_, i) => {
-      const angle = i * TAU / 48;
-      return project({ x: inlay.capRadius * Math.cos(angle), y: inlay.capRadius * Math.sin(angle) }, mask.height);
-    });
-    path(ctx, lens.visible(cap));
-    ctx.fillStyle = '#0c0c0d';
-    ctx.fill();
-    ctx.strokeStyle = '#2b2b2f';
-    ctx.lineWidth = Math.max(.4 * dpr, .12 * scale);
-    ctx.stroke();
-    return;
-  }
+  if (inlay?.water || !on) return;
   const { x: sourceX, y: sourceY } = project({ x: 0, y: 0 }, mask.height);
   if (mask.white) {
     if (!camera.top) halo(ctx, sourceX, sourceY, 3.4 * dpr, [[0, '#fff'], [0.26, '#fff'], [1, '#ffffff00']]);

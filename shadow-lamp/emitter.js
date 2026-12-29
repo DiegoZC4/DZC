@@ -58,12 +58,13 @@ function sum(table, l, r, top, bottom) {
 
 // Result is white + red coverage (open), and the fraction filtered red (red).
 // Distances are millimetres on the table, with the origin below the LED.
-export function makeTracer(shape, mask, width, round, count = 32) {
+export function makeTracer(shape, mask, width, round, count = 32, blocked = null) {
   const { w, rows, cuts, red, pitch } = mask, { edges, radius } = shape;
   const { clear, tint } = width ? sums(mask) : {};
   const positions = samples(width, round, count);
   const reach = width * .5 * (round ? 1 : Math.SQRT2);
-  const hit = {}, result = { open: 0, red: 0 };
+  const hit = {}, result = { open: 0, red: 0, lost: 0 };
+  const shadow = { open: 0, red: 0, lost: 1 };
   const dark = { open: 0, red: 0 }, white = { open: 1, red: 0 }, ruby = { open: 1, red: 1 };
   return function trace(x, y) {
     shape.hit(x, y, hit);
@@ -71,10 +72,15 @@ export function makeTracer(shape, mask, width, round, count = 32) {
     if (!(t > 0 && t < 1)) return dark;
     if (!width) {
       const idx = Math.floor(t * rows) * w + Math.min(w - 1, Math.max(0, Math.floor(s / pitch)));
-      return !cuts[idx] ? dark : red?.[idx] ? ruby : white;
+      if (!cuts[idx]) return dark;
+      if (blocked && blocked(x,y,0,0,0)) return shadow;
+      return red?.[idx] ? ruby : white;
     }
     // At Q = S + t(P-S), varying the emitter S changes both wall position
     // and height. Bound both before deciding whether supersampling is needed.
+    // Expanding the supports by the die radius is conservative for all
+    // source samples. Away from a support, keep the integral-image fast path.
+    const maybe = blocked && blocked(x,y,0,0,reach);
     const e = hit.edge;
     const normalDist = radius ? radius / t : e.area / (e.size * t);
     const dt = normalDist > reach ? reach * (1 - t) / (normalDist - reach) : 1;
@@ -88,13 +94,13 @@ export function makeTracer(shape, mask, width, round, count = 32) {
       const top = a * (w + 1), bottom = b * (w + 1);
       const lit = sum(clear, l, r, top, bottom);
       if (!lit) return dark;
-      if (lit === (r - l) * (b - a)) {
+      if (!maybe && lit === (r - l) * (b - a)) {
         const color = tint && sum(tint, l, r, top, bottom);
         if (!color) return white;
         if (color === lit) return ruby;
       }
     }
-    let open = 0, colored = 0;
+    let open = 0, colored = 0, lost = 0;
     for (let j = 0; j < count; j++) {
       const sx = positions[j][0], sy = positions[j][1], dx = x - sx, dy = y - sy;
       let v, arc;
@@ -120,9 +126,11 @@ export function makeTracer(shape, mask, width, round, count = 32) {
       }
       if (!(v >= 0 && v < 1)) continue;
       const idx = Math.floor(v * rows) * w + Math.min(w - 1, Math.floor(arc / pitch));
+      if (maybe && cuts[idx] && blocked(x,y,sx,sy,0)) { lost++; continue; }
       open += cuts[idx];
       if (red) colored += cuts[idx] & red[idx];
     }
+    result.lost = lost / count;
     result.open = open / count;
     result.red = colored / count;
     return result;

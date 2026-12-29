@@ -84,7 +84,7 @@ export function fitView(canvas, { shape, mask, extent, floor, inlay }, camera) {
   } else {
     for (const point of shape.points) include(point, mask.height);
   }
-  const controls = inlay?.capRadius && width < 540 ? 112 : 74;
+  const controls = inlay?.water && width < 540 ? 112 : 74;
   camera.scale = Math.min(Math.max(1, width - 32) / (2 * horizontal), Math.max(1, height - controls) / (2 * vertical));
 }
 
@@ -227,4 +227,131 @@ export function drawWalls(ctx, { shape, mask }, lens, bottom, top, palette, lit 
   }
   brush.putImageData(pixels, 0, 0);
   ctx.drawImage(canvas, 0, 0);
+}
+
+
+// Depth-test the mount and shade together, including views through opposite
+// sides of a concave outline. Each face is clipped against the eye before
+// taking perspective-correct spans. Distances are along the viewing axis.
+export function drawAssembly(ctx, art, lens, edge, palette, on, state) {
+  const {shape,mask,rig}=art, {depth,tilt,scale,cos,sin,perspective}=lens;
+  const tray=state==='tray', parts=tray?rig.stored:state==='stowed'?rig.display:rig.mounted;
+  const {width,height}=ctx.canvas, layer=layerFor(ctx);
+  const {rgba,z,brush,canvas,pixels}=layer;
+  rgba.fill(0); z.fill(Infinity);
+  const project=(p,h,u=0,v=0)=>{
+    const a=lens.project(p,h);
+    return { x:a.x,y:a.y,w:a.w,d:a.v*depth-h*tilt,u,v };
+  };
+  function near(ps) {
+    if (!perspective || ps.every(p=>p.w>.001)) return ps;
+    const clipped=[];
+    let a=ps.at(-1);
+    for (const b of ps) {
+      if ((a.w>.001)!==(b.w>.001)) {
+        const f=(.001-a.w)/(b.w-a.w), mix=(x,y)=>x+(y-x)*f;
+        clipped.push({x:mix(a.x*a.w,b.x*b.w)/.001, y:mix(a.y*a.w,b.y*b.w)/.001,
+          d:mix(a.d,b.d), u:mix(a.u,b.u), v:mix(a.v,b.v), w:.001});
+      }
+      if (b.w>.001) clipped.push(b);
+      a=b;
+    }
+    return clipped;
+  }
+  function face(vertices,col,wall=null,holes=null) {
+    const ps=near(vertices);
+    if(ps.length<3) return;
+    let start=height, end=0;
+    for(const p of ps){start=Math.min(start,p.y);end=Math.max(end,p.y);}
+    start=Math.max(0,Math.ceil(start-.5));end=Math.min(height,Math.ceil(end-.5));
+    if(start>=end) return;
+    const spans=[],cut=[];
+    for(let row=start;row<end;row++){
+      const py=row+.5;
+      spans.length=0;
+      for(let j=0,k=ps.length-1;j<ps.length;k=j++){
+        const a=ps[k],b=ps[j];
+        if((a.y>py)===(b.y>py))continue;
+        const f=(py-a.y)/(b.y-a.y),g=(1-f)/a.w,t=f/b.w;
+        spans.push({x:a.x+f*(b.x-a.x),inv:g+t,d:g*a.d+t*b.d,u:g*a.u+t*b.u,v:g*a.v+t*b.v});
+      }
+      if(spans.length!==2)spans.sort((a,b)=>a.x-b.x);
+      if(holes){
+        cut.length=0;
+        for(const path of holes){
+          let l=Infinity,r=-Infinity;
+          for(let j=0,k=path.length-1;j<path.length;k=j++){
+            const a=path[k],b=path[j];
+            if((a.y>py)===(b.y>py))continue;
+            const x=a.x+(b.x-a.x)*(py-a.y)/(b.y-a.y);
+            l=Math.min(l,x);r=Math.max(r,x);
+          }
+          if(l<r)cut.push(l,r);
+        }
+      }
+      for(let j=1;j<spans.length;j+=2){
+        let a=spans[j-1],b=spans[j];
+        if(b.x<a.x)[a,b]=[b,a];
+        const left=Math.max(0,Math.ceil(a.x-.5)),right=Math.min(width,Math.ceil(b.x-.5));
+        if(left>=right)continue;
+        const t=left+.5-a.x,step=1/(b.x-a.x);
+        const dk=(b.inv-a.inv)*step,dd=(b.d-a.d)*step,du=(b.u-a.u)*step,dv=(b.v-a.v)*step;
+        let k=a.inv+t*dk, d=a.d+t*dd,u=a.u+t*du,v=a.v+t*dv;
+        pixel:for(let i=left;i<right;i++,k+=dk,d+=dd,u+=du,v+=dv){
+          const at=row*width+i,dist=d/k;
+          if(dist>z[at]+.00001)continue;
+          if(holes)for(let l=0;l<cut.length;l+=2)
+            if(i+.5>=cut[l]&&i+.5<cut[l+1])continue pixel;
+          z[at]=dist;
+          if(!wall) { rgba[at]=col;continue; }
+          const down=Math.min(.999999,Math.max(0,v/k));
+          const x=Math.max(0,Math.min(mask.w-1,Math.floor(u/k*mask.w)));
+          const pos=Math.floor(down*mask.rows)*mask.w+x;
+          const lit=mask.cuts[pos];
+          rgba[at]=on&&lit&&mask.red?.[pos]?0xff2721ff:wall[(lit?256:0)+Math.floor(down*256)];
+        }
+      }
+    }
+  }
+  const rgb=(color,f=1)=> (255<<24) | Math.min(255,(color&255)*f)<<16 |
+    Math.min(255,((color>>8)&255)*f)<<8 | Math.min(255,(color>>16)*f);
+  const end=(points,h)=>points.map(p=>project(p,h));
+  if(!tray) {
+    // The art is already sampled on the canvas. Its depth hides the back
+    // of the storage plinth when looking down through the open top.
+    face(end(edge,0),0);
+    for(let i=0;i<edge.length;i++){
+      const a=edge[i],b=edge[(i+1)%edge.length];
+      const dx=b.x-a.x,dy=b.y-a.y,size=Math.hypot(dx,dy);
+      const dv=dx*sin+dy*cos,du=dx*cos-dy*sin;
+      const eye=perspective ? (a.x*b.y-a.y*b.x)/lens.distance : 0;
+      const outer=eye-du*depth<0;
+      const slope=-dv*tilt/Math.max(.0001,Math.hypot(du,dv*tilt));
+      const colors=wallColors(outer,palette(outer,slope),mask.white,on);
+      const s=shape.radius?i/edge.length:shape.edges[i].start/shape.perimeter;
+      const e=s+(shape.radius?1/edge.length:size/shape.perimeter);
+      face([project(a,0,s,1),project(b,0,e,1),project(b,mask.height,e,0),
+        project(a,mask.height,s,0)],0,colors);
+      const rim=mask.film ? .28:Math.min(art.rimWidth||1.6,size/2);
+      const f=shape.radius?1-rim/shape.radius:1-rim*size/shape.edges[i].area;
+      if(f>0) face(end([a,b,{x:b.x*f,y:b.y*f},{x:a.x*f,y:a.y*f}],mask.height),rgb(mask.white?0x6b6d75:0xbda27c));
+    }
+  }
+  for (const p of parts) {
+    const top=end(p.path,p.high), low=end(p.path,p.low);
+    const color=p.key?(on?0xffae49:0x9099a3):p.bulb&&on?0xfff3d6:p.color;
+    if(!p.sideOnly) {
+      face(low,rgb(color,.65));
+      face(top,rgb(color,1),null,p.recess?.map(poly=>near(end(poly,p.high))));
+    }
+    if(depth<1e-7&&!perspective)continue;
+    for(let i=0;i<top.length;i++){
+      const j=(i+1)%top.length;
+      const dx=p.path[j].x-p.path[i].x,dy=p.path[j].y-p.path[i].y;
+      const key=(-.62*dy+.78*dx)/Math.max(.0001,Math.hypot(dx,dy));
+      face([low[i],low[j],top[j],top[i]],rgb(color,.63+.29*key+.23*Math.max(0,key)**16));
+    }
+  }
+  brush.putImageData(pixels,0,0);
+  ctx.drawImage(canvas,0,0);
 }

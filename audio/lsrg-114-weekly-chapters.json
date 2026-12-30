@@ -1,0 +1,35 @@
+{
+  "version": "1.2.0",
+  "author": "Eliezer Yudkowsky and Charles H. Bennett",
+  "title": "#114 - Engines of Cognition",
+  "podcastName": "Lighthaven Sequences Reading Group Audio",
+  "description": "Weekly reading packet for January 5, 2027.",
+  "fileName": "lsrg-114-weekly.m4a",
+  "chapters": [
+    {
+      "startTime": 0.0,
+      "endTime": 1252.1,
+      "title": "The Second Law of Thermodynamics, and Engines of Cognition",
+      "url": "https://www.lesswrong.com/posts/QkX2bAkwG2EpGvNug/the-second-law-of-thermodynamics-and-engines-of-cognition"
+    },
+    {
+      "startTime": 1252.1,
+      "endTime": 1681.8,
+      "title": "Perpetual Motion Beliefs",
+      "url": "https://www.lesswrong.com/posts/zFuCxbY9E2E8HTbfZ/perpetual-motion-beliefs"
+    },
+    {
+      "startTime": 1681.8,
+      "endTime": 2222.8,
+      "title": "Searching for Bayes-Structure",
+      "url": "https://www.lesswrong.com/posts/QrhAeKBkm2WsdRYao/searching-for-bayes-structure",
+      "description": "Substantive notes are read inline. References are available in the text."
+    },
+    {
+      "startTime": 2222.8,
+      "endTime": 4407.23,
+      "title": "(Optional) Demons, Engines and the Second Law",
+      "url": "https://research.engineering.nyu.edu/~jbain/tcs_seminar/Entropy/Readings/87Bennett_Demons.pdf"
+    }
+  ]
+}

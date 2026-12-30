@@ -10,7 +10,7 @@
     <description>One chaptered audio episode for each weekly Lighthaven Sequences Reading Group packet. Every narration is credited and linked to its source.</description>
     <language>en-us</language>
     <copyright>2026 Lighthaven Sequences Reading Group. Third-party audio remains property of its respective rights holders.</copyright>
-    <lastBuildDate>Sat, 26 Dec 2026 08:47:45 +0000</lastBuildDate>
+    <lastBuildDate>Wed, 30 Dec 2026 16:01:51 +0000</lastBuildDate>
     <generator>Sequences audio feed builder</generator>
     <atom:link href="https://diegozc.com/sequences-audio.xml" rel="self" type="application/rss+xml" />
     <itunes:author>Lighthaven Sequences Reading Group</itunes:author>
@@ -30,6 +30,39 @@
       <title>Lighthaven Sequences Reading Group Audio</title>
       <link>https://diegozc.com/lsrg/</link>
     </image>
+    <item>
+      <title>#114 - Engines of Cognition</title>
+      <link>https://diegozc.com/lsrg/?week=114</link>
+      <guid isPermaLink="false">urn:lsrg:114:weekly</guid>
+      <pubDate>Wed, 30 Dec 2026 16:01:51 +0000</pubDate>
+      <description><![CDATA[
+0:00 - The Second Law of Thermodynamics, and Engines of Cognition by Eliezer Yudkowsky
+https://www.lesswrong.com/posts/QkX2bAkwG2EpGvNug/the-second-law-of-thermodynamics-and-engines-of-cognition
+
+20:52 - Perpetual Motion Beliefs by Eliezer Yudkowsky
+
+28:02 - Searching for Bayes-Structure by Eliezer Yudkowsky
+Substantive notes are read inline. References are available in the text.
+
+37:03 - (Optional) Demons, Engines and the Second Law by Charles H. Bennett
+https://research.engineering.nyu.edu/~jbain/tcs_seminar/Entropy/Readings/87Bennett_Demons.pdf
+
+Read along: https://diegozc.com/lsrg/?week=114
+
+Sources
+Rationality: From AI to Zombies, by Eliezer Yudkowsky
+https://podcasts.apple.com/us/podcast/rationality-from-ai-to-zombies/id1299826696
+
+Google Gemini 3.8 Flash TTS, Fola (computer narration)
+]]></description>
+      <itunes:author>Eliezer Yudkowsky and Charles H. Bennett</itunes:author>
+      <itunes:episode>114</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:duration>4407</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+      <podcast:chapters url="https://diegozc.com/audio/lsrg-114-weekly-chapters.json" type="application/json+chapters" />
+      <enclosure url="https://diegozc.com/sequences-audio-download.php?file=lsrg-114-weekly.m4a" length="27660008" type="audio/mp4" />
+    </item>
     <item>
       <title>#113 - Trust in Math</title>
       <link>https://diegozc.com/lsrg/?week=113</link>

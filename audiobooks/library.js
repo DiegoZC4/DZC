@@ -1461,9 +1461,10 @@ const byName=new Intl.Collator('en',{sensitivity:'base',numeric:true,ignorePunct
 let shelfOrder='recent',reverseSort=false;
 const orderOptions=()=>Array.from(orderBar.children).filter(b=>display[b.dataset.order]!==false);
 try{
-  const saved=localStorage.getItem(sortKey);
+  // Sorting is a browsing choice for this tab, not a new default for the shelf.
+  const saved=sessionStorage.getItem(sortKey);
   if(orderOptions().some(b=>b.dataset.order===saved)){
-    shelfOrder=saved;reverseSort=localStorage.getItem(sortKey+':reverse')==='true';
+    shelfOrder=saved;reverseSort=sessionStorage.getItem(sortKey+':reverse')==='true';
   }
 }catch{}
 function paintOrder(){
@@ -1484,8 +1485,9 @@ function paintOrder(){
 }
 function setOrder(order,reverse=false){
   shelfOrder=order;reverseSort=reverse;
-  try{localStorage.setItem(sortKey,order);localStorage.setItem(sortKey+':reverse',String(reverse))}catch{}
+  try{sessionStorage.setItem(sortKey,order);sessionStorage.setItem(sortKey+':reverse',String(reverse))}catch{}
   paintOrder();indexChapters();
+  shelf.dispatchEvent(new Event('display-dates'));
   titles.scrollTop=matches.scrollTop=0;
 }
 paintOrder();
@@ -1506,9 +1508,10 @@ function relativeListen(then,now,dayOnly=false){
   if(days<1)return 'Today';
   return days<7?unit(days,'day'):unit(Math.floor(days/7),'week');
 }
+const needsListens=()=>shelf.open&&(display.last||shelfOrder==='recent');
 function updateLastHeard(others=[]){
   lastHeard.clear();
-  if(!display.last||!shelf.open)return;
+  if(!needsListens())return;
   const now=Date.now();
   const put=(id,time,dayOnly=false)=>{
     if(!Number.isFinite(time)||time<=0)return;
@@ -1517,7 +1520,8 @@ function updateLastHeard(others=[]){
     lastHeard.set(id,{time,label:relativeListen(time,now,dayOnly),
       exact:dayOnly?listeningLog.day(time):new Date(time).toLocaleString()});
   };
-  const day=(id,s)=>{if(s)put(id,new Date(s+'T12:00:00').getTime(),true)};
+  // Date-only history follows precisely timed listens on the same day.
+  const day=(id,s)=>{if(s)put(id,new Date(s+'T00:00:00').getTime(),true)};
   try{
     for(const r of listeningLog.records())if(!r.sleep)put(r.slug,r.end);
     for(const r of listeningLog.imported())day(r.id,r.last);
@@ -1526,7 +1530,8 @@ function updateLastHeard(others=[]){
     for(const [id,s] of other.played)day(id,s);
     for(const [id,s] of other.audible)day(id,s);
   }
-  for(const el of shelf.querySelectorAll('[data-heard]'))paintDate(el);
+  if(shelfOrder==='recent')indexChapters(true);
+  if(display.last)for(const el of shelf.querySelectorAll('[data-heard]'))paintDate(el);
 }
 function paintDate(el){
   const entry=lastHeard.get(el.dataset.heard);
@@ -1637,9 +1642,17 @@ function showCurrentBook(){
   currentTitle.title=entry?'Return to '+entry.title:'';
   currentTitle.querySelector('svg').style.display=entry?.text?'none':'';
 }
+function recentRank(){
+  // Saved local order breaks ties in rounded sessions. It can be empty or
+  // stale, and must never exclude imported history or a paired device's plays.
+  const ids=new Set([...listeningLog.recent(),...lastHeard.keys()]);
+  const recent=[...ids].filter(id=>books.has(id));
+  recent.sort((a,b)=>(lastHeard.get(b)?.time||0)-(lastHeard.get(a)?.time||0));
+  const order=recent.length?recent:[...books.keys()];
+  return new Map(order.map((id,i)=>[id,i]));
+}
 function orderTiles(){
-  const recent=shelfOrder==='recent'?listeningLog.recent():[];
-  const rank=new Map(recent.map((id,i)=>[id,i]));
+  const rank=shelfOrder==='recent'?recentRank():new Map();
   const items=Array.from(titles.children,el=>{
     const id=el.dataset.book,{title,author=''}=books.get(id);
     const first=author.split(/\s+(?:&|and)\s+|,\s*/i)[0].trim();
@@ -1678,10 +1691,6 @@ function menu(from){
   requestArtwork();
   loadPersonal();
   if('serviceWorker' in navigator&&(!active||offlineLibrary.enabled()))refreshShelf().catch(()=>{});
-  if(shelfOrder==='recent'&&orderTiles()){
-    const top=matches.scrollTop;
-    indexChapters();matches.scrollTop=top;
-  }
   for(const b of titles.children)b.setAttribute('aria-current',String(b.dataset.book===activeSlug));
   const keyboard=matchMedia('(pointer:fine)').matches;
   const dismiss=shelf.querySelector('#close');
@@ -1741,8 +1750,8 @@ function markMatches(node,text,tokens,alias=''){
   node.append(text.slice(end));
 }
 const libraryIndex=[];
-function indexChapters(){
-  orderTiles();
+function indexChapters(onlyIfReordered=false){
+  if(!orderTiles()&&onlyIfReordered)return;
   document.querySelector('#title-total').textContent=titles.childElementCount+' titles';
   libraryIndex.length=0;
   // Keep equally ranked matches in the same order as the visible shelf.
@@ -4325,7 +4334,7 @@ function bindHistorySync(panel,repaint){
   const paired=()=>read(binding);
   let notice='',problem=false;
   placeSync=createPlaceSync(paired,request,()=>queue(100),()=>render());
-  const visible=()=>(panel.open||shelf.open&&display.last)&&!document.hidden;
+  const visible=()=>(panel.open||needsListens())&&!document.hidden;
   function moveControl(){
     const inHistory=panel.open;
     document.getElementById(inHistory?'close-history':'open-history').before(action);
@@ -4506,20 +4515,21 @@ function bindHistorySync(panel,repaint){
     if(!erase.dataset.confirm){erase.dataset.confirm='yes';erase.textContent='Confirm deletion on all devices';return}
     delete erase.dataset.confirm;erase.textContent='Delete synced history and places';run('erase');
   };
-  const changed=()=>{if(shelf.open&&display.last)updateLastHeard(others);if(paired())queue()};
+  const changed=()=>{if(needsListens())updateLastHeard(others);if(paired())queue()};
   const reset=()=>{
     serial++;pending=false;retry=0;forget();queue(100);
   };
   window.addEventListener('storage',e=>{
     if(!e.key||e.key===binding)reset();
-    else if(visible()&&(e.key.startsWith('audiobooks:listening:')||e.key.startsWith('audiobooks:audible-summary:')))queue();
+    else if(visible()&&(e.key.startsWith('audiobooks:listening:')||e.key.startsWith('audiobooks:audible-summary:')||
+      e.key==='audiobooks:last-played:v1'))changed();
   });
   window.addEventListener('online',reset);
   window.addEventListener('offline',reset);
   window.addEventListener('focus',()=>{if(visible())reset();else queue(100)});
   window.addEventListener('pageshow',e=>{if(e.persisted)reset()});
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){if(panel.open||shelf.open&&display.last)forget();if(paired())queue(0)}
+    if(document.hidden){if(panel.open||needsListens())forget();if(paired())queue(0)}
     else reset();
   });
   function dates(){

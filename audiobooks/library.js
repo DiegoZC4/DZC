@@ -294,8 +294,10 @@ const bookText=(()=>{
       const list=tokens.slice(part.start,part.start+part.count);
       return {...part,list,original:list.map(w=>fold(w.textContent)),english:prose?null:list.map(w=>fold(w.dataset.gloss))};
     });
+    const filmFind=edition.film&&movieCues.attach(d,edition,tokens,spot,go);
     function find(){
       clear();results.replaceChildren();
+      if(filmFind)return filmFind();
       if(scenes)return scenes.search();
       const term=fold(query.value);
       let n=0;
@@ -540,10 +542,197 @@ function printJacket(entry){
     '<g text-anchor="middle" font-family="Georgia,serif" font-size="22" fill="#fff3d5">'+title+
     '<text x="100" y="281" font-size="12" font-family="sans-serif" '+(name.length>=20?'textLength="166" lengthAdjust="spacingAndGlyphs"':'letter-spacing="1"')+'>'+xml(name)+'</text></g></svg>');
 }
-for(const entry of readingShelf){
+// BEGIN film scripts
+// A prose edition can attach intervals to source character spans. Search plain
+// script text, never generated time labels or the third-party subtitles.
+const movieCues=(()=>{
+  const cache=new WeakMap();
+  const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const clock=ms=>{
+    const t=Math.floor(ms/1000);
+    const pad=n=>String(n).padStart(2,'0');
+    return Math.floor(t/3600)+':'+pad(Math.floor(t/60)%60)+':'+pad(t%60);
+  };
+  const label=(edition,row)=>row?(edition.film.level==='word'?'Word ':'Subtitle ')+clock(row[2]):'Untimed';
+  function index(edition){
+    if(cache.has(edition))return cache.get(edition);
+    let block=0;
+    const pages=edition.sections.map((section,n)=>{
+      const starts=[],blocks=[],text=[];
+      let length=0;
+      for(const [, [s],spans=[]] of section.blocks){
+        const normalized=fold(s);
+        if(normalized){
+          starts.push(length);
+          blocks.push({id:block,s,spans});
+          text.push(normalized);
+          length+=normalized.length+1;
+        }
+        block++;
+      }
+      return {text:text.join(' '),starts,blocks,ch:n+1,section:section.label};
+    });
+    cache.set(edition,pages);
+    return pages;
+  }
+  function offset(s,n){
+    // Return a UTF-16 position in the original, retaining accents and hyphens.
+    for(const m of s.matchAll(/[\p{L}\p{N}\p{M}]+/gu)){
+      const k=fold(m[0]).length;
+      if(n<k)return m.index+Math.min(n,m[0].length-1);
+      n-=k+1;
+    }
+    return s.length;
+  }
+  function *find(edition,term){
+    if(!term)return;
+    for(const page of index(edition)){
+      const {text,starts,blocks,ch,section}=page;
+      let i=0;
+      for(let at=text.indexOf(term);at>=0;at=text.indexOf(term,at+term.length)){
+        const end=at+term.length;
+        while(starts[i+1]<=at)i++;
+        let j=i;
+        while(starts[j+1]<end)j++;
+        const first=blocks[i],last=blocks[j];
+        const a=offset(first.s,at-starts[i]),b=offset(last.s,end-1-starts[j])+1;
+        let row,anchor;
+        for(let k=i;k<=j&&!row;k++){
+          row=blocks[k].spans.find(r=>r[1]>(k===i?a:0)&&r[0]<(k===j?b:Infinity));
+          if(row)anchor=blocks[k].id;
+        }
+        const highlight=i===j?first.s.slice(a,b):[first.s.slice(a),
+          ...blocks.slice(i+1,j).map(b=>b.s),last.s.slice(0,b)].join(' ');
+        yield {ch,section,first:first.id,last:last.id,anchor,row,before:(a>55?'…':'')+first.s.slice(Math.max(a-55,0),a),
+          highlight,after:last.s.slice(b,b+85)+(last.s.length>b+85?'…':'')};
+      }
+    }
+  }
+  function results(root,items,open,global){
+    const d=root.ownerDocument;
+    root.replaceChildren();
+    let total=0;
+    for(const {entry,hit,slug} of items){
+      const b=d.createElement('button');
+      b.type='button';
+      const head=d.createElement(global?'span':'small'),clip=d.createElement('span'),mark=d.createElement('mark');
+      head.textContent=(global?entry.title:hit.section)+' · '+label(entry,hit.row);
+      if(hit.row)b.dataset.filmMs=hit.row[2];
+      if(global)b.dataset.passage=slug;
+      mark.textContent=hit.highlight;
+      clip.append(hit.before,mark,hit.after);b.append(head,clip);
+      b.onclick=()=>open(hit,slug);
+      root.append(b);
+      if(++total>=100)break;
+    }
+    return total;
+  }
+  function attach(d,edition,tokens,spot,go){
+    const css=d.createElement('style');
+    css.textContent='.ab-text #reader .film-line{position:relative;margin-block:.65em}'+
+      '.ab-text #reader .film-line:before{content:attr(data-clock);display:inline-block;vertical-align:.13em;color:var(--accent);'+
+      'font:550 .72em/1.2 ui-monospace,monospace;margin-inline-end:.65em;font-variant-numeric:tabular-nums}'+
+      '.ab-text #reader [data-film-ms]{cursor:pointer}'+
+      '.ab-text #reader [data-film-ms]:hover,.ab-text #reader .film-picked{background:color-mix(in srgb,var(--accent) 16%,transparent);text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:.12em}'+
+      '@media(min-width:1100px){.ab-text:not(.ab-find) #reader .film-line:before{position:absolute;right:100%;top:.45em}}';
+    d.head.append(css);
+    let pos=0,chosen;
+    function pick(w){
+      if(chosen){
+        chosen.classList.remove('film-picked');
+        const p=chosen.parentElement;
+        p.dataset.clock=clock(+p.querySelector('[data-film-ms]').dataset.filmMs);
+      }
+      chosen=w;
+      if(!w)return;
+      w.classList.add('film-picked');
+      w.parentElement.dataset.clock=clock(+w.dataset.filmMs);
+    }
+    for(const section of edition.sections){
+      for(const [,[s],spans] of section.blocks){
+        const el=tokens[pos++];
+        if(!spans?.length)continue;
+        el.classList.add('film-line');
+        el.dataset.clock=clock(spans[0][2]);
+        el.replaceChildren();
+        let prev=0;
+        for(const row of spans){
+          const [a,b,start,end]=row;
+          if(!(a>=prev&&b>a&&b<=s.length&&start>=0&&end>start))throw Error('Wrong film clock');
+          const w=d.createElement('span');
+          w.dataset.filmMs=start;
+          w.title=label(edition,row)+' – '+clock(end);
+          w.textContent=s.slice(a,b);
+          el.append(s.slice(prev,a),w);prev=b;
+        }
+        el.append(s.slice(prev));
+      }
+    }
+    d.getElementById('reader').addEventListener('click',e=>{
+      const w=e.target.closest('[data-film-ms]');
+      if(w&&d.getSelection()?.isCollapsed)pick(w);
+    });
+    let marked=[];
+    const show=hit=>{
+      for(const el of marked)el.classList.remove('ab-found');
+      marked=tokens.slice(hit.first,hit.last+1);
+      for(const el of marked)el.classList.add('ab-found');
+      const w=hit.row&&tokens[hit.anchor]?.querySelector('[data-film-ms="'+hit.row[2]+'"]');
+      pick(w);go(marked[0]);
+    };
+    let selected=spot?.filmHit;
+    if(spot?.hit){
+      const {p,a,b,match}=spot.hit;
+      const part=edition.sections[spot.ch-1];
+      const block=part?.blocks[p];
+      if(!block||block[1][0].slice(a,b)!==match)throw Error('Stale film result');
+      const first=edition.sections.slice(0,spot.ch-1).reduce((n,s)=>n+s.blocks.length,p);
+      const row=block[2]?.find(r=>r[1]>a&&r[0]<b);
+      selected={first,last:first,anchor:first,row};
+    }
+    if(selected)d.defaultView.requestAnimationFrame(()=>d.defaultView.requestAnimationFrame(()=>show(selected)));
+    d.addEventListener('keydown',e=>{
+      if(e.key!=='Escape'||d.getElementById('search-dialog').open)return;
+      for(const el of marked)el.classList.remove('ab-found');
+      pick(null);
+    });
+    return ()=>{
+      for(const el of marked)el.classList.remove('ab-found');
+      pick(null);
+      const query=fold(d.getElementById('search-query').value);
+      function *matches(){for(const hit of find(edition,query))yield {hit,entry:edition}}
+      const count=results(d.getElementById('search-results'),matches(),hit=>{
+        if(!d.defaultView.matchMedia('(min-width:1121px)').matches)d.getElementById('search-dialog').close();
+        show(hit);
+      },false);
+      d.getElementById('search-status').textContent=query?(count===100?'First 100 matches':count+' match'+(count===1?'':'es')):'';
+    };
+  }
+  function onShelf(data,open){
+    const el=document.createElement('section');
+    el.className='passages';el.hidden=true;
+    document.querySelector('#matches').append(el);
+    return q=>{
+      const needle=fold(q);
+      function *all(){
+        if(needle.length<3)return;
+        for(const [slug,entry] of Object.entries(data)){
+          for(const hit of find(entry,needle))yield {entry,hit,slug};
+        }
+      }
+      const n=results(el,all(),open,true);
+      el.hidden=!n;
+      if(n)document.querySelector('#match-count').textContent=n===100?'First 100 passages':n+' passage'+(n===1?'':'s');
+    };
+  }
+  return {attach,onShelf,label};
+})();
+const filmShelf=[{"id":"read-film-2001","title":"2001: A Space Odyssey","author":"Stanley Kubrick & Arthur C. Clarke","aliases":"film movie script 1968 Screenplay","words":17057,"language":"en","note":"1968 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":1968,"source":"https://www.subtitlecat.com/subs/1544/2001.A.Space.Odyssey.1968.1080p.BluRay.x264-%5BYTS.AM%5D.en.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"faaad97bbe35218d1b0263aaa78954ab4688f7073528867002f1ee78af636d35","parts":[["Screenplay",[14698,15148,11736]]],"filmAt":41582},{"id":"read-film-amelie","title":"Amélie","author":"Jean-Pierre Jeunet & Guillaume Laurant","aliases":"film movie script 2001 English dialogue","words":7044,"language":"en","note":"2001 · Subtitle times, not individual word starts (English translation). Untimed passages have no confirmed match.","film":{"level":"caption","year":2001,"source":"https://www.subtitlecat.com/subs/1715/Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS_%5BEnglish%5D%20%28SUBRIP%29.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"8a02d58723f9a4ed85b161e98d59b0b573c4c38c0ca17a525c8265f3738ca6c4","parts":[["English dialogue",[14527,3140]]],"filmAt":17667},{"id":"read-film-avatar","title":"Avatar","author":"James Cameron","aliases":"film movie script 2009 Screenplay","words":34804,"language":"en","note":"2009 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":2009,"source":"https://www.subtitlecat.com/subs/1493/Avatar.2009.2160p.4K.BluRay.x265.10bit.AAC5.1-%5BYTS.MX%5D-eng-en.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"f28d479a56b95e8ace69cea251c6ba3c7d07115457cc9263a5f774b56b3d2c92","parts":[["Screenplay",[15448,14922,14790,14626,14735,14121]]],"filmAt":88642},{"id":"read-film-coraline","title":"Coraline","author":"Henry Selick","aliases":"film movie script 2009 Screenplay","words":24146,"language":"en","note":"2009 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":2009,"source":"https://www.subtitlecat.com/subs/1531/Coraline.2009.1080p.BluRay.H264.AAC-RARBG-en.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"75aa011a2c96160e79d709b8b873417a41f0df05bfdf4d5bdae6f40f79b73ec1","parts":[["Screenplay",[14863,14887,14111,14362,2198]]],"filmAt":60421},{"id":"read-film-deadpool","title":"Deadpool","author":"Rhett Reese & Paul Wernick","aliases":"film movie script 2016 Shooting script","words":27027,"language":"en","note":"2016 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":2016,"source":"https://www.subtitlecat.com/subs/887/Deadpool%20%282016%29%20BluRay%20H264%20DolbyD%205.1%20%2B%20nickarad.eng.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"c69df5986650174a9994da04f19b27195712f63b75e2f7454ce43ede5b67337c","parts":[["Shooting script",[15603,15131,15241,15194,10232]]],"filmAt":71401},{"id":"read-film-eternal-sunshine","title":"Eternal Sunshine of the Spotless Mind","author":"Charlie Kaufman","aliases":"film movie script 2004 Shooting script","words":25901,"language":"en","note":"2004 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":2004,"source":"https://www.subtitlecat.com/subs/1653/Eternal%20Sunshine%20of%20the%20Spotless%20Mind%20%282004%29%20eng.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"2a630801c66ef8f84d0edebc9d25191ae77d4f1d31254fb79db6d6eee84bfc61","parts":[["Shooting script",[13339,13666,13839,13595,4156]]],"filmAt":58595},{"id":"read-film-fantastic-mr-fox","title":"Fantastic Mr. Fox","author":"Wes Anderson & Noah Baumbach","aliases":"film movie script 2009 Screenplay","words":21421,"language":"en","note":"2009 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":2009,"source":"https://www.subtitlecat.com/subs/128/Fantastic.Mr.Fox.2009.1080p.BrRip.x264.YIFY.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"1beab31c98bdb542fcf91ba32478d7ed98040b93c3256aab6008f19762883c9a","parts":[["Screenplay",[14000,14111,14375,8091]]],"filmAt":50577},{"id":"read-film-good-will-hunting","title":"Good Will Hunting","author":"Matt Damon & Ben Affleck","aliases":"film movie script 1997 Screenplay","words":23460,"language":"en","note":"1997 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":1997,"source":"https://www.subtitlecat.com/subs/1684/Good.Will.Hunting.1997.1080p.BrRip.x26.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"3c3467faaa4b8833d4d2dbc2a0b6ef6657f5a0a568875559cb702c823fe74ea8","parts":[["Screenplay",[14759,14170,13903,11140]]],"filmAt":53972},{"id":"read-film-hercules","title":"Hercules","author":"Ron Clements & John Musker","aliases":"film movie script 1997 Dialogue transcript","words":12541,"language":"en","note":"1997 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":1997,"source":"https://www.subtitlecat.com/subs/1603/Hercules.1997.1080p.BluRay.x264-%5BYTS.AG%5D.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"5fd5c4abc5bd0cc2e79f3d06a9f16c231e25799d5ee81ac66954f10611718e46","parts":[["Dialogue transcript",[14675,14161,1022]]],"filmAt":29858},{"id":"read-film-in-and-of-itself","title":"In & Of Itself","author":"Derek DelGaudio","aliases":"film movie script 2020 Performance transcript","words":8871,"language":"en","note":"2020 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":2020,"source":"https://www.subtitlecat.com/subs/253/Derek.DelGaudios.In.Of.Itself.2020.720p.WEBRip.x264.AAC-%5BYTS.MX%5D.eng.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"728c9f02e335bef062583e5ae5b7d28969c288a4a8d4f5ce7ac26cc1bf7e4d21","parts":[["Performance transcript",[12903,6142]]],"filmAt":19045},{"id":"read-film-magnolia","title":"Magnolia","author":"Paul Thomas Anderson","aliases":"film movie script 1999 Screenplay","words":40749,"language":"en","note":"1999 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":1999,"source":"https://www.subtitlecat.com/subs/331/Magnolia.1999.1080p.BluRay.x265-RARBG.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"c77883247881925c1d0302e010b9924f467bfbc6772b2a58686b2ea35561bc3f","parts":[["Screenplay",[13977,13810,13942,14082,13319,12956,9394]]],"filmAt":91480},{"id":"read-film-memento","title":"Memento","author":"Christopher Nolan","aliases":"film movie script 2000 Dialogue transcript","words":9380,"language":"en","note":"2000 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":2000,"source":"https://www.subtitlecat.com/subs/782/Memento.2000.1080p.720p.BluRay.x264.%5BYTS.MX%5D-English.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"edde20950b8e89954d078ebeb60bad4cc043f52fc2f551f25d143efa8618ffb6","parts":[["Dialogue transcript",[13055,6760]]],"filmAt":19815},{"id":"read-film-phantom-thread","title":"Phantom Thread","author":"Paul Thomas Anderson","aliases":"film movie script 2017 Dialogue transcript","words":6782,"language":"en","note":"2017 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":2017,"source":"https://www.subtitlecat.com/subs/500/Phantom.Thread.2017.720p.BluRay.x264.%5BYTS.MX%5D-English.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"8f3088c46f16c003922b9bab2abca5626d9e5cd2d6c4ab6f9035d931f60c35e0","parts":[["Dialogue transcript",[13154,934]]],"filmAt":14088},{"id":"read-film-pulp-fiction","title":"Pulp Fiction","author":"Quentin Tarantino","aliases":"film movie script 1994 Screenplay","words":27748,"language":"en","note":"1994 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":1994,"source":"https://www.subtitlecat.com/subs/1650/Pulp.Fiction.1994.1080p.BluRay.x265-RARBG-en.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"d433b34778ac7cf8731210736f6e6242a430edc3c2d2221f7fd51eb7acc701ca","parts":[["Screenplay",[13647,13910,13831,13815,8487]]],"filmAt":63690},{"id":"read-film-ratatouille","title":"Ratatouille","author":"Brad Bird","aliases":"film movie script 2007 Dialogue transcript","words":7494,"language":"en","note":"2007 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":2007,"source":"https://www.subtitlecat.com/subs/1687/Ratatouille.2007.1080p.BluRay.x265-RARBG.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"917ed6ffa86bbe0a4ce89f80bfd879431fd7d4cb823a662c672567bc668a513c","parts":[["Dialogue transcript",[14100,3098]]],"filmAt":17198},{"id":"read-film-sabrina","title":"Sabrina","author":"Billy Wilder, Samuel A. Taylor & Ernest Lehman","aliases":"film movie script 1954 Dialogue transcript","words":10030,"language":"en","note":"1954 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":1954,"source":"https://www.subtitlecat.com/subs/1591/Sabrina.1954.720p.Bluray.x264.anoXmous_eng.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"335f47fb8aa6de99d7180f4c793f7599df03216087e081d3f04059a4938815c2","parts":[["Dialogue transcript",[14098,8989]]],"filmAt":23087},{"id":"read-film-silence-of-the-lambs","title":"The Silence of the Lambs","author":"Ted Tally","aliases":"film movie script 1991 Dialogue transcript","words":38556,"language":"en","note":"1991 · Subtitle times, not individual word starts. Untimed passages have no confirmed match.","film":{"level":"caption","year":1991,"source":"https://www.subtitlecat.com/subs/7/The.Silence.Of.The.Lambs.1991.720p.BluRay.X264.YIFY.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"778ae923ae5472e97a99765d26686a3e6b0d2bc452f14e15018dd7e69390b36b","parts":[["Dialogue transcript",[14452,4395]],["Screenplay draft (untimed)",[15000,14789,14802,14318,14391,5243]]],"filmAt":97390},{"id":"read-film-the-shining","title":"The Shining","author":"Stanley Kubrick & Diane Johnson","aliases":"film movie script 1980 Post-production script","words":23243,"language":"en","note":"1980 · Subtitle times, not individual word starts (US cut). Untimed passages have no confirmed match.","film":{"level":"caption","year":1980,"source":"https://www.subtitlecat.com/subs/1647/The.Shining.1980.US.DC.REMASTERED.1080p.BluRay.x265-RARBG.html","attribution":"Times can vary between cuts. Search matches in the script, not a substituted caption transcript."},"hash":"3365b0d4bb8b5dedfde710bfa264aacf3694a704527263dd96f3e9f028dfdd97","parts":[["Post-production script",[12184,11384,10880,5494]]],"filmAt":39942}];
+// END film scripts
+for(const entry of [...readingShelf,...filmShelf]){
   if(books.has(entry.id))throw Error('Repeated shelf entry');
   books.set(entry.id,{title:entry.title,author:entry.author,aliases:entry.aliases||entry.series||'',text:true,prose:entry,
-    get titleCard(){return printJacket(entry)},stories:entry.parts.map(part=>part[0])});
+    words:entry.words,get titleCard(){return printJacket(entry)},stories:entry.parts.map(part=>part[0])});
 }
 // END print shelf
 // BEGIN image editions
@@ -1578,6 +1767,8 @@ function labelBook(id,target){
   if(id==='ficciones')note('edition','Espa\u00f1ol');
   if(podcast)note('edition','AI cast \u00b7 Remastered');
   if(text){
+    const film=books.get(id).prose?.film;
+    if(film)note('edition','Film \u00b7 '+film.year);
     if(comic||id==='cave')note('edition',comic?(comic.format||'Comic'):'Greek');
     note('missing','Text only',noAudio(comic));
   }
@@ -5021,8 +5212,11 @@ async function switchBook(slug,spot=null,fromShelf=false){
     books.get(slug).podcast?'/audiobooks/':personalId.test(slug)?privateBase:'/')+slug+'/';
   const force=spot?.player;
   if(force)spot=null;
-  let offline=!!spot?.saved;
-  if(!force&&!offline&&!navigator.onLine){
+  // Film text and cues are one immutable file. Use the same full reader on
+  // both paths so an offline search never downgrades it to unadorned prose.
+  const film=books.get(slug).prose?.film;
+  let offline=!film&&!!spot?.saved;
+  if(!film&&!force&&!offline&&!navigator.onLine){
     await offlineLibrary.ready;
     if(offlineLibrary.volume(slug)){
       const cached=await caches.has('book-window-shell-v1:'+route).catch(()=>false);
@@ -5055,7 +5249,7 @@ async function switchBook(slug,spot=null,fromShelf=false){
   const fail=()=>{
     if(!current())return;
     discard();
-    if(!offline&&!force&&offlineLibrary.volume(slug)){
+    if(!film&&!offline&&!force&&offlineLibrary.volume(slug)){
       cancelPick=null;
       return switchBook(slug,{saved:true,ch:spot?.ch},fromShelf);
     }
@@ -5129,7 +5323,9 @@ async function switchBook(slug,spot=null,fromShelf=false){
         ink.textContent='.ab-text #reader p{white-space:pre-line;overflow-wrap:anywhere}';d.head.append(ink);
       }
       if(!offline&&history.state?.savedText)history.replaceState({...history.state,savedText:null},'');
-      if(!offline&&!comic)bookSpots.mount(d,slug,mountedRows,spot,books.get(slug),()=>{
+      // A script search has its own exact paragraph target, not the chapter heading.
+      const headingSpot=film&&spot?.hit?null:spot;
+      if(!offline&&!comic)bookSpots.mount(d,slug,mountedRows,headingSpot,books.get(slug),()=>{
         openingError('The selected text changed. Opened the chapter instead.');
         setTimeout(()=>{if(epoch===seq)fallback.hidden=true},5000);
       },prior);
@@ -5208,9 +5404,13 @@ async function boot(){
       shelf.addEventListener('close',()=>{
         const url=new URL(location.href);
         url.searchParams.delete('start');
+        if(url.searchParams.get('collection')==='films')url.searchParams.delete('collection');
         history.replaceState(history.state,'',url);
         if(!active)navigate();
       },{once:true});
+      if(new URLSearchParams(location.search).get('collection')==='films'){
+        filter.value='movie script';search();
+      }
       menu(document.querySelector('#shelf'));
       if(new URLSearchParams(location.search).get('history')==='1'){
         const url=new URL(location.href);url.searchParams.delete('history');
@@ -5376,7 +5576,12 @@ function passageWorker(){
             const at=fold(line).indexOf(q);
             if(at<0)continue;
             const [a,b]=offsets(line,at,at+q.length);
-            yield {v,ch:ch+1,p:first+idx,a,b,before:(a>66?'\u2026':'')+line.slice(Math.max(0,a-66),a),
+            let cue;
+            if(e.filmAt){
+              volume.film??=JSON.parse(utf.decode(await decode(volume.blob.slice(e.filmAt))));
+              cue=volume.film[ch][first+idx][1]?.find(r=>r[1]>a&&r[0]<b);
+            }
+            yield {v,ch:ch+1,p:first+idx,a,b,cue,before:(a>66?'\u2026':'')+line.slice(Math.max(0,a-66),a),
               match:line.slice(a,b),after:line.slice(b,b+92)+(line.length>b+92?'\u2026':'')};
           }
         }
@@ -5729,6 +5934,10 @@ const offlineLibrary=(()=>{
         if(!book)continue;
         const button=d.createElement('button'),heading=d.createElement('span'),clip=d.createElement('span'),mark=d.createElement('mark');
         heading.textContent=(inShelf?book.title+' \u00b7 ':'')+ed.parts[hit.ch-1][0]+(ed.lang?' \u00b7 '+ed.lang.toUpperCase():'');
+        if(book.prose?.film){
+          heading.textContent+=' \u00b7 '+movieCues.label(book.prose,hit.cue);
+          if(hit.cue)button.dataset.filmMs=hit.cue[2];
+        }
         mark.textContent=hit.match;
         clip.dir='auto';clip.append(hit.before,mark,hit.after);
         button.append(heading,clip);button.dataset.passage=ed.slug;
@@ -5781,6 +5990,19 @@ const offlineLibrary=(()=>{
       }
       if(blocks[0]?.[1][0]!==label)throw Error('Wrong section');
       sections.push({label,id:String(sections.length+1),blocks});
+    }
+    if(entry.film){
+      if(start!==entry.filmAt)throw Error('Incomplete script');
+      const tags=await decode(file.slice(start));
+      for(const [i,section] of sections.entries()){
+        if(tags[i].length!==section.blocks.length)throw Error('Incomplete captions');
+        section.blocks=section.blocks.map((block,j)=>{
+          const [tag,...cue]=tags[i][j];
+          return [tag,block[1],...cue];
+        });
+      }
+      return {format:'reading-prose/1',title,author,work:note,language,film:entry.film,sections,
+        links:[['Caption edition',entry.film.source]],attribution:entry.film.attribution};
     }
     if(start!==file.size)throw Error('Incomplete text');
     return {format:'reading-prose/1',title,author,work:note,language,links:[],attribution:'',sections};

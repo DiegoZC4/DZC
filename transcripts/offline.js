@@ -236,6 +236,7 @@ const savedTranscripts = (() => {
   }
 
   function attach(container, item) {
+    if (['Source link','Title only','Silent recording','No speech detected'].includes(item.transcript_origin)) return;
     const button = document.createElement('button');
     button.className = 'read-saved';
     button.type = 'button';

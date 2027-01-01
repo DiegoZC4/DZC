@@ -83,8 +83,10 @@ def build(db, groups, out):
         text = fields.pop('text')
         anchors = json.loads(zlib.decompress(fields.pop('anchors')))
         total_anchors += len(anchors)
-        listing = fields['corpus']=='jonathan-blow' and fields['transcript_origin'] in {
-            'Source link','Silent recording','No speech detected','Title only'}
+        listing = fields['transcript_origin'] in {
+            'jonathan-blow': {'Source link','Silent recording','No speech detected','Title only'},
+            'caveh-zahedi': {'Source link','Title only'},
+        }.get(fields['corpus'], ())
         if not anchors or (not text and not listing):
             raise ValueError('Empty document or timestamp map')
         bucket = 't%d' % (zlib.crc32(fields['key'].encode()) % 256)
